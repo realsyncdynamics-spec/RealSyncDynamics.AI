@@ -46,8 +46,14 @@ concurrency:
 jobs:
   provision:
     runs-on: ubuntu-latest
-    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
-    environment: production
+    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe.
+    # Eigene Environment `cf-provision` statt `production` (30.11.2026): Nur hier
+    # liegt ein Environment-Secret CLOUDFLARE_API_TOKEN mit R2-Bearbeiten-Recht
+    # (für `r2 bucket create`). Es hat Vorrang vor dem Repo-Secret, gilt aber nur
+    # für Jobs dieser Environment — reguläre Deploys sehen dieses Recht nie.
+    # Voraussetzung VOR dem Merge: `cf-provision` in Settings → Environments
+    # mit Required Reviewer anlegen, sonst entfällt die Freigabe.
+    environment: cf-provision
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

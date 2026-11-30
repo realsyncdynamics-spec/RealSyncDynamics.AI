@@ -35,8 +35,14 @@ jobs:
   cutover:
     name: Bind domain + fix DNS + purge
     runs-on: ubuntu-latest
-    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
-    environment: production
+    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe.
+    # Eigene Environment `cf-cutover` statt `production` (30.11.2026): Nur hier
+    # liegt ein Environment-Secret CLOUDFLARE_API_TOKEN mit DNS-, Cache-Purge-
+    # und Pages-Rechten. Es hat Vorrang vor dem Repo-Secret, gilt aber nur für
+    # Jobs dieser Environment — reguläre Deploys sehen diese Rechte nie.
+    # Voraussetzung VOR dem Merge: `cf-cutover` in Settings → Environments
+    # mit Required Reviewer anlegen, sonst entfällt die Freigabe.
+    environment: cf-cutover
     env:
       CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

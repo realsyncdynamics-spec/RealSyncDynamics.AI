@@ -57,19 +57,22 @@ jobs:
     # Warteschlange, statt schnell und lesbar zu scheitern.
     timeout-minutes: 25
     outputs:
-      cf_ready: ${{ steps.cfcheck.outputs.ready }}
+      actions_deploy: ${{ steps.cfcheck.outputs.actions_deploy }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-      - name: Detect Cloudflare credentials
+      # Dieser Job läuft ohne Environment (auch auf pull_request) und liest
+      # deshalb KEINE Cloudflare-Secrets. Ob Actions deployt, entscheidet allein
+      # die Repo-Variable CLOUDFLARE_ACTIONS_DEPLOY. Die Zugangsdaten prüft der
+      # Job `deploy` in der Environment `production`, wo sie als
+      # Environment-Secrets liegen dürfen (R1, Schritt 2 des Cutovers).
+      - name: Decide deploy path
         id: cfcheck
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_ACTIONS_CANONICAL: ${{ vars.CLOUDFLARE_ACTIONS_DEPLOY }}
         # Die Zusammenfassung ist hier kein Beiwerk, sondern der Punkt.
         # Dieser Workflow heisst "Deploy to Cloudflare Pages" und meldet auf
         # `main` regelmaessig `success`, waehrend die Jobs `deploy` und
-        # `smoke-test` uebersprungen werden — beide haengen an `cf_ready`.
+        # `smoke-test` uebersprungen werden — beide haengen an `actions_deploy`.
         # Das ist so gewollt (die Git-Integration liefert aus), liest sich am
         # gruenen Haken aber wie ein erfolgter Deploy. Gemessen am 2026-09-06:
         # Auf demselben Commit steht "Deploy to Cloudflare Pages"
@@ -83,26 +86,19 @@ jobs:
         # Klarstellung geht deshalb in die Zusammenfassung, nicht in den Namen.
         run: |
           summary() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
-          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ "$CF_ACTIONS_CANONICAL" = "true" ]; then
+            echo "actions_deploy=true" >> "$GITHUB_OUTPUT"
             summary "## Deploy aus GitHub Actions"
             summary ""
-            summary "Cloudflare-Zugangsdaten vorhanden — dieser Lauf deployt und prueft danach die Live-Routen."
-          elif [ "$CF_ACTIONS_CANONICAL" = "true" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            summary "## Deploy fehlgeschlagen: Zugangsdaten fehlen"
-            summary ""
-            summary "\`CLOUDFLARE_ACTIONS_DEPLOY\` ist auf \`true\` gesetzt, also ist der Actions-Pfad verbindlich —"
-            summary "aber \`CLOUDFLARE_API_TOKEN\` und/oder \`CLOUDFLARE_ACCOUNT_ID\` fehlen."
-            echo "::error::Cloudflare Actions deploy is required but credentials are missing."
-            exit 1
+            summary "\`CLOUDFLARE_ACTIONS_DEPLOY\` ist \`true\`: Auf \`main\` wartet der Job \`Deploy to Cloudflare Pages\`"
+            summary "auf die Freigabe in \`production\`, prueft dort die Zugangsdaten und deployt; danach laufen die Smoke-Tests."
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "actions_deploy=false" >> "$GITHUB_OUTPUT"
             summary "## Dieser Lauf hat NICHT deployt"
             summary ""
             summary "Gebaut wurde, ausgeliefert nicht. Die Jobs \`Deploy to Cloudflare Pages\` und"
-            summary "\`Smoke test live routes\` sind uebersprungen, weil keine Cloudflare-Zugangsdaten"
-            summary "hinterlegt sind. **Ein gruener Haken an diesem Workflow ist kein Deploy-Beleg.**"
+            summary "\`Smoke test live routes\` sind uebersprungen, weil die Repo-Variable"
+            summary "\`CLOUDFLARE_ACTIONS_DEPLOY\` nicht \`true\` ist. **Ein gruener Haken an diesem Workflow ist kein Deploy-Beleg.**"
             summary ""
             summary "Ausgeliefert wird durch die **Cloudflare-Git-Integration** (im Dashboard konfiguriert)."
             summary "Ihr Beleg ist ein eigener Check-Run auf demselben Commit:"
@@ -209,12 +205,23 @@ jobs:
     needs: build
     # Pull requests may build/validate, but must never deploy to the production Pages branch.
     # R1: auch workflow_dispatch nur von main, denn der Upload geht fest nach --branch=main.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.cf_ready == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.actions_deploy == 'true'
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      # Fail-closed: Der Actions-Pfad ist eingeschaltet, also muss er deployen
+      # koennen. Hier (in `production`) sind auch Environment-Secrets sichtbar.
+      - name: Verify Cloudflare credentials
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_ACTIONS_DEPLOY ist true, aber CLOUDFLARE_API_TOKEN und/oder CLOUDFLARE_ACCOUNT_ID fehlen in der Environment production."
+            exit 1
+          fi
       - name: Download build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -235,7 +242,7 @@ jobs:
     timeout-minutes: 10
     needs: [build, deploy]
     # Live-route smoke tests only make sense after an authorized non-PR deployment.
-    if: github.event_name != 'pull_request' && needs.build.outputs.cf_ready == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.actions_deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Wait for CDN propagation

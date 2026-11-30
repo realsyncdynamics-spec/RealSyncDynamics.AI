@@ -1,85 +1,94 @@
 # Runbook: Deploy-Pfad-Umstellung — Cloudflare-Git-Integration → GitHub-Actions
 
-Stand: 2026-07-21 · Ziel: Frontend-Deploy von `realsyncdynamicsai.de` läuft
-**ausschließlich** über den GitHub-Actions-`wrangler`-Deploy statt über
+Stand: 2026-11-30 · Ziel: Frontend-Deploy von `realsyncdynamicsai.de` läuft
+**ausschließlich** über den GitHub-Actions-`wrangler`-Deploy hinter der
+Freigabe in der Environment `production` (R1, „Merge ≠ Deploy“) statt über
 Cloudflares native Git-Integration.
 
 ## Warum
 
-Heute deployt Cloudflare Pages direkt aus dem Repo über die **Git-Integration**
-(kein Repo-Secret nötig). Der Workflow `deploy-cloudflare-pages.yml` enthält
-zusätzlich einen `deploy`-Job (`wrangler pages deploy`), der nur läuft, wenn die
-Repo-Secrets gesetzt sind — sonst wird er sauber übersprungen.
+Heute deployt Cloudflare Pages direkt aus dem Repo über die **Git-Integration**.
+Belegt am 2026-11-29: Auf `main@6fbe4d8` meldet der Check-Run
+`Cloudflare Pages: realsyncdynamics-ai` (App „Cloudflare Workers and Pages“)
+Erfolg, während alle Actions-Deploys noch auf Freigabe warteten. Die
+Git-Integration umgeht damit das Production-Gate.
 
-Zwei aktive Deploy-Pfade auf demselben Projekt sind unerwünscht (widersprüchliche
-Builds, doppelte Build-Minuten). Diese Umstellung macht **Actions** zum
-kanonischen Pfad und schaltet die Git-Integration ab.
+Der Workflow `deploy-cloudflare-pages.yml` enthält einen `deploy`-Job
+(`wrangler pages deploy`) in `environment: production`. Er läuft nur, wenn die
+Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY` auf `true` steht. Die Zugangsdaten
+prüft erst dieser Job (fail-closed). Der Build-Job liest keine
+Cloudflare-Secrets, deshalb dürfen sie als **Environment-Secrets** nur in
+`production` liegen.
 
 ## Reihenfolge ist kritisch
 
-Wird die Git-Integration **vor** dem Setzen der Secrets deaktiviert, deployt
-**nichts** mehr (der `deploy`-Job überspringt mangels Secrets). Darum genau
-diese Reihenfolge:
+Wird die Git-Integration getrennt, bevor der Actions-Deploy nachweislich
+grün ist, deployt **nichts** mehr. Darum genau diese Reihenfolge:
 
-### Schritt 1 — Actions-Deploy aktivieren (Repo-Secrets setzen)
+### Schritt 1 — Zugangsdaten als Environment-Secrets
 
-Repo → **Settings → Secrets and variables → Actions → Secrets → New repository secret**:
+Repo → **Settings → Environments → `production` → Environment secrets**:
 
-| Secret | Wert | Scopes des API-Tokens |
+| Secret | Wert | Rechte des API-Tokens |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare-API-Token | **Account → Cloudflare Pages: Edit** (für den reinen Deploy ausreichend) |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare-API-Token | regulärer Satz der Worker-Deploys **plus Account → Cloudflare Pages: Edit** |
 | `CLOUDFLARE_ACCOUNT_ID` | Account-ID (Cloudflare-Dashboard, rechte Seitenleiste) | — |
 
-Danach den Workflow auslösen (Push auf `main` mit Frontend-Änderung **oder**
-Actions → „Deploy to Cloudflare Pages" → **Run workflow**) und prüfen, dass die
-Jobs **`Deploy to Cloudflare Pages`** und **`Smoke test live routes`** grün
-laufen (statt „skipped"). Erst wenn der Actions-Deploy nachweislich grün ist,
-weiter zu Schritt 2.
+Voraussetzung im Repo: `test/ci/production-environment-gate.test.ts` stellt
+sicher, dass kein Job außerhalb von `production` `CLOUDFLARE_API_TOKEN` liest.
 
-### Schritt 2 — Cloudflare-Git-Integration deaktivieren
+### Schritt 2 — Actions-Pfad einschalten und nachweisen
 
-Cloudflare-Dashboard → **Workers & Pages → `realsyncdynamics-ai` → Settings →
-Builds & deployments**:
-
-- **Git-Integration trennen / Auto-Deploys pausieren** (je nach Dashboard:
-  „Disconnect" oder „Manage" → Repo entfernen). Danach baut Cloudflare nicht
-  mehr selbst aus dem Repo — der einzige Deploy-Pfad ist der Actions-Job.
-
-### Schritt 3 — Umstellung im Repo verankern (Sicherheitsnetz)
-
-Repo → **Settings → Secrets and variables → Actions → Variables → New repository
-variable**:
+Repo → **Settings → Secrets and variables → Actions → Variables**:
 
 | Variable | Wert |
 |---|---|
 | `CLOUDFLARE_ACTIONS_DEPLOY` | `true` |
 
-Damit wird ein **fehlendes** Cloudflare-Secret im Build-Job zu einem harten
-Fehler (statt eines stillen Skips) — so fällt sofort auf, wenn der einzige
-Deploy-Pfad nicht mehr deployen kann. Ohne diese Variable bleibt das bisherige
-Verhalten (Skip mit Hinweis) erhalten.
+Danach Actions → „Deploy to Cloudflare Pages“ → **Run workflow** auf `main`
+(oder Push mit Frontend-Änderung). Der Job `Deploy to Cloudflare Pages` wartet
+auf „Review deployments“. Nach der Freigabe müssen `Deploy to Cloudflare Pages`
+und `Smoke test live routes` grün laufen. Fehlen die Secrets, bricht
+`Verify Cloudflare credentials` ab.
+
+Hinweis: Bis Schritt 4 liefern beide Pfade aus (Actions und Git-Integration).
+
+### Schritt 3 — Repo-Secret entfernen
+
+Liegt `CLOUDFLARE_API_TOKEN` zusätzlich als **Repository secret** vor, dieses
+löschen. Ein Environment-Secret gleichen Namens überdeckt es nur in Jobs mit
+`environment: production`; PR-Workflows könnten das Repo-Secret sonst weiter
+lesen.
+
+### Schritt 4 — Cloudflare-Git-Integration trennen
+
+Cloudflare-Dashboard → **Workers & Pages → `realsyncdynamics-ai` → Settings →
+Builds & deployments** → Git-Integration trennen bzw. automatische Deploys für
+den Produktions-Branch abschalten. Danach ist der Actions-Job der einzige
+Deploy-Pfad.
 
 ## Verifikation
 
-1. Beliebige Frontend-Änderung auf `main` pushen.
-2. Actions → „Deploy to Cloudflare Pages": `build` → `deploy` → `smoke-test`
-   alle grün.
+1. Beliebige Frontend-Änderung auf `main` mergen.
+2. Actions → „Deploy to Cloudflare Pages“: `build` → `deploy` (nach Freigabe)
+   → `smoke-test` alle grün.
 3. Live prüfen: `curl -I https://realsyncdynamicsai.de/` → `HTTP/2 200`, und die
    Änderung ist sichtbar.
-4. Im Cloudflare-Dashboard darf **kein** neuer Git-getriggerter Build mehr
-   erscheinen — nur der per `wrangler` gepushte Deploy.
+4. Auf dem Merge-Commit darf **kein** Check-Run der App „Cloudflare Workers and
+   Pages“ mehr erscheinen, bevor die Freigabe erteilt ist.
 
 ## Rollback
 
-- Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY` entfernen (oder auf `false`), **und**
 - Cloudflare-Git-Integration wieder verbinden (Dashboard → Settings → Builds &
-  deployments → Repo verbinden).
+  deployments → Repo verbinden), **und**
+- Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY` entfernen (oder auf `false`).
 
-Der Actions-`deploy`-Job überspringt dann wieder sauber, und Cloudflare deployt
-wie zuvor direkt aus dem Repo.
+Der Actions-`deploy`-Job wird dann wieder übersprungen, und Cloudflare deployt
+wie zuvor direkt aus dem Repo — ohne Production-Gate.
 
 ## Referenzen
 
-- `.github/workflows/deploy-cloudflare-pages.yml` — Build-Validierung + optionaler `deploy`-Job
+- `.github/workflows/deploy-cloudflare-pages.yml` — Build, `deploy` (Environment `production`), `smoke-test`
+- `test/ci/production-environment-gate.test.ts` — Gate-Regeln (R1)
 - `docs/infra/hosting-consolidation-cloudflare-pages.md` — Warum Cloudflare Pages einziges Frontend-Hosting ist
 - `wrangler.toml` — `pages_build_output_dir = "dist"`

@@ -217,7 +217,7 @@ durch eine nicht existierende ersetzt):
 Zweite Gegenprobe gegen einen fremden Origin: alle fünf Routen fallen auf,
 Shell-Routen mit `(kein-root-div)(kein-bundle)`.
 
-> **Zur Reichweite**: Der Job hängt weiter an `cf_ready` und läuft heute nicht.
+> **Zur Reichweite**: Der Job hängt weiter am Actions-Pfad (seit 30.11.2026 Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY`, vorher `cf_ready`) und läuft heute nicht.
 > Der Fix wirkt also erst, wenn der Actions-Pfad übernimmt
 > (`docs/runbooks/cloudflare-actions-deploy-cutover.md`). Ein Test, der nie
 > läuft, ist trotzdem besser richtig als falsch — sonst erbt der Cutover ein

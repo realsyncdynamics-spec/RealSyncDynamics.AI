@@ -46,16 +46,16 @@ concurrency:
 jobs:
   provision:
     runs-on: ubuntu-latest
-    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe.
-    # Eigene Environment `cf-provision` statt `production` (30.11.2026): Nur hier
-    # liegt ein Environment-Secret CLOUDFLARE_API_TOKEN mit R2-Bearbeiten-Recht
-    # (für `r2 bucket create`). Es hat Vorrang vor dem Repo-Secret, gilt aber nur
-    # für Jobs dieser Environment — reguläre Deploys sehen dieses Recht nie.
-    # Voraussetzung VOR dem Merge: `cf-provision` in Settings → Environments
-    # mit Required Reviewer anlegen, sonst entfällt die Freigabe.
-    environment: cf-provision
+    # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
+    environment: production
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Eigener Token nur für diesen Lauf (30.11.2026): Environment-Secret
+      # CLOUDFLARE_PROVISION_API_TOKEN in `production` mit dem regulären Satz
+      # plus Workers R2-Speicher Bearbeiten (für `r2 bucket create`). Kein
+      # anderer Workflow referenziert ihn, reguläre Deploys erhalten das
+      # R2-Recht also nie. Kein Rückfall auf CLOUDFLARE_API_TOKEN: fehlt der
+      # Provisioning-Token, bricht der Preflight ab (fail-closed).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CONFIG: workers/govard-gateway/wrangler.jsonc
       DB_NAME: govard-gateway
@@ -75,7 +75,7 @@ jobs:
             exit 1
           fi
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN/ACCOUNT_ID sind nicht als Repo-Secrets gesetzt."
+            echo "::error::CLOUDFLARE_PROVISION_API_TOKEN (Environment-Secret in production) oder CLOUDFLARE_ACCOUNT_ID fehlt."
             exit 1
           fi
           # Der Key traegt bewusst das Praefix govard_sk_ (siehe README). Nur

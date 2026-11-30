@@ -22,7 +22,7 @@ const FACTS = [
   { k: 'Zielmärkte', v: 'HealthTech · Legal-Tech · FinTech · Public Sector · Mittelstand' },
   {
     k: 'Pricing',
-    v: `Free Audit ${monthlyPriceText(planById('free'))} · Starter ${starterPrice} · Growth ${monthlyPriceText(planById('growth'))} · Agency ${monthlyPriceText(planById('agency'))} · Enterprise ${monthlyPriceText(planById('enterprise'))}`,
+    v: `Free Audit ${monthlyPriceText(planById('free'))} · Starter ${starterPrice} · Growth ${monthlyPriceText(planById('growth'))} · Agency ${monthlyPriceText(planById('agency'))} · Enterprise ${monthlyPriceText(planById('enterprise'))}, vorerst auf Anfrage`,
   },
 ];
 

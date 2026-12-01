@@ -5,6 +5,9 @@
  * Ordnet die festen Hauptbereiche (`SHELL_NAV`) und die übrigen Module
  * (`TAB_MODULES`) denselben Gruppen zu. Kein Modul entfällt: Was hier nicht
  * zugeordnet ist, landet in der Gruppe „Weitere".
+ *
+ * „Bots" steht nicht mehr unter „Agenten", sondern in der Gruppe „Apps"
+ * (appsNav.ts); die Seitenleiste filtert sie dort heraus.
  */
 import type { HandoffKey } from '../../i18n/handoff';
 import type { ShellNavId } from './shellNav';
@@ -54,7 +57,7 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroupDef[] = [
     shell: ['evidence', 'reports', 'voice'],
     modules: ['evidence-vault', 'evidence-integrity', 'provenance', 'audit', 'documents'],
   },
-  { id: 'agents', labelKey: 'shellGroupAgents', shell: [], modules: ['agents', 'bots', 'kodee', 'marketplace'] },
+  { id: 'agents', labelKey: 'shellGroupAgents', shell: [], modules: ['agents', 'kodee', 'marketplace'] },
   { id: 'admin', labelKey: 'shellGroupAdmin', shell: ['billing'], modules: ['team', 'keys', 'costs', 'settings'] },
 ];
 

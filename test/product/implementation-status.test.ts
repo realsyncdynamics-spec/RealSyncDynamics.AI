@@ -90,12 +90,12 @@ describe('implementation-status registry', () => {
     const v3 = readFileSync(resolve('src/pages/LandingV3.tsx'), 'utf8');
     const v3Data = readFileSync(resolve('src/components/landing/v3/landingV3Data.ts'), 'utf8');
     const landing = getImplementation('public-landing')!;
-    expect(v3).toContain('<span>Ihre Ideen.</span>');
-    expect(v3).toContain('<span className="lv3-h1-2">In Bewegung.</span>');
+    expect(v3).toContain('<span>Prüfen. Bauen. Automatisieren.</span>');
+    expect(v3).toContain('<span className="lv3-h1-2">Und alles unter Kontrolle.</span>');
     expect(v3).toContain('>Kostenlosen Check starten<');
     expect(v3).toContain('navigate(`/audit?domain=${encodeURIComponent(value)}&source=${SOURCE}`)');
     expect(v3Data).toContain("export const SOURCE = 'landing-v3';");
-    expect(landing.description).toContain('Ihre Ideen. In Bewegung.');
+    expect(landing.description).toContain('Prüfen. Bauen. Automatisieren. Und alles unter Kontrolle.');
     expect(landing.description).toContain('Kostenlosen Check starten');
     expect(landing.description).toContain('/audit?domain=…&source=landing-v3');
 
@@ -271,7 +271,7 @@ describe('implementation-status registry', () => {
     expect(existsSync(resolve('scripts/check-landing-claims.mjs'))).toBe(true);
     const docs = readFileSync(resolve('docs/product/implementation-status.md'), 'utf8');
     expect(docs).toContain('Startseite v3');
-    expect(docs).toContain('Ihre Ideen. In Bewegung.');
+    expect(docs).toContain('Prüfen. Bauen. Automatisieren. Und alles unter Kontrolle.');
     expect(docs).toContain('Landing v6');
     expect(docs).not.toContain('AI Compliance Operations OS for Europe');
     expect(docs).toContain('2026-11-17');

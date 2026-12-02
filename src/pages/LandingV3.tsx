@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { SyncHeroStage } from '../components/landing/v3/SyncHeroStage';
 import { AskAiPill } from '../components/AskAiPill';
 import {
-  BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
-  faqs, planCards, pricingIntro, productNote, productStatus,
+  BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, RECEPTIONIST, SOURCE, STATUS_TEXT, TAX_NOTE,
+  faqs, planCards, pricingIntro, productNote, productStatus, registryStatus,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
 import '../styles/landing-v3.css';
@@ -71,11 +71,12 @@ export function LandingV3() {
   };
 
   const plans = planCards();
+  const tryStatus = registryStatus(RECEPTIONIST.tryRegistryId);
   const current = PRODUCTS[active]!;
 
   return (
     <div className="lv3">
-      <a href="#produkte" className="lv3-skip">Zum Inhalt springen</a>
+      <a href="#receptionist" className="lv3-skip">Zum Inhalt springen</a>
 
       {BETA_OFFER ? (
         <p className="lv3-ribbon">
@@ -151,6 +152,37 @@ export function LandingV3() {
       </header>
 
       <main>
+        {/* AI Receptionist: erster Abschnitt nach dem Hero (AGENTS.md K4, Owner-Entscheidung 18.11.2026).
+            Nur geplanter Ablauf, Status aus RECEPTIONIST bzw. der Registry. */}
+        <section id="receptionist" className="lv3-section lv3-split lv3-receptionist" aria-labelledby="lv3-receptionist-h" data-testid="v3-product-receptionist">
+          <div>
+            <span className="lv3-eyebrow">
+              {RECEPTIONIST.audience} <StatusPill label={STATUS_TEXT[RECEPTIONIST.status]} />
+            </span>
+            <h2 id="lv3-receptionist-h" className="lv3-h2">{RECEPTIONIST.heading}</h2>
+            <p className="lv3-text">
+              <strong>{RECEPTIONIST.name}:</strong> {RECEPTIONIST.body}
+            </p>
+            <div className="lv3-actions">
+              <Link className="lv3-btn lv3-btn--solid" to={RECEPTIONIST.waitlistHref} data-testid="v3-receptionist-waitlist">
+                {RECEPTIONIST.waitlistCta}
+              </Link>
+              <Link className="lv3-btn" to={RECEPTIONIST.tryHref} data-testid="v3-receptionist-try">
+                {RECEPTIONIST.tryCta}
+                {tryStatus ? <> <StatusPill label={STATUS_TEXT[tryStatus]} /></> : null}
+              </Link>
+            </div>
+          </div>
+          <div>
+            <span className="lv3-eyebrow">Geplanter Ablauf</span>
+            <ol className="lv3-steps" data-testid="v3-receptionist-steps">
+              {RECEPTIONIST.steps.map((step, i) => (
+                <li key={step}><span className="lv3-meta">{String(i + 1).padStart(2, '0')}</span><span>{step}</span></li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
         <section id="einstiege" className="lv3-section lv3-split" aria-labelledby="lv3-entry-h">
           <div>
             <span className="lv3-eyebrow">Zwei gleichwertige Einstiege</span>

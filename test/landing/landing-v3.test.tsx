@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { planCards, PRODUCTS, productStatus, RECEPTIONIST, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
@@ -73,6 +73,24 @@ describe('Startseite v3 — `/`', () => {
     const app = read('src/App.tsx');
     expect(app).toContain('<Route path="/phonebot/start"');
     expect(app).toContain('<Route path="/contact-sales"');
+  });
+
+  it('stellt den AI Receptionist als ersten Abschnitt nach dem Hero vor (K4), ohne Live-Versprechen', () => {
+    const { container } = render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    expect(container.querySelector('main > section')?.id).toBe('receptionist');
+    const section = screen.getByTestId('v3-product-receptionist');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(RECEPTIONIST.heading);
+    // Status bleibt „In Vorbereitung“, solange Telefonie nicht live ist.
+    expect(RECEPTIONIST.status).toBe('coming-soon');
+    expect(IMPLEMENTATION_ITEMS.find((i) => i.id === 'voice-telephony')?.status).not.toBe('live');
+    expect(within(section).getAllByText(STATUS_TEXT['coming-soon']).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('v3-receptionist-waitlist')).toHaveAttribute('href', '/warteliste?interest=bots&source=landing-v3-receptionist');
+    const tryLink = screen.getByTestId('v3-receptionist-try');
+    expect(tryLink).toHaveAttribute('href', '/chatbot/start?source=landing-v3-receptionist');
+    const botStatus = IMPLEMENTATION_ITEMS.find((i) => i.id === RECEPTIONIST.tryRegistryId)!.status;
+    expect(tryLink).toHaveTextContent(STATUS_TEXT[botStatus]);
+    expect(within(screen.getByTestId('v3-receptionist-steps')).getAllByRole('listitem')).toHaveLength(RECEPTIONIST.steps.length);
+    expect(screen.getByRole('link', { name: 'Zum Inhalt springen' })).toHaveAttribute('href', '#receptionist');
   });
 
   it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {

@@ -15,6 +15,50 @@ wiederverwendet wird** und **welche Entscheidungen offen sind**. Alles unter
 
 ---
 
+## Review der begrenzten Phase 2a (02.12.2026)
+
+Die Implementierung in #2492 ist eine **begrenzte Studio-Hülle**, kein Abschluss
+des gesamten Zielbilds dieser ADR. Geprüfter Quellstand vor Sicherheitskorrektur:
+`de69f8d9`; Nacharbeit: `9992804e`. Diese Prüfung ist keine Eigentümerfreigabe.
+
+| Frage | Tatsächliche Umsetzung in Phase 2a | Entscheidung für spätere Erweiterung |
+|---|---|---|
+| F1 Route | Additiv `/app/studio/:appId`; bestehendes `/build` bleibt erhalten | Bestehende App-Routen erst in eigenem Auftrag ersetzen |
+| F2 Shell-Chat | Bleibt unverändert; App-Assistent ist zusätzlich sichtbar | Einklappen des Shell-Chats bleibt offen |
+| F3 Design/Layout | Eigene Hülle nutzt vorhandene Klassen; `BuildStudioPage` wird **nicht** umgebaut | Die im Zielbild beschriebene Layout-Extraktion ist nicht implementiert |
+| F4 Grok/Personendaten | Nur regelbasierter Landingpage Builder registriert; kein neuer Modell- oder Voice-Aufruf | Provider-/Residency-/Telefonieentscheidung vor deren Implementierung |
+| F5 Budgetanzeige | Gemessener Monatsverbrauch aus `token_usage_monthly`, ausdrücklich kein Restbudget und keine Credits | Budgetobergrenze und atomare Reservierung vor einem kostenpflichtigen Studio-Modellaufruf prüfen |
+| F6 Externe Voice-App | Keine externe App registriert oder eingebettet | Option C/B weiterhin Vorschlag; kein SSO-/iframe-Vertrag beschlossen |
+
+**Belegte Grenzen des Codes:**
+
+- Manifest und Status verweisen auf vorhandene Quellen; derzeit ist nur
+  `landing-builder` registriert. Die Obergrenze von drei Apps wird als Vertrag
+  getestet; eine reale Mehr-App-Ansicht ist mit nur einer registrierten App
+  noch nicht nachgewiesen.
+- `useTenant().activeTenantId` bestimmt Workspace und Kostenabruf;
+  `?tenant=` wird nicht gelesen. Das beweist allein weder serverseitige
+  Autorisierung aller Builder-Endpunkte noch vollständige Datentrennung.
+- Sicherheitsnacharbeit `9992804e`: keine Studio-App bei unbekannten
+  Entitlements; Spalteninstanz mit Workspace-Schlüssel, damit ungesendete
+  lokale Eingaben beim Wechsel verworfen werden. Negativfälle sind in
+  `test/app-studio/app-studio.test.tsx` ergänzt; maßgeblich ist deren neue CI.
+- Der Builder verwendet weiterhin `resumeBuild/startBuild/applyInstruction`
+  der vorhandenen Build-Sitzung. Ein noch keinem Workspace zugeordneter
+  Entwurf wird nicht durch diese Hülle zu einem mandantengebundenen Datensatz.
+  Die Zuordnung/Persistenz ist vor weiteren Studio-Apps separat zu prüfen.
+- Der Monatsverbrauch ist Messwert, **keine** Durchsetzung eines Kostenlimits.
+  Eine KI-Chat-Implementierung, neue Provider, Skill-Migrationen und ein
+  eigener Publish-Pfad sind in dieser Phase nicht enthalten.
+
+**Technische Abnahmeempfehlung:** Nur die begrenzte Phase 2a beurteilen, nach
+grüner CI auf dem Sicherheits-Head und Prüfung des bestehenden
+Build-Sitzungsvertrags. Die Entscheidungen (a)–(g) bleiben das vorgeschlagene
+Zielbild; weder Voice noch Modellrouting, Restbudget, Skills oder
+Produktionsbereitschaft sind dadurch freigegeben. Gesamtkoordination: #2516.
+
+---
+
 ## Kontext
 
 Ziel: Nach dem Login öffnet jede App in der Mitte des Workspace im selben
@@ -270,7 +314,7 @@ Cron nutzt, schon.
 
 ---
 
-## Fragen an den Eigentümer (vor Phase 2)
+## Fragen an den Eigentümer (Zielbild und Erweiterungen nach Phase 2a)
 
 - **F1 Route:** neue Route `/app/studio/:appId` (additiv, bestehende
   `/app/<app>`-Seiten bleiben) — oder bestehende `/app/<app>` auf das Studio

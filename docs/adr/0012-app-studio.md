@@ -30,7 +30,7 @@ des gesamten Zielbilds dieser ADR. Geprüfter Quellstand vor Sicherheitskorrektu
 | F5 Budgetanzeige | Gemessener Monatsverbrauch aus `token_usage_monthly`, ausdrücklich kein Restbudget und keine Credits | Budgetobergrenze und atomare Reservierung vor einem kostenpflichtigen Studio-Modellaufruf prüfen |
 | F6 Externe Voice-App | Keine externe App registriert oder eingebettet | Option C/B weiterhin Vorschlag; kein SSO-/iframe-Vertrag beschlossen |
 
-**Bestandskorrektur Voice:** Auf `main@3f0f50b8` existiert bereits `GrokVoiceProvider` in `apps/agent-runtime/src/providers/grok-provider.ts`; README beschreibt dessen Session-Anbindung. Die frühere pauschale Aussage „Grok nur als Residency-Kategorie“ war falsch. Vorhandenen Adapter prüfen und wiederverwenden. Weder dessen Existenz noch diese Lesestichprobe belegen einen produktiven Telefonanruf oder eine abgeschlossene Datenschutz-/Security-Abnahme.
+**Bestandskorrektur Voice:** Auf `main@3f0f50b8` existiert bereits `GrokProvider implements VoiceProvider` in `apps/agent-runtime/src/providers/grok-provider.ts`; README beschreibt dessen Session-Anbindung. Die frühere pauschale Aussage „Grok nur als Residency-Kategorie“ war falsch. Vorhandenen Adapter prüfen und wiederverwenden. Weder dessen Existenz noch diese Lesestichprobe belegen einen produktiven Telefonanruf oder eine abgeschlossene Datenschutz-/Security-Abnahme.
 
 **Belegte Grenzen des Codes:**
 

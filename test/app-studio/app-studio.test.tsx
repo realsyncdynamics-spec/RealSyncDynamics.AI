@@ -1,0 +1,196 @@
+/**
+ * App Studio (ADR 0012, Phase 2): Vertrag, Register, Seite.
+ *
+ * Geprüft wird, was die Hülle verspricht:
+ *   - höchstens drei Apps nebeneinander, Haupt-App vorn, keine Duplikate
+ *   - Mandant nur aus der Sitzung, nie aus der URL
+ *   - fehlendes Entitlement sperrt sichtbar, statt die App zu zeigen
+ *   - Manifeste verweisen auf existierende Status- und Entitlement-Quellen
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ENTITLEMENT_KEYS } from '../../shared/pricing';
+import { getImplementation } from '../../src/product/implementation-status';
+import {
+  STUDIO_MAX_SPLIT,
+  resolveStudioColumns,
+  studioHref,
+  studioTenantFromSession,
+} from '../../src/features/app-studio/contract';
+import { GOVERNANCE_MODULES } from '../../src/components/governance-os/governanceModules';
+import { STUDIO_APPS, getStudioApp } from '../../src/features/app-studio/registry';
+
+// ── Seitenabhängigkeiten ────────────────────────────────────────────────
+const tenantState = {
+  loading: false,
+  activeTenantId: 'tenant-session' as string | null,
+  tenants: [{ id: 'tenant-session', name: 'Muster GmbH', role: 'owner' }],
+  entitlements: {} as Record<string, unknown> | null,
+  features: new Set<string>(['siteos.builder']),
+};
+vi.mock('../../src/core/access/TenantProvider', () => ({
+  useTenant: () => ({
+    ...tenantState,
+    hasFeature: (key: string) => tenantState.features.has(key),
+    getLimit: () => null,
+    setActiveTenant: vi.fn(),
+    refresh: vi.fn(),
+    error: null,
+  }),
+}));
+
+const usageCalls: string[] = [];
+vi.mock('../../src/features/governance/costApi', () => ({
+  fetchTenantTokenMonthly: (tenantId: string) => {
+    usageCalls.push(tenantId);
+    return Promise.resolve([
+      { month: `${new Date().toISOString().slice(0, 7)}-01`, total_cost_usd: 1.5, vendor: 'x', total_tokens: 10 },
+    ]);
+  },
+}));
+
+vi.mock('../../src/features/siteos/buildSession', () => ({
+  resumeBuild: vi.fn(async () => null),
+  startBuild: vi.fn(),
+  applyInstruction: vi.fn(),
+}));
+vi.mock('../../src/components/preview/SandboxedPreviewFrame', () => ({
+  SandboxedPreviewFrame: () => null,
+}));
+
+import AppStudioPage from '../../src/features/app-studio/AppStudioPage';
+
+function renderAt(url: string) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/app/studio/:appId" element={<AppStudioPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  tenantState.loading = false;
+  tenantState.activeTenantId = 'tenant-session';
+  tenantState.entitlements = {};
+  tenantState.features = new Set(['siteos.builder']);
+  usageCalls.length = 0;
+});
+
+// ── Vertrag ─────────────────────────────────────────────────────────────
+describe('resolveStudioColumns', () => {
+  const known = (id: string) => ['a', 'b', 'c', 'd'].includes(id);
+
+  it('stellt die Haupt-App vorn und begrenzt auf drei', () => {
+    expect(resolveStudioColumns('a', 'b,c,d', known)).toEqual(['a', 'b', 'c']);
+    expect(STUDIO_MAX_SPLIT).toBe(3);
+  });
+
+  it('verwirft Duplikate, unbekannte und leere Einträge', () => {
+    expect(resolveStudioColumns('a', 'a, x,,b,b', known)).toEqual(['a', 'b']);
+  });
+
+  it('ohne ?with= steht nur die Haupt-App', () => {
+    expect(resolveStudioColumns('a', null, known)).toEqual(['a']);
+  });
+});
+
+describe('studioTenantFromSession', () => {
+  it('nimmt den Sitzungs-Mandanten und lehnt leere Werte ab', () => {
+    expect(studioTenantFromSession({ activeTenantId: ' t-1 ' })).toBe('t-1');
+    expect(studioTenantFromSession({ activeTenantId: '' })).toBeNull();
+    expect(studioTenantFromSession({ activeTenantId: null })).toBeNull();
+  });
+});
+
+describe('studioHref', () => {
+  it('kodiert App-IDs und Split-Liste', () => {
+    expect(studioHref('landing-builder')).toBe('/app/studio/landing-builder');
+    expect(studioHref('a', ['b c'])).toBe('/app/studio/a?with=b%20c');
+  });
+});
+
+// ── Register ────────────────────────────────────────────────────────────
+describe('STUDIO_APPS', () => {
+  it('verweist nur auf existierende Status-Einträge und Entitlement-Keys', () => {
+    for (const app of STUDIO_APPS) {
+      expect(getImplementation(app.statusRef), app.id).toBeDefined();
+      for (const key of app.entitlements) {
+        expect(ENTITLEMENT_KEYS as readonly string[]).toContain(key);
+      }
+    }
+  });
+
+  it('hat eindeutige IDs', () => {
+    const ids = STUDIO_APPS.map((app) => app.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('der Landingpage Builder nennt seine Engine ehrlich (kein KI-Modell)', () => {
+    expect(getStudioApp('landing-builder')?.assistant.engine.kind).toBe('siteos-refine');
+  });
+
+  it('ist in der Navigation erreichbar', () => {
+    const entry = GOVERNANCE_MODULES.find((m) => m.id === 'app-studio');
+    expect(entry?.route).toBe('/app/studio/landing-builder');
+    expect(entry?.status).toBe('beta');
+  });
+});
+
+// ── Seite ───────────────────────────────────────────────────────────────
+describe('AppStudioPage', () => {
+  it('rendert Kopfzeile, Assistent und Vorschau der App', async () => {
+    renderAt('/app/studio/landing-builder');
+    expect(screen.getByTestId('studio-app-landing-builder')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-assistant')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-preview')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-status')).toHaveTextContent('PREVIEW');
+    expect(screen.getByTestId('studio-workspace')).toHaveTextContent('Muster GmbH');
+    await waitFor(() => expect(screen.getByTestId('studio-usage')).toHaveTextContent('$1.50 gemessen'));
+  });
+
+  it('nutzt den Mandanten der Sitzung, nicht den aus der URL', async () => {
+    renderAt('/app/studio/landing-builder?tenant=tenant-fremd');
+    await waitFor(() => expect(usageCalls).toContain('tenant-session'));
+    expect(usageCalls).not.toContain('tenant-fremd');
+  });
+
+  it('sperrt sichtbar ohne Entitlement und zeigt die App nicht', () => {
+    tenantState.features = new Set();
+    renderAt('/app/studio/landing-builder');
+    expect(screen.getByTestId('studio-locked-landing-builder')).toBeInTheDocument();
+    expect(screen.getByTestId('route-entitlement-gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-app-landing-builder')).toBeNull();
+  });
+
+  it('sperrt nicht, solange keine Entitlements ladbar sind (Server setzt durch)', () => {
+    tenantState.features = new Set();
+    tenantState.entitlements = null;
+    renderAt('/app/studio/landing-builder');
+    expect(screen.getByTestId('studio-app-landing-builder')).toBeInTheDocument();
+  });
+
+  it('ohne aktiven Workspace keine App', () => {
+    tenantState.activeTenantId = null;
+    renderAt('/app/studio/landing-builder');
+    expect(screen.getByTestId('studio-no-tenant')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-app-landing-builder')).toBeNull();
+  });
+
+  it('unbekannte App zeigt einen Hinweis statt einer leeren Fläche', () => {
+    renderAt('/app/studio/gibt-es-nicht');
+    expect(screen.getByTestId('studio-unknown-app')).toBeInTheDocument();
+  });
+
+  it('ignoriert unbekannte Split-Apps', () => {
+    renderAt('/app/studio/landing-builder?with=gibt-es-nicht,landing-builder');
+    expect(screen.getByTestId('studio-columns')).toHaveAttribute('data-count', '1');
+  });
+
+  it('zeigt ohne Entwurf einen ehrlichen Leerzustand in der Vorschau', async () => {
+    renderAt('/app/studio/landing-builder');
+    expect(await screen.findByText(/Noch kein Entwurf/)).toBeInTheDocument();
+  });
+});

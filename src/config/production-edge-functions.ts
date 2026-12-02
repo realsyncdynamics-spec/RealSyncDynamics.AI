@@ -88,8 +88,9 @@
  * Repository ableiten — die Existenz eines Verzeichnisses unter
  * `supabase/functions/` sagt nichts über Produktion aus.
  *
- * Bei jeder Neumessung: Liste ersetzen, `MEASURED_AT` mitziehen,
- * `UNBACKED_CALLERS` durchsehen (siehe dort).
+ * Bei jeder Neumessung: Liste ersetzen, `MEASURED_AT` und `MEASURED_COUNT`
+ * mitziehen, `UNBACKED_CALLERS` durchsehen (siehe dort). Der beobachtete
+ * Höchststand steigt nur bei einem höheren belegten Stand.
  */
 
 /**
@@ -103,6 +104,9 @@ export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
 export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
+
+/** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 199;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff

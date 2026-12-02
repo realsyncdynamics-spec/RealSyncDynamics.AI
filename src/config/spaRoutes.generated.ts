@@ -92,6 +92,8 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/connectors",
   "/app/costs",
   "/app/creative-studio",
+  "/app/creative-studio/bild",
+  "/app/creative-studio/video",
   "/app/dashboard",
   "/app/datasets",
   "/app/documents",

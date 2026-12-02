@@ -1,7 +1,7 @@
 /**
  * Gruppe „Apps" ganz oben in der Seitenleiste.
  *
- * Die Kunden-Apps (Builder, Voice, Bots, Studio, Factory) stehen vor den
+ * Die Kunden-Apps (Builder, Voice, Bots, Bild, Video, Factory) stehen vor den
  * Governance-Gruppen, statt unter „Module" versteckt zu sein.
  *
  * Status kommt ausschließlich aus `src/product/implementation-status.ts`
@@ -28,7 +28,8 @@ export const APPS_NAV: readonly AppNavItem[] = [
   { id: 'app-builder', label: 'App Builder', icon: 'Layers', route: '/app/app-builder', statusId: 'web-builder' },
   { id: 'voice-agent', label: 'Voice Agent', icon: 'Mic', route: '/app/voice', statusId: 'voice-telephony' },
   { id: 'bots', label: 'Chat- & WhatsApp-Bots', icon: 'MessageSquare', route: '/app/bots', statusId: 'channel-bots' },
-  { id: 'creative-studio', label: 'Bild- & Video-Studio', icon: 'Sparkles', route: '/app/creative-studio', statusId: 'creative-studio' },
+  { id: 'image-generator', label: 'Bild-Generator', icon: 'Image', route: '/app/creative-studio/bild', statusId: 'creative-studio' },
+  { id: 'video-generator', label: 'Video-Generator', icon: 'Film', route: '/app/creative-studio/video', statusId: 'creative-studio' },
   { id: 'software-factory', label: 'Software Factory', icon: 'Terminal', route: '/app/software-factory', statusId: 'software-factory' },
 ];
 

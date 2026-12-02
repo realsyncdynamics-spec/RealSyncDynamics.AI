@@ -37,8 +37,12 @@ export function AppPreparationView({ title, statusId }: { title: string; statusI
   );
 }
 
-export function CreativeStudioPreparationView() {
-  return <AppPreparationView title="Bild- & Video-Studio" statusId="creative-studio" />;
+export function ImageGeneratorPreparationView() {
+  return <AppPreparationView title="Bild-Generator" statusId="creative-studio" />;
+}
+
+export function VideoGeneratorPreparationView() {
+  return <AppPreparationView title="Video-Generator" statusId="creative-studio" />;
 }
 
 export function SoftwareFactoryPreparationView() {

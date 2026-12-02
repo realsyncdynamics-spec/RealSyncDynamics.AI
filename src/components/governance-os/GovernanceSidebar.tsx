@@ -8,6 +8,7 @@ import {
   MessagesSquare, Zap, Server, Layers, CalendarClock, Archive, Library,
   Share2, Sparkles, Scale, Shield, BadgeCheck, FileSearch, GitBranch,
   ListChecks, MessageSquare, Store, Terminal, Mic, ChevronDown, LayoutTemplate,
+  Image as ImageIcon, Film,
   type LucideIcon,
 } from 'lucide-react';
 import { TAB_MODULES } from './governanceModules';
@@ -31,7 +32,7 @@ import '../../styles/governance-os-app.css';
  * Seitenleiste der App — Handoff v2 §5.
  *
  * Ganz oben steht die Gruppe „Apps" (appsNav.ts): Landingpage Builder,
- * App Builder, Voice Agent, Bots, Bild- & Video-Studio, Software Factory.
+ * App Builder, Voice Agent, Bots, Bild-Generator, Video-Generator, Software Factory.
  * Kennzeichen nur aus implementation-status.ts (Preview / Geplant).
  *
  * Hauptbereiche des Entwurfs (Übersicht, KI-Systeme, Klassifizierung,
@@ -62,7 +63,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   ShieldAlert, ShieldCheck, MessagesSquare, Zap, Server, Layers,
   CalendarClock, Archive, Library, Share2, Sparkles, Scale, BadgeCheck,
   FileSearch, GitBranch, ListChecks, MessageSquare, Store, Terminal, Mic,
-  LayoutTemplate,
+  LayoutTemplate, Image: ImageIcon, Film,
 };
 
 const NAV_ICONS: Record<ShellNavId, LucideIcon> = {

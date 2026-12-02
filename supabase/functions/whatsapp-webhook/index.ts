@@ -19,7 +19,9 @@
 //         4. Quota limit.bot_messages_monthly (gleiches Kontingent wie Chat)
 //         5. Konversation (external_ref = Absender-WA-ID) + Nachricht persistieren;
 //            neue Konversation → limit.whatsapp_conversations_monthly buchen
-//         6. Antwort via runAiTool('bot_reply'), Versand über die Graph API
+//         6. Antwort via runAiTool('bot_reply'), Versand über die Graph API;
+//            die erste Bot-Antwort je Gespräch trägt den KI-Hinweis
+//            (_shared/ai-disclosure.ts, metadata.ai_disclosure im Prüfpfad)
 //
 // WICHTIG: Signierte POSTs bekommen immer 200 OK — sonst wiederholt Meta die
 // Zustellung. Unsignierte/falsch signierte POSTs stammen nicht von Meta und
@@ -46,6 +48,7 @@ import {
 import { extractInboundTextMessages, buildGraphTextMessage } from '../_shared/whatsapp.ts';
 import { verifyMetaSignature } from '../_shared/meta-signature.ts';
 import { createBotAiBudgetGuard, type RpcAdmin } from '../_shared/bot-budget.ts';
+import { isFirstAssistantTurn, withFirstReplyDisclosure } from '../_shared/ai-disclosure.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -185,6 +188,14 @@ async function handleInbound(
   const history = await loadRecentHistory(admin, conversationId, 12);
   const prior = history.slice(0, -1);
 
+  // KI-Hinweis (Art. 50 Abs. 1 AI Act): Die erste Bot-Antwort im Gespräch
+  // trägt den Hinweis. Gespeichert wird der versendete Text, damit Verlauf,
+  // Prüfpfad und Versand übereinstimmen und der Hinweis nicht doppelt kommt.
+  // Fehlt im (auf 12 begrenzten) Verlauf jede Bot-Antwort, wird der Hinweis
+  // gegeben — im Zweifel lieber einmal zu oft als gar nicht.
+  const firstTurn = isFirstAssistantTurn(prior);
+  const disclose = (text: string) => withFirstReplyDisclosure(text, firstTurn);
+
   // ── Richtlinien des Mandanten (P2-5, PEP) ──────────────────────────
   //
   // Derselbe Aufruf wie in bot-chat und bot-voice-webhook — das ist der
@@ -203,14 +214,15 @@ async function handleInbound(
     // Der Absender bekommt eine neutrale Antwort, der Pruefpfad die
     // Begruendung. Antwortlos zu bleiben waere hier schlechter: Der Kunde
     // haelt den Kanal dann fuer defekt.
-    await insertMessage(admin, bot, conversationId, 'assistant', verdict.safe_reply!, {
+    const blocked = disclose(verdict.safe_reply!);
+    await insertMessage(admin, bot, conversationId, 'assistant', blocked.text, {
       metadata: {
         channel: 'whatsapp', policy_blocked: true,
         policy_decision: verdict.decision, policy_reasons: verdict.reasons,
-        policy_signals: verdict.signals,
+        policy_signals: verdict.signals, ai_disclosure: blocked.disclosed,
       },
     });
-    await sendWhatsAppText(channel.phone_number_id, msg.from, verdict.safe_reply!);
+    await sendWhatsAppText(channel.phone_number_id, msg.from, blocked.text);
     await audit(admin, {
       tenant_id: bot.tenant_id,
       actor_user_id: '00000000-0000-0000-0000-000000000000',
@@ -249,15 +261,16 @@ async function handleInbound(
     throw e;
   }
   if (restaurantTurn) {
-    await insertMessage(admin, bot, conversationId, 'assistant', restaurantTurn.reply, {
+    const restaurantReply = disclose(restaurantTurn.reply);
+    await insertMessage(admin, bot, conversationId, 'assistant', restaurantReply.text, {
       runId: restaurantTurn.runId,
       inputTokens: restaurantTurn.inputTokens,
       outputTokens: restaurantTurn.outputTokens,
       costUsd: restaurantTurn.costUsd,
-      metadata: restaurantTurn.metadata,
+      metadata: { ...restaurantTurn.metadata, ai_disclosure: restaurantReply.disclosed },
     });
 
-    await sendWhatsAppText(channel.phone_number_id, msg.from, restaurantTurn.reply);
+    await sendWhatsAppText(channel.phone_number_id, msg.from, restaurantReply.text);
 
     await audit(admin, {
       tenant_id: bot.tenant_id,
@@ -293,12 +306,13 @@ async function handleInbound(
     throw e;
   }
 
-  await insertMessage(admin, bot, conversationId, 'assistant', ai.output, {
+  const aiReply = disclose(ai.output);
+  await insertMessage(admin, bot, conversationId, 'assistant', aiReply.text, {
     runId: ai.runId, inputTokens: ai.inputTokens, outputTokens: ai.outputTokens, costUsd: ai.costUsd,
-    metadata: { channel: 'whatsapp', duration_ms: ai.durationMs },
+    metadata: { channel: 'whatsapp', duration_ms: ai.durationMs, ai_disclosure: aiReply.disclosed },
   });
 
-  await sendWhatsAppText(channel.phone_number_id, msg.from, ai.output);
+  await sendWhatsAppText(channel.phone_number_id, msg.from, aiReply.text);
 
   await audit(admin, {
     tenant_id: bot.tenant_id,

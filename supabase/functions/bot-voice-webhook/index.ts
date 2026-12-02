@@ -77,6 +77,7 @@ import {
   resolveBot, upsertConversation, insertMessage, loadRecentHistory,
   buildBotPrompt, BotError, type BotRow,
 } from '../_shared/bots.ts';
+import { voiceGreetingWithDisclosure } from '../_shared/ai-disclosure.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -417,9 +418,24 @@ Deno.serve(async (req) => {
         channel: 'voice', externalRef: callSid || from || null, contactLabel: from || null,
       });
 
-      // Kein SpeechResult → Begrüßung + erste Sammlung.
+      // Kein SpeechResult → Begrüßung + erste Sammlung. Die Begrüßung trägt
+      // den KI-Hinweis (Art. 50 Abs. 1 AI Act, _shared/ai-disclosure.ts).
       if (!speech) {
-        const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
+        const greeting = voiceGreetingWithDisclosure(bot.greeting, bot.name);
+        // Prüfpfad: Nur beim ersten Hit des Anrufs (neue Reservierung)
+        // speichern, damit Wiederholungen keine Doppeleinträge erzeugen.
+        // Ein Speicherfehler darf den Anruf nicht abbrechen.
+        if (!reservation.existing) {
+          try {
+            await insertMessage(admin, bot, conversationId, 'assistant', greeting, {
+              metadata: { channel: 'voice', greeting: true, ai_disclosure: true },
+            });
+          } catch (e) {
+            console.error(JSON.stringify({
+              level: 'warn', scope: 'bot_voice_greeting_log', error: (e as Error).message,
+            }));
+          }
+        }
         return speakAndGather(actionUrl, greeting);
       }
 
@@ -475,7 +491,7 @@ Deno.serve(async (req) => {
     });
 
     if (!message) {
-      const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
+      const greeting = voiceGreetingWithDisclosure(bot.greeting, bot.name);
       return jsonResponse({ ok: true, conversation_id: conversationId, reply: greeting, greeting: true });
     }
 

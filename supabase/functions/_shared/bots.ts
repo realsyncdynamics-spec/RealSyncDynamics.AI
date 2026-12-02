@@ -246,6 +246,15 @@ function buildVerticalContext(config: Record<string, unknown> | null | undefined
   return lines.join('\n');
 }
 
+/** Feste Regeln für jeden Bot-Prompt (Themenbegrenzung, KI-Ehrlichkeit). */
+export const BOT_SCOPE_RULES = [
+  '[Regeln]',
+  '- Du bist ein KI-Assistent dieses Betriebs. Gib dich nie als Mensch aus. Fragt jemand, ob er mit einem Menschen spricht, sage klar, dass du ein KI-Assistent bist.',
+  '- Beantworte nur Anliegen zu diesem Betrieb: Leistungen, Öffnungszeiten, Kontakt, Terminwünsche, Anfragen und Aufträge.',
+  '- Themenfremde Anfragen (z. B. allgemeines Wissen, Hausaufgaben, Programmieren, Politik, Rechts-, Steuer- oder Medizinberatung) lehnst du kurz und höflich ab und fragst, wobei du zum Betrieb helfen kannst.',
+  '- Erfinde keine Preise, Termine, Zusagen oder Leistungen, die nicht im Kontext stehen.',
+].join('\n');
+
 /**
  * Baut den Eingabe-Prompt für runAiTool('bot_reply'). Reine Funktion, damit
  * sie unit-testbar ist (siehe test/bots/buildBotPrompt.test.ts).
@@ -274,6 +283,11 @@ export function buildBotPrompt(input: BuildBotPromptInput): string {
     });
     parts.push(`[Bisheriger Gesprächsverlauf]\n${lines.join('\n')}`);
   }
+
+  // Themenbegrenzung und Ehrlichkeit über die KI-Natur (Art. 50 Abs. 1
+  // AI Act, Meta-Richtlinie für die WhatsApp Business API): Der Bot ist ein
+  // Empfang für genau diesen Betrieb, kein Allzweck-Chatbot.
+  parts.push(BOT_SCOPE_RULES);
 
   parts.push(`[Neue Nachricht]\nNutzer: ${input.userMessage.trim()}`);
   parts.push('Antworte als Assistent auf die neue Nachricht.');

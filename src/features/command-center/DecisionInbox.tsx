@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 import { PRECEDENT_NOTICE, precedentsFor, type KnowledgeHit } from './memory';
 import { Inbox } from 'lucide-react';
-import { EVENT_LABEL, groupOpenQuestions, PRIORITY_LABEL, type Priority, type QuestionEventRow } from './decisionInbox';
+import { EVENT_LABEL, groupOpenQuestions, PRIORITY_LABEL, type Priority, type QuestionEventRow } from './decisionInboxModel';
 import { useDecisionInbox } from './useDecisionInbox';
 import { APPROVAL_LABEL, requiredApprovalLevel, type Reversibility } from '../../../supabase/functions/_shared/decision-proposal';
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
-import type { AgentTaskRow } from './taskBoard';
+import type { AgentTaskRow } from './taskBoardModel';
 
 export function useAgentTasks() {
   const [tick, setTick] = useState(0);

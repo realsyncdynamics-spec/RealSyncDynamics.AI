@@ -1523,6 +1523,42 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       { name: 'VVT-Wizard', url: '/vvt-wizard' },
     ]),
   },
+  // Seit #2460 in der Sitemap. Title und Description sind wörtlich aus der
+  // jeweiligen Seite übernommen (`SEOHead`-Props bzw. `usePageMeta`), damit
+  // Prerender, canonical und OpenGraph denselben Text tragen wie die Seite.
+  // Kein `jsonLd`: Die Matomo-Seite setzt ihre Breadcrumbs selbst.
+  '/ai-dsgvo-bot': {
+    title: 'AI DSGVO Bot – Compliance Copilot | RealSync Dynamics AI',
+    description:
+      'Stellen Sie Fragen zu DSGVO, AI Act, Website-Risiken und KI-Usecases – und erhalten Sie strukturierte Antworten, Maßnahmen und exportierbare Dokumentationsbausteine.',
+    canonical: `${SITE_URL}/ai-dsgvo-bot`,
+  },
+  '/agents': {
+    title: 'Agents — Governance-Kontrollebene | RealSync Dynamics AI',
+    description:
+      'Vorschau auf vier Governance-Agenten: Drift, KI-Risiko, Evidence und Policy. ' +
+      'Der Stand jedes Agenten steht an seiner Karte. Beispielwerte, keine Kundendaten.',
+    canonical: `${SITE_URL}/agents`,
+  },
+  '/monitoring': {
+    title: 'Monitoring — Runtime-Feed-Vorschau | RealSync Dynamics AI',
+    description:
+      'Runtime-Monitoring-Vorschau: Ereignisse, Drift-Erkennung, KI-Klassifikation, ' +
+      'Evidence-Anchor. Demo-Surface mit simulierten Daten — keine Kundendaten.',
+    canonical: `${SITE_URL}/monitoring`,
+  },
+  '/chatbot/start': {
+    title: 'KI-Chat-Assistent — Antworten mit Regeln, Kontingent und Protokoll',
+    description:
+      'Der KI-Chat-Assistent von RealSyncDynamics.AI beantwortet Fragen auf Ihrer Website, prüft jede Nachricht gegen Ihre Regeln und hält Kosten über Kontingent und Budget im Rahmen.',
+    canonical: `${SITE_URL}/chatbot/start`,
+  },
+  '/resources/matomo-dsgvo-konfiguration': {
+    title: 'Matomo DSGVO-freundlich konfigurieren — Cookieless Tracking, IP-Anonymisierung & Datenschutz',
+    description:
+      'Praxisnahe technische Hinweise für Matomo: cookieless Tracking, IP-Masking, Datenminimierung, Opt-out und Datenschutzhinweise.',
+    canonical: `${SITE_URL}/resources/matomo-dsgvo-konfiguration`,
+  },
 };
 
 /**

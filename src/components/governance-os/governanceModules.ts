@@ -515,6 +515,17 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Apps bauen und bearbeiten: Assistent links, Vorschau rechts',
   },
   {
+    // Startfläche „Sync.AI Workspace“: alle Apps in Gruppen, Aufgaben-Eingabe.
+    // Status je App aus implementation-status.ts; Sperren in den Apps selbst.
+    id: 'workspace',
+    label: 'Workspace',
+    icon: 'Home',
+    route: '/app/workspace',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Alle Apps auf einen Blick, Aufgabe starten',
+  },
+  {
     id: 'evidence-integrity',
     label: 'Beweiskette',
     icon: 'FileCheck2',

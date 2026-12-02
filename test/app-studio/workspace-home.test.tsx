@@ -1,0 +1,150 @@
+/**
+ * Sync.AI Workspace (`/app/workspace`): Register und Startfläche.
+ *
+ * Geprüft wird, was die Fläche verspricht:
+ *   - jede App mit Route verweist auf eine Route, die es in App.tsx gibt
+ *   - Status kommt aus implementation-status.ts, nie ein erfundenes „LIVE“
+ *   - Apps ohne Route sind nicht anklickbar
+ *   - die Aufgaben-Eingabe täuscht keine Antwort vor
+ *   - Mandant nur aus der Sitzung, kein „Guthaben“
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { getImplementation, STATUS_LABEL } from '../../src/product/implementation-status';
+import { GOVERNANCE_MODULES } from '../../src/components/governance-os/governanceModules';
+import {
+  WORKSPACE_APPS,
+  WORKSPACE_ROUTE,
+  isWorkspaceAppOpenable,
+  resolveWorkspaceTask,
+  workspaceStatusLabel,
+} from '../../src/features/app-studio/workspace/workspaceApps';
+
+const tenantState = {
+  loading: false,
+  activeTenantId: 'tenant-session' as string | null,
+  tenants: [{ tenantId: 'tenant-session', name: 'Muster GmbH', isPublicSector: false, industry: null, role: 'owner' }],
+};
+vi.mock('../../src/core/access/TenantProvider', () => ({
+  useTenant: () => ({
+    ...tenantState,
+    entitlements: {},
+    hasFeature: () => true,
+    getLimit: () => null,
+    setActiveTenant: vi.fn(),
+    refresh: vi.fn(),
+    error: null,
+  }),
+}));
+
+import WorkspaceHome from '../../src/features/app-studio/workspace/WorkspaceHome';
+
+const APP_TSX = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+
+function renderWorkspace() {
+  return render(
+    <MemoryRouter initialEntries={[WORKSPACE_ROUTE]}>
+      <Routes>
+        <Route path={WORKSPACE_ROUTE} element={<WorkspaceHome />} />
+        <Route path="/app/studio/:appId" element={<div data-testid="studio-target" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('Workspace-Register', () => {
+  it('jede Route einer App existiert in App.tsx', () => {
+    for (const app of WORKSPACE_APPS) {
+      if (!app.route) continue;
+      const path = app.route.split('?')[0];
+      const direct = APP_TSX.includes(`path="${path}"`);
+      const studio = path.startsWith('/app/studio/') && APP_TSX.includes('path="/app/studio/:appId"');
+      expect(direct || studio, `${app.id} → ${path}`).toBe(true);
+    }
+  });
+
+  it('jeder statusRef zeigt auf einen Eintrag in implementation-status.ts', () => {
+    for (const app of WORKSPACE_APPS) {
+      if (!app.statusRef) continue;
+      expect(getImplementation(app.statusRef), `${app.id} → ${app.statusRef}`).toBeDefined();
+    }
+  });
+
+  it('Status stammt aus der SSoT; ohne Eintrag nie „LIVE“', () => {
+    for (const app of WORKSPACE_APPS) {
+      const label = workspaceStatusLabel(app);
+      const item = app.statusRef ? getImplementation(app.statusRef) : undefined;
+      if (item) expect(label).toBe(STATUS_LABEL[item.status]);
+      else expect(['VORHANDEN', 'GEPLANT']).toContain(label);
+    }
+  });
+
+  it('Apps ohne Route sind nicht anklickbar', () => {
+    const planned = WORKSPACE_APPS.filter((a) => a.route === null);
+    expect(planned.length).toBeGreaterThan(0);
+    for (const app of planned) expect(isWorkspaceAppOpenable(app)).toBe(false);
+  });
+
+  it('Voice-Eintrag nennt keinen Sprach-Anbieter (ADR 0012, F4)', () => {
+    const voice = WORKSPACE_APPS.find((a) => a.id === 'voice')!;
+    expect(voice.description).not.toMatch(/grok|xai|elevenlabs|openai/i);
+  });
+
+  it('Route und Modul sind registriert', () => {
+    expect(APP_TSX).toContain('path="/app/workspace"');
+    expect(GOVERNANCE_MODULES.find((m) => m.id === 'workspace')?.route).toBe(WORKSPACE_ROUTE);
+  });
+});
+
+describe('Aufgaben-Eingabe', () => {
+  it('Build öffnet den Landingpage Builder, andere Modi melden fehlende Anbindung', () => {
+    expect(resolveWorkspaceTask('build', 'Seite für Bäckerei')).toEqual({
+      kind: 'navigate',
+      to: '/app/studio/landing-builder',
+    });
+    expect(resolveWorkspaceTask('chat', 'Hallo')).toEqual({ kind: 'not-connected' });
+    expect(resolveWorkspaceTask('agent', '   ')).toEqual({ kind: 'empty' });
+  });
+});
+
+describe('WorkspaceHome', () => {
+  it('zeigt Begrüßung, Gruppen, Kacheln und den Workspace aus der Sitzung', () => {
+    renderWorkspace();
+    expect(screen.getByRole('heading', { name: 'Was möchtest du heute erledigen?' })).toBeTruthy();
+    expect(screen.getByTestId('workspace-tenant').textContent).toBe('Muster GmbH');
+    for (const label of ['Erstellen', 'Bots', 'Automatisieren', 'Governance', 'Konto']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByTestId('workspace-tiles').children.length).toBe(WORKSPACE_APPS.length);
+  });
+
+  it('verspricht kein „Guthaben“ und keine „Credits“', () => {
+    const { container } = renderWorkspace();
+    expect(container.textContent).not.toMatch(/guthaben|credits/i);
+  });
+
+  it('Chat-Modus täuscht keine Antwort vor', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    fireEvent.change(screen.getByLabelText('Aufgabe beschreiben'), { target: { value: 'Frage' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aufgabe senden' }));
+    expect(screen.getByTestId('workspace-notice').textContent).toMatch(/noch nicht an das AI Gateway angebunden/);
+  });
+
+  it('Build-Modus öffnet das Studio', () => {
+    renderWorkspace();
+    fireEvent.change(screen.getByLabelText('Aufgabe beschreiben'), { target: { value: 'Landingpage für Friseur' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aufgabe senden' }));
+    expect(screen.getByTestId('studio-target')).toBeTruthy();
+  });
+
+  it('ohne aktiven Workspace keine fremde Mandanten-Anzeige', () => {
+    tenantState.activeTenantId = null;
+    renderWorkspace();
+    expect(screen.getByTestId('workspace-tenant').textContent).toBe('Kein Workspace aktiv');
+    tenantState.activeTenantId = 'tenant-session';
+  });
+});

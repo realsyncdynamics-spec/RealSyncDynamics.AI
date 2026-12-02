@@ -348,6 +348,8 @@ const VendorExposureView = lazy(() => import('./features/governance/VendorExposu
 const GovernanceCostTrackingView = lazy(() => import('./features/governance/CostTrackingView').then((m) => ({ default: m.CostTrackingView })));
 // App Studio (ADR 0012): Assistent links, Vorschau rechts, bis zu drei Apps nebeneinander.
 const AppStudioPage = lazy(() => import('./features/app-studio/AppStudioPage'));
+// Sync.AI Workspace — Startfläche nach Design (Folge zu ADR 0012).
+const WorkspaceHome = lazy(() => import('./features/app-studio/workspace/WorkspaceHome'));
 const GovernanceAuditorConsoleView = lazy(() => import('./features/governance/AuditorConsoleView').then((m) => ({ default: m.AuditorConsoleView })));
 const DashboardAnalyticsView = lazy(() => import('./features/governance/analytics/DashboardAnalyticsView').then((m) => ({ default: m.DashboardAnalyticsView })));
 const EvidenceVaultView = lazy(() => import('./features/governance/evidence/EvidenceVaultView').then((m) => ({ default: m.EvidenceVaultView })));
@@ -997,6 +999,8 @@ function RoutesWithTracking() {
       <Route path="/app/costs" element={<AppGate><GovernanceBrowserShell><GovernanceCostTrackingView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/studio" element={<Navigate to="/app/studio/landing-builder" replace />} />
       <Route path="/app/studio/:appId" element={<AppGate><GovernanceBrowserShell><AppStudioPage /></GovernanceBrowserShell></AppGate>} />
+      {/* Sync.AI Workspace: eigene Fläche ohne Shell (keine zweite Seitenleiste, kein zweiter Chat). */}
+      <Route path="/app/workspace" element={<AppGate><WorkspaceHome /></AppGate>} />
       <Route path="/app/scans" element={<AppGate><GovernanceBrowserShell><GovernanceScansListView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/scans/:scanId" element={<AppGate><GovernanceBrowserShell><GovernanceScanDetailView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/risk-inventory" element={<AppGate><GovernanceBrowserShell><AiActRiskInventoryView /></GovernanceBrowserShell></AppGate>} />

@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+// `shared/pricing.ts` ist bewusst ohne Importe und Laufzeitabhängigkeiten
+// (Kopfkommentar dort) und lässt sich daher direkt im Test-Runner laden.
+import { PRICING_TAX_MODE, PRICING_TAX_NOTE_EXEMPT } from '../../shared/pricing';
 
 const BASE_URL = process.env.TEST_BASE_URL || process.env.BASE_URL || 'http://localhost:3000';
 
@@ -31,19 +34,18 @@ const DETAIL_SLUGS = [
 // eigens geprüft statt hier ignoriert.
 // Die Plan-Keys, die einen Self-Service-Checkout erreichen. Agency ist wieder
 // dabei (Dominik-Landing 2026-09). Jahres-Keys ohne verdrahteten Stripe-Preis
-// leiten auf den Monats-Checkout um. Enterprise ist seit 24.10.2026 dabei.
+// leiten auf den Monats-Checkout um. Enterprise ist seit 21.11.2026 vorläufig
+// nicht dabei (ENTERPRISE_SELF_SERVICE_PAUSED) — Umleitung siehe unten.
 const CHECKOUT_PLAN_KEYS = [
   'starter',
   'growth',
   'agency',
-  'enterprise',
 ];
 
 const UNWIRED_YEARLY_REDIRECTS: Array<[string, string]> = [
   ['starter_yearly', 'starter'],
   ['growth_yearly', 'growth'],
   ['agency_yearly', 'agency'],
-  ['enterprise_yearly', 'enterprise'],
 ];
 
 test.describe('Pricing Flow', () => {
@@ -73,6 +75,25 @@ test.describe('Pricing Flow', () => {
       const growthCard = page.locator('[data-testid="pricing-card-growth"]');
       await expect(growthCard).toBeVisible();
     });
+
+    test('Steuerhinweis folgt PRICING_TAX_MODE', async ({ page }) => {
+      // Issue #2155 / PR #2157: Im Kleinunternehmer-Modus (EXEMPT) steht der
+      // §-19-Hinweis, und kein Preis trägt einen USt- oder Netto-Zusatz.
+      // Wechselt der Modus in shared/pricing.ts, zieht der Test mit.
+      await page.goto(`${BASE_URL}/pricing`, { waitUntil: 'domcontentloaded' });
+
+      const note = page.locator('[data-testid="pricing-tax-note"]');
+      await expect(note).toBeVisible({ timeout: 10000 });
+
+      if (PRICING_TAX_MODE === 'EXEMPT') {
+        await expect(note).toContainText(PRICING_TAX_NOTE_EXEMPT);
+        await expect(page.locator('body')).not.toContainText(
+          /Monat netto|zzgl\.\s*(?:der\s+)?(?:gesetzl\w*\s+)?(?:USt|MwSt|Umsatzsteuer)/i,
+        );
+      } else {
+        await expect(note).not.toContainText('§ 19 UStG');
+      }
+    });
   });
 
   test.describe('Plan Detail Pages', () => {
@@ -81,8 +102,9 @@ test.describe('Pricing Flow', () => {
         await page.goto(`${BASE_URL}/pricing/${slug}`);
         await page.waitForLoadState('domcontentloaded');
 
+        // Ohne `.catch()`: Fehlt die Detailseite, soll der Test rot werden.
         const planDetail = page.locator(`[data-testid="plan-detail-${slug}"]`);
-        await expect(planDetail).toBeVisible().catch(() => true);
+        await expect(planDetail, `/pricing/${slug}`).toBeVisible({ timeout: 10000 });
       }
     });
 
@@ -102,15 +124,20 @@ test.describe('Pricing Flow', () => {
   });
 
   test.describe('Checkout Flow', () => {
-    test('should navigate to checkout page from pricing', async ({ page }) => {
+    test('Growth-CTA auf /pricing führt in Checkout oder Beta-Anmeldung', async ({ page }) => {
       await page.goto(`${BASE_URL}/pricing`);
       await page.waitForLoadState('domcontentloaded');
 
+      // Früher `if (await bookButton.isVisible())`: isVisible() wartet nicht,
+      // direkt nach domcontentloaded ist React noch nicht gerendert, und der
+      // Test lief ohne Klick grün durch.
       const bookButton = page.locator('[data-testid="pricing-book-growth"]');
-      if (await bookButton.isVisible()) {
-        await bookButton.click();
-        await expect(page).toHaveURL(/\/checkout\/growth/);
-      }
+      await expect(bookButton).toBeVisible({ timeout: 10000 });
+      await bookButton.click();
+
+      // Ziel hängt am Beta-Schalter (src/config/beta.ts, Standard an):
+      // Beta → /welcome?beta=1&plan=growth…, sonst → /checkout/growth.
+      await expect(page).toHaveURL(/\/checkout\/growth|\/welcome\?(?=.*\bbeta=1\b)(?=.*\bplan=growth\b)/);
     });
 
     test('all bookable checkout pages should be accessible', async ({ page }) => {
@@ -151,15 +178,18 @@ test.describe('Pricing Flow', () => {
       await expect(page).toHaveURL(/\/audit/);
     });
 
-    test('enterprise checkout bleibt auf dem Checkout-Pfad', async ({ page }) => {
-      // Seit 24.10.2026 wird Enterprise per Self-Service-Checkout verkauft
-      // (`purchaseMode: 'checkout'`, ohne Testphase). Enterprise ist kein
-      // Beta-Plan (src/config/beta.ts), braucht also kein `?purchase=1`.
-      // Die Anfrage läuft weiter über /contact-sales?intent=enterprise.
-      await page.goto(`${BASE_URL}/checkout/enterprise`);
-      await page.waitForLoadState('domcontentloaded');
-      await expect(page).toHaveURL(/\/checkout\/enterprise/);
-      await expect(page).not.toHaveURL(/contact-sales/);
+    test('enterprise checkout leitet vorläufig auf contact-sales', async ({ page }) => {
+      // 21.11.2026: Enterprise-Neukauf vorläufig nur auf Anfrage
+      // (ENTERPRISE_SELF_SERVICE_PAUSED in shared/pricing.ts). `purchaseMode`
+      // bleibt 'checkout', die CheckoutPage leitet aber auf /contact-sales um —
+      // auch für den Jahres-Key. Auf die Umleitung warten statt direkt nach
+      // domcontentloaded zu prüfen, sonst gewinnt der Test das Rennen nur.
+      for (const planKey of ['enterprise', 'enterprise_yearly']) {
+        await page.goto(`${BASE_URL}/checkout/${planKey}`);
+        await page.waitForURL(/\/contact-sales/);
+        await expect(page).toHaveURL(/plan=enterprise/);
+        await expect(page).not.toHaveURL(/\/checkout\//);
+      }
     });
 
     // Partner bleibt legacy + inquiry: die Umleitung auf /contact-sales

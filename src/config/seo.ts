@@ -50,7 +50,6 @@ export interface SEOConfig {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
-import { lv2FaqJsonLd } from '../components/landing/v2/landing-v2-content';
 import { BETA, BETA_PUBLIC_OFFER } from './beta';
 import { BETREIBER_FAQ } from '../content/aiActBetreiberpflichten';
 
@@ -126,9 +125,9 @@ const PRICING_PRODUCT_JSONLD = {
       name: 'Enterprise',
       price: '1498',
       priceCurrency: 'EUR',
-      url: `${SITE_URL}/checkout/enterprise`,
-      // Seit 2026-10-24 (Dominik) per Self-Service-Checkout, netto, ohne
-      // Testphase. Betrag muss shared/pricing.ts entsprechen.
+      url: `${SITE_URL}/contact-sales`,
+      // 1.498 € seit 2026-10-24 (Dominik), ohne Testphase. Seit 2026-11-21
+      // vorläufig nur auf Anfrage. Betrag muss shared/pricing.ts entsprechen.
       priceSpecification: {
         '@type': 'UnitPriceSpecification',
         price: '1498',
@@ -270,7 +269,9 @@ const AI_ACT_BETREIBER_FAQ_JSONLD = {
 
 // ─── Route → SEO-Config Map ──────────────────────────────────────────────────
 
-const LANDING_V2_JSONLD: Record<string, unknown>[] = [
+// Startseite v3: Organisation und Preise. Kein FAQ-Schema aus Landing v2 mehr —
+// deren Fragen stehen nicht auf `/`, Schema und sichtbarer Text müssen deckungsgleich bleiben.
+const HOME_JSONLD: Record<string, unknown>[] = [
   {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -287,27 +288,33 @@ const LANDING_V2_JSONLD: Record<string, unknown>[] = [
     },
   },
   PRICING_PRODUCT_JSONLD,
-  lv2FaqJsonLd(),
 ];
 
 export const SEO_CONFIG: Record<string, SEOConfig> = {
   // ─── Tier 1 — Hero / Top-Conversion ──────────────────────────────────────
-  // Titel und Beschreibung folgen der Startseite Landing v6 (H1 „DSGVO und
-  // EU AI Act – machbar für Ihr Unternehmen.“, Ablauf Prüfen · Verstehen · Handeln · Nachweisen).
+  // Titel und Beschreibung folgen der Startseite v3 (H1 „Ihre Ideen. In Bewegung.“,
+  // Websites, KI-Agenten und Automatisierungen mit mitlaufender Kontrollschicht).
   '/': {
-    title: 'Governance OS für DSGVO & EU AI Act – AI Governance Runtime | RealSync Dynamics AI',
+    title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | RealSync Dynamics AI',
     description:
-      'Das Governance OS für DSGVO & EU AI Act: KI-Systeme und Websites erfassen, Risiken bewerten, Policies anwenden und prüffähige Nachweise ablegen. Einstieg mit dem kostenlosen Governance Scan.',
+      'Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen. Berechtigungen, Regeln und Nachweise laufen mit. Einstieg mit dem kostenlosen Website-Check.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Das Governance OS für DSGVO & EU AI Act',
+    ogTitle: 'Ihre Ideen. In Bewegung. – RealSync Dynamics AI',
     ogDescription:
-      'Eine Runtime für Risiken, Richtlinien und prüffähige Nachweise: Discover → Assess → Govern → Enforce → Evidence → Audit. Betrieben in der EU.',
-    jsonLd: LANDING_V2_JSONLD,
+      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb – mit Kontrollschicht für Berechtigungen, Regeln und Nachweise. Betrieben in der EU.',
+    jsonLd: HOME_JSONLD,
   },
   '/design/landing-v2': {
     title: 'RealSync Dynamics AI – Landing v2 (Design-Referenz)',
     description:
       'Design-Referenz der Startseite „AI Compliance Operations OS für Europa“. Kanonisch ist /.',
+    canonical: `${SITE_URL}/`,
+    noIndex: true,
+  },
+  '/design/startseite-v3': {
+    title: 'RealSync Dynamics AI – Startseite v3 (Link auf die Startseite)',
+    description:
+      'Frühere Vorschau-Adresse der Startseite v3; leitet auf /. Kanonisch ist /.',
     canonical: `${SITE_URL}/`,
     noIndex: true,
   },
@@ -319,9 +326,9 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     noIndex: true,
   },
   '/design/landing-v6': {
-    title: 'RealSync Dynamics AI – Landing v6 (Link auf die Startseite)',
+    title: 'RealSync Dynamics AI – Landing v6 (frühere Startseite)',
     description:
-      'Gleiche Seite wie die Startseite „DSGVO und EU AI Act – machbar für Ihr Unternehmen.“. Kanonisch ist /.',
+      'Frühere Startseite „Das Governance OS für DSGVO & EU AI Act“, bleibt als Rückfall erreichbar. Kanonisch ist /.',
     canonical: `${SITE_URL}/`,
     noIndex: true,
   },
@@ -379,6 +386,21 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       { name: 'Home', url: '/' },
       { name: 'Funktionen', url: '/features' },
     ]),
+  },
+  // 15.11.2026: Bedarfs-Check (/check) — Fragebogen, wertet nur Angaben aus.
+  // Bewusst noindex und nicht in der Sitemap, bis der Ablauf freigegeben ist.
+  '/check': {
+    title: 'Kostenloser Bedarfs-Check | RealSync Dynamics & AI',
+    description:
+      'Drei kurze Fragen, dann sehen Sie, welche Bausteine aus Build, Automate und Govern zu Ihrem Betrieb passen. Kostenlos, ohne Konto.',
+    canonical: `${SITE_URL}/check`,
+    noIndex: true,
+  },
+  '/check/ergebnisse': {
+    title: 'Gespeicherte Ergebnisse — Bedarfs-Check | RealSync Dynamics & AI',
+    description: 'Ihre gespeicherten Ergebnisse des Bedarfs-Checks.',
+    canonical: `${SITE_URL}/check/ergebnisse`,
+    noIndex: true,
   },
   '/audit': {
     title: 'Kostenloser Governance Scan — DSGVO & EU AI Act | RealSync Dynamics AI',
@@ -548,8 +570,48 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     ]),
   },
 
+  // 13.11.2026: Interaktive 3D-Landingpage (Template-Vorschau mit fiktivem Architekturbüro).
+  // Bewusst noindex und nicht in der Sitemap; Freischaltung zur Indexierung als eigener Schritt.
+  '/demo/3d-landingpage': {
+    title: '3D-Landingpage live erleben | RealSync Dynamics AI',
+    description:
+      'Interaktive 3D-Landingpage im Browser: drehen, scrollen, Details öffnen, Farben und Licht anpassen. Vorlage mit fiktivem Beispielunternehmen.',
+    canonical: `${SITE_URL}/demo/3d-landingpage`,
+    noIndex: true,
+  },
+
   // 03.11.2026: Unternehmens-Landing v5 (Port des Design-Handoffs) — bewusst noindex
   // und nicht in der Sitemap. Freischaltung zur Indexierung als eigener Schritt.
+  '/telefonassistent': {
+    title: 'KI-Bots & Voice-Agenten',
+    description: 'Chat-Assistent und geplanter Voice-Agent für KMU. Beispielgespräch ansehen und den Stand der Telefonie prüfen.',
+    canonical: `${SITE_URL}/ki-bots`,
+    noIndex: true,
+  },
+  '/ki-bots': {
+    title: 'KI-Bots & Voice-Agenten',
+    description: 'Chat-Assistent und geplanter Voice-Agent für KMU. Beispielgespräch ansehen und den Stand der Telefonie prüfen.',
+    canonical: `${SITE_URL}/ki-bots`,
+    noIndex: true,
+  },
+  '/landingpage-builder': {
+    title: 'Landingpage-Builder',
+    description: 'Eine Website aus Inhalten und Designwünschen entwerfen.',
+    canonical: `${SITE_URL}/landingpage-builder`,
+    noIndex: true,
+  },
+  '/app-builder': {
+    title: 'App Builder',
+    description: 'Eigene Abläufe als Webanwendung entwerfen.',
+    canonical: `${SITE_URL}/app-builder`,
+    noIndex: true,
+  },
+  '/governance-os': {
+    title: 'Governance OS',
+    description: 'Befunde, Zuständigkeiten und Freigaben verfolgen.',
+    canonical: `${SITE_URL}/governance-os`,
+    noIndex: true,
+  },
   '/unternehmen': {
     title: 'RealSync Dynamics & AI – KI sicher für den Mittelstand',
     description:
@@ -920,16 +982,6 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     description:
       'Practical material on GDPR + EU AI Act: BAIT/MaRisk guide, Schrems II explainer, GDPR AI checklist, tool comparisons. Stand 2026, no marketing fluff.',
     canonical: `${SITE_URL}/ressourcen`,
-  },
-  '/audit-pro': {
-    title: 'Audit Pro — Vollständiger DSGVO + AI-Act-Audit | RealSync Dynamics AI',
-    description:
-      'Tiefen-Audit mit allen Findings, Paragraphen-Bezug, Auto-Fix-Empfehlungen und PDF-Report für Datenschutzbeauftragte. Inkl. Consent-Timing + AI-Act-Klassifikation.',
-    canonical: `${SITE_URL}/audit-pro`,
-    jsonLd: breadcrumbs([
-      { name: 'Home', url: '/' },
-      { name: 'Audit Pro', url: '/audit-pro' },
-    ]),
   },
   '/dsgvo-tool-vergleich': {
     title: 'DSGVO-Tool-Vergleich 2026 — Cookiebot vs Usercentrics vs OneTrust | RealSync Dynamics AI',
@@ -1457,6 +1509,42 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       { name: 'Tools', url: '/tools' },
       { name: 'VVT-Wizard', url: '/vvt-wizard' },
     ]),
+  },
+  // Seit #2460 in der Sitemap. Title und Description sind wörtlich aus der
+  // jeweiligen Seite übernommen (`SEOHead`-Props bzw. `usePageMeta`), damit
+  // Prerender, canonical und OpenGraph denselben Text tragen wie die Seite.
+  // Kein `jsonLd`: Die Matomo-Seite setzt ihre Breadcrumbs selbst.
+  '/ai-dsgvo-bot': {
+    title: 'AI DSGVO Bot – Compliance Copilot | RealSync Dynamics AI',
+    description:
+      'Stellen Sie Fragen zu DSGVO, AI Act, Website-Risiken und KI-Usecases – und erhalten Sie strukturierte Antworten, Maßnahmen und exportierbare Dokumentationsbausteine.',
+    canonical: `${SITE_URL}/ai-dsgvo-bot`,
+  },
+  '/agents': {
+    title: 'Agents — Governance-Kontrollebene | RealSync Dynamics AI',
+    description:
+      'Vorschau auf vier Governance-Agenten: Drift, KI-Risiko, Evidence und Policy. ' +
+      'Der Stand jedes Agenten steht an seiner Karte. Beispielwerte, keine Kundendaten.',
+    canonical: `${SITE_URL}/agents`,
+  },
+  '/monitoring': {
+    title: 'Monitoring — Runtime-Feed-Vorschau | RealSync Dynamics AI',
+    description:
+      'Runtime-Monitoring-Vorschau: Ereignisse, Drift-Erkennung, KI-Klassifikation, ' +
+      'Evidence-Anchor. Demo-Surface mit simulierten Daten — keine Kundendaten.',
+    canonical: `${SITE_URL}/monitoring`,
+  },
+  '/chatbot/start': {
+    title: 'KI-Chat-Assistent — Antworten mit Regeln, Kontingent und Protokoll',
+    description:
+      'Der KI-Chat-Assistent von RealSyncDynamics.AI beantwortet Fragen auf Ihrer Website, prüft jede Nachricht gegen Ihre Regeln und hält Kosten über Kontingent und Budget im Rahmen.',
+    canonical: `${SITE_URL}/chatbot/start`,
+  },
+  '/resources/matomo-dsgvo-konfiguration': {
+    title: 'Matomo DSGVO-freundlich konfigurieren — Cookieless Tracking, IP-Anonymisierung & Datenschutz',
+    description:
+      'Praxisnahe technische Hinweise für Matomo: cookieless Tracking, IP-Masking, Datenminimierung, Opt-out und Datenschutzhinweise.',
+    canonical: `${SITE_URL}/resources/matomo-dsgvo-konfiguration`,
   },
 };
 

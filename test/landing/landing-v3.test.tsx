@@ -1,0 +1,136 @@
+/**
+ * Startseite v3 auf `/`: Inhalte aus den Quellen, keine übernommenen
+ * Platzhalter aus dem Design-Export; Landing v6 bleibt als Rückfall.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { LandingV3 } from '../../src/pages/LandingV3';
+import { planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
+import { pricingTaxNote } from '../../shared/pricing';
+import { COMPANY } from '../../src/config/company';
+
+const root = resolve(__dirname, '../..');
+const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
+
+vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+
+describe('Startseite v3 — `/`', () => {
+  it('ist Startseite: `/` rendert v3, alte Vorschau leitet um, v6 bleibt als Rückfall', () => {
+    const app = read('src/App.tsx');
+    expect(app).toContain('<Route path="/" element={<LandingV3 />} />');
+    expect(app).toContain('<Route path="/design/startseite-v3" element={<Navigate to="/" replace />} />');
+    expect(app).toContain('<Route path="/design/landing-v6" element={<LandingV6 />} />');
+    const seo = read('src/config/seo.ts');
+    expect(seo).toMatch(/'\/design\/startseite-v3': \{[\s\S]*?noIndex: true/);
+    expect(seo).not.toContain('lv2FaqJsonLd()');
+  });
+
+  it('Status-Badges nur aus der Registry; ohne Eintrag kein Badge', () => {
+    for (const p of PRODUCTS) {
+      const st = productStatus(p);
+      if (!p.registryId) {
+        expect(st).toBeNull();
+        continue;
+      }
+      const item = IMPLEMENTATION_ITEMS.find((i) => i.id === p.registryId);
+      expect(item, p.registryId).toBeTruthy();
+      expect(st?.label).toBe(STATUS_TEXT[item!.status]);
+    }
+  });
+
+  it('Preise und Steuerhinweis aus der SSoT', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    for (const card of planCards()) {
+      const el = screen.getByTestId(`v3-plan-${card.id}`);
+      // Intl setzt ein geschütztes Leerzeichen („0\u00a0€“); Testing Library normalisiert nur den DOM-Text.
+      expect(within(el).getByText(card.price.replace(/\s+/g, ' '))).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('v3-tax-note')).toHaveTextContent(pricingTaxNote(COMPANY.taxMode));
+  });
+
+  it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
+    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
+    expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
+    const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
+    for (const [label, href] of [['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Widerruf', '/widerruf']]) {
+      expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
+    }
+  });
+
+  it('Hauptnavigation führt Voice Agent und Kontakt, Ziele sind echte Routen', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    expect(within(nav).getByRole('link', { name: 'Produkte' })).toHaveAttribute('href', '#katalog');
+    expect(within(nav).getByRole('link', { name: 'Kontakt' })).toHaveAttribute('href', '/contact-sales');
+    // „KI fragen“ öffnet den öffentlichen Assistenten; Rückfall ist die KI-Bots-Seite.
+    expect(within(nav).getByRole('link', { name: 'KI fragen' })).toHaveAttribute('href', '/ki-bots?source=ki-fragen');
+    const app = read('src/App.tsx');
+    expect(app).toContain('<Route path="/phonebot/start"');
+    expect(app).toContain('<Route path="/contact-sales"');
+  });
+
+  it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
+      '/ki-bots', '/app-builder', '/governance-os', '/claude-code-optimizer',
+    ]);
+    expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
+  });
+
+  it('übernimmt keine Platzhalter aus dem Export: keine Bot-IDs, keine WhatsApp-Nummer, kein Projekt-Endpunkt, keine festen Preise', () => {
+    const src = [
+      'src/pages/LandingV3.tsx',
+      'src/components/landing/v3/landingV3Data.ts',
+      'src/components/landing/v3/HeroStage.tsx',
+      'src/components/landing/v3/SyncHeroStage.tsx',
+    ]
+      .map(read)
+      .join('\n');
+    expect(src).not.toMatch(/4917640132161|wa\.me|be672b50|582308a1|ebljyceifhnlzhjfyxup|functions\/v1/);
+    expect(src).not.toMatch(/\b(79|249|699|1\.498) €/);
+    expect(src).not.toMatch(/Mit Backend verbunden|Browser-Agent:/);
+    expect(src).not.toMatch(/Pilot anfragen|Demo buchen|Termin vereinbaren|Beratung anfragen/);
+  });
+
+  it('3D nur lazy und mit Standbild als Rückfall', () => {
+    const stage = read('src/components/landing/v3/HeroStage.tsx');
+    expect(stage).toContain("import('./heroScene3D')");
+    expect(stage).not.toMatch(/^import .*from 'three'/m);
+    expect(stage).toContain('prefers-reduced-motion: reduce');
+    expect(stage).toContain('/landing-v3/hero-still.jpg');
+  });
+
+  it('Hero zeigt SYNC: Szene nur lazy über canRun3D, Standbild als Rückfall', () => {
+    const sync = read('src/components/landing/v3/SyncHeroStage.tsx');
+    expect(sync).toContain("import('../../visual/sync-mascot/syncMascotScene')");
+    expect(sync).not.toMatch(/^import .*from 'three'/m);
+    expect(sync).toContain('canRun3D()');
+    expect(read('src/pages/LandingV3.tsx')).toContain('<SyncHeroStage');
+
+    // matchMedia meldet hier reduzierte Bewegung → nur das Standbild, keine Szene.
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const stage = screen.getByTestId('v3-sync-stage');
+    expect(stage).toHaveAttribute('data-scene', 'still');
+    expect(within(stage).getByRole('img', { name: /SYNC, der KI-Assistent/ })).toHaveAttribute('src', '/landing-v3/sync-still.jpg');
+  });
+
+  it('Hero stellt SYNC als KI-Assistenten vor, ohne Hilfe-Versprechen', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const intro = screen.getByTestId('v3-sync-intro');
+    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics & AI.');
+    expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
+    expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
+  });
+
+  it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+});

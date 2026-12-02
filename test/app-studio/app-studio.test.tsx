@@ -25,7 +25,7 @@ import { STUDIO_APPS, getStudioApp } from '../../src/features/app-studio/registr
 const tenantState = {
   loading: false,
   activeTenantId: 'tenant-session' as string | null,
-  tenants: [{ id: 'tenant-session', name: 'Muster GmbH', role: 'owner' }],
+  tenants: [{ tenantId: 'tenant-session', name: 'Muster GmbH', isPublicSector: false, industry: null, role: 'owner' }],
   entitlements: {} as Record<string, unknown> | null,
   features: new Set<string>(['siteos.builder']),
 };

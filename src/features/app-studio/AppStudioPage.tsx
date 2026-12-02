@@ -57,7 +57,7 @@ export default function AppStudioPage() {
   }
 
   const columns = resolveStudioColumns(appId, params.get('with'), isStudioApp);
-  const workspaceName = tenant.tenants.find((t) => t.id === tenantId)?.name ?? null;
+  const workspaceName = tenant.tenants.find((t) => t.tenantId === tenantId)?.name ?? null;
   const compact = columns.length > 1;
 
   return (

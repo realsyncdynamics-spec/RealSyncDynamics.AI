@@ -173,7 +173,7 @@ function emailWrap(body: string, unsubscribe: string): string {
   <div style="max-width:560px;margin:0 auto;background:#fff;padding:32px 28px;border:1px solid #e5e7eb">
     ${body}
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0 16px" />
-    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
+    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics &amp; AI · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
     <p style="font-size:11px;color:#9ca3af;margin:0">
       <a href="${unsubscribe}" style="color:#9ca3af;text-decoration:underline">Drip-Sequenz abbestellen</a>
     </p>

@@ -198,7 +198,7 @@ function renderChangeEmail(ctx: EmailCtx): string {
     <a href="${ctx.site}/legal/sub-processors" style="display:inline-block;padding:12px 20px;background:#6366f1;color:#fff;text-decoration:none;font-weight:600;border-radius:0">Volle Sub-Processor-Liste ansehen</a>
 
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0 16px" />
-    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
+    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics &amp; AI · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
     <p style="font-size:11px;color:#9ca3af;margin:0">
       <a href="${ctx.unsubUrl}" style="color:#9ca3af;text-decoration:underline">Sub-Processor-Notifications abbestellen</a>
     </p>

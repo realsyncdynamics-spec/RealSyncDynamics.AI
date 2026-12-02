@@ -95,17 +95,24 @@ for (const pfad of KUNDENPFAD) {
 // ─────────────────────────────────────────────────────────────────────
 
 test.describe('Scan-Trichter', () => {
-  test('Hero-Formular uebergibt die Domain an /audit', async ({ page }) => {
+  test('Startseite: Scan laeuft inline, /audit bleibt mit Domain erreichbar', async ({ page }) => {
     await page.goto('/');
     await dismissConsent(page);
 
     // Startseite v3: Feld mit Label „Ihre Website“ im Abschnitt #start.
     const feld = page.getByLabel(/Ihre Website/i).or(page.getByPlaceholder(/Ihre Website/i)).first();
     await expect(feld, 'Kein Domain-Feld auf der Startseite — der Haupt-CTA fehlt').toBeVisible();
+    // Seit dem Inline-Scan fragt die Startseite die E-Mail fuer den Bericht
+    // selbst ab (wie /audit), statt nach /audit weiterzuleiten.
+    await expect(page.getByLabel(/E-Mail für den Bericht/i)).toBeVisible();
     await feld.fill('example.com');
-    await page.getByRole('button', { name: /Weiter zum kostenlosen Scan|Kostenlos starten|Governance kostenlos starten|Governance[- ]?Scan starten/i }).first().click();
 
-    // Die getippte Adresse muss mitreisen; sonst tippt der Besucher sie zweimal.
+    // Bewusst KEIN Absenden: Das wuerde in Produktion einen echten Lead und
+    // einen Scan ausloesen. Geprueft wird, dass die getippte Adresse zum
+    // ausfuehrlichen Ablauf auf /audit mitreist.
+    const link = page.getByRole('link', { name: /Zum ausführlichen Scan/i });
+    await expect(link).toHaveAttribute('href', /\/audit\?domain=example\.com/);
+    await link.click();
     await expect(page).toHaveURL(/\/audit\?domain=example\.com/);
   });
 

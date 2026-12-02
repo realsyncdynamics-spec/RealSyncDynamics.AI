@@ -6,11 +6,10 @@ import {
   Activity, Sparkles,
 } from 'lucide-react';
 
-import { getAffiliateRef } from '../lib/affiliate';
 import { trackUpgradeClick } from '../lib/trackUpgradeClick';
 import { trackConversion } from '../lib/pixels';
 import { usePageMeta } from '../lib/usePageMeta';
-import { postEdgeFunction } from '../lib/edgeFunction';
+import { requestFreeAudit, sendFreeAuditReportEmail } from '../features/audit/freeAudit';
 import { getSupabaseUrl } from '../lib/supabaseUrl';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { AuditStepper, type AuditStepperInput } from '../components/audit/AuditStepper';
@@ -140,51 +139,30 @@ export function AuditLanding() {
     setLoading(true); setError(null); setReport(null);
     trackMarketingEvent('lead_submitted', { metadata: { form: 'governance_scan' } });
     try {
-      const normalizedUrl = domain.match(/^https?:\/\//i) ? domain : `https://${domain}`;
       const params = new URLSearchParams(window.location.search);
-      const plan = params.get('plan')?.trim().slice(0, 40) || undefined;
-      const source = params.get('source')?.trim().slice(0, 200) || undefined;
-      const consentLocale = (document.documentElement.lang || 'de').toLowerCase().startsWith('en')
-        ? 'en'
-        : 'de';
-      // Öffentlicher Free-Audit-Flow: gdpr-audit ist verify_jwt=false, daher
-      // kein JWT-Zwang (sonst Abbruch für nicht eingeloggte Besucher).
-      // marketing_consent: boolean only; consent_at is set by the DB trigger (PR A).
-      const data = await postEdgeFunction<Report>('gdpr-audit', {
-        url: normalizedUrl,
+      // Gemeinsamer Aufruf mit dem Inline-Scan der Startseite
+      // (`features/audit/freeAudit.ts`): gdpr-audit ist verify_jwt=false,
+      // marketing_consent nur als Boolean (consent_at setzt der DB-Trigger),
+      // Honeypot company_website, consent_locale aus <html lang>.
+      const data = await requestFreeAudit<Report>({
+        domain,
         email,
-        company: company || undefined,
-        referral_code: getAffiliateRef() || undefined,
-        plan,
-        source,
-        marketing_consent: marketingConsent === true,
-        consent_locale: consentLocale,
-        // Honeypot: leer bei Menschen. Der Server verwirft gefüllte Anfragen.
-        company_website: honeypot || undefined,
-      }, { requireAuth: false });
+        company,
+        marketingConsent,
+        honeypot,
+        plan: params.get('plan')?.trim().slice(0, 40) || undefined,
+        source: params.get('source')?.trim().slice(0, 200) || undefined,
+      });
       if (seq !== runSeq.current) return;
       setReport(data);
       // Für den Übergang zum Pilot: Domain + E-Mail im Tab merken, damit
       // /welcome sie vorbelegt — nicht in der URL (siehe leadContext.ts).
       rememberLeadContext({ email, domain });
       trackConversion('Lead', { content_name: 'dsgvo_audit' });
-      if (data.audit_id && SUPABASE_URL) {
-        // Fire-and-forget: triggers Resend-email if RESEND_API_KEY is configured.
-        // Failures are intentionally swallowed — report is already shown in-browser.
-        //
-        // Hier stand `data.scan_run_id`. Das Feld gibt `gdpr-audit` nicht
-        // zurück — die Antwort trägt `audit_id` —, und weil es im Typ als
-        // optional deklariert war, hat TypeScript nie gewarnt. Die Bedingung
-        // war damit immer falsch: Die Report-E-Mail wurde nie ausgelöst.
-        // Gemessen am 2026-08-31, nachdem die Function selbst wieder lief.
-        //
-        // `audit-report-email` erwartet genau diese ID: Es liest
-        // `gdpr_audits` per `?id=<uuid>` und markiert dort `email_sent_at`.
-        fetch(`${SUPABASE_URL}/functions/v1/audit-report-email?id=${data.audit_id}`, {
-          method: 'GET',
-          keepalive: true,
-        }).catch(() => { /* non-blocking */ });
-      }
+      // Fire-and-forget: Report-E-Mail über `audit-report-email?id=<audit_id>`.
+      // Früher stand hier `data.scan_run_id` — ein Feld, das gdpr-audit nie
+      // liefert; die E-Mail wurde dadurch nie ausgelöst (gemessen 2026-08-31).
+      if (data.audit_id) sendFreeAuditReportEmail(data.audit_id);
     } catch (e) {
       if (seq !== runSeq.current) return;
       setError((e as Error).message);

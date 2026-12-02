@@ -5,13 +5,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
 import { planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
+import { requestFreeAudit, sendFreeAuditReportEmail } from '../../src/features/audit/freeAudit';
+
+// Inline-Scan: kein Netz im Test — derselbe Helfer wie auf /audit wird gemockt.
+vi.mock('../../src/features/audit/freeAudit', () => ({
+  requestFreeAudit: vi.fn(),
+  sendFreeAuditReportEmail: vi.fn(),
+}));
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
@@ -88,6 +95,7 @@ describe('Startseite v3 — `/`', () => {
     const src = [
       'src/pages/LandingV3.tsx',
       'src/components/landing/v3/landingV3Data.ts',
+      'src/components/landing/v3/LandingInlineScan.tsx',
       'src/components/landing/v3/HeroStage.tsx',
       'src/components/landing/v3/SyncHeroStage.tsx',
     ]
@@ -132,5 +140,93 @@ describe('Startseite v3 — `/`', () => {
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+
+  describe('Governance Scan inline in #start', () => {
+    const AUDIT_SEITE = 'AUDIT-SEITE';
+    const renderStart = () =>
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<LandingV3 />} />
+            <Route path="/audit" element={<div>{AUDIT_SEITE}</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    const fill = (site: string, email: string) => {
+      fireEvent.change(screen.getByLabelText('Ihre Website'), { target: { value: site } });
+      fireEvent.change(screen.getByLabelText('E-Mail für den Bericht'), { target: { value: email } });
+      fireEvent.click(screen.getByTestId('v3-scan-submit'));
+    };
+
+    it('scannt auf der Startseite und zeigt das Ergebnis dort, ohne nach /audit zu wechseln', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockResolvedValue({
+        audit_id: 'a1b2',
+        domain: 'muster.de',
+        score: 64,
+        severity: 'high',
+        issues: [
+          { id: 'i1', severity: 'low', title: 'Niedriger Befund', detail: '' },
+          { id: 'i2', severity: 'high', title: 'Kein Cookie-Banner vor Tracking', detail: '' },
+          { id: 'i3', severity: 'critical', title: 'Kein Impressum gefunden', detail: '' },
+        ],
+      });
+      vi.mocked(sendFreeAuditReportEmail).mockReset();
+      renderStart();
+      fill('https://www.Muster.de/kontakt', 'info@muster.de');
+
+      expect(requestFreeAudit).toHaveBeenCalledWith({
+        domain: 'muster.de',
+        email: 'info@muster.de',
+        marketingConsent: false,
+        honeypot: '',
+        source: 'landing-v3',
+      });
+      const result = await screen.findByTestId('v3-scan-result');
+      expect(within(result).getByTestId('v3-scan-score')).toHaveTextContent('64 / 100');
+      const risks = within(result).getAllByRole('listitem').map((li) => li.textContent);
+      expect(risks).toEqual(['Kritisch Kein Impressum gefunden', 'Hoch Kein Cookie-Banner vor Tracking']);
+      expect(within(result).getByTestId('v3-scan-report-link')).toHaveAttribute('href', '/audit/result/a1b2');
+      expect(sendFreeAuditReportEmail).toHaveBeenCalledWith('a1b2');
+      expect(screen.queryByText(AUDIT_SEITE)).toBeNull();
+    });
+
+    it('fragt E-Mail und optionale Einwilligung ab, Datenschutzhinweis bleibt', () => {
+      vi.mocked(requestFreeAudit).mockReset();
+      renderStart();
+      const consent = screen.getByTestId('v3-scan-consent');
+      expect(consent).not.toBeChecked();
+      expect(consent).toHaveAttribute('form', 'lv3-scan-form');
+      const privacy = screen.getByTestId('v3-scan-privacy');
+      expect(within(privacy).getByRole('link', { name: 'Datenschutzerklärung' })).toHaveAttribute('href', '/datenschutz');
+
+      fill('muster.de', '');
+      expect(screen.getByRole('alert')).toHaveTextContent('Bitte eine gültige E-Mail-Adresse');
+      fill('keine domain', 'info@muster.de');
+      expect(screen.getByRole('alert')).toHaveTextContent('Bitte eine Website-Adresse wie ihr-betrieb.de eingeben.');
+      expect(requestFreeAudit).not.toHaveBeenCalled();
+    });
+
+    it('übergibt die Einwilligung nur, wenn sie angehakt ist', () => {
+      vi.mocked(requestFreeAudit).mockReset().mockReturnValue(new Promise(() => {}));
+      renderStart();
+      fireEvent.click(screen.getByTestId('v3-scan-consent'));
+      fill('muster.de', 'info@muster.de');
+      expect(vi.mocked(requestFreeAudit).mock.calls[0]?.[0]).toMatchObject({ marketingConsent: true });
+      expect(screen.getByTestId('v3-scan-submit')).toBeDisabled();
+    });
+
+    it('/audit bleibt erreichbar: ausführlicher Ablauf mit Domain, Rückfall bei Fehler', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(new Error('too many audits, retry later'));
+      renderStart();
+      expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?source=landing-v3');
+      fill('muster.de', 'info@muster.de');
+      expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
+      const error = await screen.findByTestId('v3-scan-error');
+      expect(error).toHaveTextContent('too many audits, retry later');
+      expect(within(error).getByRole('link', { name: 'Auf der Audit-Seite erneut versuchen' }))
+        .toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
+      expect(screen.getByTestId('v3-scan-audit-link').getAttribute('href')).not.toMatch(/email/);
+    });
   });
 });

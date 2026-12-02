@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SyncHeroStage } from '../components/landing/v3/SyncHeroStage';
+import { LandingInlineScan } from '../components/landing/v3/LandingInlineScan';
 import { AskAiPill } from '../components/AskAiPill';
 import {
   BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
@@ -29,6 +30,10 @@ import '../styles/landing-v3.css';
  * blendet den schwebenden Assistent-Button aus, solange der Hero sichtbar ist.
  * Seit 22.11.2026 stellt der Hero SYNC namentlich als KI-Assistenten vor
  * (Kennzeichnung als KI). Kein Hilfe-Versprechen, solange kein Chat angebunden ist.
+ *
+ * Abschnitt #start: Der Governance Scan läuft inline auf der Startseite
+ * (LandingInlineScan, gleicher gdpr-audit-Aufruf wie /audit). /audit bleibt als
+ * ausführlicher Ablauf und Rückfall erreichbar.
  */
 
 const AUTO_ADVANCE_MS = 6000;
@@ -46,29 +51,15 @@ function StatusPill({ label }: { label: string }) {
 }
 
 export function LandingV3() {
-  const navigate = useNavigate();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [waveSignal, setWaveSignal] = useState(0);
-  const [site, setSite] = useState('');
-  const [siteError, setSiteError] = useState('');
 
   useEffect(() => {
     if (paused || prefersReducedMotion()) return;
     const id = window.setInterval(() => setActive((i) => (i + 1) % PRODUCTS.length), AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
   }, [paused]);
-
-  const submitCheck = (e: FormEvent) => {
-    e.preventDefault();
-    const value = site.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-    if (!/^[^\s/@]+\.[^\s/@]+$/.test(value)) {
-      setSiteError('Bitte eine Website-Adresse wie ihr-betrieb.de eingeben.');
-      return;
-    }
-    setSiteError('');
-    navigate(`/audit?domain=${encodeURIComponent(value)}&source=${SOURCE}`);
-  };
 
   const plans = planCards();
   const current = PRODUCTS[active]!;
@@ -272,28 +263,7 @@ export function LandingV3() {
         <section id="start" className="lv3-section lv3-start" aria-labelledby="lv3-start-h">
           <h2 id="lv3-start-h" className="lv3-h2 lv3-h2--xl">Wo steht Ihre Website?</h2>
           <p className="lv3-text">Der kostenlose Scan prüft Sicherheit, Einwilligung, Impressum und Datenschutzerklärung Ihrer Website.</p>
-          <form className="lv3-form" onSubmit={submitCheck} noValidate>
-            <label className="lv3-label">
-              Ihre Website
-              <input
-                className="lv3-input"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                placeholder="ihr-betrieb.de"
-                value={site}
-                maxLength={253}
-                onChange={(e) => setSite(e.target.value)}
-                aria-invalid={siteError ? true : undefined}
-                aria-describedby={siteError ? 'lv3-site-error' : 'lv3-site-hint'}
-              />
-            </label>
-            <button type="submit" className="lv3-btn lv3-btn--solid lv3-btn--lg">Weiter zum kostenlosen Scan</button>
-          </form>
-          {siteError ? <p id="lv3-site-error" role="alert" className="lv3-error">{siteError}</p> : null}
-          <p id="lv3-site-hint" className="lv3-fine">
-            Im nächsten Schritt geben Sie Ihre E-Mail-Adresse für das Ergebnis an. Details in der <Link to="/datenschutz">Datenschutzerklärung</Link>.
-          </p>
+          <LandingInlineScan />
         </section>
 
         <section id="fragen" className="lv3-section lv3-split" aria-labelledby="lv3-fragen-h">

@@ -56,6 +56,14 @@ export default function AppStudioPage() {
     );
   }
 
+  if (tenant.entitlements === null) {
+    return (
+      <Notice testId="studio-entitlements-unavailable">
+        Die Berechtigungen für diesen Workspace sind nicht verfügbar. Bitte laden Sie die Seite erneut.
+      </Notice>
+    );
+  }
+
   const columns = resolveStudioColumns(appId, params.get('with'), isStudioApp);
   const workspaceName = tenant.tenants.find((t) => t.tenantId === tenantId)?.name ?? null;
   const compact = columns.length > 1;
@@ -73,13 +81,12 @@ export default function AppStudioPage() {
           if (!app) return null;
           return (
             <StudioColumn
-              key={id}
+              key={`${tenantId}:${id}`}
               app={app}
               tenantId={tenantId}
               workspaceName={workspaceName}
               compact={compact}
               hasFeature={tenant.hasFeature}
-              entitlementsKnown={tenant.entitlements !== null}
             />
           );
         })}
@@ -94,19 +101,17 @@ function StudioColumn({
   workspaceName,
   compact,
   hasFeature,
-  entitlementsKnown,
 }: {
   app: StudioAppManifest;
   tenantId: string;
   workspaceName: string | null;
   compact: boolean;
   hasFeature: (key: string) => boolean;
-  entitlementsKnown: boolean;
 }) {
   const requirement = { route: studioHref(app.id), label: app.name, allOf: app.entitlements };
-  // Wie RouteEntitlementGate: ohne ladbare Entitlements nicht sperren —
-  // der Server lehnt dann ab. Ein falsches „gesperrt“ kostet mehr Vertrauen.
-  const decision = entitlementsKnown ? decideAccess(requirement, hasFeature) : { allowed: true, missing: [] };
+  // Ohne bekannte Berechtigungen wird oben keine Studio-App eingehängt.
+  // Jeder Workspace bekommt außerdem eine neue Instanz mit leerem lokalem Zustand.
+  const decision = decideAccess(requirement, hasFeature);
   if (!decision.allowed) {
     return (
       <div className="flex border border-titanium-800" data-testid={`studio-locked-${app.id}`}>

@@ -8,7 +8,7 @@
  *   - Manifeste verweisen auf existierende Status- und Entitlement-Quellen
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ENTITLEMENT_KEYS } from '../../shared/pricing';
 import { getImplementation } from '../../src/product/implementation-status';
@@ -61,19 +61,24 @@ vi.mock('../../src/components/preview/SandboxedPreviewFrame', () => ({
 
 import AppStudioPage from '../../src/features/app-studio/AppStudioPage';
 
-function renderAt(url: string) {
-  return render(
+function studioRoute(url: string) {
+  return (
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/app/studio/:appId" element={<AppStudioPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderAt(url: string) {
+  return render(studioRoute(url));
 }
 
 beforeEach(() => {
   tenantState.loading = false;
   tenantState.activeTenantId = 'tenant-session';
+  tenantState.tenants = [{ tenantId: 'tenant-session', name: 'Muster GmbH', isPublicSector: false, industry: null, role: 'owner' }];
   tenantState.entitlements = {};
   tenantState.features = new Set(['siteos.builder']);
   usageCalls.length = 0;
@@ -165,11 +170,33 @@ describe('AppStudioPage', () => {
     expect(screen.queryByTestId('studio-app-landing-builder')).toBeNull();
   });
 
-  it('sperrt nicht, solange keine Entitlements ladbar sind (Server setzt durch)', () => {
-    tenantState.features = new Set();
+  it('zeigt ohne ladbare Berechtigungen keine App und lädt keine Kosten', () => {
     tenantState.entitlements = null;
+    // Ein veraltetes Feature-Ergebnis darf die fehlenden Berechtigungen nicht ersetzen.
+    tenantState.features = new Set(['siteos.builder']);
     renderAt('/app/studio/landing-builder');
-    expect(screen.getByTestId('studio-app-landing-builder')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-entitlements-unavailable')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-app-landing-builder')).toBeNull();
+    expect(usageCalls).toEqual([]);
+  });
+
+  it('verwirft lokale Eingaben beim Wechsel des Workspace', async () => {
+    const url = '/app/studio/landing-builder';
+    const view = renderAt(url);
+    expect(await screen.findByText(/Noch kein Entwurf/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Beschreibung der Website' }), {
+      target: { value: 'Privater Entwurf aus dem ersten Workspace' },
+    });
+
+    tenantState.activeTenantId = 'tenant-second';
+    tenantState.tenants.push({
+      tenantId: 'tenant-second', name: 'Zweiter Betrieb', isPublicSector: false, industry: null, role: 'owner',
+    });
+    view.rerender(studioRoute(url));
+
+    expect(screen.getByRole('textbox', { name: 'Beschreibung der Website' })).toHaveValue('');
+    expect(screen.getByTestId('studio-workspace')).toHaveTextContent('Zweiter Betrieb');
+    await waitFor(() => expect(usageCalls).toContain('tenant-second'));
   });
 
   it('ohne aktiven Workspace keine App', () => {

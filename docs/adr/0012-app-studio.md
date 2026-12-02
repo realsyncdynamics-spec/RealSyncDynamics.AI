@@ -30,6 +30,8 @@ des gesamten Zielbilds dieser ADR. Geprüfter Quellstand vor Sicherheitskorrektu
 | F5 Budgetanzeige | Gemessener Monatsverbrauch aus `token_usage_monthly`, ausdrücklich kein Restbudget und keine Credits | Budgetobergrenze und atomare Reservierung vor einem kostenpflichtigen Studio-Modellaufruf prüfen |
 | F6 Externe Voice-App | Keine externe App registriert oder eingebettet | Option C/B weiterhin Vorschlag; kein SSO-/iframe-Vertrag beschlossen |
 
+**Bestandskorrektur Voice:** Auf `main@3f0f50b8` existiert bereits `GrokVoiceProvider` in `apps/agent-runtime/src/providers/grok-provider.ts`; README beschreibt dessen Session-Anbindung. Die frühere pauschale Aussage „Grok nur als Residency-Kategorie“ war falsch. Vorhandenen Adapter prüfen und wiederverwenden. Weder dessen Existenz noch diese Lesestichprobe belegen einen produktiven Telefonanruf oder eine abgeschlossene Datenschutz-/Security-Abnahme.
+
 **Belegte Grenzen des Codes:**
 
 - Manifest und Status verweisen auf vorhandene Quellen; derzeit ist nur
@@ -84,7 +86,7 @@ Mandant, AI Gateway, Skill-/Prompt-Registry, Budget und Governance.
 | Skills | `automation_skills`: 6 Einträge, n8n-gebunden, alle mit `n8n_workflow_id = NULL`; Status `automation-n8n` = preview, „keine produktive Ausführung“ | Migration `20260614100000_automation_skills.sql`, `implementation-status.ts:352` |
 | Budget | drei Mechanismen: (1) `tenant_cost_ledger` + `cost_check_and_reserve`/`cost_writer_settle` (`cost-cap.ts`), (2) `bot_usage_limits`/`_reservations`/`_ledger` (`bot-budget.ts`, nur öffentliche Bot-Kanäle), (3) Monatszähler `limit.ai_*` (`usage.ts`) | Migrationen `20260604000000`, `20261027120000` |
 | „Credits“ | `Runtime Credits` stehen in der SSoT ausdrücklich als **nicht verkäuflich** (Shadow-Rating) | `shared/pricing.ts:1136-1190` |
-| Voice | `voice-telephony` = **coming-soon**; `/app/voice` = read-only Sitzungsliste; Twilio-Webhook im Repo, nicht produktiv; `provision-voice-agent` legt ElevenLabs-Agenten an; Grok/xAI kommt im Code nur als Residency-Kategorie vor | `implementation-status.ts:294`, `provision-voice-agent/elevenlabs.ts`, `callEvidence.ts:36` |
+| Voice | `voice-telephony` = **coming-soon**; `/app/voice` = read-only Sitzungsliste; Twilio-Webhook im Repo, nicht produktiv; `provision-voice-agent` legt ElevenLabs-Agenten an; separater Grok-Voice-Adapter und Session-Runtime sind bereits in `apps/agent-runtime` vorhanden; kein produktiver Telefon-E2E hiermit nachgewiesen | `implementation-status.ts:294`, `provision-voice-agent/elevenlabs.ts`, `apps/agent-runtime/src/providers/grok-provider.ts`, `apps/agent-runtime/README.md` |
 | Edge-Function-Kontingent | Status-Register nennt ein Limit von 200; jede neue Function kostet einen Platz | `implementation-status.ts:344` |
 
 ### Nicht im Repo auffindbar
@@ -266,7 +268,7 @@ Assistent und Vorschau — sie gehören in die Navigation, nicht ins Studio.
 | App | Route heute | Stand | Was für das Studio fehlt | Aufwand |
 |---|---|---|---|---|
 | Landingpage Builder | `/build?kind=website`, `/builder/:slug` | **vorhanden** (preview, `web-builder`) | Layout als `AppStudioLayout` herauslösen; Chat-Verlauf statt Einzeleingabe; Einbettung in Shell | S–M |
-| Telefonassistent | `/app/voice` | **teilweise / fehlt** (coming-soon, `voice-telephony`) | Telefonie produktiv, Voice-Prompts/Skills, Grok-Adapter, Testanruf als Vorschau, Anbindung externer App (c) | L |
+| Telefonassistent | `/app/voice` | **teilweise / fehlt** (coming-soon, `voice-telephony`) | Produktiven Telefon-E2E belegen, vorhandenen Grok-Adapter/Session-Runtime prüfen und wiederverwenden, Studio-Anbindung und Testanruf; externe App (c) separat | L |
 | App Builder | `/builder/:slug/code` | **teilweise** (preview, eingefroren) | Persistenz/Freigabe, kein Deploy, eigenes Drei-Spalten-Layout angleichen | M |
 | WhatsApp Bot | `/app/bots/whatsapp` | **teilweise** (preview, `channel-bots`) | Assistent zur Bot-Konfiguration, Testchat als Vorschau | M |
 | Bot-Inbox | `/app/bots/inbox` | **vorhanden** (nur lesend) | Antworten / Übergabe an Menschen; Ziel aller Bot-Ergebnisse | S–M |

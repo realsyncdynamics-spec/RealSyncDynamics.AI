@@ -10,6 +10,10 @@
  *
  * ## Stand der Messung
  *
+ * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
+ * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
+ * Die Function liegt weiter im Repo; kein Aufrufer in `src/` (siehe docs/EDGE_FUNCTIONS_INVENTORY.md).
+ *
  * 2026-10-30T11:46Z, Drift-Guard (Lauf 41050437804) gegen RealSyncDynamicsLive:
  * **200 ACTIVE**, neu `agent-questions` (#2095) als STALE_PROD_LIST — Liste nachgezogen.
  *
@@ -98,7 +102,7 @@
 export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-10-30T11:46Z';
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -294,7 +298,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'train-forecast-models',
   'update-member-role',
   'usage-increment',
-  'webhook-deliver',
   'webhook-dispatcher',
   'webhook-retry-cron',
   'website-domain-manager',

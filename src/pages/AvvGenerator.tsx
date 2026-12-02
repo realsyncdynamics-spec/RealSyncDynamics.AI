@@ -9,7 +9,7 @@ export function AvvGenerator() {
     auftraggeber_name: '',
     auftraggeber_adresse: '',
     auftraggeber_email: '',
-    auftragnehmer_name: 'RealSync Dynamics',
+    auftragnehmer_name: 'RealSync Dynamics & AI',
     auftragnehmer_adresse: 'Neuhaus am Rennweg, Thüringen, Deutschland',
     auftragnehmer_email: 'privacy@realsyncdynamicsai.de',
     verarbeitungszweck: '',

@@ -168,7 +168,7 @@ describe('Stripe Integration', () => {
     const metadata = getStripeProductMetadata('growth');
     expect(metadata.plan_key).toBe('growth');
     expect(metadata.plan_name).toBe('Growth');
-    expect(metadata.company_name).toBe('RealSync Dynamics');
+    expect(metadata.company_name).toBe('RealSync Dynamics & AI');
     expect(metadata.company_legal_form).toBe('Einzelunternehmen');
     expect(metadata.recurring).toBe('true');
   });

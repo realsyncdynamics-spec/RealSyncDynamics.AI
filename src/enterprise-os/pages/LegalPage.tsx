@@ -61,7 +61,7 @@ export function DatenschutzPage() {
         {
           heading: '1. Verantwortlicher',
           body: [
-            'Verantwortlicher für die Datenverarbeitung auf dieser Plattform ist RealSync Dynamics, Einzelunternehmen, Inhaber Dominik Steiner (Kontaktdaten siehe Impressum). Bei Fragen zum Datenschutz wenden Sie sich an die im Impressum genannten Kontaktwege.',
+            'Verantwortlicher für die Datenverarbeitung auf dieser Plattform ist RealSync Dynamics & AI, Einzelunternehmen, Inhaber Dominik Steiner (Kontaktdaten siehe Impressum). Bei Fragen zum Datenschutz wenden Sie sich an die im Impressum genannten Kontaktwege.',
           ],
         },
         {
@@ -114,6 +114,7 @@ export function ImpressumPage() {
           heading: 'Angaben gemäß § 5 DDG',
           body: [
             COMPANY.companyName,
+            'Inhaber: Dominik Steiner',
             street,
             `${postalCode} ${city}, Deutschland`,
           ],

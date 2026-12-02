@@ -21,7 +21,7 @@ const COLUMNS: readonly { title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <strong className="font-medium" style={{ color: GA_SILVER }}>
-          RealSync Dynamics
+          RealSync Dynamics &amp; AI
         </strong>
         <br />
         Einzelunternehmen · Dominik Steiner

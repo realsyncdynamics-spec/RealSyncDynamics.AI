@@ -216,6 +216,7 @@ const VoiceRouter = lazy(() => import('./features/governance/voice/VoiceRouter')
 const GovernanceAiRoute = lazy(() => import('./features/governance/dashboard/GovernanceAiRoute').then((m) => ({ default: m.GovernanceAiRoute })));
 // ── Modul-Hub: Capability-Übersicht des Workspaces (Aktivieren/Öffnen je Entitlement)
 const ModulesHubView = lazy(() => import('./features/modules/ModulesHubView').then((m) => ({ default: m.ModulesHubView })));
+const AppPreparingView = lazy(() => import('./features/modules/AppPreparingView').then((m) => ({ default: m.AppPreparingView })));
 const GovernanceActivationView = lazy(() =>
   import('./features/activation/GovernanceActivationView').then((m) => ({ default: m.GovernanceActivationView })),
 );
@@ -942,6 +943,12 @@ function RoutesWithTracking() {
       <Route path="/app/evidence-vault" element={<AppGate><GovernanceBrowserShell><EvidenceVaultAdvancedView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/policy-packs" element={<AppGate><GovernanceBrowserShell><EnforcementPanel /><PolicyPacksView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/siteos" element={<AppGate><GovernanceBrowserShell><SiteOsDashboardView /></GovernanceBrowserShell></AppGate>} />
+      {/* App-Starter (Seitenleiste „Apps"): App Builder lebt unter /build;
+          Software Factory und Creative Studio sind laut implementation-status
+          noch nicht freigegeben und zeigen eine ehrliche Vorbereitungsseite. */}
+      <Route path="/app/app-builder" element={<Navigate to="/build" replace />} />
+      <Route path="/app/software-factory" element={<AppGate><GovernanceBrowserShell><AppPreparingView app="software-factory" /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/creative-studio" element={<AppGate><GovernanceBrowserShell><AppPreparingView app="creative" /></GovernanceBrowserShell></AppGate>} />
       {/* Altes Builder-Ziel: Quell-Links → Transformation, sonst /build — Query bleibt (legacyBuilderRedirect.tsx). */}
       <Route path="/app/siteos/builder" element={<AppGate><LegacySiteOsBuilderRedirect /></AppGate>} />
       <Route path="/app/siteos/modernize" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />

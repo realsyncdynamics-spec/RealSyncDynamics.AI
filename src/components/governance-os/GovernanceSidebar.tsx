@@ -24,6 +24,7 @@ import { useShellCounts, type ShellCounts } from './useShellCounts';
 import { groupShellNav, type ShellNavGroupId } from './shellNavGroups';
 import { tenantDisplayName } from '../../features/governance/dashboard/dashboardSignals';
 import { AGENT_REGISTER_COUNT, GovernanceAgentsNav, isAgentRegisterTarget } from './GovernanceAgentsNav';
+import { GovernanceAppsNav } from './GovernanceAppsNav';
 import '../../styles/governance-os-app.css';
 
 /**
@@ -161,6 +162,10 @@ export function GovernanceSidebar() {
           <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
         </span>
       </Link>
+
+      {/* Apps des Kunden zuerst (K6: Landingpage, Voice, Builder …);
+          Governance-Gruppen folgen darunter. */}
+      <GovernanceAppsNav />
 
       {groups.map(({ group, shell, modules }) => {
         const isOpen = openGroups.has(group.id);

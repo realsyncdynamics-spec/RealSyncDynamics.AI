@@ -349,6 +349,17 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: false,
   },
   {
+    id: 'software-factory',
+    name: 'Software Factory — Agenten setzen Arbeitspakete um',
+    status: 'coming-soon',
+    group: 'runtime',
+    description:
+      'Kundenseitig nicht freigegeben. Intern arbeiten Agenten Arbeitspakete als Draft-PR ab (REA-Loop); im Dashboard steht nur eine Vorbereitungsseite.',
+    route: '/app/software-factory',
+    evidence: ['src/features/modules/AppPreparingView.tsx'],
+    showOnRoadmap: false,
+  },
+  {
     id: 'automation-n8n',
     name: 'Automations / n8n Runtime',
     status: 'preview',

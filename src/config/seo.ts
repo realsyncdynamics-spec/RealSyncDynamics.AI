@@ -464,6 +464,58 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       { name: 'AI Act Governance', url: '/ai-act' },
     ]),
   },
+  // Texte 1:1 aus dem usePageMeta der jeweiligen Seite bzw. aus H1/Intro
+  // (/ai-dsgvo-bot). Keine neuen Aussagen; ergänzt canonical und JSON-LD.
+  '/ai-dsgvo-bot': {
+    title: 'Der AI DSGVO Bot für prüfbare Compliance-Workflows | RealSync Dynamics AI',
+    description:
+      'Stellen Sie Fragen zu DSGVO, AI Act, Website-Risiken und KI-Usecases – und erhalten Sie strukturierte Antworten, Maßnahmen und exportierbare Dokumentationsbausteine.',
+    canonical: `${SITE_URL}/ai-dsgvo-bot`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'AI DSGVO Bot', url: '/ai-dsgvo-bot' },
+    ]),
+  },
+  '/agents': {
+    title: 'Agents — Governance-Kontrollebene | RealSync Dynamics AI',
+    description:
+      'Vorschau auf vier Governance-Agenten: Drift, KI-Risiko, Evidence und Policy. Der Stand jedes Agenten steht an seiner Karte. Beispielwerte, keine Kundendaten.',
+    canonical: `${SITE_URL}/agents`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Agents', url: '/agents' },
+    ]),
+  },
+  '/monitoring': {
+    title: 'Monitoring — Runtime-Feed-Vorschau | RealSync Dynamics AI',
+    description:
+      'Runtime-Monitoring-Vorschau: Ereignisse, Drift-Erkennung, KI-Klassifikation, Evidence-Anchor. Demo-Surface mit simulierten Daten — keine Kundendaten.',
+    canonical: `${SITE_URL}/monitoring`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Monitoring', url: '/monitoring' },
+    ]),
+  },
+  '/chatbot/start': {
+    title: 'KI-Chat-Assistent — Antworten mit Regeln, Kontingent und Protokoll',
+    description:
+      'Der KI-Chat-Assistent von RealSyncDynamics.AI beantwortet Fragen auf Ihrer Website, prüft jede Nachricht gegen Ihre Regeln und hält Kosten über Kontingent und Budget im Rahmen.',
+    canonical: `${SITE_URL}/chatbot/start`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'KI-Chat-Assistent', url: '/chatbot/start' },
+    ]),
+  },
+  '/resources/matomo-dsgvo-konfiguration': {
+    title: 'Matomo DSGVO-freundlich konfigurieren — Cookieless Tracking, IP-Anonymisierung & Datenschutz',
+    description:
+      'Praxisnahe technische Hinweise für Matomo: cookieless Tracking, IP-Masking, Datenminimierung, Opt-out und Datenschutzhinweise.',
+    canonical: `${SITE_URL}/resources/matomo-dsgvo-konfiguration`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Matomo DSGVO-Konfiguration', url: '/resources/matomo-dsgvo-konfiguration' },
+    ]),
+  },
   // Warteliste. Das englische Alias /waitlist bekommt hier bewusst keinen
   // eigenen Eintrag: es wird per 301 (public/_redirects) auf diese URL
   // umgeleitet und rendert nie selbst.

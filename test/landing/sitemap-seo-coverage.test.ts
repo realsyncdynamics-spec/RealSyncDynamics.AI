@@ -56,8 +56,9 @@ const sitemapPaths = [
 const OHNE_EIGENE_META: string[] = [];
 
 /**
- * Setzen Title und Description über `usePageMeta` selbst. Der ausgelieferte
- * Text stimmt; es fehlen `canonical` und JSON-LD aus `SEO_CONFIG`.
+ * Setzen Title und Description selbst (`usePageMeta`, in einem Fall
+ * `<SEOHead>`-Props). Der ausgelieferte Text stimmt; es fehlen `canonical`
+ * und JSON-LD aus `SEO_CONFIG`.
  */
 const NUR_HOOK_META = [
   '/agent-governance',
@@ -76,6 +77,16 @@ const NUR_HOOK_META = [
   '/policy-engine',
   '/pre-consent-tracking',
   '/trust',
+  // Mit #2460 (2026-11-26) bewusst in die Sitemap aufgenommen, damit sie
+  // prerendert werden. Alle setzen Title und Description selbst — vier über
+  // `usePageMeta`, `/ai-dsgvo-bot` über `<SEOHead title description />`
+  // (setzt dabei auch canonical). Kein DEFAULT_SEO-Text; es fehlen nur die
+  // SEO_CONFIG-Felder (canonical bzw. JSON-LD).
+  '/agents',
+  '/ai-dsgvo-bot',
+  '/chatbot/start',
+  '/monitoring',
+  '/resources/matomo-dsgvo-konfiguration',
 ];
 
 /** Die 2026-10-23 nachgezogenen Pfade — vorher DEFAULT_SEO, jetzt mit eigenem Eintrag. */

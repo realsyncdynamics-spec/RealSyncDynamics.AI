@@ -35,9 +35,9 @@ export type HeroHeadlineSegment = {
  * Test folgen automatisch.
  */
 export const HERO_HEADLINE: readonly (readonly HeroHeadlineSegment[])[] = [
-  [{ text: 'Das Governance OS' }],
-  [{ text: 'für DSGVO', accent: true }],
-  [{ text: '& EU AI Act', accent: true }],
+  [{ text: 'Website- und' }],
+  [{ text: 'KI-Risiken erkennen', accent: true }],
+  [{ text: 'und Prüfungen dokumentieren', accent: true }],
 ];
 
 /** Reine Textzeilen der H1 — für Tests und Accessible-Name-Abgleich. */
@@ -46,7 +46,7 @@ export const HERO_HEADLINE_LINES: readonly string[] = HERO_HEADLINE.map((segment
 );
 
 /** Substring für den FE-001-Check. Muss vollständig innerhalb einer Zeile liegen. */
-export const HERO_HEADLINE_TEST_SUBSTRING = 'Das Governance OS';
+export const HERO_HEADLINE_TEST_SUBSTRING = 'KI-Risiken erkennen';
 
 if (!HERO_HEADLINE_LINES.some((line) => line.includes(HERO_HEADLINE_TEST_SUBSTRING))) {
   throw new Error(

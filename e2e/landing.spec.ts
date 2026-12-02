@@ -130,7 +130,7 @@ test.describe('Governance-AI-Landing (/)', () => {
 
     // Beide CTAs sind Links (<Link> bzw. <a href="#platform">), keine Buttons.
     // Die frueher hier erwartete Button-Rolle traf auf keinen von beiden zu.
-    await expect(page.getByRole('link', { name: /Kostenlos starten/i }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Kostenlosen Website-Check starten/i }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Plattform ansehen/i }).first()).toBeVisible();
   });
 

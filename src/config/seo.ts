@@ -586,6 +586,18 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       'Für Bundes-, Landes- und Kommunalverwaltung: IT-Grundschutz, BSI C5, DSGVO + AI-Act-Hochrisiko-Klassifikation, Evidence Vault, On-Premise-Option.',
     canonical: `${SITE_URL}/oeffentliche-verwaltung`,
   },
+  '/gov': {
+    title: 'Gov OS — Verwaltungsbetriebssystem | RealSyncDynamics.AI',
+    description:
+      'RealSync Gov OS: Betriebssystem für die öffentliche Verwaltung. OZG, NIS2, DSGVO, EU AI Act, Aktenlauf und Haushalt — automatisiert, mit Human Gate und Prüfpfad.',
+    canonical: `${SITE_URL}/gov`,
+  },
+  '/verwaltung': {
+    title: 'Gov OS — Verwaltungsbetriebssystem | RealSyncDynamics.AI',
+    description:
+      'RealSync Gov OS: Betriebssystem für die öffentliche Verwaltung. OZG, NIS2, DSGVO, EU AI Act, Aktenlauf und Haushalt — automatisiert, mit Human Gate und Prüfpfad.',
+    canonical: `${SITE_URL}/gov`,
+  },
   '/online-shops': {
     title: 'E-Commerce-Compliance — Cookie-Banner, AVV, Tracking | RealSyncDynamics.AI',
     description:

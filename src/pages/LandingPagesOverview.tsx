@@ -65,6 +65,8 @@ const GROUPS: LandingGroup[] = [
       { path: '/enterprise-ai-os/founding-access', title: 'Founding Access', description: 'Founding-Access-Programm.' },
       { path: '/os', title: 'Enterprise-OS Landing', description: 'Landing der Enterprise-OS-Suite.' },
       { path: '/os/audit', title: 'OS Audit', description: 'Audit-Landing im Enterprise-OS.' },
+      { path: '/gov', title: 'Gov OS', description: 'Verwaltungsbetriebssystem mit Automatisierung (Lagebild, OZG, NIS2, Prüfpfad).', aliases: ['/verwaltung', '/gov-os'] },
+      { path: '/gov/os', title: 'Gov OS Lagebild', description: 'Demo-Mandant der Landesverwaltung — Systemdienste.' },
     ],
   },
   {

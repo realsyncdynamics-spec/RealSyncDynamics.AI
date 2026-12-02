@@ -25,8 +25,8 @@ export function PublicSectorLanding() {
         cta: {
           heading: 'EU-Datensouveränität ist Default. Nicht Premium-Feature.',
           buttons: [
-            { to: '/contact-sales?source=public-sector', label: 'Founding Access starten', variant: 'primary' },
-            { to: '/legal/compliance-matrix', label: 'Provider-Vergleich', variant: 'secondary' },
+            { to: '/gov', label: 'Gov OS öffnen', variant: 'primary' },
+            { to: '/contact-sales?source=public-sector', label: 'Beschaffung anfragen', variant: 'secondary' },
           ],
         },
         jsonLd: {
@@ -116,6 +116,7 @@ export function PublicSectorLanding() {
             { t: 'Aktenklassifikation', d: 'Auto-Sortierung nach Sachgebieten + Aufbewahrungsfristen' },
             { t: 'Übersetzung in Leichte Sprache', d: 'Bescheide barrierefrei aufbereiten · BFSG-konform' },
             { t: 'OZG-Workflows', d: 'Online-Anträge mit Form-Validation + Pre-Filling via KI' },
+            { t: 'Gov OS Automatisierung', d: 'Aktenlauf, NIS2-Meldung, Art.-15-Auskunft, Haushalt — mit Human Gate' },
             { t: 'Wissensmanagement intern', d: 'RAG auf Verwaltungs-Vorschriften, Mitarbeiter-Q&A' },
           ]}
         />

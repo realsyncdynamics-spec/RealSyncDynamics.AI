@@ -1278,6 +1278,60 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       { name: 'Integrationen', url: '/integrationen' },
     ]),
   },
+  // Die folgenden fünf Pfade stehen in der Sitemap. Texte aus den Seiten selbst
+  // (usePageMeta bzw. Hero), damit SEO_CONFIG nichts behauptet, was die Seite nicht sagt.
+  '/agents': {
+    title: 'Agents — Governance-Kontrollebene | RealSync Dynamics AI',
+    description:
+      'Vorschau auf vier Governance-Agenten: Drift, KI-Risiko, Evidence und Policy. Der Stand jedes Agenten steht an seiner Karte. Beispielwerte, keine Kundendaten.',
+    canonical: `${SITE_URL}/agents`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Agents', url: '/agents' },
+    ]),
+  },
+  '/ai-dsgvo-bot': {
+    title: 'AI DSGVO Bot — prüfbare Compliance-Workflows | RealSync Dynamics AI',
+    description:
+      'Fragen zu DSGVO, AI Act, Website-Risiken und KI-Usecases stellen und strukturierte Antworten, Maßnahmen und exportierbare Dokumentationsbausteine erhalten.',
+    canonical: `${SITE_URL}/ai-dsgvo-bot`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'AI DSGVO Bot', url: '/ai-dsgvo-bot' },
+    ]),
+  },
+  '/chatbot/start': {
+    title: 'KI-Chat-Assistent — Antworten mit Regeln, Kontingent und Protokoll | RealSync Dynamics AI',
+    description:
+      'Der KI-Chat-Assistent beantwortet Fragen auf Ihrer Website, prüft jede Nachricht gegen Ihre Regeln und hält Kosten über Kontingent und Budget im Rahmen.',
+    canonical: `${SITE_URL}/chatbot/start`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'KI-Chat-Assistent', url: '/chatbot/start' },
+    ]),
+  },
+  '/monitoring': {
+    title: 'Monitoring — Runtime-Feed-Vorschau | RealSync Dynamics AI',
+    description:
+      'Runtime-Monitoring-Vorschau: Ereignisse, Drift-Erkennung, KI-Klassifikation, Evidence-Anchor. Demo-Surface mit simulierten Daten — keine Kundendaten.',
+    canonical: `${SITE_URL}/monitoring`,
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Monitoring', url: '/monitoring' },
+    ]),
+  },
+  '/resources/matomo-dsgvo-konfiguration': {
+    title: 'Matomo DSGVO-freundlich konfigurieren | RealSync Dynamics AI',
+    description:
+      'Praxisnahe technische Hinweise für Matomo: cookieless Tracking, IP-Masking, Datenminimierung, Opt-out und Datenschutzhinweise.',
+    canonical: `${SITE_URL}/resources/matomo-dsgvo-konfiguration`,
+    ogType: 'article',
+    jsonLd: breadcrumbs([
+      { name: 'Home', url: '/' },
+      { name: 'Ressourcen', url: '/resources' },
+      { name: 'Matomo DSGVO-Konfiguration', url: '/resources/matomo-dsgvo-konfiguration' },
+    ]),
+  },
   '/integrations': {
     title: 'Integrations — Shopify, WordPress, Matomo, n8n | RealSync Dynamics AI',
     description:

@@ -70,6 +70,7 @@ import {
   reserveVoiceCall, settleVoiceCall, type RpcAdmin,
 } from '../_shared/bot-budget.ts';
 import { applyProviderTimeLimit } from '../_shared/bot-voice-enforcement.ts';
+import { applyAiDisclosure, disclosureMetadata, type DisclosedReply } from '../_shared/ai-disclosure.ts';
 import {
   closingTwimlBody, markCallbackRequested, voiceTurnDecision, type ClosingReason,
 } from '../_shared/voice-call-closing.ts';
@@ -202,6 +203,10 @@ async function replyForVoice(
   await insertMessage(admin, bot, conversationId, 'user', userText, { metadata: { channel: 'voice' } });
   const history = await loadRecentHistory(admin, conversationId, 12);
   const prior = history.slice(0, -1);
+  // KI-Hinweis (Art. 50 AI Act). Normalfall: Die Begrüßung trägt ihn und ist
+  // als Bot-Nachricht gespeichert (greetVoice). Fehlt sie (Modus B ohne
+  // Begrüßungsaufruf), kommt der Hinweis vor die erste Antwort.
+  const disclose = (text: string) => applyAiDisclosure(text, 'voice', prior);
 
   // ── Richtlinien des Mandanten (P2-5, PEP) ──────────────────────────
   //
@@ -225,8 +230,10 @@ async function replyForVoice(
   });
 
   if (!verdict.allowed) {
-    await insertMessage(admin, bot, conversationId, 'assistant', verdict.safe_reply!, {
+    const blocked = disclose(verdict.safe_reply!);
+    await insertMessage(admin, bot, conversationId, 'assistant', blocked.text, {
       metadata: {
+        ...disclosureMetadata(blocked),
         channel: 'voice', policy_blocked: true,
         policy_decision: verdict.decision, policy_reasons: verdict.reasons,
         policy_signals: verdict.signals,
@@ -235,7 +242,7 @@ async function replyForVoice(
     // Der Anrufer hoert den neutralen Satz — die Begruendung bleibt im
     // Pruefpfad. Stille waere hier das Schlechteste: Sie klingt wie ein
     // technischer Ausfall und ruft einen zweiten Anruf hervor.
-    return verdict.safe_reply!;
+    return blocked.text;
   }
 
   const restaurantTurn = await runRestaurantConversationTurn(
@@ -247,14 +254,15 @@ async function replyForVoice(
     { channel: 'voice', contact, aiBudget },
   );
   if (restaurantTurn) {
-    await insertMessage(admin, bot, conversationId, 'assistant', restaurantTurn.reply, {
+    const restaurantReply = disclose(restaurantTurn.reply);
+    await insertMessage(admin, bot, conversationId, 'assistant', restaurantReply.text, {
       runId: restaurantTurn.runId,
       inputTokens: restaurantTurn.inputTokens,
       outputTokens: restaurantTurn.outputTokens,
       costUsd: restaurantTurn.costUsd,
-      metadata: restaurantTurn.metadata,
+      metadata: { ...restaurantTurn.metadata, ...disclosureMetadata(restaurantReply) },
     });
-    return restaurantTurn.reply;
+    return restaurantReply.text;
   }
 
   const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: prior, userMessage: userText });
@@ -262,11 +270,33 @@ async function replyForVoice(
     metadata: { bot_id: bot.id, conversation_id: conversationId, channel: 'voice' },
     budget: aiBudget,
   });
-  await insertMessage(admin, bot, conversationId, 'assistant', ai.output, {
+  const aiReply = disclose(ai.output);
+  await insertMessage(admin, bot, conversationId, 'assistant', aiReply.text, {
     runId: ai.runId, inputTokens: ai.inputTokens, outputTokens: ai.outputTokens, costUsd: ai.costUsd,
-    metadata: { channel: 'voice', duration_ms: ai.durationMs },
+    metadata: { channel: 'voice', duration_ms: ai.durationMs, ...disclosureMetadata(aiReply) },
   });
-  return ai.output;
+  return aiReply.text;
+}
+
+/**
+ * Begrüßung mit KI-Hinweis. Wird als Bot-Nachricht gespeichert, damit der
+ * Hinweis im Prüfpfad steht und die erste Antwort ihn nicht wiederholt.
+ */
+async function greetVoice(
+  admin: ReturnType<typeof createClient>,
+  bot: BotRow,
+  conversationId: string,
+): Promise<string> {
+  const base = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
+  const history = await loadRecentHistory(admin, conversationId, 12);
+  const greeting: DisclosedReply = applyAiDisclosure(base, 'voice', history);
+  // Nur beim ersten Mal speichern (Twilio kann ohne SpeechResult erneut rufen).
+  if (greeting.disclosed) {
+    await insertMessage(admin, bot, conversationId, 'assistant', greeting.text, {
+      metadata: { channel: 'voice', greeting: true, ...disclosureMetadata(greeting) },
+    });
+  }
+  return greeting.text;
 }
 
 /** Bucht Telefonie-Minuten (aufgerundet) auf das Monats-Kontingent. */
@@ -419,7 +449,7 @@ Deno.serve(async (req) => {
 
       // Kein SpeechResult → Begrüßung + erste Sammlung.
       if (!speech) {
-        const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
+        const greeting = await greetVoice(admin, bot, conversationId);
         return speakAndGather(actionUrl, greeting);
       }
 
@@ -475,7 +505,7 @@ Deno.serve(async (req) => {
     });
 
     if (!message) {
-      const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
+      const greeting = await greetVoice(admin, bot, conversationId);
       return jsonResponse({ ok: true, conversation_id: conversationId, reply: greeting, greeting: true });
     }
 

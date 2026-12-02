@@ -13,6 +13,7 @@
  *   V3  Rückrufwunsch erst speichern, dann „erfasst“ ansagen; Fehler →
  *       keine Zusage; unterdrückte Nummer → keine Zusage
  */
+import { applyAiDisclosure, disclosureMetadata } from '../../supabase/functions/_shared/ai-disclosure';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -369,6 +370,7 @@ async function runWebhook(sc: Scenario) {
     loadRecentHistory: async () => [{ role: 'user', content: 'x' }],
     buildBotPrompt: () => 'prompt',
     BotError,
+    applyAiDisclosure, disclosureMetadata,
   });
   const form = new URLSearchParams({
     To: '+4930123456', From: '+491701234567', CallSid: CALL, AccountSid: ACCOUNT, CallStatus: 'in-progress',
@@ -449,5 +451,18 @@ describe('Webhook — V2/V3: laufender Anruf wird nicht stumm aufgelegt', () => 
       const r = await runWebhook(sc);
       expect(isFiniteClosingTwiml(r.body)).toBe(true);
     }
+  });
+});
+
+describe('Webhook — KI-Hinweis (Art. 50 AI Act)', () => {
+  it('Begrüßung beginnt mit dem KI-Hinweis', async () => {
+    const r = await runWebhook({ reservation: existing, clockAgeSeconds: 5 });
+    expect(r.body).toContain('Hinweis: Sie sprechen mit einem KI-Assistenten. Hallo');
+    expect(r.body).toContain('<Gather');
+  });
+
+  it('erste Antwort ohne gespeicherte Begrüßung trägt den Hinweis ebenfalls', async () => {
+    const r = await runWebhook({ reservation: existing, clockAgeSeconds: 60, speech: 'Hallo' });
+    expect(r.body).toContain('Hinweis: Sie sprechen mit einem KI-Assistenten. KI-Antwort');
   });
 });

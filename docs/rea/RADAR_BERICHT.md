@@ -1,145 +1,187 @@
-# REA-Radar — Bericht 25.11.2026
+# REA-Radar — Bericht 02.12.2026
 
 Methode: `docs/rea/RADAR_METHODE.md`. Einstufung je Angabe: **belegt** (Primärquelle) ·
-**Drittquelle** · **Annahme**. Recherche am 25.11.2026; Preise vor Verwendung erneut prüfen.
+**Drittquelle** · **Annahme**. Recherche am 02.12.2026, Zeitraum seit dem Lauf vom 25.11.2026.
+Preise vor Verwendung erneut prüfen.
 
 ## Kernaussage
 
-Die App-Builder (Replit, Google AI Studio, Bolt, Lovable) gewinnen das Rennen um
-„Idee → laufende App“. Mit ihnen konkurrieren wir nicht. Wir übernehmen ihr stärkstes Muster,
-**sichtbares Ergebnis in Minuten**, und wenden es auf unseren Kern an: **Telefon + WhatsApp
-als ein KI-Sekretariat** für Betriebe. Der größte Hebel liegt nicht in neuem Code, sondern
-darin, **Bestehendes zu verbinden**: Website-Check, Übergabe-Vertrag, WhatsApp-Webhook,
-„Mein Betrieb“. Dazu kommt eine **verwaltete Voice-Laufzeit** statt des blockierten
-Eigenbetriebs.
+Die wichtigste Veränderung kommt aus Regulierung und Plattform, nicht von den Buildern:
+**Art. 50 Abs. 1 EU AI Act (Kennzeichnung von Chatbots) gilt seit 02.08.2026 ohne Aufschub**,
+und im Code fehlt in WhatsApp- und Voice-Antworten ein ausdrücklicher KI-Hinweis (siehe Ist-Stand).
+Gleichzeitig wird der Wettbewerb breiter: **HalloPetra hat WhatsApp in jede Stufe aufgenommen**,
+fonio verkauft einen eigenen WhatsApp-Chatbot, und **STRATO** bietet einen KI-Telefonassistenten,
+der Leistungen aus der Website lernt. „Assistent aus der Website“ ist damit kein
+Alleinstellungsmerkmal mehr. Unser Vorsprung muss **eine Auftragskarte für Telefon + WhatsApp mit
+Prüfpfad** sein, und dafür fehlt weiter die Telefonie.
 
-## Ist-Stand (aus dem Code, nur gelesen)
+Zwei Angaben aus dem Vorbericht sind zu korrigieren (Abschnitt C): Das „Verbot allgemeiner
+KI-Chatbots“ gilt in der EU derzeit nicht, und die 1.000 freien Service-Nachrichten sind jetzt
+**belegt** (vorher Drittquelle).
+
+## Ist-Stand (aus dem Code, nur gelesen, Stand `origin/main` 02.12.2026)
 
 | Baustein | Status | Quelle |
 |---|---|---|
 | Website-Check `/audit` | live | `src/App.tsx`, `supabase/functions/gdpr-audit` u. a. |
-| Übergabe-Vertrag Website-Check → SiteOS → Voice → Governance | vorhanden | `src/features/siteos/scanHandoff.ts` |
-| Chat/WhatsApp/Telegram-Bots | `preview` | `implementation-status.ts` → `channel-bots`, `supabase/functions/whatsapp-webhook` |
-| Voice-Onboarding | `preview` | `voice-agent-onboarding` |
-| Telefonie | `coming-soon` — kein funktionierender Deploy-Pfad für `apps/agent-runtime` | `voice-telephony` |
-| Kundenübersicht „Mein Betrieb“ | vorhanden | `/app/betrieb` |
-| Preise WhatsApp / Voice Bot | je 99 €/Monat zzgl. Verbrauch; Add-on Voice 150 € + 0,25 €/Min. | `shared/pricing.ts` |
+| Chat/WhatsApp/Telegram-Bots | `preview` (unverändert) | `implementation-status.ts` → `channel-bots` |
+| Voice-Onboarding | `preview` (unverändert) | `voice-agent-onboarding` |
+| Telefonie | `coming-soon` (unverändert) | `voice-telephony` |
+| Preise | Add-on WhatsApp 99 €/Monat (nur Starter, 500 Gespräche); Add-on Voice 150 €/Monat zzgl. 0,25 €/Min. (Growth, 500 Min.) | `shared/pricing.ts` |
+| KI-Hinweis im Kanal | Website-Widget hat `AIDisclosureNotice.tsx`; in `whatsapp-webhook/index.ts`, `bot-voice-webhook/index.ts` und `_shared/bots.ts` (`buildBotPrompt`) per `grep` **kein** ausdrücklicher Hinweis „Sie schreiben mit einem KI-Assistenten“ und keine Themenbegrenzung gefunden | `grep`, nicht durch Test belegt |
+
+Seit 25.11. auf `main` gemergt: u. a. öffentlicher Assistent SYNC (#2439), Prod-Schreibjobs nur
+nach Freigabe (#2336), SEO/Routing (#2460, #2482). Keine Änderung an Kanälen oder Telefonie.
 
 ## Beobachtungen
 
 ### A. KI-App-Builder
 
-| Werkzeug | Was neu ist | Einstufung | Muster für uns |
+| Werkzeug | Was neu ist (seit 25.11. bzw. zuletzt verfügbar) | Einstufung | Muster für uns |
 |---|---|---|---|
-| Replit | Automatische Modellwahl je Aufgabe (28.08.2026); Agent liest Produktions-Logs und behebt Fehler (02/2026); Mobile-Build-Flow, gesenkte Cloud-Preise ab 01.08.2026; Pläne Core / Pro (bis 15 Builder, geteilte Credits) | belegt (Changelog) · Preise Drittquelle | **Modell-Routing je Gespräch** (Kosten senken), **Fehler aus Produktion zurück in den Loop** |
-| Google AI Studio (Build) | Full-Stack mit Login, Secrets, Multiplayer (03/2026); native Android-Apps, Workspace-Anbindung, Export nach Antigravity (I/O 05/2026); Anmerkungen direkt in der Vorschau | belegt (Google-Blog) | **Korrektur direkt am Ergebnis**: Inhaber markiert eine Bot-Antwort und korrigiert sie |
-| Bolt | Browser-Laufzeit (WebContainers), eigene Datenbank inkl. Auth/Files; Preise nach Tokens, Kritik am „Token-Cliff“ | Drittquelle | **Kein Verbrauchs-Schock**: Betriebe wollen planbare Monatspreise |
-| Lovable | > 400 Mio. USD ARR (02/2026, gegenüber TechCrunch bestätigt); Agent-Modus Standard; Credits auch für KI-Funktionen in ausgelieferten Apps | belegt (TechCrunch) / Drittquelle (Sacra) | **Self-Service schlägt Vertrieb**: Wachstum ohne Sales-Team |
-
-**Gemeinsame Lücke aller vier:** keine Telefonie, kein WhatsApp-Sekretariat, keine
-Branchenabläufe im Handwerk, US-Hosting als Standard und keine Nachweise für Betriebe. Das ist
-unser Feld.
+| Lovable | Profil in WIRED (18.11.2026): Lovable will Nutzern helfen, ihr **Geschäft zu betreiben** (Strategie, Website, Kundenbindung, Marketing), Start voraussichtlich 2027. Laut Lovable: ca. 80 % der Nutzer wollen Geld verdienen, ca. 35 % tun es. Series C 400 Mio. USD bei 13,3 Mrd. USD Bewertung | Drittquelle (WIRED über Aggregatoren) · Bewertung laut Lovable-News | Builder rücken **an den Betrieb heran**. Unser Schutz ist Branchentiefe (Handwerk, Telefon, Übergabe), nicht Software-Erzeugung |
+| Replit | 06.11.2026: Agent prüft Störungen und Doku selbst und legt für Pro-Nutzer ein Support-Ticket mit Diagnosedaten an | belegt (Changelog) | **Support aus dem Produkt heraus**: Assistent meldet Fehlkonfiguration mit Kontext statt „Kontakt aufnehmen“ |
+| Google AI Studio | Keine neue Primärquelle seit dem Vorbericht gefunden (letzter Stand I/O 05/2026) | — | — |
+| Bolt | Keine Ankündigung im Zeitraum gefunden | — | — |
 
 ### B. Voice-Infrastruktur
 
-| Anbieter | Preis laut Quelle | Einstufung | Bemerkung |
+| Anbieter | Neu bzw. bestätigt | Einstufung | Bedeutung |
 |---|---|---|---|
-| ElevenLabs Agents | 0,08 USD/Min. auf bezahlten Plänen (Burst 0,16); Telefonie extra; Kanal WhatsApp inkl. Anrufe dokumentiert | belegt (Preisseite/Doku) | Im Arbeitsumfeld bereits als MCP-Anbindung verfügbar |
-| Vapi | 0,05 USD/Min. Plattform + durchgereichte STT/LLM/TTS, gesamt ca. 0,08–0,13 USD | Drittquelle | Datenresidenz nur im höheren Tarif (unbestätigt) |
-| Retell | ab 0,07 USD/Min., realistisch ca. 0,09–0,11 USD | Drittquelle | EU-Hosting nicht belegt |
+| ElevenLabs Agents | 0,08 USD/Min. über Kontingent, Burst 0,16 USD; LLM separat; **keine eigene Telefoniegebühr**, Carrier zum Einkaufspreis | belegt (Preisseite) | Kostenbasis für AP 2 |
+| ElevenLabs Agents | Changelog 17.11.2026: Werkzeug `whatsapp_send_image`, Filter nach WhatsApp-Nummer, `transfer_rules` für Weiterleitung an Menschen, Wissensdatenbank mit Website-Crawl („Discover now“) für alle; 02.11.: Standard-LLM für neue Agenten Gemini 3.5 Flash | belegt (Changelog) | Übergabe an Menschen und Website-Wissen sind **fertige Bausteine**; spricht für verwaltete Laufzeit statt Eigenbau |
+| ElevenLabs Agents | EU-Datenresidenz: auf Preisseite nicht genannt | offen | vor Entscheidung klären (AVV, Region) |
+| Vapi | 11.11.2026: „Agent Loop“ (Bewertung und Nachjustierung je Anruf) in Early Access, GA Anfang 2027; Plattform 0,05 USD/Min. zzgl. Durchreichung | Drittquelle | Muster „lernt aus jedem Anruf“ |
+| Retell | 12.11.2026: nach eigener Angabe > 100 Mio. USD Jahresumsatzrate; DSGVO-AVV und EU-SCC im Self-Service | Drittquelle (Anbieterblog) | Markt für Voice-Agenten wächst schnell |
+| Twilio | Keine neue Meldung zu ConversationRelay oder WhatsApp Calling im Zeitraum gefunden | — | — |
 
-**Annahme (zu prüfen):** Bei 0,25 €/Min. im Add-on Voice bleibt nach Plattform- und
-Telefoniekosten eine positive Marge. Fehlend: Kosten für deutsche Rufnummern und Minuten beim
-Telefonieanbieter, EU-Datenresidenz und AVV des Voice-Anbieters.
+**Annahme (unverändert offen):** Bei 0,25 €/Min. bleibt nach ElevenLabs (0,08 USD/Min.), LLM und
+Carrier-Kosten eine positive Marge. Fehlend: Carrier-Preis für deutsche Rufnummern, LLM-Kosten je
+Minute, Wechselkurs.
 
 ### C. WhatsApp Business Platform
 
-- **Richtlinie:** Seit 15.01.2026 sind **allgemeine KI-Chatbots** (ChatGPT-ähnlich) auf der
-  Business-API untersagt; KI für Support, Vertrieb und Termine bleibt erlaubt. *Belegt über
-  Fachpresse (TechCrunch); Wortlaut in den Meta-Bedingungen prüfen.* → Unser Sekretariat muss
-  **auf den Betrieb begrenzt** bleiben (kein offenes Allzweck-Gespräch). Das gehört als Policy in
-  den Bot-Prompt und in den Prüfpfad.
-- **Gebühren seit 01.10.2026:** die ersten 1.000 Service-Nachrichten pro Nummer und Monat
-  frei, danach Utility-Satz (DE ca. 0,0456 €); Marketing DE ca. 0,1131 €. *Drittquelle
-  (BSP-Blogs); Meta-Rate-Card prüfen.* → Für ein Sekretariat (überwiegend Service) sind die
-  Kanalkosten **gering**.
-- **WhatsApp Calling** ist über BSPs (z. B. Twilio) verfügbar → ein Agent kann Telefon- **und**
-  WhatsApp-Anrufe annehmen.
+- **Korrektur Richtlinie:** Die EU-Kommission hat Meta am **09.06.2026** per einstweiliger Maßnahme
+  verpflichtet, **allgemeine KI-Assistenten Dritter** wieder auf die Business-API zu lassen, bis das
+  Kartellverfahren entschieden ist; Meta legt Rechtsmittel ein. *Belegt (Pressemitteilung
+  EU-Kommission IP/26/1276) bzw. Drittquelle (Presse).* Metas eigene Seite für KI-Anbieter führt
+  Deutschland und Österreich seit 13.05.2026 als gebührenfrei. *Belegt (Meta-Doku).*
+  → Für uns ändert sich wenig: Ein **auf den Betrieb begrenztes** Sekretariat bleibt die sichere
+  Auslegung, weil die EU-Lage vorläufig ist. Die Aussage „seit 15.01.2026 untersagt“ ist für die EU
+  aber nicht mehr richtig.
+- **Gebühren (belegt, Meta-Doku):** Seit 01.10.2026 werden Service-Nachrichten pro Nachricht zum
+  Utility-Satz berechnet; **je Geschäftsnummer 1.000 Service-Nachrichten pro Monat frei**, ohne
+  Übertrag. Utility-Nachrichten im offenen 24-Stunden-Fenster sind ebenfalls kostenpflichtig.
+  Antworten auf Click-to-WhatsApp-Anzeigen sind bis zu 7 Tage frei. Deutscher Satz ca.
+  0,0456 €/Nachricht: *Drittquelle*, EUR-Rate-Card prüfen.
+- **Neu angekündigt (belegt):** Zum **01.01.2027** passt Meta die Sätze für Marketing, Utility,
+  Authentifizierung und Service an; „für die meisten anderen Märkte steigen die Sätze“. Ob
+  Deutschland betroffen ist, steht nur in der Rate-Card → vor Preisgesprächen prüfen.
+- **Meta Business Agent** (Metas eigener KI-Agent): seit 01.08.2026 2,00 USD je Mio. Tokens, laut
+  Meta ca. 4–5 Cent je Nachricht. *Belegt.* → Referenzpreis, gegen den sich ein Betrieb unsere
+  Lösung rechnet.
+- **WhatsApp Calling (belegt):** Vom Nutzer begonnene Anrufe sind **kostenlos**; vom Betrieb
+  begonnene werden in 6-Sekunden-Takten berechnet. Mitschnitt und Transkription derzeit gratis,
+  eigene Bepreisung angekündigt. Calling setzt laut Meta-Doku ein Messaging-Limit ≥ 2.000 voraus.
+  → Ein Rückruf-Knopf in WhatsApp ist für den Betrieb günstig, wenn der Kunde anruft.
 
 ### D. Direkte Wettbewerber (DE/AT)
 
-fonio (Wien; laut Anbieter > 10.000 Kunden, 60+ Sprachen), HalloPetra (monatlich kündbar
-und **pausierbar**, passend für Saisonbetriebe), Famulor/Petra (schreibt Aufträge **direkt in
-Handwerkersoftware**), Zeeg (ab 49 € für 250 Inbound-Minuten), Vokaro (ab 99 €/Monat,
-Handwerksvorlagen). *Alles Drittquellen bzw. Anbieterangaben.*
+| Anbieter | Stand laut Anbieterseite (02.12.2026) | Einstufung | Bedeutung |
+|---|---|---|---|
+| HalloPetra | 7 Stufen von 149 €/150 Min. bis 2.599 €/8.000 Min.; **WhatsApp in jeder Stufe ohne Aufpreis**; 39 Integrationen u. a. Handwerkersoftware; monatlich kündbar. „Pausierbar“ steht **nicht** mehr auf der Preisseite | Anbieterangabe | Telefon + WhatsApp im Paket ist jetzt Marktstandard im Handwerk |
+| fonio | Telefon: Solo 99 €/1.000 Min., Team 299 €/3.600 Min. (jährlich); **eigener WhatsApp-Chatbot** ab 67 €/300 Gespräche; Website-Inhalte als Wissen, selbstlernende Wissensbasis | Anbieterangabe | Kanäle werden getrennt verkauft → unsere **eine** Karte ist ein Unterschied |
+| STRATO | „KI Telefonassistent“ fürs Handwerk: lernt Leistungen aus der Website, erkennt Notfälle (Wasserschaden, Heizungsausfall) und leitet weiter, Zusammenfassung per E-Mail, Kennzeichnung als digitaler Assistent; Preis auf der Seite nicht genannt | Anbieterangabe | **Massenhoster** treten in den Markt ein (IONOS mit ähnlichem Angebot laut Suchtreffer) |
+| Zeeg | ab 49 €/250 Min., Paket M 199 €/1.550 Min., Terminbuchung getrennt | Drittquelle (meetergo, geprüft 16.11.) | Preisdruck im Einstieg |
+| Famulor | 49–99 €/Monat für 100 Anrufe, Aufträge in Handwerkersoftware | Anbieterangabe | unverändert |
+| Vokaro | keine auffindbare Quelle | offen | aus der Beobachtungsliste nehmen, falls auch nächster Lauf leer |
 
-→ Unser Preispunkt (99 € + Verbrauch) liegt im Markt. Differenzierung, die keiner der Genannten
-vollständig hat: **Telefon + WhatsApp in einem Sekretariat, eine Auftragskarte, ein Prüfpfad**,
-EU-Betrieb, Einrichtung aus der eigenen Website.
+→ Unser Preispunkt (Add-on WhatsApp 99 €, Voice 150 € + 0,25 €/Min.) liegt **über** dem Einstieg der
+Telefonanbieter (fonio 99 € inkl. 1.000 Min.). Das ist ein Befund, keine Preisempfehlung;
+Preisänderungen brauchen Einzel-Freigabe.
 
-## Vorschläge: drei Sprünge (bewertet nach Methode)
+### E. Regulierung (neu als Beobachtung)
 
-| # | Sprung | Nutzen | Einf. | Monet. | Skal. | Umsetzb. | Gov. | Σ |
+- **Art. 50 Abs. 1 EU AI Act** (Hinweis an Personen, dass sie mit KI interagieren) gilt seit
+  **02.08.2026**; der Digital Omnibus (VO (EU) 2026/1744) hat diese Pflicht **nicht** verschoben.
+  Verschoben wurde nur Abs. 2 (maschinenlesbare Kennzeichnung) für Altsysteme; Datum in den
+  Quellen uneinheitlich (02.12.2026 oder 02.02.2027). *Drittquelle (Kanzleien: Goodwin, Taylor
+  Wessing, CMS); Wortlaut im Amtsblatt prüfen.*
+
+## Vorschläge: drei Arbeitspakete (bewertet nach Methode)
+
+| # | Arbeitspaket | Nutzen | Einf. | Monet. | Skal. | Umsetzb. | Gov. | Σ |
 |---|---|---|---|---|---|---|---|---|
-| 1 | **Sekretariat aus der Website**: Domain eingeben → Website-Check liest Leistungen, Öffnungszeiten, FAQ → fertiger Entwurf für den Assistenten, Inhaber gibt frei | 3 | 3 | 2 | 3 | 2 | 3 | **16** |
-| 2 | **Eine Auftragskarte für alle Kanäle**: Anruf und WhatsApp erzeugen dieselbe Karte (Name, Rückrufnummer, Anliegen, Ort, Dringlichkeit, Fotos aus WhatsApp) in „Mein Betrieb“ + Benachrichtigung an den Inhaber | 3 | 3 | 2 | 3 | 2 | 3 | **16** |
-| 3 | **Verwaltete Voice-Laufzeit statt Eigenbetrieb** (ADR + Spike): ElevenLabs Agents vs. Twilio ConversationRelay vs. `apps/agent-runtime` | 3 | 2 | 3 | 3 | 2 | 2 | **15** |
+| 1 | **Eine Auftragskarte für Telefon + WhatsApp** (aus Vorbericht, jetzt Hauptunterschied zu fonio/HalloPetra): jede Anfrage wird eine Karte in „Mein Betrieb“ mit Rückrufnummer, Anliegen, Ort, Dringlichkeit, WhatsApp-Fotos | 3 | 3 | 2 | 3 | 2 | 3 | **16** |
+| 2 | **Verwaltete Voice-Laufzeit: ADR + lokaler Spike** (ElevenLabs Agents vs. Twilio ConversationRelay vs. `apps/agent-runtime`). Aufgewertet: Übergabe (`transfer_rules`), Website-Crawl und WhatsApp-Werkzeuge sind beim Anbieter fertig | 3 | 2 | 3 | 3 | 3 | 2 | **16** |
+| 3 | **KI-Hinweis und Themenbegrenzung in WhatsApp und Voice** (Art. 50 Abs. 1, Meta-Richtlinie): erste Antwort enthält Hinweis, Prompt begrenzt auf den Betrieb, Prüfpfad-Eintrag | 2 | 3 | 1 | 3 | 3 | 3 | **15** |
 
-Danach (Kandidaten, noch nicht priorisiert): Korrektur direkt im Gesprächsverlauf
-(Muster AI Studio), Modell-Routing je Gespräch (Muster Replit), Rückruf-/Terminerinnerung per
-WhatsApp-Vorlage mit serverseitig gespeicherter Einwilligung, Partner/White-Label-Paket für
-Agenturen, weitere Branchen (Praxen, Kanzleien, Immobilien).
+Zurückgestuft: **„Sekretariat aus der Website“** (Vorbericht 16 → jetzt 13). STRATO und fonio
+bieten das Muster bereits, ElevenLabs liefert den Crawl als Baustein. Es bleibt Teil von AP 2
+(Wissen aus der Website), aber kein eigenes Paket.
 
-### Arbeitspaket 1 — Sekretariat aus der Website
+Weitere Kandidaten, nicht priorisiert: Notfallerkennung mit sofortiger Weiterleitung (Muster
+STRATO), WhatsApp-Rückruf per Calling (für den Betrieb kostenlos, wenn der Kunde anruft),
+Support-Ticket aus dem Produkt mit Diagnosedaten (Muster Replit), Partnerpaket für Agenturen.
 
-- **Bestand:** `/audit`, `scanHandoff.ts`, `bot-chat`, `channel-bots` (Preview).
-- **Umfang:** Aus dem Ergebnis des Website-Checks einen **Konfigurationsentwurf** ableiten
-  (nur öffentliche Website-Inhalte), in „Mein Betrieb“ anzeigen; erst nach Freigabe durch den
-  Inhaber aktiv. Herkunftsnachweis je Feld (welche Seite, wann gelesen).
-- **Abnahme:** Domain → Entwurf in < 2 Min.; jedes Feld editierbar; ohne Freigabe keine
-  Aktivierung; Tests für Normalisierung und Freigabe-Gate.
-- **Freigabe nötig:** Profil `website` + ggf. `database` (neue Tabelle → Migration = Einzel-Freigabe).
-
-### Arbeitspaket 2 — Auftragskarte
+### Arbeitspaket 1 — Auftragskarte (Top)
 
 - **Bestand:** `whatsapp-webhook`, `bot-voice-webhook`, `/app/betrieb`, `features/governance/handoff`.
-- **Umfang:** Ein gemeinsames Schema für Übergaben aus allen Kanälen, Anzeige in
-  „Mein Betrieb“, Status offen → erledigt, Eintrag im Prüfpfad.
-- **Abnahme:** Testnachricht aus WhatsApp-Webhook (Fixture) erzeugt Karte; Tenant-Isolation per
-  RLS-Test; kein Mandant aus dem Request-Body.
+- **Umfang:** Gemeinsames Übergabe-Schema für alle Kanäle, Anzeige in „Mein Betrieb“, Status
+  offen → erledigt, Eintrag im Prüfpfad; Bilder aus WhatsApp als Anhang.
+- **Abnahme:** WhatsApp-Fixture erzeugt Karte; RLS-Test für Tenant-Isolation; Mandant nie aus dem
+  Request-Body; Benachrichtigung an den Inhaber.
 - **Freigabe nötig:** Migration (Einzel-Freigabe), Security-Review (`aios-security-audit`).
 
-### Arbeitspaket 3 — ADR Voice-Laufzeit
+### Arbeitspaket 2 — ADR Voice-Laufzeit
 
-- **Umfang:** Entscheidungsvorlage `docs/` (Kosten/Min., Latenz, deutsche Rufnummern,
-  EU-Datenresidenz, AVV, Übergabe an Menschen, Abhängigkeit) + lokaler Spike ohne Deploy.
-- **Abnahme:** Vergleichstabelle mit Primärquellen, Empfehlung, offene Rechtsfragen.
-- **Freigabe nötig:** Konten oder kostenpflichtige Tests beim Anbieter (Einzel-Freigabe).
+- **Umfang:** Entscheidungsvorlage unter `docs/` (Kosten/Min. inkl. LLM und Carrier, Latenz,
+  deutsche Rufnummern, EU-Datenresidenz, AVV, Übergabe an Menschen, Abhängigkeit) + lokaler Spike
+  ohne Deploy; Margenrechnung gegen 0,25 €/Min. aus `shared/pricing.ts`.
+- **Abnahme:** Vergleichstabelle mit Primärquellen, Empfehlung, offene Rechtsfragen; Telefonie-
+  Status in `implementation-status.ts` bleibt `coming-soon`, bis produktiv verifiziert.
+- **Freigabe nötig:** Testkonto oder kostenpflichtige Tests beim Anbieter (Einzel-Freigabe).
+
+### Arbeitspaket 3 — KI-Hinweis und Themenbegrenzung
+
+- **Bestand:** `AIDisclosureNotice.tsx` (Website), `_shared/bots.ts` (`buildBotPrompt`),
+  `_shared/pdp/botmessage.ts`.
+- **Umfang:** Erster Bot-Turn je Gespräch in WhatsApp und Voice trägt einen KI-Hinweis; System-Prompt
+  begrenzt auf Leistungen, Termine, Übergabe des Betriebs; Hinweis wird im Prüfpfad vermerkt.
+- **Abnahme:** Unit-Tests: erste Antwort enthält Hinweis, Folgeantworten nicht doppelt;
+  themenfremde Anfrage → höfliche Ablehnung + Übergabeangebot. Kein neues Schema nötig (Annahme).
+- **Freigabe nötig:** Wortlaut des Hinweises ist ein Rechtstext → Einzel-Freigabe Dominik;
+  Security-Review, da Edge Function betroffen.
 
 ## Bewusst nicht verfolgt
 
-- Eigener allgemeiner App-Builder gegen Replit/Lovable: kapitalintensiv, kein Vorteil für Handwerk.
-- Allzweck-Chatbot auf WhatsApp: seit 15.01.2026 laut Fachpresse untersagt.
+- Eigener allgemeiner App-Builder oder „Geschäft betreiben“-Suite gegen Lovable: kein Vorteil im Handwerk.
+- Allzweck-Chatbot auf WhatsApp: in der EU derzeit erlaubt, aber vorläufig und nicht unser Produkt.
+- Preissenkung als Reaktion auf fonio/Zeeg: nur als Frage an Dominik, keine Änderung.
 
 ## Offene Fragen an Dominik
 
-1. Darf REA für Arbeitspaket 3 ein Testkonto bei einem Voice-Anbieter nutzen (Kosten)?
-2. Welche Handwerkersoftware nutzen die ersten Zielkunden? Davon hängt die erste Integration ab.
-3. Soll „pausierbar“ (Muster HalloPetra) als Preisoption geprüft werden? (Preisentscheidung)
+1. Freigabe für ein Testkonto bei einem Voice-Anbieter (AP 2, Kosten)? *(offen seit 25.11.)*
+2. Welche Handwerkersoftware nutzen die ersten Zielkunden? *(offen seit 25.11.)*
+3. Wortlaut des KI-Hinweises für WhatsApp und Telefon freigeben (AP 3, Rechtstext).
+4. Soll die Preisstellung WhatsApp/Voice gegen fonio (99 € inkl. 1.000 Min.) und HalloPetra
+   (WhatsApp inklusive) geprüft werden? (Preisentscheidung)
 
 ## Quellen
 
-- Replit Changelog: [28.08.2026](https://docs.replit.com/updates/2026/08/28/changelog), [24.07.2026](https://docs.replit.com/updates/2026/07/24/changelog), [20.02.2026](https://docs.replit.com/updates/2026/02/20/changelog); Pläne: [AlternativeTo](https://alternativeto.net/news/2026/2/replit-restructures-plans-with-lower-core-pricing-and-launches-pro-for-advanced-teams)
-- Google AI Studio: [Full-Stack Vibe Coding](https://blog.google/innovation-and-ai/technology/developers-tools/full-stack-vibe-coding-google-ai-studio/), [I/O 2026](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-studio-io-2026?authuser=3)
-- Bolt: [Banani – Pricing 2026](https://www.banani.co/blog/bolt-new-pricing), [Automation Atlas – Review 2026](https://automationatlas.io/answers/bolt-new-review-2026/)
-- Lovable: [Sacra](https://www.sacra.com/c/lovable), [Lovable Agent](https://lovable.dev/blog/agent)
-- ElevenLabs: [Preise Agents](https://elevenlabs.io/pricing/agents), [Kosten-Hilfe](https://elevenlabs.io/docs/help-center/product/eleven-agents/how-much-does-eleven-agents-cost), [WhatsApp-Doku](https://elevenlabs.io/docs/eleven-agents/whatsapp.md)
-- Vapi/Retell: [Telnyx – Vapi Pricing](https://telnyx.com/resources/vapi-pricing), [Zeeg – Retell Pricing](https://zeeg.me/en/blog/post/retell-ai-pricing-guide), [Dupple – Vergleich](https://dupple.com/learn/vapi-vs-retell-ai)
-- WhatsApp: [TechCrunch – Verbot allgemeiner Chatbots](https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform), [respond.io – Policy 2026](https://respond.io/blog/whatsapp-chatbot-policy-2026), [Meta – Pricing](https://developers.facebook.com/docs/whatsapp/pricing), [Chatarmin – Kosten 2026](https://chatarmin.com/en/blog/whatsapp-business-costs), [Twilio – WhatsApp Calling](https://www.twilio.com/en-us/voice/whatsapp-business-calling)
-- Wettbewerb DE: [OMR – KI-Telefonassistent Handwerk](https://omr.com/de/reviews/contenthub/ki-telefonassistent-handwerk), [Dr. Web – Vergleich 2026](https://www.drweb.de/ki-telefonassistenten-vergleich/), [Zeeg – Handwerk](https://zeeg.me/content/ki-telefonassistent-handwerk), [KI-Syndikat – HalloPetra](https://www.ki-syndikat.de/tools/hallopetra/)
+- Replit: [Changelog 06.11.2026](https://docs.replit.com/updates/2026/11/06/changelog)
+- Lovable: [letsdatascience – Bericht zu WIRED 18.11.2026](https://letsdatascience.com/news/lovable-plans-tools-to-help-users-run-vibe-coded-businesses-b62cb960), [techbuzz.ai](https://techbuzz.ai/articles/lovable-pivots-from-vibe-coding-apps-to-business-automation), [Lovable News](https://lovable.dev/news)
+- Google AI Studio: [I/O 2026](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-studio-io-2026/)
+- ElevenLabs: [Preise Agents](https://elevenlabs.io/pricing/agents), [Changelog 17.11.2026](https://elevenlabs.io/docs/changelog/2026/11/17.md), [Changelog 02.11.2026](https://elevenlabs.io/docs/de/changelog/2026/11/2)
+- Vapi/Retell: [Dupple – Vergleich](https://dupple.com/learn/vapi-vs-retell-ai), [Fora Soft](https://www.forasoft.com/blog/article/vapi-vs-retell-vs-custom), [Retell vs Vapi](https://www.retellai.com/comparison/retell-vs-vapi)
+- Twilio: [WhatsApp Business Calling](https://www.twilio.com/docs/voice/whatsapp-business-calling)
+- WhatsApp/Meta: [Pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing), [Service/Utility/Business Agent](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages/), [KI-Anbieter](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ai-providers), [Calling-Preise](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/pricing/), [Call Settings](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/call-settings/), [EU-Kommission IP/26/1276](https://europa.eu/newsroom/ecpc-failover/pdf/ip-26-1276_en.pdf), [The Next Web – Interim Order](https://thenextweb.com/news/eu-meta-whatsapp-ai-rivals-interim-order), [whautomate – Sätze DE](https://whautomate.com/whatsapp-business-api-pricing-germany)
+- Wettbewerb: [HalloPetra Preise](https://hallopetra.de/preise), [fonio Preise](https://www.fonio.ai/de/preise), [STRATO – KI im Handwerk](https://www.strato.de/ki-agenten/ki-im-handwerk/), [IONOS Digital Guide](https://www.ionos.de/digitalguide/e-mail/e-mail-technik/ki-telefonassistent-handwerk/), [meetergo – Kostenvergleich](https://meetergo.com/blog/ki-telefonassistent-kosten), [Famulor Handwerk](https://www.famulor.io/de/industries/handwerker)
+- AI Act: [Goodwin – Art. 50 in Kraft](https://www.goodwinlaw.com/en/insights/publications/2026/08/alerts-technology-dpc-eu-ai-act-transparency-obligations-now-in-force), [Taylor Wessing – Omnibus](https://www.taylorwessing.com/de/global-data-hub/2026/the-digital-omnibus-proposal/gdh---the-digital-omnibus-changes-to-the-ai-act), [CMS – Omnibus-Einigung](https://cms.law/en/esp/legal-updates/eu-ai-act-developments-key-political-agreement-on-the-digital-omnibus-on-ai-implementation-timeline-and-transparency-consultation)
 
 ## Verlauf
 
 | Datum | Schwerpunkt | Vorgeschlagene Arbeitspakete |
 |---|---|---|
 | 25.11.2026 | Erstlauf: Builder, Voice, WhatsApp, Wettbewerb DE | Sekretariat aus Website · Auftragskarte · ADR Voice-Laufzeit |
+| 02.12.2026 | Art. 50 AI Act, WhatsApp-Gebühren/EU-Maßnahme, Wettbewerb (WhatsApp inklusive, Massenhoster) | Auftragskarte · ADR Voice-Laufzeit · KI-Hinweis und Themenbegrenzung |

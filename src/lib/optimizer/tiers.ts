@@ -1,3 +1,4 @@
+import { isSelfServiceCheckoutOpen, showsNetPriceLabel } from '@/shared/pricing';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -14,7 +15,7 @@
  * Karte.
  */
 
-import { tierById, type TierId } from '../../config/pricing';
+import { monthlyPriceText, tierById, type TierId } from '../../config/pricing';
 
 export type OptimizerTierId = 'gratis' | 'bronze' | 'silber' | 'gold' | 'platin' | 'diamant';
 
@@ -33,8 +34,8 @@ export interface OptimizerTier {
 // Feature-Zugriff vom verknüpften realen Plan.
 export const OPTIMIZER_TIERS: OptimizerTier[] = [
   { id: 'gratis', name: 'Gratis', planKey: 'free', tagline: 'Erster Scan & Übersicht', optimizerFeature: 'Score + Kategorie-Übersicht, manuelles Fixen' },
-  { id: 'bronze', name: 'Bronze', planKey: 'starter', tagline: 'Vollständiger Bericht', optimizerFeature: 'Alle Befunde im Detail + monatlicher Scan' },
-  { id: 'silber', name: 'Silber', planKey: 'growth', tagline: 'Fix-Snippets & Monitoring', optimizerFeature: 'Fix-Snippets, tägliches Monitoring, Drift-Erkennung', highlight: true },
+  { id: 'bronze', name: 'Bronze', planKey: 'starter', tagline: 'Vollständiger Bericht', optimizerFeature: 'Alle Befunde im Detail + Re-Scan-Monitoring (Coming Soon)' },
+  { id: 'silber', name: 'Silber', planKey: 'growth', tagline: 'Fix-Snippets & Monitoring', optimizerFeature: 'Fix-Snippets; tägliches Monitoring + Drift-Erkennung (Coming Soon)', highlight: true },
   { id: 'gold', name: 'Gold', planKey: 'agency', tagline: 'Multi-Domain & White-Label', optimizerFeature: 'Bis zu 10 Domains, White-Label-Reports, API/Webhooks' },
   { id: 'platin', name: 'Platin', planKey: 'partner', tagline: 'Mandanten & Reseller', optimizerFeature: '50 Mandanten, eigene Subdomain, White-Label-Dashboard' },
   { id: 'diamant', name: 'Diamant', planKey: 'enterprise', tagline: 'Enterprise-Umfang', optimizerFeature: 'Dedizierter Runtime, SLA, Evidence-Vault, eigene Policies' },
@@ -62,14 +63,17 @@ export function tierCovers(tier: OptimizerTierId, min: OptimizerTierId): boolean
 }
 
 /**
- * Self-Service-Checkout ist nur für starter/growth/agency verfügbar
- * (siehe VALID_PLAN_KEYS in features/billing/CheckoutPage). free braucht
- * keinen Checkout; scale/enterprise laufen über den Kontakt-/Sales-Pfad.
+ * Self-Service-Checkout genau dann, wenn die SSoT ihn für den realen Plan
+ * erlaubt (`isSelfServiceCheckoutOpen`) — keine eigene Liste, sonst verkauft
+ * der Optimizer weiter, was die Preisquelle gesperrt hat.
+ * Stand 21.11.2026: starter/growth/agency. free braucht keinen Checkout;
+ * partner (legacy) und enterprise (ENTERPRISE_SELF_SERVICE_PAUSED) laufen
+ * über /contact-sales.
  */
-const SELF_SERVE_PLAN_KEYS = new Set<TierId>(['starter', 'growth', 'agency']);
-
 export function isSelfServeCheckout(planKey: TierId): boolean {
-  return SELF_SERVE_PLAN_KEYS.has(planKey);
+  // Kein Namensvergleich auf 'free': free hat purchaseMode 'free', die SSoT
+  // lehnt ihn ohnehin ab (Ratsche scripts/check-plan-name-gates.mjs).
+  return isSelfServiceCheckoutOpen(tierById(planKey)?.plan);
 }
 
 export function optimizerTierById(id: OptimizerTierId): OptimizerTier | undefined {
@@ -81,10 +85,16 @@ export function realPriceEur(tier: OptimizerTier): number {
   return tierById(tier.planKey)?.priceEur ?? 0;
 }
 
-/** Preis-Anzeige aus der realen Config: "Kostenlos" / "Individuell" / "€79 / Monat". */
+/** Preis-Anzeige aus der realen Config: "Kostenlos" / "Individuell" / "€79 / Monat" / "1.498 €/Monat netto". */
 export function formatTierPrice(tier: OptimizerTier): string {
   if (tier.planKey === 'free') return 'Kostenlos';
-  const price = realPriceEur(tier);
-  // priceEur=0 bei Enterprise bedeutet „individuell", nicht kostenlos.
-  return price === 0 ? 'Individuell' : `€${price} / Monat`;
+  const real = tierById(tier.planKey);
+  // Pläne ohne Self-Service-Festpreis (priceOnRequest / inquiry) zeigen keinen Betrag.
+  if (real?.priceOnRequest || real?.plan.purchaseMode === 'inquiry') {
+    return 'Individuell';
+  }
+  const price = real?.priceEur ?? 0;
+  if (price === 0) return 'Individuell';
+  // Nettopreis-Pläne (Enterprise) überall als „1.498 €/Monat netto“.
+  return (real && showsNetPriceLabel(real.plan)) ? monthlyPriceText(real.plan) : `€${price} / Monat`;
 }

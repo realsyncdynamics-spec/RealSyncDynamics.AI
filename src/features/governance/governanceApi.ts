@@ -42,6 +42,11 @@ export interface DbGovernanceAsset {
   intended_purpose?: string | null;
   deployment_context?: string | null;
   affected_groups?: string[];
+  // KI-Register (Migration 20261005130000). Optional wie oben.
+  ai_system_type?: string | null;
+  model_name?: string | null;
+  deployment_model?: string | null;
+  data_residency?: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;
@@ -114,6 +119,111 @@ export async function fetchTenantEvents(tenantId: string, limit = 50): Promise<D
   return (data ?? []) as DbGovernanceEvent[];
 }
 
+/**
+ * Befund- und Behebungs-Events des Mandanten: governance_events mit
+ * event_type `*finding` (z. B. email_auth_finding vom website_scanner) oder
+ * `*_resolved` (append-only Behebung mit payload.resolves_event_id), neueste
+ * zuerst. Eigene Abfrage, damit Befunde nicht hinter den letzten 12
+ * Stream-Events verschwinden. Wirft bei Fehler.
+ */
+export async function fetchTenantFindingEvents(tenantId: string, limit = 50): Promise<DbGovernanceEvent[]> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('governance_events')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .or('event_type.like.*finding,event_type.like.*_resolved')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as DbGovernanceEvent[];
+}
+
+export async function countTenantEvents(tenantId: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function countTenantEventsSince(tenantId: string, sinceIso: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .gte('created_at', sinceIso);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function countTenantEventsC2pa(tenantId: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .contains('payload', { c2pa: true });
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function countTenantEvidence(tenantId: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_evidence')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function countTenantEvidenceHashed(tenantId: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_evidence')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .not('content_hash', 'is', null);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function countTenantEvidenceSince(tenantId: string, sinceIso: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('governance_evidence')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .gte('created_at', sinceIso);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/**
+ * Nachweise je Asset (View governance_asset_evidence_stats, security_invoker →
+ * RLS von governance_evidence). Wirft bei Fehler — ein Lesefehler ist kein
+ * „keine Nachweise“.
+ */
+export async function fetchAssetEvidenceStats(
+  tenantId: string,
+): Promise<Map<string, { count: number; latestAt: string | null }>> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('governance_asset_evidence_stats')
+    .select('asset_id, evidence_count, latest_evidence_at')
+    .eq('tenant_id', tenantId);
+  if (error) throw new Error(error.message);
+  const out = new Map<string, { count: number; latestAt: string | null }>();
+  for (const row of (data ?? []) as Array<{ asset_id: string; evidence_count: number; latest_evidence_at: string | null }>) {
+    out.set(row.asset_id, { count: row.evidence_count, latestAt: row.latest_evidence_at });
+  }
+  return out;
+}
+
 export async function fetchTenantAssets(tenantId: string): Promise<DbGovernanceAsset[]> {
   const sb = getSupabase();
   const { data, error } = await sb
@@ -123,6 +233,21 @@ export async function fetchTenantAssets(tenantId: string): Promise<DbGovernanceA
     .order('updated_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as DbGovernanceAsset[];
+}
+
+/**
+ * Anzahl Control-Mappings über alle Assets des Mandanten (HEAD-Count).
+ * Wirft bei Fehler — ein RLS-/Netzfehler ist kein „0 Mappings“
+ * (Eingang der Score-Zuverlässigkeit, cockpitScore.ts).
+ */
+export async function countTenantControlMappings(tenantId: string): Promise<number> {
+  const sb = getSupabase();
+  const { count, error } = await sb
+    .from('asset_control_mappings')
+    .select('id, governance_assets!inner(tenant_id)', { count: 'exact', head: true })
+    .eq('governance_assets.tenant_id', tenantId);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 export async function fetchTenantPolicies(tenantId: string): Promise<DbGovernancePolicy[]> {

@@ -115,7 +115,14 @@ export function synthesizeBlueprint(brief: SiteBrief, options: SynthesizeOptions
 // Blöcke
 // ─────────────────────────────────────────────────────────────────────
 
-function buildBlock(
+/**
+ * Baut einen einzelnen Block. Öffentlich, weil die nachträgliche Verfeinerung
+ * (`blueprint/refine.ts`) Blöcke nachrüstet und dabei exakt dieselben Inhalte
+ * und Compliance-Merkmale erzeugen muss wie der Erstbau. Ein zweiter
+ * Block-Bauer wäre die Stelle, an der ein Kontaktformular irgendwann ohne
+ * Rechtsgrundlage entstünde.
+ */
+export function buildBlock(
   kind: BlockKind,
   index: number,
   path: string,
@@ -132,7 +139,14 @@ function buildBlock(
 
   switch (kind) {
     case 'navigation':
-      return { ...base, aiGenerated: false, content: { brand: brief.name } };
+      // Die Wortmarke allein ist keine Navigation. Ohne Seitenlinks sind
+      // alle Unterseiten des Seitenplans nur über die Sitemap erreichbar —
+      // für Besucher wie für Suchmaschinen praktisch nicht vorhanden.
+      return {
+        ...base,
+        aiGenerated: false,
+        content: { brand: brief.name, links: navigationLinks(brief) },
+      };
 
     case 'hero':
       return {
@@ -140,7 +154,7 @@ function buildBlock(
         content: {
           headline: brief.name,
           subline: brief.summary,
-          primaryCta: { label: 'Termin anfragen', href: contactPath(brief) },
+          primaryCta: ctaFor(brief),
           // Platzhalter statt generiertem Bild: ein Bild ohne geklärte
           // Rechtelage gehört nicht in eine ausgelieferte Site.
           media: { kind: 'placeholder', alt: `${brief.name} — Ansicht`, ratio: '16:9' },
@@ -157,15 +171,27 @@ function buildBlock(
       };
 
     case 'features':
+      // „Warum wir" behauptet etwas über ein fremdes Unternehmen. Was hier
+      // steht, muss aus dem Scan oder aus Redaktion stammen — sonst steht
+      // hier gar nichts.
+      //
+      // Bis zum 2026-09-01 standen hier drei feste Sätze („Persönliche
+      // Betreuung — Feste Ansprechpartner statt Warteschleife."). Sie gingen
+      // an jeden Kunden jeder Branche und waren damit für nahezu jeden
+      // falsch: Eine Governance-Plattform hat keine Warteschleife, und ob
+      // die Wege kurz sind, weiss der Scanner nicht.
+      //
+      // `requiresRealContent` ist dabei nicht Zierde, sondern der Anschluss
+      // an die bestehende Prüfung: `analysis/blueprint.ts` meldet einen
+      // leeren Block mit dieser Marke als `content.awaiting-real-content`.
+      // Der leere Zustand ist dadurch sichtbar statt still — dasselbe
+      // Muster, das der `testimonials`-Block seit jeher nutzt.
       return {
         ...base,
         content: {
           heading: 'Warum wir',
-          items: [
-            { label: 'Persönliche Betreuung', description: 'Feste Ansprechpartner statt Warteschleife.' },
-            { label: 'Transparente Leistungen', description: 'Klare Angaben zu Umfang und Ablauf.' },
-            { label: 'Kurze Wege', description: brief.locality ? `Zentral in ${brief.locality}.` : 'Gut erreichbar.' },
-          ],
+          items: brief.highlights.map((label) => ({ label, description: null })),
+          requiresRealContent: true,
         },
       };
 
@@ -331,11 +357,19 @@ export function slugify(input: string): string {
   let transliterated = '';
   for (const char of lowered) transliterated += UMLAUTS[char] ?? char;
 
+  // Der erste Schritt fasst jeden Lauf aus Nicht-Alphanumerischem zu genau
+  // einem Bindestrich zusammen — danach stehen nie zwei Bindestriche
+  // nebeneinander. Die Ränder werden deshalb ohne Quantor beschnitten:
+  // `-+$` liefe auf langen Bindestrich-Läufen quadratisch (CodeQL,
+  // js/polynomial-redos). Seit `applyPageEdits` und `validatePageSlug` in
+  // pages.ts erreichen fremde Pfade, Titel und Slugs diese Funktion. Das
+  // Ergebnis ist für jede Eingabe dasselbe wie zuvor;
+  // `test/siteos/slugify.test.ts` hält das fest.
   const slug = transliterated
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-|-$/g, '')
     .slice(0, 64)
-    .replace(/-+$/g, '');
+    .replace(/-$/, '');
 
   return slug.length > 0 ? slug : 'site';
 }
@@ -343,6 +377,46 @@ export function slugify(input: string): string {
 function blockId(path: string, kind: BlockKind, index: number): string {
   const pathPart = path === '/' ? 'root' : slugify(path);
   return `${pathPart}--${kind}--${index}`;
+}
+
+/** Rechtsseiten stehen im Fuß, nicht in der Hauptnavigation. */
+const LEGAL_PATHS = new Set(['/impressum', '/datenschutz', '/barrierefreiheit', '/agb', '/widerruf']);
+
+/**
+ * Hauptnavigation aus dem Seitenplan. Die Startseite fehlt bewusst — sie
+ * hängt an der Wortmarke, und ein zusätzlicher „Start"-Link wäre ein
+ * zweiter Weg zum selben Ziel im selben Element.
+ */
+function navigationLinks(brief: SiteBrief): { label: string; href: string }[] {
+  return getIndustryPreset(brief.industry)
+    .pagePlan.filter((page) => page.path !== '/' && !page.noindex && !LEGAL_PATHS.has(page.path))
+    .map((page) => ({ label: page.title, href: page.path }));
+}
+
+/**
+ * Beschriftung und Ziel des Hero-CTA.
+ *
+ * Die Beschriftung folgt dem **tatsächlichen Ziel** im Seitenplan, statt
+ * fest zu stehen. Vorher stand hier ausnahmslos „Termin anfragen" — auch
+ * dann, wenn der Seitenplan gar keine Terminseite führt und der Verweis auf
+ * `/kontakt` zeigte. Ein Besucher las damit eine Zusage („Termin"), die das
+ * Ziel nicht einlöst; bei einer Software- oder Governance-Seite war sie
+ * zusätzlich sachlich falsch.
+ *
+ * Erfunden wird dabei nichts: Jede Beschriftung benennt genau die Seite, auf
+ * der der Klick landet. Ist kein Ziel vorhanden, bleibt es beim neutralen
+ * „Kontakt aufnehmen" — das stimmt auch auf der Startseite.
+ */
+const CTA_LABEL_BY_PATH: Readonly<Record<string, string>> = Object.freeze({
+  '/termin': 'Termin anfragen',
+  '/reservierung': 'Tisch reservieren',
+  '/anfrage': 'Anfrage senden',
+  '/kontakt': 'Kontakt aufnehmen',
+});
+
+function ctaFor(brief: SiteBrief): { label: string; href: string } {
+  const href = contactPath(brief);
+  return { label: CTA_LABEL_BY_PATH[href] ?? 'Kontakt aufnehmen', href };
 }
 
 function contactPath(brief: SiteBrief): string {

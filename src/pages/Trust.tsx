@@ -16,9 +16,9 @@ import { usePageMeta } from '../lib/usePageMeta';
 
 export function Trust() {
   usePageMeta({
-    title: 'Trust Center — RealSyncDynamics.AI',
+    title: 'Trust Center — RealSync Dynamics AI',
     description:
-      'Sicherheit, EU-Hosting, Encryption, Audit-Logs, RBAC, Retention und Immutable Evidence — die Trust-Grundlagen der Governance-Plattform.',
+      'Sicherheit, Hosting-Standorte, Encryption, Audit-Logs, RBAC, Retention und Immutable Evidence — die Trust-Grundlagen der Governance-Plattform.',
   });
 
   return (
@@ -184,10 +184,10 @@ export function Trust() {
 const PILLARS = [
   {
     icon: Globe2,
-    title: 'EU-Datenresidenz',
-    spec: 'eu-central-1 · Frankfurt',
+    title: 'Datenstandorte',
+    spec: 'Datenbank: eu-central-1 · Frankfurt',
     body:
-      'Datenbank, Object Storage, Telemetrie-Hot- und Cold-Path sowie LLM-Inferenz (Mistral La Plateforme / Azure OpenAI Sweden) liegen in der EU. US-Routing nur auf expliziten Per-Call-Opt-in.',
+      'Datenbank, Auth und Evidence liegen in der EU (Supabase, Frankfurt eu-central-1). Auslieferung über Cloudflare (globales Edge-Netz). KI-Standard: Anthropic, Verarbeitung in den USA (EU-DPA, Standardvertragsklauseln). EU-lokaler KI-Modus per Opt-in.',
   },
   {
     icon: Lock,
@@ -198,10 +198,10 @@ const PILLARS = [
   },
   {
     icon: Archive,
-    title: 'Immutable Evidence',
-    spec: 'Hash-Chain · Ed25519 · RFC 3161',
+    title: 'Tamper-Evident Evidence',
+    spec: 'Hash-Chain · Ed25519 · Snapshot-Anker',
     body:
-      'Jeder Evidence-Record verlinkt mit SHA-256-Hash zum Vorgänger und ist mit dem Tenant-Schlüssel signiert. High-Stakes-Records bekommen zusätzlich einen RFC-3161-Timestamp von zwei unabhängigen EU-TSAs.',
+      'Jeder Evidence-Record verlinkt mit SHA-256-Hash zum Vorgänger und ist mit dem Tenant-Schlüssel signiert — jede nachträgliche Änderung wird über die Hash-Kette erkennbar.',
   },
   {
     icon: UserCheck,
@@ -230,7 +230,8 @@ const FRAMEWORKS = [
   { name: 'GDPR / DSGVO', status: 'Implemented', note: 'Art. 30 ROPA, Art. 33 72h-Incident-Flow, Art. 35 DPIA-Generator, DSR-Tracker für Art. 15+17.' },
   { name: 'TDDDG §25', status: 'Implemented', note: 'Consent-vor-Tracking Detection in Browser-Extension + Server-SDK.' },
   { name: 'EU AI Act', status: 'In Progress', note: 'AI-Usecase-Classifier (Annex III), Obligation-Engine pro Risikoklasse, Annex-IV-Generator.' },
-  { name: 'ISO 27001', status: 'Self-Assessment', note: 'Control-Mapping in Compliance-Matrix; externe Zertifizierung 2026 Q4.' },
+  // TODO(Dominik): Zertifizierungs-Termine freigeben. Stand 2026-10-23 ohne Quartal — „2026 Q4“ war nicht belegt.
+  { name: 'ISO 27001', status: 'Self-Assessment', note: 'Control-Mapping in Compliance-Matrix; Termin für die externe Zertifizierung noch offen.' },
   { name: 'SOC 2 Type II', status: 'Self-Assessment', note: 'Trust-Service-Criteria gemappt; Audit-Window 2027 Q1–Q2.' },
   { name: 'NIST AI RMF', status: 'Self-Assessment', note: 'Govern/Map/Measure/Manage gemappt auf existierende Controls.' },
   { name: 'BSI C5', status: 'Planned', note: 'Kriterienkatalog-Mapping geplant; Voraussetzung für Behörden-Beschaffung.' },

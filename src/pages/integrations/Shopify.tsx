@@ -8,7 +8,7 @@ const SUPABASE_FUNCTIONS_URL =
 
 export function ShopifyIntegrationPage() {
   usePageMeta({
-    title: 'Shopify Integration — RealSyncDynamics.AI',
+    title: 'Shopify Integration — RealSync Dynamics AI',
     description:
       'Compliance Monitoring für Shopify-Storefronts: Tracker-, Consent- und Header-Erkennung, Drift-Alerts nach Theme-/App-Änderungen. Keine automatischen Änderungen am Store.',
   });
@@ -145,14 +145,14 @@ export function ShopifyIntegrationPage() {
           </h2>
           <p className="mt-2 text-sm text-silver-300">
             <strong>Growth</strong> für einen Store mit täglichem Monitoring + Fix-Empfehlungen.
-            <strong> Agency</strong> für mehrere Kundenshops mit White-Label-Reports.
+            <strong> Enterprise</strong> für mehrere Kundenshops mit White-Label-Reports.
           </p>
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
             <Link to="/checkout/growth?source=shopify" className="inline-flex items-center gap-2 px-4 py-2 surface-gold text-sm font-bold rounded-none">
               Growth aktivieren <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <Link to="/contact-sales?intent=agency-shopify" className="inline-flex items-center gap-2 px-4 py-2 border border-titanium-100/30 hover:border-amber-400 text-titanium-100 hover:text-amber-300 text-sm font-medium transition-colors">
-              Agency anfragen
+            <Link to="/contact-sales?tier=enterprise&intent=shopify&source=shopify" className="inline-flex items-center gap-2 px-4 py-2 border border-titanium-100/30 hover:border-amber-400 text-titanium-100 hover:text-amber-300 text-sm font-medium transition-colors">
+              Enterprise anfragen
             </Link>
           </div>
         </section>

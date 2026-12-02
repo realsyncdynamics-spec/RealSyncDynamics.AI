@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  X, RefreshCw, ExternalLink, Shield, ScanLine, FileCheck2,
+  X, RefreshCw, ExternalLink, Shield, ScanLine,
   AlertTriangle, Loader2,
 } from 'lucide-react';
 import { getSupabase } from '../../lib/supabase';
-import { useAuth } from '../../lib/useAuth';
 import { useCurrentTenant } from '../../lib/useCurrentTenant';
 import { useBrowserSession } from '../../lib/useBrowserSession';
+import { getSupabaseUrl } from '../../lib/supabaseUrl';
 
 interface EmbeddedBrowserCanvasProps {
   url: string;
@@ -17,9 +17,12 @@ interface EmbeddedBrowserCanvasProps {
   toolName?: string;
 }
 
+// Der Akteur wird serverseitig aus der Sitzung bestimmt, nicht hier gesetzt:
+// browser-action-log prueft Nutzer und Mitgliedschaft ueber requireAuthAndTenant
+// und schreibt actor_id aus dem verifizierten JWT. Ohne Sitzung wird nicht
+// protokolliert — ein anonymer Eintrag im Pruefpfad waere kein Nachweis.
 async function logBrowserAction(payload: {
   tenantId: string;
-  actorId?: string;
   sessionId: string;
   workflowId?: string;
   runId?: string;
@@ -38,25 +41,25 @@ async function logBrowserAction(payload: {
   metadata?: Record<string, unknown>;
 }) {
   try {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    if (!supabaseUrl) {
-      console.warn('Supabase URL not configured');
+    const supabase = getSupabase();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      console.warn('Browser action not logged: no user session');
       return null;
     }
 
-    const response = await fetch(`${supabaseUrl}/functions/v1/browser-action-log`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    // functions.invoke haengt das User-JWT der Sitzung als Bearer an.
+    const { data, error } = await supabase.functions.invoke<{ id?: string }>(
+      'browser-action-log',
+      { body: payload },
+    );
 
-    if (!response.ok) {
-      console.warn(`Browser action logging returned ${response.status}`);
+    if (error) {
+      console.warn('Browser action logging failed:', error.message);
       return null;
     }
 
-    const result = await response.json();
-    return result.id;
+    return data?.id ?? null;
   } catch (err) {
     console.error('Failed to log browser action:', err);
     return null;
@@ -76,8 +79,9 @@ export function EmbeddedBrowserCanvas({
   const [evidenceLogged, setEvidenceLogged] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const startTimeRef = useRef<number>(Date.now());
+  // Verhindert Doppelaufrufe, solange der erste Eintrag noch unterwegs ist.
+  const evidencePendingRef = useRef(false);
 
-  const auth = useAuth();
   const tenant = useCurrentTenant();
   const sessionId = useBrowserSession();
 
@@ -87,7 +91,7 @@ export function EmbeddedBrowserCanvas({
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
 
-      const resp = await fetch('/functions/v1/log-tool-run', {
+      const resp = await fetch(`${getSupabaseUrl()}/functions/v1/log-tool-run`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -108,11 +112,12 @@ export function EmbeddedBrowserCanvas({
     setLoading(false);
     setLoadError(false);
 
-    if (!evidenceLogged && tenant?.id && sessionId) {
-      setEvidenceLogged(true);
-      logBrowserAction({
+    if (!evidenceLogged && !evidencePendingRef.current && tenant?.id && sessionId) {
+      // „Protokolliert" erst anzeigen, wenn der Eintrag eine ID hat. Ohne
+      // Sitzung oder bei Fehler liefert logBrowserAction null.
+      evidencePendingRef.current = true;
+      void logBrowserAction({
         tenantId: tenant.id,
-        actorId: auth?.user?.id,
         sessionId,
         workflowId,
         runId,
@@ -120,7 +125,6 @@ export function EmbeddedBrowserCanvas({
         browserAction: 'preview_load',
         status: 'completed',
         url,
-        httpStatus: 200,
         startedAt: new Date(startTimeRef.current).toISOString(),
         completedAt: new Date(endTime).toISOString(),
         durationMs: duration,
@@ -128,7 +132,13 @@ export function EmbeddedBrowserCanvas({
           loadSource: 'iframe',
           displayHost: new URL(url).hostname,
         },
-      });
+      })
+        .then((id) => {
+          if (id) setEvidenceLogged(true);
+        })
+        .finally(() => {
+          evidencePendingRef.current = false;
+        });
     }
   };
 
@@ -142,7 +152,6 @@ export function EmbeddedBrowserCanvas({
     if (tenant?.id && sessionId) {
       logBrowserAction({
         tenantId: tenant.id,
-        actorId: auth?.user?.id,
         sessionId,
         workflowId,
         runId,
@@ -169,7 +178,6 @@ export function EmbeddedBrowserCanvas({
     if (tenant?.id && sessionId) {
       logBrowserAction({
         tenantId: tenant.id,
-        actorId: auth?.user?.id,
         sessionId,
         workflowId,
         runId,
@@ -191,7 +199,6 @@ export function EmbeddedBrowserCanvas({
     if (tenant?.id && sessionId) {
       logBrowserAction({
         tenantId: tenant.id,
-        actorId: auth?.user?.id,
         sessionId,
         workflowId,
         runId,
@@ -205,32 +212,10 @@ export function EmbeddedBrowserCanvas({
     onScan(scanUrl);
   };
 
-  const handleEvidenceGenerate = (evidenceUrl: string) => {
-    if (tenant?.id && sessionId) {
-      logBrowserAction({
-        tenantId: tenant.id,
-        actorId: auth?.user?.id,
-        sessionId,
-        workflowId,
-        runId,
-        toolName: 'governance-evidence',
-        browserAction: 'evidence_generate',
-        status: 'started',
-        url: evidenceUrl,
-        startedAt: new Date().toISOString(),
-        metadata: {
-          evidenceType: 'screenshot-hash',
-        },
-      });
-    }
-    onScan(evidenceUrl);
-  };
-
   const handleOpenExternal = () => {
     if (tenant?.id && sessionId) {
       logBrowserAction({
         tenantId: tenant.id,
-        actorId: auth?.user?.id,
         sessionId,
         workflowId,
         runId,
@@ -302,30 +287,35 @@ export function EmbeddedBrowserCanvas({
         </span>
         <button
           onClick={() => handleScan(url)}
-          className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-obsidian-950 bg-cyan-400 hover:bg-cyan-300 transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-white bg-[#1E5AFF] hover:bg-[#1641C4] transition-colors"
         >
           <ScanLine className="h-3 w-3" />
           Scan starten
         </button>
-        <button
-          onClick={() => handleEvidenceGenerate(url)}
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={handleOpenExternal}
           className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-titanium-200 bg-obsidian-800 border border-titanium-700 hover:border-titanium-500 transition-colors"
         >
-          <FileCheck2 className="h-3 w-3" />
-          Evidence erzeugen
-        </button>
-        {evidenceLogged && (
-          <span className="font-mono text-[9px] text-emerald-400 ml-auto">
-            ✓ Vorschau protokolliert
-          </span>
-        )}
+          <ExternalLink className="h-3 w-3" />
+          In neuem Tab öffnen
+        </a>
+        {/* Die Content-Security-Policy (frame-src) lässt fremde Seiten hier
+            nicht zu; das load-Ereignis feuert trotzdem. Deshalb kein „Vorschau
+            geladen“, nur der Hinweis und die Protokollierung des Aufrufs. */}
+        <span className="font-mono text-[9px] text-titanium-500 ml-auto hidden md:inline">
+          Externe Seiten werden aus Sicherheitsgründen meist nicht eingebettet
+          {evidenceLogged ? ' · Aufruf protokolliert' : ''}
+        </span>
       </div>
 
       {/* Iframe-Fläche */}
       <div className="flex-1 relative bg-white">
         {loading && !loadError && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-obsidian-950 gap-3 z-10">
-            <Loader2 className="h-5 w-5 text-cyan-400 animate-spin" />
+            <Loader2 className="h-5 w-5 text-[#00B8D4] animate-spin" />
             <span className="font-mono text-[11px] text-titanium-500">
               Lädt {displayHost}…
             </span>
@@ -347,7 +337,7 @@ export function EmbeddedBrowserCanvas({
             <div className="flex gap-2">
               <button
                 onClick={() => handleScan(url)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-obsidian-950 bg-cyan-400 hover:bg-cyan-300 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#1E5AFF] hover:bg-[#1641C4] transition-colors"
               >
                 <ScanLine className="h-3.5 w-3.5" />
                 Trotzdem scannen

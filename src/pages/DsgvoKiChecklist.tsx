@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck, ArrowRight, AlertTriangle, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { CTA } from '../content/runtimeVocab';
 
 interface ChecklistItem {
   id: string;
@@ -23,7 +24,7 @@ const items: ChecklistItem[] = [
 
   // Sicherheit (Art. 32)
   { id: 's1', category: 'sicherheit', title: 'TLS 1.2+ erzwungen', detail: 'HTTP-Antworten müssen Strict-Transport-Security senden. Mixed Content (HTTP-Asset auf HTTPS-Seite) ist ein Befund.', ref: 'DSGVO Art. 32 Abs. 1 lit. a' },
-  { id: 's2', category: 'sicherheit', title: 'API-Keys nicht im Frontend', detail: 'Anthropic/OpenAI-Keys gehören in Edge Functions oder Vault, niemals in Vite-Bundle. Eine extrahierbare API-Key ist meldepflichtige Datenpanne.', ref: 'DSGVO Art. 32 Abs. 1 lit. b · Art. 33' },
+  { id: 's2', category: 'sicherheit', title: 'API-Keys nicht im Frontend', detail: 'Anthropic/OpenAI-Keys gehören in Edge Functions oder Vault, niemals in Vite-Bundle. Ein extrahierbarer API-Key ist eine meldepflichtige Datenpanne.', ref: 'DSGVO Art. 32 Abs. 1 lit. b · Art. 33' },
   { id: 's3', category: 'sicherheit', title: 'Audit-Log über Modellaufrufe', detail: 'Welcher User hat welche Daten an welches Modell geschickt — vollständig nachvollziehbar mit Timestamps. Pflicht bei betrieblicher KI-Nutzung.', ref: 'DSGVO Art. 32 Abs. 1 lit. d · BAIT AT 4.5' },
   { id: 's4', category: 'sicherheit', title: 'Verschlüsselung at-rest', detail: 'Datenbank, Backups, Object-Storage — alles AES-256 oder stärker. Cloud-Provider müssen Key-Management dokumentieren.', ref: 'DSGVO Art. 32 Abs. 1 lit. a' },
   { id: 's5', category: 'sicherheit', title: 'Zugriffskontrollen mit Least-Privilege', detail: 'Service-Accounts dürfen nur das, was sie müssen. Row-Level-Security in DB-Tabellen mit personenbezogenen Daten.', ref: 'DSGVO Art. 32 · ISO 27002 §9' },
@@ -108,11 +109,11 @@ export function DsgvoKiChecklist() {
                 <AlertTriangle className="h-6 w-6 text-security-400 shrink-0 mt-0.5" />
                 <div>
                   <h2 className="font-display font-bold text-titanium-50 text-xl mb-2">
-                    Diese Liste manuell abarbeiten dauert 6 Monate.
+                    Diese Liste manuell abzuarbeiten ist aufwendig.
                   </h2>
                   <p className="text-sm text-titanium-300 leading-relaxed">
                     RealSync Dynamics liefert die Bausteine als SaaS — EU-Datenresidenz, Audit-Log, AVV-Generator,
-                    DSGVO-Selfservice (Art. 15 + 17). <strong className="text-titanium-50">In 14 Tagen DSGVO-ready.</strong>
+                    DSGVO-Selfservice (Art. 15 + 17). <strong className="text-titanium-50">Der Stand jedes Punkts bleibt nachvollziehbar dokumentiert.</strong>
                   </p>
                 </div>
               </div>
@@ -121,7 +122,7 @@ export function DsgvoKiChecklist() {
                   Kostenloser Audit-Scan <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link to="/contact-sales?source=checklist" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-obsidian-950 border border-titanium-700 hover:border-security-500 text-titanium-200 text-sm font-bold rounded-none">
-                  Founding Access starten
+                  {CTA.enterprise}
                 </Link>
                 <Link to="/legal/compliance-matrix" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-titanium-400 hover:text-titanium-200 text-sm rounded-none">
                   Compliance-Matrix vergleichen
@@ -142,8 +143,8 @@ export function DsgvoKiChecklist() {
             '@type': 'Article',
             headline: `DSGVO-konforme KI in ${items.length} Punkten — Checkliste 2026`,
             description: 'Vollständige DSGVO + AI-Act Checkliste für Entscheider in regulierten Branchen. Mit Paragraph-Referenzen.',
-            author: { '@type': 'Organization', name: 'RealSync Dynamics' },
-            publisher: { '@type': 'Organization', name: 'RealSync Dynamics' },
+            author: { '@type': 'Organization', name: 'RealSync Dynamics AI' },
+            publisher: { '@type': 'Organization', name: 'RealSync Dynamics AI' },
             datePublished: '2026-05-06',
             inLanguage: 'de-DE',
           }),

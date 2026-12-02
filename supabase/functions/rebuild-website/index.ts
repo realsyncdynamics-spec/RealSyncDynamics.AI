@@ -1,8 +1,12 @@
 // rebuild-website — Orchestrator für den vollautomatischen DSGVO-Rebuild
 // einer Kunden-Homepage. Triggert nach Stripe-Checkout der Managed-Tier.
 //
-// POST /functions/v1/rebuild-website (verify_jwt = false; service-role only)
+// POST /functions/v1/rebuild-website (verify_jwt = false)
+// Auth: Bearer == SERVICE_ROLE_KEY (stripe-webhook) ODER User-JWT mit
+//   profiles.is_super_admin (Resume in /admin/rebuilds). Der Anon-Key
+//   ist ein gültiges JWT — ohne diesen Check startet jeder einen Rebuild.
 // Body: { source_url, customer_email, company?, audit_id?, tenant_id? }
+//    oder { rebuild_id } zum Resume.
 //
 // Steps siehe migration website_rebuilds + _shared/website-rebuild/types.ts.
 // Jeder Step idempotent — bei Fehler kann ein Retry via current_step
@@ -29,6 +33,9 @@ Deno.serve(async (req) => {
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
   const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
+
+  const denied = await authorizeRebuild(req, admin, SRK);
+  if (denied) return denied;
 
   let body: {
     source_url?: string;
@@ -290,18 +297,37 @@ async function executeStep(
     }
 
     case 'package_deploy': {
-      // Bundle: index.html + llms.txt + api/ai-info.json + assets/
-      // Storage-Pfad: rebuilds/{rebuild_id}/...
-      // Preview-URL: signed-URL aus Storage (24h gültig) oder Cloudflare-Pages-Deploy.
-      // V1: nur Storage-Pfad, Cloudflare-Pages-Deploy kommt in Phase 2.
-      const bundlePath = `rebuilds/${ctx.rebuildId}/index.html`;
-      state.bundlePath = bundlePath;
-      state.previewUrl = `https://preview.realsyncdynamicsai.de/${ctx.rebuildId}`;
-      // TODO Phase 2: Upload zu Storage + Cloudflare-Pages-Deploy.
-      return {
-        summary: `Bundle gepackt (${bundlePath}); Preview pending Storage-Upload`,
-        metadata: { bundlePath, previewUrl: state.previewUrl },
-      };
+      // Noch nicht gebaut — und deshalb wird hier kein Erfolg gemeldet.
+      //
+      // Bis 2026-08-23 setzte dieser Schritt `previewUrl` auf
+      // `https://preview.realsyncdynamicsai.de/{id}` und meldete „Bundle
+      // gepackt", obwohl weder ein Upload noch ein Deploy stattfand. Hinter
+      // der Adresse lag nichts. Das ist die Sorte Attrappe, die CLAUDE.md §14
+      // ausschließt: ein Element vortäuschen, das nichts tut. Bei einem
+      // bezahlten Rebuild wäre es zudem eine Zusage, die das Produkt nicht
+      // einlöst.
+      //
+      // Bis der echte Deployer verdrahtet ist (`cloudflare-deployer` ist
+      // deployt und wartet auf einen Aufrufer, siehe
+      // docs/architecture/canonical-builder-target-matrix.md §3), bricht der
+      // Lauf hier hart ab. Der Fehlerpfad der Schleife setzt dann
+      // `status='failed'` mit `error_code='package_deploy_failed'` — und die
+      // „Preview ist fertig"-Email unterbleibt, weil sie erst nach der
+      // Schleife steht. Genau das ist gewollt: lieber ein sichtbarer
+      // Fehlschlag als eine Adresse, hinter der nichts liegt.
+      //
+      // Kein bezahlbarer Pfad ist davon betroffen: Die drei Tarife
+      // `website_rebuild_managed|premium|enterprise` haben keinen Aufrufer im
+      // Frontend, und `website_rebuilds` ist live leer.
+      //
+      // Erst dieser Schritt kann die häufigsten Befunde überhaupt beheben:
+      // `no_xframe`, `no_hsts`, `no_csp`, `no_https`, `mixed_content` sind
+      // Header- und Transportbefunde — 196 von 570 gemessenen Vorkommen.
+      // Kein HTML-Schritt davor erreicht sie.
+      throw new Error(
+        'Auslieferung ist nicht verdrahtet: cloudflare-deployer hat keinen Aufrufer. '
+        + 'Der Lauf endet ohne Bundle und ohne Preview-Adresse.',
+      );
     }
   }
 }
@@ -329,4 +355,31 @@ async function markStep(
 
 function jsonError(status: number, code: string, message: string, extra?: Record<string, unknown>) {
   return jsonResponse({ error: { code, message, ...extra } }, status);
+}
+
+/** Service-Role (stripe-webhook) oder Super-Admin (Resume). Anon-JWT reicht nicht. */
+async function authorizeRebuild(
+  req: Request,
+  admin: ReturnType<typeof createClient>,
+  srk: string,
+): Promise<Response | null> {
+  const auth = req.headers.get('Authorization') ?? '';
+  if (auth === `Bearer ${srk}`) return null;
+  if (!auth.startsWith('Bearer ')) {
+    return jsonError(401, 'UNAUTHORIZED', 'service role or admin required');
+  }
+  const token = auth.slice('Bearer '.length);
+  const { data: userResp, error } = await admin.auth.getUser(token);
+  if (error || !userResp.user) {
+    return jsonError(401, 'UNAUTHORIZED', 'invalid token');
+  }
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('is_super_admin')
+    .eq('id', userResp.user.id)
+    .maybeSingle();
+  if (!profile?.is_super_admin) {
+    return jsonError(403, 'FORBIDDEN', 'super_admin required');
+  }
+  return null;
 }

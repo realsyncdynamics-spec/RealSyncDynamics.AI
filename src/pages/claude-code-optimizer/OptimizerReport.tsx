@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, FileText, Wrench, ShieldCheck, Search } from 'lucide-react';
 import { usePageMeta } from '../../lib/usePageMeta';
+import { tierById } from '../../config/pricing';
 import {
   OptimizerShell,
   IntroBanner,
@@ -52,7 +53,7 @@ export function OptimizerReport() {
         kind="info"
         eyebrow="Schritt 5 von 5"
         title="Dein ausführlicher Bericht"
-        nextActionLabel="Wähle ein Paket — du landest auf der Preis-/Buchungsseite, wo du den Optimizer verbindlich aktivierst."
+        nextActionLabel="Wähle bei Bedarf einen Plattformtarif auf der Preisseite. Automatische Repository-Fixes werden hiermit noch nicht aktiviert."
       >
         <p>
           Willkommen! Du bist angemeldet. Auf Basis deines Scans
@@ -61,7 +62,7 @@ export function OptimizerReport() {
               {' '}von <span className="font-mono text-titanium-100">{scan.domain}</span>
             </>
           ) : null}{' '}
-          zeigen wir dir hier, was der Claude Code Optimizer je Paket für dich behebt und überwacht.
+          zeigen wir dir hier die Website-Befunde und die vorhandenen Plattformtarife. Ein gebuchter Tarif aktiviert in diesem Ablauf keine automatische Repository-Reparatur.
         </p>
       </IntroBanner>
 
@@ -102,8 +103,8 @@ export function OptimizerReport() {
           Paket wählen
         </h2>
         <p className="text-sm text-titanium-400 mb-4 leading-relaxed">
-          Was der Optimizer für dich behebt, hängt vom Paket ab. Klick auf ein Paket, um es zu buchen —
-          du wirst zur Buchungsseite weitergeleitet.
+          Die Tarife beziehen sich auf die RealSync-Plattform, nicht auf einen bereits verfügbaren GitHub-Code-Fix-Service.
+          Bei Auswahl gelangst du auf die Preisseite; dort gelten die jeweils ausgewiesenen Leistungen.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {OPTIMIZER_PACKAGES.filter((p) => p.key !== 'free').map((pkg) => {
@@ -142,7 +143,11 @@ export function OptimizerReport() {
                       : 'border border-titanium-700 text-titanium-100 hover:border-titanium-400 hover:bg-obsidian-800'
                   }`}
                 >
-                  <Wrench className="h-4 w-4" /> {pkg.name} buchen <ArrowRight className="h-4 w-4" />
+                  <Wrench className="h-4 w-4" />{' '}
+                  {/* Ein Plan ohne Festpreis wird angefragt, nicht gebucht — die
+                      Beschriftung kommt dann aus der SSoT („Enterprise anfragen"). */}
+                  {tierById(pkg.key)?.priceOnRequest ? tierById(pkg.key)?.cta.label : `${pkg.name} buchen`}{' '}
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             );

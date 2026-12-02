@@ -1,14 +1,20 @@
 /**
  * memory-decay-worker — RFC-003 Decay-Loop (Cron)
  *
+ * Auth: Bearer == CRON_MEMORY_DECAY_KEY (Function secret; Fallback: Vault
+ * `cron_memory_decay_key` via _shared/cronKey.ts). pg_cron sends
+ * Vault `cron_memory_decay_key` via dispatch_cron_function. Fail-closed:
+ * empty env → 500 CRON_KEY_MISSING (no work), wrong/missing bearer → 401
+ * "cron only". Never compare inbound Authorization to
+ * SUPABASE_SERVICE_ROLE_KEY (service_role is only used after auth for RPCs).
+ *
  * Cron-Schedule (pg_cron, stündlich):
  *   SELECT cron.schedule(
  *     'memory-decay-hourly',
  *     '0 * * * *',
- *     $$ SELECT net.http_post(
- *       url := current_setting('app.supabase_url') || '/functions/v1/memory-decay-worker',
- *       headers := jsonb_build_object('Authorization', 'Bearer ' || current_setting('app.service_role_key'))
- *     ) $$
+ *     $$ SELECT public.dispatch_cron_function(
+ *          'memory-decay-worker',
+ *          'cron_memory_decay_key') $$
  *   );
  *
  * Was dieser Job tut:
@@ -21,7 +27,8 @@
  */
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { buildCorsHeaders, handleOptions, jsonResponse } from '../_shared/gateway.ts';
+import { resolveCronKey } from '../_shared/cronKey.ts';
+import { buildCorsHeaders, handleOptions, jsonError, jsonResponse } from '../_shared/gateway.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -74,15 +81,43 @@ async function emitEvent(args: {
   }
 }
 
+async function logCronExecution(
+  functionName: string,
+  status: 'success' | 'failure',
+  httpStatus: number,
+  errorCode?: string,
+  errorMessage?: string,
+  durationMs?: number
+) {
+  try {
+    await admin.from('cron_execution_logs').insert({
+      function_name: functionName,
+      status,
+      http_status: httpStatus,
+      error_code: errorCode || null,
+      error_message: errorMessage ? errorMessage.slice(0, 500) : null,
+      execution_duration_ms: durationMs || null,
+    });
+  } catch (e) {
+    console.error('[memory-decay-worker] cron logging failed:', e);
+  }
+}
+
 Deno.serve(async (req) => {
+  const startedAtForLogging = Date.now();
   const preflight = handleOptions(req, corsHeaders);
   if (preflight) return preflight;
 
-  // Nur Service-Role darf ticken — die RPCs sind ohnehin auf service_role
-  // beschränkt, aber wir lehnen fremde Tokens früh und explizit ab.
+  // Drift-Guard: verify_jwt=false, dedizierter Cron-Key (nicht service_role).
+  // Leerer Key → 500 CRON_KEY_MISSING (Fehlkonfiguration, kein Lauf),
+  // falscher Bearer → 401. RPCs bleiben service_role-only auf der DB-Seite.
+  const CRON_KEY = await resolveCronKey('CRON_MEMORY_DECAY_KEY', 'cron_memory_decay_key');
+  if (!CRON_KEY) {
+    return jsonError(500, 'CRON_KEY_MISSING', 'CRON_MEMORY_DECAY_KEY not configured', corsHeaders);
+  }
   const authHeader = req.headers.get('Authorization') ?? '';
-  if (authHeader !== `Bearer ${SERVICE_KEY}`) {
-    return jsonResponse({ error: 'service role required' }, 401, corsHeaders);
+  if (authHeader !== `Bearer ${CRON_KEY}`) {
+    return jsonResponse({ error: 'cron only' }, 401, corsHeaders);
   }
 
   const runId = crypto.randomUUID();
@@ -145,9 +180,13 @@ Deno.serve(async (req) => {
       duration_ms: Date.now() - startedAt,
     };
     console.log('[memory-decay-worker] tick complete', summary);
+    const durationMs = Date.now() - startedAtForLogging;
+    await logCronExecution('memory-decay-worker', 'success', 200, undefined, undefined, durationMs);
     return jsonResponse({ success: true, ...summary }, 200, corsHeaders);
   } catch (err) {
     console.error('[memory-decay-worker] tick failed:', err);
+    const durationMs = Date.now() - startedAtForLogging;
+    await logCronExecution('memory-decay-worker', 'failure', 500, 'INTERNAL', (err as Error).message, durationMs);
     return jsonResponse({ error: (err as Error).message, run_id: runId }, 500, corsHeaders);
   }
 });

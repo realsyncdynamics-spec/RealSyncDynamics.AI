@@ -7,6 +7,7 @@ import { Button } from '../components/Button';
 import { Badge, StatusBadge } from '../components/Badge';
 import { Card, CardHeader, CardBody } from '../components/Card';
 import { AI_RISK_CLASSES, AI_USE_CASES } from '../mock/data';
+import { TRY_FREE } from '../../config/beta';
 
 export function AiGovernancePage() {
   return (
@@ -24,12 +25,12 @@ export function AiGovernancePage() {
           </h1>
           <p className="mt-5 text-base leading-relaxed text-titanium-400 sm:text-lg">
             Der EU AI Act verlangt eine Risikoklassifizierung für jedes eingesetzte KI-System. Die AI Use Case
-            Registry erfasst, klassifiziert und überwacht Ihre KI-Systeme kontinuierlich.
+            Registry erfasst und klassifiziert Ihre KI-Systeme.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link to="/os/pricing">
               <Button variant="primary" size="lg" className="w-full sm:w-auto">
-                14 Tage kostenlos starten <ArrowRight className="ml-2 h-4 w-4" />
+                {TRY_FREE.cta} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
             <Link to="/os/app/ai-usecases">
@@ -128,7 +129,7 @@ export function AiGovernancePage() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link to="/os/pricing">
               <Button variant="primary" size="lg" className="w-full sm:w-auto">
-                14 Tage kostenlos starten <ArrowRight className="ml-2 h-4 w-4" />
+                {TRY_FREE.cta} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
           </div>

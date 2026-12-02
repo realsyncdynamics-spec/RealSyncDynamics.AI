@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Plug, ExternalLink } from 'lucide-react';
+import { TRY_FREE } from '../config/beta';
 
 type Integration = {
   name: string;
@@ -11,15 +12,15 @@ type Integration = {
 const INTEGRATIONS: Integration[] = [
   { name: 'Stripe', category: 'Payment', status: 'live', desc: 'Subscriptions, Customer Portal, Meter-Sync, Webhook' },
   { name: 'Supabase', category: 'Auth/SSO', status: 'live', desc: 'Auth (Magic-Link, OAuth), Postgres, Edge Functions, Storage' },
-  { name: 'n8n', category: 'Workflow', status: 'live', desc: 'Self-Hosted oder n8n.cloud — Workflow-Trigger und Callback-Handling' },
+  { name: 'n8n', category: 'Workflow', status: 'beta', desc: 'Webhook-Anbindung für Freigaben und Eskalationen (Preview) — noch keine produktive Ausführung' },
   { name: 'Slack', category: 'Communication', status: 'live', desc: 'Webhook für Sales-Lead-Notifications, Daily-Digest' },
-  { name: 'Resend', category: 'Communication', status: 'live', desc: 'Transaktionale Emails (Audit-Reports, Welcome, Newsletter)' },
+  { name: 'Resend', category: 'Communication', status: 'live', desc: 'Transaktionale E-Mails (Audit-Reports, Welcome, Newsletter)' },
   { name: 'Anthropic', category: 'Data/Analytics', status: 'live', desc: 'Claude-Modelle für AI-Tools, Provider-Routing' },
   { name: 'OpenAI', category: 'Data/Analytics', status: 'live', desc: 'GPT-Modelle als Alternative-Provider' },
-  { name: 'Google Vertex AI', category: 'Data/Analytics', status: 'live', desc: 'Gemini-Modelle EU-region-pinned' },
-  { name: 'Ollama', category: 'Data/Analytics', status: 'live', desc: 'Lokale LLMs (Llama / Mistral) auf Frankfurt-VPS für vollständige EU-Souveränität' },
+  { name: 'Google Gemini API', category: 'Data/Analytics', status: 'live', desc: 'Gemini-Modelle als optionaler Provider (USA, EU-DPA + SCCs)' },
+  { name: 'Ollama', category: 'Data/Analytics', status: 'live', desc: 'Lokale Open-Weight-Modelle (gemma3, qwen2.5) auf VPS in Deutschland — EU-lokaler Modus per Opt-in' },
   { name: 'Sentry', category: 'Data/Analytics', status: 'live', desc: 'DSGVO-konform: sendDefaultPii=false, EU-Region wenn aktiviert' },
-  { name: 'GitHub', category: 'Auth/SSO', status: 'live', desc: 'OAuth-Provider, Pages-Hosting' },
+  { name: 'GitHub', category: 'Auth/SSO', status: 'live', desc: 'OAuth-Provider, Repository und CI' },
   { name: 'HubSpot', category: 'CRM/Marketing', status: 'planned', desc: 'CRM-Sync für Sales-Leads, geplant Q3/26' },
   { name: 'Pipedrive', category: 'CRM/Marketing', status: 'planned', desc: 'Alternative-CRM-Sync, geplant Q3/26' },
   { name: 'Microsoft Entra ID (Azure AD)', category: 'Auth/SSO', status: 'planned', desc: 'SAML/OIDC SSO für Enterprise-Tier, geplant Q4/26' },
@@ -122,7 +123,7 @@ export function Integrations() {
           <div className="mt-12 p-6 bg-obsidian-900 border border-security-700 rounded-none">
             <h2 className="font-display font-bold text-titanium-50 text-xl mb-2">Integration einrichten</h2>
             <p className="text-titanium-300 text-sm mb-4">
-              Webhooks und API-Keys ab Growth-Tier. 14 Tage testen, keine Kreditkarte.
+              Webhooks und API-Keys ab Growth-Tier. {TRY_FREE.badge}, keine Kreditkarte.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <Link to="/pricing?source=integrations" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">

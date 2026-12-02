@@ -1,9 +1,22 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, HelpCircle, Plus, Minus } from 'lucide-react';
-import { ORDERED_PLANS, formatLimit } from '@/shared/pricing';
+import { SALES_PLANS, formatLimit, formatPriceEur, monthlyPriceText, planById } from '@/shared/pricing';
+import { BETA, TRY_FREE } from '../config/beta';
 
 type Item = { q: string; a: React.ReactNode; tag: 'DSGVO' | 'AI Act' | 'Pricing' | 'Technik' | 'Migration' };
+
+// COMMERCIAL-SSOT: Beträge aus shared/pricing.ts. Entscheidung Dominik
+// 2026-10-24: Starter, Growth und Agency bleiben Beta-Tarife; Enterprise ist
+// nicht Teil der Beta und kostet vom ersten Tag an 1.498 €/Monat.
+const BETA_OFFER = BETA.active && BETA.publicOffer;
+const STARTER = planById('starter');
+const GROWTH = planById('growth');
+const AGENCY = planById('agency');
+const ENTERPRISE = planById('enterprise');
+const listPrice = (eur: number) => `${formatPriceEur(eur)}/Monat`;
+const betaPrice = (eur: number) =>
+  BETA_OFFER ? `Beta-Tarif: kostenlos bis ${BETA.endsLabel}, danach ${listPrice(eur)}` : listPrice(eur);
 
 const ITEMS: Item[] = [
   {
@@ -15,8 +28,8 @@ const ITEMS: Item[] = [
           Ja, mit zwei Schichten Wahlmöglichkeit:
         </p>
         <ul className="list-disc pl-5 space-y-1.5 mt-2">
-          <li><strong className="text-titanium-50">Default (Cloud-Pfad)</strong>: API-Calls über EU-region-pinned Endpoints (Anthropic EU, OpenAI EU-Tenant, Google Vertex eu-central) mit DPAs + SCCs nach Art. 46 DSGVO.</li>
-          <li><strong className="text-titanium-50">EU-lokal-Modus</strong> (per Toggle in Account-Settings): Alle KI-Calls laufen ausschließlich über unseren Frankfurt-VPS mit Ollama (Llama / Mistral). Keine Drittland-Übermittlung.</li>
+          <li><strong className="text-titanium-50">Default (Cloud-Pfad)</strong>: API-Calls an Anthropic (Standard), optional OpenAI oder Google Gemini API. Die Anbieter verarbeiten in den USA, abgesichert über DPAs + SCCs nach Art. 46 DSGVO.</li>
+          <li><strong className="text-titanium-50">EU-lokal-Modus</strong> (per Toggle in Account-Settings): KI-Calls über das AI-Gateway laufen ausschließlich über unseren VPS in Deutschland mit Ollama (gemma3, qwen2.5). Werkzeuge ohne lokales Modell sind in diesem Modus nicht verfügbar. Keine Drittland-Übermittlung.</li>
         </ul>
         <p className="mt-2">
           Volle Sub-Processor-Liste mit AVV-Links: <Link to="/legal/sub-processors" className="text-security-400">/legal/sub-processors</Link>
@@ -60,13 +73,17 @@ const ITEMS: Item[] = [
     q: 'Was kostet die Plattform?',
     a: (
       <>
-        <p>Fünf Tiers + 14-Tage Pilot-Trial:</p>
+        <p>
+          {BETA_OFFER
+            ? `Starter, Growth und Agency sind Beta-Tarife und bis ${BETA.endsLabel} kostenlos, danach gelten die Listenpreise. Enterprise ist nicht Teil der Beta und kostet vom ersten Tag an ${monthlyPriceText(ENTERPRISE)}, ohne Testphase:`
+            : `Starter und Growth ${TRY_FREE.phrase} testen, Agency und Enterprise ohne Testphase:`}
+        </p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
           <li><strong className="text-titanium-50">Free Audit</strong> kostenlos — einmaliger Compliance-Snapshot, kein Account</li>
-          <li><strong className="text-titanium-50">Starter</strong> 79 €/Monat — eine Domain, Audit-Trail, monatlicher Re-Scan</li>
-          <li><strong className="text-titanium-50">Growth</strong> 249 €/Monat — bis 3 Domains, tägliches Monitoring + Drift-Detection</li>
-          <li><strong className="text-titanium-50">Agency</strong> 699 €/Monat — White-Label, Multi-Tenant (10 Sites), API + Webhooks</li>
-          <li><strong className="text-titanium-50">Enterprise</strong> 1.249 €/Monat — SLA, AI-Act-Modul, DSB-Integration, Evidence Vault</li>
+          <li><strong className="text-titanium-50">Starter</strong> {betaPrice(STARTER.price.monthlyEur)} — eine Domain, Audit-Trail, Re-Scan-Monitoring (Coming Soon)</li>
+          <li><strong className="text-titanium-50">Growth</strong> {betaPrice(GROWTH.price.monthlyEur)} — bis 3 Domains, tägliches Monitoring + Drift-Detection (Coming Soon)</li>
+          <li><strong className="text-titanium-50">Agency</strong> {betaPrice(AGENCY.price.monthlyEur)} — bis {AGENCY.limits.domains} Domains, White-Label-Reports, API + Webhooks</li>
+          <li><strong className="text-titanium-50">Enterprise</strong> {monthlyPriceText(ENTERPRISE)}, ohne Testphase — White-Label, Multi-Tenant, SLA nach Vereinbarung, AI-Act-Modul, DSB-Integration, Evidence Vault</li>
         </ul>
         <p className="mt-2">
           Volle Feature-Matrix: <Link to="/pricing" className="text-security-400">/pricing</Link>
@@ -90,10 +107,11 @@ const ITEMS: Item[] = [
     q: 'Wo werden meine Daten gehostet?',
     a: (
       <p>
-        Postgres-DB + Auth + Edge Functions: Supabase Frankfurt (eu-central-1).
-        KI-Cloud-Pfad: EU-region-pinned APIs der Anbieter. KI-Lokal-Pfad (Toggle):
-        Hostinger Frankfurt VPS mit Ollama. Frontend: GitHub-Pages-CDN (Edge,
-        keine PII-Persistenz).
+        Postgres-DB + Auth: Supabase Frankfurt (eu-central-1). Edge Functions:
+        Supabase, global verteilt. KI-Cloud-Pfad (Standard): Anthropic, optional
+        OpenAI / Google Gemini — USA, mit EU-DPA + Standardvertragsklauseln.
+        KI-Lokal-Pfad (Toggle): Hostinger-VPS in Deutschland mit Ollama.
+        Frontend: Cloudflare Pages (globales Edge-Netz, keine PII-Persistenz).
       </p>
     ),
   },
@@ -110,18 +128,19 @@ const ITEMS: Item[] = [
   },
   {
     tag: 'Technik',
-    q: 'Kann ich Konversations-Bots (Chat, Telefonie, WhatsApp) einsetzen?',
+    q: 'Kann ich Konversations-Bots (Chat, WhatsApp, Telefonie) einsetzen?',
     a: (
       <>
         <p>
           Ja — ab dem <strong className="text-titanium-50">Growth</strong>-Tier sind Konversations-Bots inklusive.
           Du legst sie selbst im Bot-Builder an (Persona, Begrüßung, Kanal) und bindest sie per Web-Endpoint
           bzw. Twilio-Webhook ein. Optional aktivierbar: <strong className="text-titanium-50">Terminbuchung</strong> und
-          <strong className="text-titanium-50"> Bestellannahme</strong>.
+          <strong className="text-titanium-50"> Bestellannahme</strong>. Der Telefonie-Kanal (Voice Agent) ist geplant
+          und in Vorbereitung.
         </p>
         {/* Kontingente kommen aus der Pricing-SSoT — keine gepflegten Zahlen. */}
         <ul className="list-disc pl-5 space-y-1 mt-2">
-          {ORDERED_PLANS.filter((plan) => plan.limits.bots > 0).map((plan) => (
+          {SALES_PLANS.filter((plan) => plan.limits.bots > 0).map((plan) => (
             <li key={plan.id}>
               <strong className="text-titanium-50">{plan.name}</strong>
               {' — bis '}{formatLimit(plan.limits.bots)}{' Bots · '}
@@ -147,7 +166,7 @@ const ITEMS: Item[] = [
         </p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
           <li>
-            {ORDERED_PLANS.map((plan, i) => (
+            {SALES_PLANS.map((plan, i) => (
               <span key={plan.id}>
                 {i > 0 && ' · '}
                 <strong className="text-titanium-50">{plan.name}</strong>
@@ -168,7 +187,7 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Ja — <strong className="text-titanium-50">Kodee</strong>, der VPS-Assistent, ab dem <strong className="text-titanium-50">Agency</strong>-Tier.
+          Ja — <strong className="text-titanium-50">Kodee</strong>, der VPS-Assistent. Den Kodee-Chat gibt es in allen Plänen; SSH-Server-Aktionen ab dem <strong className="text-titanium-50">Agency</strong>-Plan.
           Er verbindet sich per SSH mit deinem Server und hilft bei Status- und Log-Checks, DNS/TLS-Prüfung sowie
           Deployment-Aufgaben — inklusive Risiko-Advisor, der Schreib-Aktionen (z. B. Neustarts) vorab bewertet.
         </p>
@@ -184,7 +203,7 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Ja — der <strong className="text-titanium-50">Herkunftsnachweis</strong> (ab <strong className="text-titanium-50">Agency</strong>) bindet
+          Ja — der <strong className="text-titanium-50">Herkunftsnachweis</strong> (ab <strong className="text-titanium-50">Growth</strong>) bindet
           jedes Asset über eine unveränderliche <strong className="text-titanium-50">Chain-of-Custody</strong> (SHA-256-Hash-Kette) an einen
           signierten Manifest-Eintrag. Manipulation bricht die Kette und wird beim Verifizieren sofort erkannt.
         </p>
@@ -205,7 +224,7 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Ja — <strong className="text-titanium-50">Bulk-Jobs</strong> ab dem <strong className="text-titanium-50">Agency</strong>-Tier.
+          Ja — <strong className="text-titanium-50">Bulk-Jobs</strong> ab dem <strong className="text-titanium-50">Growth</strong>-Tier.
           Du fügst Domains per Liste oder <strong className="text-titanium-50">CSV-Import</strong> ein; sie werden lokal geprüft
           (dedupliziert, ungültige markiert) und als Batch in eine <strong className="text-titanium-50">Prioritäts-Queue</strong> mit
           automatischem Retry eingereiht. Fortschritt je Batch ist live sichtbar, Abbrechen jederzeit möglich.
@@ -213,7 +232,7 @@ const ITEMS: Item[] = [
         <ul className="list-disc pl-5 space-y-1 mt-2">
           <li>
             {'Kontingent: '}
-            {ORDERED_PLANS.filter((plan) => plan.limits.bulkJobsPerMonth !== 0).map((plan, i) => (
+            {SALES_PLANS.filter((plan) => plan.limits.bulkJobsPerMonth !== 0).map((plan, i) => (
               <span key={plan.id}>
                 {i > 0 && ' · '}
                 <strong className="text-titanium-50">{plan.name}</strong>
@@ -235,7 +254,7 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Ja — der <strong className="text-titanium-50">Scheduler</strong> ab dem <strong className="text-titanium-50">Agency</strong>-Tier.
+          Ja — der <strong className="text-titanium-50">Scheduler</strong> ab dem <strong className="text-titanium-50">Growth</strong>-Tier.
           Du legst pro Mandant Zeitpläne an (täglich, wöchentlich oder monatlich zu fester UTC-Uhrzeit); zum geplanten
           Zeitpunkt wird automatisch ein Bulk-Scan der hinterlegten Domains ausgeführt. Pausieren/Fortsetzen jederzeit.
         </p>
@@ -255,7 +274,7 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Der <strong className="text-titanium-50">Evidence Vault Advanced</strong> (ab <strong className="text-titanium-50">Agency</strong>) legt Nachweise als
+          Der <strong className="text-titanium-50">Evidence Vault Advanced</strong> (ab <strong className="text-titanium-50">Growth</strong>) legt Nachweise als
           <strong className="text-titanium-50"> versionierte, unveränderliche Snapshots</strong> ab: jeder Stand ist über eine SHA-256-Kette
           (prev_hash) mit dem Vorgänger verknüpft und wird per Datenbank-Trigger gegen Änderung/Löschung gesperrt (append-only).
         </p>
@@ -277,12 +296,13 @@ const ITEMS: Item[] = [
     a: (
       <>
         <p>
-          Ja — <strong className="text-titanium-50">Policy Packs</strong> ab dem <strong className="text-titanium-50">Agency</strong>-Tier.
+          Ja — <strong className="text-titanium-50">Policy Packs</strong> ab dem <strong className="text-titanium-50">Starter</strong>-Tier.
           Statt bei null anzufangen, aktivierst du ein kuratiertes Regelwerk mit einem Klick; die Controls landen in deiner
           Kontroll-Matrix und die <strong className="text-titanium-50">Abdeckung</strong> wird gegen deine dokumentierten Maßnahmen berechnet.
         </p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
-          <li>Packs u. a.: DSGVO (vollständiger Kernkatalog) · EU AI Act High-Risk (Art. 8–27) · NIS2 (inkl. Maßnahmenkatalog Art. 21) · DORA · ISO 27001 Annex A 2022 (93 Controls) · TISAX (Automotive) · FinTech-Kombi (DSGVO + NIS2 + DORA).</li>
+          <li>Live: DSGVO (vollständiger Kernkatalog) · EU AI Act High-Risk (Art. 8–27) · NIS2 (inkl. Maßnahmenkatalog Art. 21) · ISO 27001 Annex A 2022 (93 Controls).</li>
+          <li>TISAX (Automotive) und DORA: Roadmap / auf Anfrage — noch keine aktiven Policy Packs.</li>
           <li>Vollständige Framework-Kataloge statt kuratierter Auszüge; jederzeit aktivier-/deaktivierbar; individuelle Unternehmensrichtlinien ergänzbar.</li>
         </ul>
         <p className="mt-2">

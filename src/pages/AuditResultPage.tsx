@@ -1,27 +1,31 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { AuditResultView, type AuditResultFinding } from '../features/audit/AuditResultView';
+import { rememberPendingAudit } from '../features/audit/pendingAudit';
+import { SEOHead } from '../components/SEOHead';
+import { getSupabaseUrl, getSupabaseAnonKey } from '../lib/supabaseUrl';
+import '../styles/product-landing.css';
 
 // AuditResultPage — sharable permalink for an audit result.
 //
 // Datenfluss:
-//   1. Warm-Navigation aus dem Audit-Chat: AuditChatHero passt den vollen
-//      Report per `navigate(..., { state })` durch — wir nehmen ihn direkt.
-//      Inklusive PII (email), die in der Permalink-RPC bewusst fehlt.
+//   1. Warm-Navigation aus dem Audit-Chat: AuditChatHero reicht non-PII
+//      Report-Felder per `navigate(..., { state })` durch (kein email).
 //   2. Cold-Load (Reload, Deep-Link, Bookmark, Share, neuer Tab): die
 //      `audit_share_get(uuid)` RPC liefert non-PII Felder (score, severity,
 //      issues, domain, created_at) fuer jede `is_shareable=true` Audit-Row.
+//   E-Mail kommt weder aus API (gdpr-audit / audit_share_get) noch aus
+//   router-state — sharebare Views zeigen keine Report-E-Mail.
 //
 // Damit verschwindet die alte "Keine Befunde geladen" Anzeige bei jedem
 // Reload — vorausgesetzt der Audit existiert und ist nicht revoked.
 
-const SUPABASE_URL     = import.meta.env.VITE_SUPABASE_URL     as string | undefined;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const SUPABASE_URL     = getSupabaseUrl();
+const SUPABASE_ANON_KEY = getSupabaseAnonKey();
 
 interface AuditReportState {
   domain?:          string;
   score?:           number;
-  email?:           string;
   created_at?:      string;
   coverage?:        'full' | 'limited' | 'failed';
   coverage_notice?: string | null;
@@ -97,18 +101,45 @@ export function AuditResultPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auditId]);
 
+  // Die Kennung merken, solange der Besucher sie hat: Zwischen Bericht und
+  // Uebernahme liegen Registrierung und E-Mail-Bestaetigung, und danach ist
+  // sie sonst weg. Nur die UUID, keine Befunde — siehe `pendingAudit.ts`.
+  useEffect(() => { rememberPendingAudit(auditId); }, [auditId]);
+
   return (
-    <AuditResultView
-      auditId={auditId}
-      domain={domain}
-      score={score}
-      email={initialReport.email}
-      createdAt={createdAt}
-      coverage={initialReport.coverage}
-      coverageNotice={initialReport.coverage_notice ?? undefined}
-      findings={findings}
-      loading={loading}
-      error={error}
-    />
+    <>
+      <SEOHead
+        title={domain ? `Audit · ${domain}` : 'Audit-Ergebnis'}
+        description="DSGVO-Audit-Ergebnis — nicht zur Indexierung bestimmt."
+        noIndex
+      />
+      <AuditResultView
+        auditId={auditId}
+        domain={domain}
+        score={score}
+        createdAt={createdAt}
+        coverage={initialReport.coverage}
+        coverageNotice={initialReport.coverage_notice ?? undefined}
+        findings={findings}
+        loading={loading}
+        error={error}
+      />
+      {domain && !loading && !error ? (
+        <div className="pl" data-testid="audit-next-steps">
+          <section className="pl-section" aria-labelledby="audit-next-steps-title">
+            <span className="pl-eyebrow">Nächster Schritt</span>
+            <h2 id="audit-next-steps-title" className="pl-h2">Was sollen wir für Sie tun?</h2>
+            <p className="pl-text">
+              Wählen Sie selbst, ob Sie einen neuen Frontend-Entwurf ansehen, den Telefonassistenten ergänzen oder Befunde im Governance OS weiterverfolgen möchten.
+            </p>
+            <div className="pl-actions">
+              <Link className="pl-btn pl-btn--solid" to="/landingpage-builder?source=scan-result">Frontend-Entwurf ansehen</Link>
+              <Link className="pl-btn" to="/telefonassistent?source=scan-result">Telefonassistent ansehen</Link>
+              <Link className="pl-btn" to="/governance-os?source=scan-result">Befunde weiterverfolgen</Link>
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </>
   );
 }

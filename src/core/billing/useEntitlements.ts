@@ -1,11 +1,13 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useTenant } from '../access/TenantProvider';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 import {
   PLAN_ORDER,
   checkoutHrefForPlan,
+  graceDaysRemaining,
   planById,
   resolvePlan,
+  subscriptionGrantsPaidAccess,
   type PlanId,
 } from '@/shared/pricing';
 
@@ -25,10 +27,26 @@ export interface EntitlementValue {
   kind: 'boolean' | 'limit';
 }
 
+/**
+ * Zahlungszustand des Mandanten — rein zur Anzeige.
+ *
+ * Freischalten tut das nichts: Was ein Mandant darf, entscheidet
+ * `tenant_entitlements()` auf dem Server. Die Oberflaeche darf damit nur
+ * sichtbar machen, dass eine Zahlung fehlgeschlagen ist und wie lange die
+ * Frist noch laeuft.
+ */
+export interface PaymentState {
+  status: string | null;
+  pastDueSince: string | null;
+  /** Verbleibende Tage der Grace Period; `null` = keine Frist im Gange. */
+  graceDaysRemaining: number | null;
+}
+
 export interface UserEntitlements {
   tier: TierId;
   loading: boolean;
   error?: string;
+  paymentState: PaymentState;
   features: Record<string, boolean | number>;
   hasFeature: (featureKey: string) => boolean;
   getLimit: (featureKey: string) => number | null;
@@ -46,7 +64,8 @@ interface CacheEntry {
 export const FREE_TIER_FALLBACK: EntitlementValue[] = [
   { key: 'dashboard.access',              value: 1, kind: 'boolean' },
   { key: 'website.scan',                  value: 1, kind: 'boolean' },
-  { key: 'website.scan_monthly_limit',    value: 3, kind: 'limit'   },
+  // Unbegrenzt: Scans sind seit dem 2026-08-24 in jedem Plan kostenlos.
+  { key: 'website.scan_monthly_limit',    value: -1, kind: 'limit'  },
   { key: 'evidence.basic_vault',          value: 1, kind: 'boolean' },
   { key: 'governance.dsgvo_directory',    value: 1, kind: 'boolean' },
   { key: 'governance.ai_register',        value: 1, kind: 'boolean' },
@@ -80,6 +99,13 @@ let cacheKey = '';
 let cacheData: CacheEntry | null = null;
 let cacheTimestamp = 0;
 
+/** Drop the module cache after checkout/webhook so /app sees fresh plan keys. */
+export function invalidateEntitlementsCache(): void {
+  cacheKey = '';
+  cacheData = null;
+  cacheTimestamp = 0;
+}
+
 /**
  * Nächsthöherer Plan in kanonischer Reihenfolge — Basis für Upgrade-CTAs.
  * `null`, wenn der Kunde bereits im höchsten Plan ist.
@@ -93,6 +119,9 @@ function nextPlanAfter(current: PlanId): PlanId | null {
 export function useEntitlements(): UserEntitlements {
   const { activeTenantId } = useTenant();
   const [entitlements, setEntitlements] = useState<EntitlementValue[]>([]);
+  const [paymentState, setPaymentState] = useState<PaymentState>({
+    status: null, pastDueSince: null, graceDaysRemaining: null,
+  });
   const [planId, setPlanId] = useState<PlanId>('free');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -124,7 +153,7 @@ export function useEntitlements(): UserEntitlements {
         supabase.rpc('tenant_entitlements', { p_tenant_id: activeTenantId }),
         supabase
           .from('subscriptions')
-          .select('plan_key, status')
+          .select('plan_key, status, past_due_since')
           .eq('tenant_id', activeTenantId)
           .order('updated_at', { ascending: false })
           .limit(1)
@@ -133,7 +162,22 @@ export function useEntitlements(): UserEntitlements {
 
       // Altdaten mit `scale` werden über resolvePlan() auf `partner` abgebildet.
       const subscription = subscriptionResult.data;
-      const active = subscription?.status === 'active' || subscription?.status === 'trialing';
+      // Ein Abo im Zahlungsverzug traegt innerhalb der Grace Period weiterhin
+      // alle Berechtigungen (AP4, Migration 20260829000000). Vorher galt hier
+      // nur `active`/`trialing` — ein Kunde in der Frist waere dadurch im
+      // Frontend auf die Heuristik zurueckgefallen, obwohl der Server ihm
+      // vollen Zugriff gewaehrt. Die Anzeige folgt jetzt derselben Regel.
+      const zahlungszustand: PaymentState = {
+        status: (subscription?.status as string | null) ?? null,
+        pastDueSince: (subscription?.past_due_since as string | null) ?? null,
+        graceDaysRemaining: graceDaysRemaining(
+          subscription?.status, subscription?.past_due_since, new Date()),
+      };
+      // Bewusst vor der Fehlerprüfung: Schlägt das Laden der Entitlements
+      // fehl, soll der Kunde trotzdem sehen, dass eine Zahlung offen ist.
+      setPaymentState(zahlungszustand);
+      const active = subscriptionGrantsPaidAccess(
+        subscription?.status, subscription?.past_due_since, new Date());
       const resolvedPlan = active ? resolvePlan(subscription?.plan_key) : null;
 
       if (entitlementsResult.error) {
@@ -171,18 +215,31 @@ export function useEntitlements(): UserEntitlements {
     fetchEntitlements();
   }, [fetchEntitlements]);
 
-  const features = entitlements.reduce(
-    (acc, ent) => {
-      acc[ent.key] = ent.value;
-      return acc;
-    },
-    {} as Record<string, boolean | number>,
+  // Memoisiert, nicht nur aus Stilgruenden: `hasFeature` und `getLimit` haengen
+  // an `features`. Ohne Memo war das bei jedem Render ein neues Objekt, damit
+  // jeder Callback neu — und jeder Effekt, der einen davon in seinen
+  // Abhaengigkeiten fuehrt, lief bei jedem Render. `useScanLimits` setzt bei
+  // einem endlichen Kontingent Status, rendert neu und fragt erneut ab: eine
+  // Schleife, die nur deshalb nie lief, weil alle Plaene -1 tragen.
+  const features = useMemo(
+    () =>
+      entitlements.reduce(
+        (acc, ent) => {
+          acc[ent.key] = ent.value;
+          return acc;
+        },
+        {} as Record<string, boolean | number>,
+      ),
+    [entitlements],
   );
 
   const hasFeature = useCallback(
     (featureKey: string): boolean => {
       const val = features[featureKey];
-      return val === true || (typeof val === 'number' && val > 0);
+      // `-1` heißt unbegrenzt und gilt als gewährt — dieselbe Regel wie
+      // `load-entitlements.ts` und der serverseitige Wächter. Vorher las
+      // dieser Hook ein unbegrenztes Kontingent als „nicht vorhanden".
+      return val === true || val === -1 || (typeof val === 'number' && val > 0);
     },
     [features],
   );
@@ -217,6 +274,7 @@ export function useEntitlements(): UserEntitlements {
     tier: planId,
     loading,
     error,
+    paymentState,
     features,
     hasFeature,
     getLimit,

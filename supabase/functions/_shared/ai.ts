@@ -12,13 +12,37 @@ import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { gateFeature, EntitlementError } from './entitlements.ts';
 import { recordUsage, getCurrentTotal, UsageError } from './usage.ts';
 import { callProvider, ProviderError } from './providers.ts';
+import { requireVerifiedAiResidency } from './residencyGuard.ts';
 import { reserveLlmBudget, settleLlmBudget, CostCapError } from './cost-cap.ts';
+import { NO_USAGE, providerCostUsd, type TokenUsage } from './providerCost.ts';
+import {
+  BotBudgetError, aiFailureWasNotSent, inputTokenUpperBound, type AiBudgetGuard,
+} from './bot-budget.ts';
+import type { ExecutionZone, RuntimeClass } from './pricing.generated.ts';
 
 export interface RunAiToolOptions {
-  /** Forwarded to ai_tool_runs.metadata. */
+  /** Forwarded to ai_tool_runs.metadata. Shadow fields below override collisions. */
   metadata?: Record<string, unknown>;
   /** Override the tool's input character cap (default 200000). */
   maxInputChars?: number;
+  /**
+   * Shadow-Rating class. runAiTool itself is a single-provider/no-tool path,
+   * therefore c1_standard is the default. Higher-order callers may opt up.
+   */
+  runtimeClass?: RuntimeClass;
+  /** Orchestrator-level tool calls outside the provider SDK. */
+  toolCalls?: number;
+  /** Orchestrator-level retries; provider-internal retries are not inferred. */
+  retryCount?: number;
+  /** Independent verifier runs attached to this invocation. */
+  verifierRuns?: number;
+  /**
+   * Budget der öffentlichen Bot-Kanäle (bot-budget.ts). Gesetzt → vor dem
+   * Anbieteraufruf wird der Höchstbetrag (Eingabe-Obergrenze + max_tokens
+   * des Tools als Ausgabelimit) atomar reserviert; danach gemessen
+   * abgerechnet, bei unklarem Ausgang zum Höchstbetrag geschätzt.
+   */
+  budget?: AiBudgetGuard;
 }
 
 export interface RunAiToolResult {
@@ -50,28 +74,129 @@ interface ToolRow {
   system_prompt: string | null;
   max_tokens: number;
   temperature: number;
-  cost_input_per_million_usd: number;
-  cost_output_per_million_usd: number;
   required_entitlement_key: string | null;
   enabled: boolean;
 }
 
 type Residency = 'cloud' | 'eu_local';
+type ProviderClass = 'local_open' | 'managed_cloud';
+
+function nonNegativeInt(value: number | undefined): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.trunc(value ?? 0));
+}
+
+function buildShadowRatingTelemetry(args: {
+  runtimeClass: RuntimeClass;
+  residency: Residency;
+  provider: ToolRow['model_provider'];
+  modelRef: string;
+  toolCalls: number;
+  retryCount: number;
+  verifierRuns: number;
+  durationMs: number;
+  actualProviderCostUsd: number | null;
+}) {
+  const executionZone: ExecutionZone =
+    args.residency === 'eu_local' ? 'eu_private' : 'governed_cloud';
+  const providerClass: ProviderClass =
+    args.provider === 'ollama' ? 'local_open' : 'managed_cloud';
+
+  return {
+    runtime_class: args.runtimeClass,
+    execution_zone: executionZone,
+    provider_class: providerClass,
+    model_ref: args.modelRef,
+    tool_calls: nonNegativeInt(args.toolCalls),
+    retry_count: nonNegativeInt(args.retryCount),
+    verifier_runs: nonNegativeInt(args.verifierRuns),
+    duration_ms: args.durationMs,
+    actual_provider_cost_usd: args.actualProviderCostUsd,
+    shadow_rating_status: 'uncalibrated' as const,
+    shadow_credit_estimate: 0,
+    wallet_enforced: false as const,
+    customer_charge: 0 as const,
+  };
+}
+
+/**
+ * Schreibt die ai_tool_runs-Zeile eines fehlgeschlagenen Laufs. Ein
+ * abgelehnter Insert (Supabase liefert `error`) oder ein geworfener
+ * (Netzwerk) wird protokolliert, aber nie weitergereicht: der Aufrufer
+ * bekommt den ursprünglichen Fehler, nicht einen generischen 500.
+ */
+async function insertErrorRun(
+  admin: SupabaseClient,
+  row: Record<string, unknown>,
+  ctx: { tool_key: string; provider: string; model_id: string },
+): Promise<void> {
+  let message: string | null;
+  try {
+    const { error } = await admin.from('ai_tool_runs').insert(row);
+    message = error ? error.message : null;
+  } catch (e) {
+    message = (e as Error)?.message ?? String(e);
+  }
+  if (message === null) return;
+  console.error(JSON.stringify({
+    level: 'error', scope: 'ai_tool_runs_insert_failed', ...ctx, message,
+  }));
+}
+
+/**
+ * Providerkosten eines runAiTool-Laufs — ausschließlich aus der
+ * Einkaufspreis-SSoT (providerCost.ts, derselbe Kern wie im governance-agent).
+ *
+ * Lokale Inferenz (ollama) kostet pro Aufruf nichts; sie wird über den VPS
+ * bezahlt und liegt außerhalb des LLM-USD-Caps.
+ *
+ * Führt die SSoT für (Anbieter, Modell) keinen Preis, läuft das Tool nicht.
+ * ai_tool_runs.cost_usd ist NOT NULL und speist Kontingent, Kosten-Cap und
+ * Ledger — ohne Preis ließe sich weder reservieren noch abrechnen. Bis
+ * Schritt D fiel runAiTool hier auf ai_tools.cost_* zurück; diese Spalten
+ * liest der Code nicht mehr. Der erste Aufruf steht vor der Reservierung und
+ * damit vor jedem Providercall: es entstehen keine Kosten, die sich nicht
+ * verbuchen lassen.
+ */
+function toolCostUsd(provider: string, modelId: string, usage: TokenUsage): number {
+  if (provider === 'ollama') return 0;
+  const usd = providerCostUsd(provider, modelId, usage);
+  if (usd === null) {
+    console.warn(JSON.stringify({
+      level: 'warn', scope: 'model_price_missing', provider, model_id: modelId,
+    }));
+    // Anbieter und Modell stehen im Log und in der ai_tool_runs-Zeile, nicht
+    // in der Antwort: bot-chat reicht message und details an anonyme
+    // Widget-Nutzer durch.
+    throw new AiInvokeError(
+      'no purchase price configured for this tool',
+      'MODEL_PRICE_MISSING',
+      503,
+    );
+  }
+  return usd;
+}
 
 async function resolveResidency(
   admin: SupabaseClient,
   tenantId: string,
   userId: string | null,
 ): Promise<Residency> {
-  const { data, error } = await admin.rpc('resolve_ai_residency', {
-    p_tenant_id: tenantId,
-    p_user_id: userId,
-  });
-  if (error) {
-    console.error('resolve_ai_residency failed, defaulting to cloud:', error.message);
-    return 'cloud';
+  try {
+    const result = await admin.rpc('resolve_ai_residency', {
+      p_tenant_id: tenantId,
+      p_user_id: userId,
+    });
+    // A SQL failure, null, or unknown value must NEVER enable cloud inference.
+    return requireVerifiedAiResidency(result);
+  } catch {
+    console.error('[runAiTool] residency unavailable; inference blocked');
+    throw new AiInvokeError(
+      'AI data residency could not be verified; inference blocked.',
+      'RESIDENCY_UNAVAILABLE',
+      503,
+    );
   }
-  return data === 'eu_local' ? 'eu_local' : 'cloud';
 }
 
 export async function runAiTool(
@@ -83,6 +208,7 @@ export async function runAiTool(
   opts: RunAiToolOptions = {},
 ): Promise<RunAiToolResult> {
   const maxInputChars = opts.maxInputChars ?? 200_000;
+  const runtimeClass: RuntimeClass = opts.runtimeClass ?? 'c1_standard';
   if (typeof input !== 'string') throw new AiInvokeError('input must be a string', 'BAD_REQUEST', 400);
   if (input.length > maxInputChars) {
     throw new AiInvokeError(`input too large (>${maxInputChars} chars)`, 'BAD_REQUEST', 400);
@@ -155,10 +281,63 @@ export async function runAiTool(
   // P4-impl-3 — reserve budget against the monthly USD-cap BEFORE the
   // provider call. Local inference is free at the per-call level and
   // sits outside the LLM-USD cap, so reservation is skipped for ollama.
-  const estimatedUsd = effectiveProvider === 'ollama'
-    ? 0
-    : (estimatedInputTokens / 1_000_000) * Number(tool.cost_input_per_million_usd) +
-      (tool.max_tokens       / 1_000_000) * Number(tool.cost_output_per_million_usd);
+  // Vor dem Aufruf ist nicht bekannt, was aus dem Cache kommt — geschätzt
+  // wird deshalb wie bisher alles zum vollen Input-Preis. Abgerechnet wird
+  // beim Settle mit dem tatsächlichen Verbrauch.
+  // Wirft MODEL_PRICE_MISSING, bevor Budget reserviert oder ein Provider
+  // gerufen wird. Auch dieser Fehler bekommt eine ai_tool_runs-Zeile — wie
+  // jeder Fehler nach dem Providercall —, sonst bliebe ein Tool ohne Preis
+  // nur im Log sichtbar.
+  let estimatedUsd: number;
+  try {
+    estimatedUsd = toolCostUsd(
+      effectiveProvider,
+      effectiveModelId,
+      { ...NO_USAGE, input: estimatedInputTokens, output: tool.max_tokens },
+    );
+  } catch (e) {
+    if (e instanceof AiInvokeError && e.code === 'MODEL_PRICE_MISSING') {
+      await insertErrorRun(admin, {
+        tenant_id: tenantId,
+        tool_id: tool.id,
+        tool_key: tool.key,
+        user_id: userId,
+        duration_ms: 0,
+        status: 'error',
+        error_code: e.code,
+        error_message: `no purchase price for ${effectiveProvider}/${effectiveModelId}`,
+        metadata: {
+          ...(opts.metadata ?? {}),
+          residency,
+          provider: effectiveProvider,
+          model_id: effectiveModelId,
+        },
+      }, { tool_key: tool.key, provider: effectiveProvider, model_id: effectiveModelId });
+    }
+    throw e;
+  }
+  // Bot-Budget (PR A): Höchstbetrag mit konservativer Eingabe-Obergrenze.
+  // Dasselbe max_tokens geht unten als Ausgabelimit an den Anbieter.
+  let botBudgetReservation: string | null = null;
+  if (opts.budget) {
+    const maxUsd = toolCostUsd(
+      effectiveProvider,
+      effectiveModelId,
+      { ...NO_USAGE, input: inputTokenUpperBound(tool.system_prompt, input), output: tool.max_tokens },
+    );
+    try {
+      botBudgetReservation = await opts.budget.reserve(maxUsd);
+    } catch (e) {
+      if (e instanceof BotBudgetError) {
+        throw new AiInvokeError(e.message, e.code, e.status, { reason: e.reason });
+      }
+      throw e;
+    }
+  }
+  const releaseBotBudget = async (reason: string) => {
+    if (opts.budget && botBudgetReservation) await opts.budget.release(botBudgetReservation, reason);
+  };
+
   let reservationId: string | null = null;
   if (effectiveProvider !== 'ollama' && estimatedUsd > 0) {
     try {
@@ -170,6 +349,8 @@ export async function runAiTool(
       reservationId = r.reservationId;
     } catch (e) {
       if (e instanceof CostCapError) {
+        // Der Anbieter wurde nicht aufgerufen → Bot-Reservierung freigeben.
+        await releaseBotBudget('cost_cap_blocked_before_call');
         throw new AiInvokeError(
           'monthly LLM USD cap reached',
           'COST_LIMIT_EXCEEDED',
@@ -177,15 +358,45 @@ export async function runAiTool(
           { cap_used: e.capUsed, cap_total: e.capTotal, cap_remaining: e.capRemaining },
         );
       }
-      // Reservation infrastructure errors should not block calls in
-      // the absence of a clear deny — log and fall through so a
-      // degraded ledger doesn't take down the runtime.
-      console.error('cost-cap reserve failed (proceeding):', (e as Error).message);
+      // Fail-closed: Ohne bestätigte Reservierung kein Anbieteraufruf.
+      // Ein gestörtes Ledger (RPC-Fehler, leere Antwort, Netzwerk) darf den
+      // Monatsdeckel nicht aushebeln — sonst laufen kostenpflichtige
+      // Aufrufe ungedeckelt, genau dann, wenn niemand mitzählt.
+      const message = (e as Error)?.message ?? String(e);
+      console.error(JSON.stringify({
+        level: 'error', scope: 'cost_cap_reserve_unavailable',
+        tool_key: tool.key, provider: effectiveProvider, model_id: effectiveModelId, message,
+      }));
+      await releaseBotBudget('cost_cap_unavailable_before_call');
+      await insertErrorRun(admin, {
+        tenant_id: tenantId,
+        tool_id: tool.id,
+        tool_key: tool.key,
+        user_id: userId,
+        duration_ms: 0,
+        status: 'error',
+        error_code: 'COST_CAP_UNAVAILABLE',
+        error_message: 'cost cap reservation unavailable; provider not called',
+        metadata: {
+          ...(opts.metadata ?? {}),
+          residency,
+          provider: effectiveProvider,
+          model_id: effectiveModelId,
+        },
+      }, { tool_key: tool.key, provider: effectiveProvider, model_id: effectiveModelId });
+      throw new AiInvokeError(
+        'cost cap temporarily unavailable',
+        'COST_CAP_UNAVAILABLE',
+        503,
+      );
     }
   }
 
   // Call provider
   const start = performance.now();
+  // Gesetzt, sobald der Anbieter geantwortet hat: Ab dann ist der Verbrauch
+  // gemessen bekannt, auch wenn danach noch etwas scheitert.
+  let measuredUsd: number | null = null;
   try {
     const result = await callProvider({
       provider: effectiveProvider,
@@ -197,12 +408,22 @@ export async function runAiTool(
     });
     const durationMs = Math.round(performance.now() - start);
 
-    // Local inference is free at the per-call level (paid for via VPS),
-    // so zero-out cost when the residency override kicked in.
-    const costUsd = effectiveProvider === 'ollama'
-      ? 0
-      : (result.inputTokens / 1_000_000) * Number(tool.cost_input_per_million_usd) +
-        (result.outputTokens / 1_000_000) * Number(tool.cost_output_per_million_usd);
+    // Derselbe Anbieter und dasselbe Modell wie bei der Schätzung — der Preis
+    // ist also vorhanden. Abgerechnet wird der tatsächliche Verbrauch.
+    const costUsd = toolCostUsd(effectiveProvider, effectiveModelId, result.pricedUsage);
+    measuredUsd = costUsd;
+
+    const shadowRating = buildShadowRatingTelemetry({
+      runtimeClass,
+      residency,
+      provider: effectiveProvider,
+      modelRef: effectiveModelId,
+      toolCalls: opts.toolCalls ?? 0,
+      retryCount: opts.retryCount ?? 0,
+      verifierRuns: opts.verifierRuns ?? 0,
+      durationMs,
+      actualProviderCostUsd: Number(costUsd.toFixed(6)),
+    });
 
     const { data: run } = await admin.from('ai_tool_runs').insert({
       tenant_id: tenantId,
@@ -215,7 +436,13 @@ export async function runAiTool(
       cost_usd: costUsd,
       duration_ms: durationMs,
       status: 'success',
-      metadata: { ...(opts.metadata ?? {}), residency, provider: effectiveProvider },
+      metadata: {
+        ...(opts.metadata ?? {}),
+        residency,
+        provider: effectiveProvider,
+        cost_source: effectiveProvider === 'ollama' ? 'local' : 'ssot',
+        ...shadowRating,
+      },
     }).select('id').single();
 
     const totalTokens = result.inputTokens + result.outputTokens;
@@ -251,6 +478,16 @@ export async function runAiTool(
       }
     }
 
+    if (opts.budget && botBudgetReservation) {
+      await opts.budget.settleMeasured(botBudgetReservation, costUsd, {
+        run_id: run?.id ?? null,
+        input_tokens: result.inputTokens,
+        output_tokens: result.outputTokens,
+        provider: effectiveProvider,
+        model_id: effectiveModelId,
+      });
+    }
+
     return {
       ok: true,
       runId: run?.id ?? null,
@@ -269,7 +506,31 @@ export async function runAiTool(
                 : 'INTERNAL';
     const message = (e as Error).message ?? String(e);
 
-    await admin.from('ai_tool_runs').insert({
+    // Bot-Budget abschließen: gemessen, freigegeben (nachweislich nicht
+    // gesendet) oder zum Höchstbetrag geschätzt (alles Unklare).
+    if (opts.budget && botBudgetReservation) {
+      if (measuredUsd !== null) {
+        await opts.budget.settleMeasured(botBudgetReservation, measuredUsd, { error_code: code, after_provider: true });
+      } else if (aiFailureWasNotSent(code)) {
+        await opts.budget.release(botBudgetReservation, `not_sent:${code}`);
+      } else {
+        await opts.budget.settleUnknown(botBudgetReservation, { error_code: code, duration_ms: durationMs });
+      }
+    }
+
+    const shadowRating = buildShadowRatingTelemetry({
+      runtimeClass,
+      residency,
+      provider: effectiveProvider,
+      modelRef: effectiveModelId,
+      toolCalls: opts.toolCalls ?? 0,
+      retryCount: opts.retryCount ?? 0,
+      verifierRuns: opts.verifierRuns ?? 0,
+      durationMs,
+      actualProviderCostUsd: null,
+    });
+
+    await insertErrorRun(admin, {
       tenant_id: tenantId,
       tool_id: tool.id,
       tool_key: tool.key,
@@ -278,8 +539,13 @@ export async function runAiTool(
       status: 'error',
       error_code: code,
       error_message: message,
-      metadata: { ...(opts.metadata ?? {}), residency, provider: effectiveProvider },
-    });
+      metadata: {
+        ...(opts.metadata ?? {}),
+        residency,
+        provider: effectiveProvider,
+        ...shadowRating,
+      },
+    }, { tool_key: tool.key, provider: effectiveProvider, model_id: effectiveModelId });
 
     const status = code === 'PROVIDER_NOT_CONFIGURED' ? 503
                  : code === 'PROVIDER_NOT_IMPLEMENTED' ? 501

@@ -199,7 +199,10 @@ export const FLOW_STEPS: Record<string, FlowStep> = {
       'zur Paketwahl oder direkt ins Dashboard.',
     stage: 'anmeldung',
     stateEffect: { loginIntent: true },
-    primary: { label: 'Zur Anmeldung', to: '/os/login', external: true, hint: 'Öffnet die echte Login-Seite.' },
+    // Freigabe 2026-09-01 (CLAUDE.md §10): ein Anmeldeweg für alle Trichter.
+    // /os/login führte in die zweite App-Oberfläche; /welcome ist die Drehscheibe
+    // des kanonischen Flows (Audit-Claim, Setup-Assistent, /app/dashboard).
+    primary: { label: 'Zur Anmeldung', to: '/welcome', external: true, hint: 'Öffnet die echte Login-Seite.' },
     secondary: { label: 'Zurück zur Startseite', to: '/' },
     extraActions: [
       { label: 'Weiter zur Paketwahl', to: flow('choose-plan') },
@@ -217,7 +220,8 @@ export const FLOW_STEPS: Record<string, FlowStep> = {
     clicked: 'Du hast „Preise ansehen“ geklickt.',
     explanation:
       'Hier erfährst du, wie die Pakete aufgebaut sind: Starter für den Einstieg, ' +
-      'Growth für wachsende Teams, Agency für Agenturen mit mehreren Mandanten. ' +
+      'Growth für wachsende Teams, Enterprise nach Vereinbarung für größere ' +
+      'Organisationen und Agenturen mit mehreren Mandanten. ' +
       'Auf der Preisseite vergleichst du alle Leistungen im Detail. Anschließend ' +
       'wählst du dein Paket und startest den Checkout.',
     stage: 'paket',
@@ -245,6 +249,7 @@ export const FLOW_STEPS: Record<string, FlowStep> = {
     extraActions: [
       { label: 'Growth wählen', to: flow('checkout/growth') },
       { label: 'Agency wählen', to: flow('checkout/agency') },
+      { label: 'Enterprise wählen', to: flow('checkout/enterprise') },
     ],
   },
 
@@ -292,6 +297,8 @@ export const FLOW_STEPS: Record<string, FlowStep> = {
     ],
   },
 
+  // Agency ist wieder self_service (Dominik-Landing 2026-09): Live-Price
+  // Live catalog via public.products.default_for_plan_key (UEm, #1362). Partner bleibt legacy.
   'pricing.checkoutAgency': {
     id: 'pricing.checkoutAgency',
     slug: 'checkout/agency',
@@ -300,13 +307,37 @@ export const FLOW_STEPS: Record<string, FlowStep> = {
     title: 'Paket „Agency“',
     clicked: 'Du hast das Paket „Agency“ ausgewählt.',
     explanation:
-      'Agency ist für Agenturen mit mehreren Mandanten: Multi-Tenant-Verwaltung, ' +
-      'White-Label-Reports und erweiterte Nachweise. Über den Button unten startest ' +
-      'du den sicheren Stripe-Checkout. Nach erfolgreicher Zahlung landest du ' +
-      'automatisch in deinem Dashboard.',
+      'Agency richtet sich an Agenturen und Dienstleister: bis zu 10 Domains, ' +
+      'White-Label-Berichte, Scheduler, Bulk Jobs und REST-API. Über den Button ' +
+      'unten startest du den sicheren Stripe-Checkout. Nach erfolgreicher Zahlung ' +
+      'landest du automatisch in deinem Dashboard.',
     stage: 'checkout',
     stateEffect: { selectedPlan: 'agency', checkoutStatus: 'started' },
     primary: { label: 'Checkout starten (Agency)', to: '/checkout/agency', external: true, hint: 'Öffnet den echten Stripe-Checkout.' },
+    secondary: { label: 'Zurück zur Paketwahl', to: flow('choose-plan') },
+    extraActions: [
+      { label: 'Zahlung erfolgreich?', to: flow('checkout-success') },
+      { label: 'Abgebrochen?', to: flow('checkout-cancelled') },
+    ],
+  },
+
+  'pricing.checkoutEnterprise': {
+    id: 'pricing.checkoutEnterprise',
+    slug: 'checkout/enterprise',
+    label: 'Enterprise anfragen',
+    fromPage: 'Paket auswählen',
+    title: 'Paket „Enterprise“',
+    clicked: 'Du hast das Paket „Enterprise“ ausgewählt.',
+    // 21.11.2026: Enterprise vorläufig nur auf Anfrage (ENTERPRISE_SELF_SERVICE_PAUSED),
+    // bis der Live-Checkout abgenommen ist. Slug/ID bleiben für bestehende Links.
+    explanation:
+      'Enterprise ist für Organisationen mit mehreren Mandanten: Multi-Tenant-Verwaltung, ' +
+      'SSO und erweiterte Nachweise. Enterprise ist derzeit nur auf Anfrage erhältlich — ' +
+      'über den Button unten beschreibst du kurz deinen Bedarf und erhältst eine Antwort ' +
+      'per E-Mail. Ohne Testphase.',
+    stage: 'checkout',
+    stateEffect: { selectedPlan: 'enterprise', checkoutStatus: 'started' },
+    primary: { label: 'Enterprise anfragen', to: '/contact-sales', external: true, hint: 'Öffnet das Anfrageformular.' },
     secondary: { label: 'Zurück zur Paketwahl', to: flow('choose-plan') },
     extraActions: [
       { label: 'Zahlung erfolgreich?', to: flow('checkout-success') },

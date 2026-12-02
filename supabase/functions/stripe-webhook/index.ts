@@ -8,9 +8,31 @@
 //   cannot map a subscription back to a tenant and the event is rejected.
 
 import Stripe from 'npm:stripe@16.12.0';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { reportServerConversion } from '../_shared/conversions-api.ts';
-import { normalizePlanKey, planByKey } from '../_shared/pricing.generated.ts';
+import { normalizePlanKey, planByKey, PRICING_TAX_MODE, isStandaloneVoiceOfferReleased, standaloneVoiceOfferById } from '../_shared/pricing.generated.ts';
+import { invoiceTaxFacts, reviewCheckoutTax, reviewInvoiceTax, type InvoiceLike } from '../_shared/checkout-tax.ts';
+import {
+  pickPlanItem,
+  syncSubscriptionFromStripe,
+} from '../_shared/stripe-subscription-sync.ts';
+import { invoiceSubscriptionId, type InvoiceSubscriptionShape } from '../_shared/stripe-invoice.ts';
+import {
+  planEnqueue,
+  readVoiceEntitlements,
+  type ExistingVoiceAgent,
+} from '../_shared/voice-agent-provisioning.ts';
+import {
+  isVoiceAgentSubscription,
+  VOICE_GRANT_SOURCE,
+  voiceGrantDecision,
+  voiceOfferIdForPrice,
+  voicePlanKey,
+  voiceProductSentinel,
+} from '../_shared/voice-agent-checkout.ts';
+
+// Re-export for unit tests that import pickPlanItem from this module.
+export { pickPlanItem };
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -109,8 +131,27 @@ Deno.serve(async (req) => {
     switch (event.type) {
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
-      case 'customer.subscription.deleted':
-        await syncSubscription(admin, event.data.object as Stripe.Subscription);
+      case 'customer.subscription.deleted': {
+        const sub = event.data.object as Stripe.Subscription;
+        // Eigenständiges Voice-Agent-Abo: NICHT durch den Plan-Sync. Der
+        // ersetzt die subscriptions-Zeile des Mandanten (Konflikt-Ziel
+        // tenant_id) und würde dessen Add-ons widerrufen.
+        if (isVoiceAgentSubscription(sub.metadata)) {
+          await syncVoiceAgentSubscription(admin as unknown as SupabaseClient, sub);
+          await enqueueVoiceAgent(admin, sub, event.id);
+          break;
+        }
+        const applied = await syncSubscription(admin, sub);
+        // Add-on-Positionen nur für das Abo, das tatsächlich gilt — ein
+        // verspätetes Ereignis einer abgelösten Subscription (siehe
+        // syncSubscription) darf auch die Add-ons nicht anfassen.
+        if (applied) await syncAddonItems(admin, sub);
+        // Nach Plan- und Add-on-Sync, damit tenant_entitlements() den neuen
+        // Stand sieht (bots.voice kommt aus Plan oder Add-on „Voice“).
+        if (applied) await enqueueVoiceAgent(admin, sub, event.id);
+        // Bot-Budget aus Tarifprofil (active/trialing) bzw. 0 (canceled,
+        // past_due, …). Idempotent je Stripe-Ereignis.
+        if (applied) await applyBotUsagePlan(admin as unknown as SupabaseClient, subscriptionTenantId(sub), event.id);
         if (event.type === 'customer.subscription.created') {
           await recordTrialEventIfApplicable(admin, event, 'trial_started');
         }
@@ -118,21 +159,29 @@ Deno.serve(async (req) => {
           await recordTrialEventIfApplicable(admin, event, 'canceled');
         }
         break;
-      case 'customer.subscription.trial_will_end':
-        await syncSubscription(admin, event.data.object as Stripe.Subscription);
+      }
+      case 'customer.subscription.trial_will_end': {
+        const sub = event.data.object as Stripe.Subscription;
+        if (isVoiceAgentSubscription(sub.metadata)) break;
+        const applied = await syncSubscription(admin, sub);
+        if (applied) await syncAddonItems(admin, sub);
         await recordTrialEventIfApplicable(admin, event, 'trial_will_end');
         break;
+      }
       case 'invoice.paid':
       case 'invoice.finalized':
       case 'invoice.created':
       case 'invoice.payment_failed':
         await syncInvoice(admin, event.data.object as Stripe.Invoice);
+        if (event.type === 'invoice.finalized') {
+          await flagInvoiceTaxReview(admin, event.data.object as Stripe.Invoice);
+        }
         if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
           await recordPaymentEvent(admin, event);
         }
         if (event.type === 'invoice.paid') {
           const inv = event.data.object as Stripe.Invoice;
-          const subId = typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id;
+          const subId = invoiceSubscriptionId(inv as InvoiceSubscriptionShape);
           if (subId) {
             const { data: sub } = await admin
               .from('subscriptions')
@@ -161,9 +210,19 @@ Deno.serve(async (req) => {
         if (session.mode === 'payment') {
           await recordOneTimePurchase(admin, stripe, session);
         }
+        // Abo-Checkout: Profil anwenden, falls die Subscription-Zeile schon
+        // synchronisiert ist (sonst übernimmt customer.subscription.created).
+        if (session.mode === 'subscription' && !isVoiceAgentSubscription(session.metadata)) {
+          await applyBotUsagePlan(
+            admin as unknown as SupabaseClient,
+            session.metadata?.tenant_id ?? session.client_reference_id ?? null,
+            event.id,
+          );
+        }
         await sendOnboardingWelcome(admin, session);
         await triggerWebsiteRebuildIfApplicable(admin, session);
         await reportPurchaseToAdPlatforms(session, req);
+        await flagCheckoutTaxReview(admin, session);
         break;
       }
       // Add more handlers as the billing surface grows; ignore unknown types.
@@ -180,45 +239,336 @@ Deno.serve(async (req) => {
   });
 });
 
-// deno-lint-ignore no-explicit-any
-async function syncSubscription(admin: SupabaseAdminClient, sub: Stripe.Subscription): Promise<void> {
+async function addonPriceMap(admin: SupabaseClient): Promise<Map<string, { addon_id: string; product_id: string | null }>> {
+  const map = new Map<string, { addon_id: string; product_id: string | null }>();
+  const { data, error } = await admin
+    .from('plan_addons')
+    .select('addon_id, stripe_price_id, product_id')
+    .not('stripe_price_id', 'is', null);
+  if (error) {
+    // Der Abo-Sync darf nie an der Add-on-Tabelle scheitern — etwa im
+    // Fenster zwischen Function-Deploy und Migration. Ohne Preis-Liste gilt
+    // schlicht: keine Add-ons bekannt, `items.data[0]` ist der Plan.
+    console.warn(`[stripe-webhook] plan_addons nicht lesbar: ${error.message}`);
+    return map;
+  }
+  for (const row of (data ?? []) as { addon_id: string; stripe_price_id: string | null; product_id: string | null }[]) {
+    if (row.stripe_price_id) map.set(row.stripe_price_id, { addon_id: row.addon_id, product_id: row.product_id });
+  }
+  return map;
+}
+
+/**
+ * Add-on-Positionen mit Stripe abgleichen (AP6): Für jede Position mit einem
+ * Add-on-Price gibt es eine Zeile in `subscription_addons` und einen aktiven
+ * Grant; was in Stripe nicht mehr vorkommt, wird beendet. Beides über die
+ * Item-ID idempotent — `subscription-addons` schreibt dieselben Zeilen sofort,
+ * der Webhook bestätigt sie nur.
+ *
+ * Endet das Abo, werden seine Add-on-Grants widerrufen. Der Auflöser ließe
+ * sie ohnehin ruhen (`abo_wirksam`); der Widerruf macht es im Prüfpfad
+ * sichtbar.
+ */
+async function syncAddonItems(admin: SupabaseClient, sub: Stripe.Subscription): Promise<void> {
   const tenantId =
     (sub.metadata && sub.metadata.tenant_id) ||
     (typeof sub.customer === 'object' ? sub.customer?.metadata?.tenant_id : undefined);
+  if (!tenantId) return;
 
-  if (!tenantId) {
-    throw new Error(`subscription ${sub.id} has no metadata.tenant_id (set it on Customer or Subscription)`);
+  const prices = await addonPriceMap(admin);
+  const jetzt = new Date().toISOString();
+  const beendet = ['canceled', 'incomplete_expired'].includes(sub.status);
+
+  const { data: subRow } = await admin
+    .from('subscriptions')
+    .select('id, plan_key, stripe_customer_id')
+    .eq('stripe_subscription_id', sub.id)
+    .maybeSingle();
+  const subscriptionId = (subRow as { id?: string } | null)?.id ?? null;
+  const planKey = (subRow as { plan_key?: string } | null)?.plan_key ?? 'free_audit';
+  const customerId = (subRow as { stripe_customer_id?: string } | null)?.stripe_customer_id
+    ?? (typeof sub.customer === 'string' ? sub.customer : sub.customer.id);
+
+  const aktiveItemIds = new Set<string>();
+  if (!beendet && subscriptionId) {
+    for (const item of sub.items.data) {
+      const addon = prices.get(item.price?.id ?? '');
+      if (!addon) continue;
+      aktiveItemIds.add(item.id);
+      const menge = Math.max(1, item.quantity ?? 1);
+
+      const { error: rowErr } = await admin.from('subscription_addons').upsert({
+        subscription_id: subscriptionId,
+        tenant_id: tenantId,
+        addon_key: addon.addon_id,
+        stripe_item_id: item.id,
+        stripe_price_id: item.price.id,
+        quantity: menge,
+        status: 'active',
+        removed_at: null,
+        updated_at: jetzt,
+      }, { onConflict: 'stripe_item_id' });
+      if (rowErr) throw new Error(`subscription_addons: ${rowErr.message}`);
+
+      if (!addon.product_id) {
+        // Ohne Produkt gibt es nichts zu gewähren — sichtbar machen statt
+        // einen leeren Grant zu schreiben, für den der Kunde bezahlt.
+        console.warn(`[stripe-webhook] add-on ${addon.addon_id} ohne product_id — Grant übersprungen`);
+        continue;
+      }
+      const { error: grantErr } = await admin.from('entitlement_grants').upsert({
+        tenant_id: tenantId,
+        product_id: addon.product_id,
+        plan_key: planKey,
+        source: 'addon_subscription',
+        purchase_reference: item.id,
+        stripe_subscription_item_id: item.id,
+        stripe_subscription_id: sub.id,
+        stripe_customer_id: customerId,
+        addon_id: addon.addon_id,
+        quantity: menge,
+        status: 'active',
+        revoked_at: null,
+        revoked_reason: null,
+        expires_at: null,
+        updated_at: jetzt,
+      }, { onConflict: 'source,purchase_reference' });
+      if (grantErr) throw new Error(`entitlement_grants: ${grantErr.message}`);
+    }
   }
 
-  const item = sub.items.data[0];
-  const planKey = await resolvePlanKey(admin, item);
+  // Positionen, die Stripe nicht mehr führt (oder das ganze Abo ist zu Ende).
+  const { data: offene, error: offeneErr } = await admin
+    .from('subscription_addons')
+    .select('id, stripe_item_id')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'active');
+  if (offeneErr) throw new Error(`subscription_addons: ${offeneErr.message}`);
+  for (const row of (offene ?? []) as { id: string; stripe_item_id: string | null }[]) {
+    if (row.stripe_item_id && aktiveItemIds.has(row.stripe_item_id)) continue;
+    const { error: e1 } = await admin.from('subscription_addons')
+      .update({ status: 'removed', removed_at: jetzt, updated_at: jetzt })
+      .eq('id', row.id);
+    if (e1) throw new Error(`subscription_addons: ${e1.message}`);
+    if (row.stripe_item_id) {
+      const { error: e2 } = await admin.from('entitlement_grants')
+        .update({ status: 'revoked', revoked_at: jetzt, revoked_reason: beendet ? 'subscription_ended' : 'stripe_item_removed', updated_at: jetzt })
+        .eq('source', 'addon_subscription')
+        .eq('purchase_reference', row.stripe_item_id)
+        .eq('status', 'active');
+      if (e2) throw new Error(`entitlement_grants: ${e2.message}`);
+    }
+  }
+}
 
-  const row = {
-    tenant_id: tenantId,
-    stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
+/**
+ * Voice-Agent einreihen (public.tenant_voice_agents, Migration 20261029091700).
+ *
+ * Soll-Zustand allein aus `bots.voice` in tenant_entitlements(). Nur ein
+ * echter Wechsel, eine gescheiterte Zeile oder geänderte Minuten eines
+ * aktiven Agenten setzen `status = 'pending'` und stoßen
+ * provision-voice-agent im Hintergrund an. Die Arbeit beim Provider läuft
+ * dort — der Webhook bleibt schnell; geht der Anstoß verloren, holt der
+ * Reconcile-Lauf (pg_cron, 20261029091800) die Zeile ab.
+ *
+ * Fehlt die Tabelle (Function vor Migration deployt), darf der Abo-Sync
+ * nicht scheitern: Warnung statt Stripe-Retry. Jeder andere DB-Fehler wirft,
+ * damit Stripe erneut zustellt (alle Schritte sind idempotent).
+ */
+async function enqueueVoiceAgent(admin: SupabaseClient, sub: Stripe.Subscription, eventId: string): Promise<void> {
+  const customer = sub.customer;
+  const tenantId =
+    (sub.metadata && sub.metadata.tenant_id) ||
+    (typeof customer === 'object' && customer && 'metadata' in customer ? customer.metadata?.tenant_id : undefined);
+  if (!tenantId) return;
+
+  const { data: entRows, error: entErr } = await admin.rpc('tenant_entitlements', { p_tenant_id: tenantId });
+  if (entErr) throw new Error(`tenant_entitlements: ${entErr.message}`);
+  const ent = readVoiceEntitlements((entRows ?? []) as { key: string; value: number }[]);
+
+  const { data: existing, error: readErr } = await admin
+    .from('tenant_voice_agents')
+    .select('id, desired_state, status, config_snapshot')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+  if (readErr) {
+    if (isMissingRelation(readErr)) {
+      console.warn(`[stripe-webhook] tenant_voice_agents fehlt — Voice-Agent für ${tenantId} nicht eingereiht`);
+      return;
+    }
+    throw new Error(`tenant_voice_agents: ${readErr.message}`);
+  }
+
+  const plan = planEnqueue(existing as ExistingVoiceAgent | null, ent);
+  if (plan.action === 'none') return;
+
+  const fields = {
+    desired_state: plan.desired,
+    status: 'pending',
+    attempts: 0,
+    last_error: null,
+    claimed_at: null,
     stripe_subscription_id: sub.id,
-    stripe_product_id: typeof item?.price?.product === 'string' ? item.price.product : item?.price?.product?.id ?? null,
-    stripe_price_id: item?.price?.id ?? null,
-    plan_key: planKey,
-    billing_interval: item?.price?.recurring?.interval ?? 'month',
-    status: sub.status,
-    quantity: item?.quantity ?? 1,
-    cancel_at_period_end: sub.cancel_at_period_end,
-    current_period_end: sub.current_period_end
-      ? new Date(sub.current_period_end * 1000).toISOString()
-      : null,
-    unit_amount_cents: item?.price?.unit_amount ?? null,
-    currency: item?.price?.currency ?? null,
-    trial_start: sub.trial_start ? new Date(sub.trial_start * 1000).toISOString() : null,
-    trial_end: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
-    canceled_at: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString() : null,
-    started_at: sub.start_date ? new Date(sub.start_date * 1000).toISOString() : null,
+    last_stripe_event_id: eventId,
   };
+  const { error: writeErr } = plan.action === 'insert'
+    ? await admin.from('tenant_voice_agents').upsert({ tenant_id: tenantId, ...fields }, { onConflict: 'tenant_id' })
+    : await admin.from('tenant_voice_agents').update(fields).eq('id', (existing as { id: string }).id);
+  if (writeErr) throw new Error(`tenant_voice_agents: ${writeErr.message}`);
 
-  const { error } = await admin
-    .from('subscriptions')
-    .upsert(row, { onConflict: 'stripe_subscription_id' });
-  if (error) throw error;
+  const key = await getSecret('VOICE_PROVISION_KEY', 'voice_provision_key');
+  if (!key) {
+    console.warn(`[stripe-webhook] VOICE_PROVISION_KEY fehlt — ${tenantId} wartet auf den Reconcile-Lauf`);
+    return;
+  }
+  const trigger = fetch(`${SUPABASE_URL}/functions/v1/provision-voice-agent`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ tenant_id: tenantId }),
+  }).then(async (r) => {
+    if (!r.ok) console.error(`[stripe-webhook] provision-voice-agent ${tenantId}: ${r.status} ${await r.text().catch(() => '')}`);
+  }).catch((e) => {
+    console.error(`[stripe-webhook] provision-voice-agent ${tenantId} threw: ${(e as Error).message}`);
+  });
+  // @ts-ignore — EdgeRuntime is provided by Supabase Edge Runtime
+  if (typeof EdgeRuntime !== 'undefined' && typeof EdgeRuntime.waitUntil === 'function') {
+    // @ts-ignore
+    EdgeRuntime.waitUntil(trigger);
+  }
+}
+
+/**
+ * Eigenständiges Voice-Agent-Abo → Grant (source 'voice_subscription').
+ *
+ * Das Angebot bestimmt der Stripe-Price des Abos (Edge-Secrets
+ * STRIPE_PRICE_VOICE_<ID>), nicht die Metadaten. Unbekannter Price oder
+ * fehlendes Produkt (Migration 20261118120000 nicht angewandt) → keine
+ * Freischaltung, Fehler sichtbar im Log; ein bereits aktiver Grant wird
+ * dann widerrufen statt still weiterzulaufen.
+ *
+ * Idempotent über (source, purchase_reference = Subscription-ID).
+ */
+async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Subscription): Promise<void> {
+  const tenantId = subscriptionTenantId(sub);
+  if (!tenantId) {
+    console.error(`[stripe-webhook] voice subscription ${sub.id} ohne tenant_id — nichts freigeschaltet`);
+    return;
+  }
+  const decision = voiceGrantDecision(sub.status);
+  if (decision === 'skip') return;
+
+  const jetzt = new Date().toISOString();
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
+  const priceId = sub.items.data[0]?.price?.id ?? null;
+  const pricedOfferId = voiceOfferIdForPrice(priceId, (name) => Deno.env.get(name));
+  // Ohne bestätigtes Minutenkontingent kein bots.voice: die Bereitstellung
+  // setzte sonst beim Provider kein Tageslimit (fail-closed).
+  const pricedOffer = standaloneVoiceOfferById(pricedOfferId);
+  const offerId = pricedOffer && isStandaloneVoiceOfferReleased(pricedOffer) ? pricedOffer.id : null;
+  if (pricedOfferId && !offerId) {
+    console.error(`[stripe-webhook] voice subscription ${sub.id}: Angebot ${pricedOfferId} nicht freigegeben`);
+  }
+  if (offerId && sub.metadata?.voice_offer_id && sub.metadata.voice_offer_id !== offerId) {
+    console.warn(`[stripe-webhook] voice subscription ${sub.id}: metadata ${sub.metadata.voice_offer_id} ≠ price ${offerId} — Price gilt`);
+  }
+
+  let productId: string | null = null;
+  if (offerId) {
+    const { data: product, error: productErr } = await admin
+      .from('products')
+      .select('id')
+      .eq('stripe_price_id', voiceProductSentinel(offerId))
+      .maybeSingle();
+    if (productErr) throw new Error(`products: ${productErr.message}`);
+    productId = (product as { id?: string } | null)?.id ?? null;
+  }
+
+  if (decision === 'active' && offerId && productId) {
+    const { error } = await admin.from('entitlement_grants').upsert({
+      tenant_id: tenantId,
+      product_id: productId,
+      plan_key: voicePlanKey(offerId),
+      source: VOICE_GRANT_SOURCE,
+      purchase_reference: sub.id,
+      stripe_subscription_id: sub.id,
+      stripe_subscription_item_id: sub.items.data[0]?.id ?? null,
+      stripe_customer_id: customerId,
+      quantity: 1,
+      status: 'active',
+      revoked_at: null,
+      revoked_reason: null,
+      expires_at: null,
+      updated_at: jetzt,
+    }, { onConflict: 'source,purchase_reference' });
+    if (error) throw new Error(`entitlement_grants: ${error.message}`);
+    return;
+  }
+
+  if (decision === 'active') {
+    console.error(
+      `[stripe-webhook] voice subscription ${sub.id}: ` +
+      (offerId ? `kein products-Eintrag ${voiceProductSentinel(offerId)}` : `Price ${priceId ?? '–'} keinem Voice-Angebot zugeordnet`) +
+      ' — nicht freigeschaltet',
+    );
+  }
+  const { error } = await admin.from('entitlement_grants')
+    .update({
+      status: 'revoked',
+      revoked_at: jetzt,
+      revoked_reason: decision === 'revoked' ? `subscription_${sub.status}` : 'voice_offer_unresolved',
+      updated_at: jetzt,
+    })
+    .eq('source', VOICE_GRANT_SOURCE)
+    .eq('purchase_reference', sub.id)
+    .eq('status', 'active');
+  if (error) throw new Error(`entitlement_grants: ${error.message}`);
+}
+
+function isMissingRelation(err: { code?: string; message?: string }): boolean {
+  return err.code === '42P01' || err.code === 'PGRST205' || /does not exist|schema cache/i.test(err.message ?? '');
+}
+
+function subscriptionTenantId(sub: Stripe.Subscription): string | null {
+  return (
+    sub.metadata?.tenant_id ||
+    (typeof sub.customer === 'object' && sub.customer && 'metadata' in sub.customer
+      ? (sub.customer.metadata?.tenant_id ?? null)
+      : null) ||
+    null
+  );
+}
+
+// Bot-Kostenbremse an den Tarif koppeln (Migration 20261030130000).
+// Fehler werfen → Webhook 500 → Stripe wiederholt (Idempotenz je event.id in
+// bot_usage_plan_applications). Enterprise ohne Profil liefert einen Alarm
+// statt eines stillen Nullbudgets.
+async function applyBotUsagePlan(admin: SupabaseClient, tenantId: string | null, eventId: string): Promise<void> {
+  if (!tenantId) {
+    console.error(`[stripe-webhook] bot usage plan: no tenant for ${eventId}`);
+    return;
+  }
+  const { data, error } = await admin.rpc('bot_usage_sync_plan_from_subscription', {
+    p_tenant_id: tenantId,
+    p_source: `stripe:${eventId}`,
+  });
+  if (error) throw new Error(`bot_usage_sync_plan_from_subscription: ${error.message}`);
+  if (typeof data === 'string' && data.startsWith('alert:')) {
+    console.error(`[stripe-webhook] ALERT bot usage ${tenantId}: ${data} (manuell konfigurieren)`);
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function syncSubscription(admin: SupabaseAdminClient, sub: Stripe.Subscription): Promise<boolean> {
+  // Add-on-Prices sind keine Plan-Prices: Der Plan ist die Position, die
+  // keinem Add-on gehört (pickPlanItem). Ein Add-on-Price als Plan gelesen
+  // ergäbe `free_audit` und nähme dem Kunden sein Abo.
+  //
+  // Konflikt-Ziel tenant_id (nicht stripe_subscription_id): Free-Tier-Zeile
+  // mit NULL stripe_subscription_id wird durch das bezahlte Abo ersetzt.
+  // Terminal events for a superseded subscription are ignored inside the
+  // shared helper so a late deleted-event cannot wipe a newer paid plan.
+  const addonPrices = await addonPriceMap(admin as unknown as SupabaseClient);
+  return syncSubscriptionFromStripe(admin, sub, new Set(addonPrices.keys()));
 }
 
 // Einmalkauf als Entitlement-Grant festhalten (z.B. Governance Launch, 349 €).
@@ -382,37 +732,14 @@ async function resolveOneTimePlanKey(
 // Jeder Kandidat wird über die Pricing-SSoT normalisiert: Altdaten wie
 // `scale` werden auf `partner` abgebildet, unbekannte Keys verworfen. So
 // landet niemals ein Plan-Bezeichner in `subscriptions.plan_key`, den das
-// Berechtigungsmodell nicht auflösen kann.
-//
-// Bevorzugt `price.metadata.plan_key` (im Stripe-Dashboard am Preis gesetzt).
-// Fehlt es — ein häufiger Konfigurationsfehler — wird der Plan aus
-// public.products via `stripe_price_id` aufgelöst, statt stillschweigend auf
-// 'free' zu fallen. Sonst bekäme ein zahlender Kunde keine Entitlements,
-// obwohl der Preis korrekt in der DB verdrahtet ist. Erst wenn auch das
-// nichts findet, greift 'free'.
-// deno-lint-ignore no-explicit-any
-async function resolvePlanKey(admin: SupabaseAdminClient, item: Stripe.SubscriptionItem | undefined): Promise<string> {
-  const fromMeta = normalizePlanKey(item?.price?.metadata?.plan_key);
-  if (fromMeta) return fromMeta;
-
-  const priceId = item?.price?.id;
-  if (priceId) {
-    const { data } = await admin
-      .from('products')
-      .select('default_for_plan_key')
-      .eq('stripe_price_id', priceId)
-      .maybeSingle();
-    const fromProducts = normalizePlanKey(data?.default_for_plan_key);
-    if (fromProducts) return fromProducts;
-  }
-
-  return 'free_audit';
-}
+// Prefer price.metadata.plan_key; else products.default_for_plan_key (UEm live
+// catalog); else free_audit. Shared with stripe-checkout-verify via
+// `_shared/stripe-subscription-sync.ts`.
 
 // deno-lint-ignore no-explicit-any
 async function syncInvoice(admin: SupabaseAdminClient, inv: Stripe.Invoice): Promise<void> {
   const customerId = typeof inv.customer === 'string' ? inv.customer : inv.customer?.id ?? null;
-  const subId = typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id ?? null;
+  const subId = invoiceSubscriptionId(inv as InvoiceSubscriptionShape);
 
   // Best-effort tenant lookup via subscriptions table — keeps invoices joinable.
   let tenantId: string | null = null;
@@ -452,6 +779,106 @@ async function syncInvoice(admin: SupabaseAdminClient, inv: Stripe.Invoice): Pro
     .from('stripe_invoices')
     .upsert(row, { onConflict: 'stripe_invoice_id' });
   if (error) throw error;
+}
+
+// Steuer-Prüfung nach dem Kauf (Regeln in _shared/checkout-tax.ts).
+//
+// Erkennt Käufe außerhalb der steuerlich geprüften Märkte, fehlende USt bei
+// Regelbesteuerung, ausgewiesene USt im § 19-Modus und falsche Fußzeilen —
+// korrigiert aber NICHT automatisch: Erstattung, Kündigung, Storno oder
+// Freigabe entscheidet ein Mensch. Deshalb best effort: Ein Befund hält die
+// Webhook-Verarbeitung nie auf.
+async function flagCheckoutTaxReview(admin: SupabaseClient, session: Stripe.Checkout.Session): Promise<void> {
+  const billingCountry = session.customer_details?.address?.country ?? null;
+  const taxCents = session.total_details?.amount_tax ?? 0;
+  const findings = reviewCheckoutTax({
+    taxMode: PRICING_TAX_MODE,
+    billingCountry,
+    amountTotalCents: session.amount_total ?? 0,
+    taxAmountCents: taxCents,
+  });
+  if (findings.length === 0) return;
+  await recordTaxReview(admin, {
+    tenantId: session.metadata?.tenant_id ?? null,
+    targetType: 'stripe_checkout_session',
+    targetId: session.id,
+    findings,
+    details: {
+      billing_country: billingCountry,
+      tax_cents: taxCents,
+      amount_total_cents: session.amount_total ?? 0,
+      currency: session.currency ?? null,
+      mode: session.mode,
+      livemode: session.livemode,
+    },
+  });
+}
+
+async function flagInvoiceTaxReview(admin: SupabaseClient, inv: Stripe.Invoice): Promise<void> {
+  // Versionsfest lesen: Der Produktions-Webhook bekommt Payloads in der
+  // Konto-Standardversion (2026-04-22.dahlia) ohne `tax`/`subscription_details`.
+  const facts = invoiceTaxFacts(inv as unknown as InvoiceLike);
+  const findings = reviewInvoiceTax({
+    taxMode: PRICING_TAX_MODE,
+    customerCountry: facts.customerCountry,
+    totalCents: facts.totalCents,
+    taxAmountCents: facts.taxCents,
+    footer: facts.footer,
+  });
+  if (findings.length === 0) return;
+  await recordTaxReview(admin, {
+    tenantId: facts.tenantId,
+    targetType: 'stripe_invoice',
+    targetId: inv.id,
+    findings,
+    details: {
+      number: inv.number ?? null,
+      customer_country: facts.customerCountry,
+      tax_cents: facts.taxCents,
+      total_cents: facts.totalCents,
+      currency: inv.currency ?? null,
+      billing_reason: inv.billing_reason ?? null,
+      livemode: inv.livemode,
+    },
+  });
+}
+
+async function recordTaxReview(
+  admin: SupabaseClient,
+  args: {
+    tenantId: string | null;
+    targetType: string;
+    targetId: string;
+    findings: string[];
+    details: Record<string, unknown>;
+  },
+): Promise<void> {
+  // Immer im Function-Log, auch ohne Mandant (z. B. Rebuild-Kauf ohne Login).
+  console.error(JSON.stringify({
+    level: 'error',
+    scope: 'billing_tax_review',
+    tax_mode: PRICING_TAX_MODE,
+    tenant_id: args.tenantId,
+    target_type: args.targetType,
+    target_id: args.targetId,
+    findings: args.findings,
+    ...args.details,
+  }));
+  if (!args.tenantId) return;
+  try {
+    const { error } = await admin.from('governance_admin_log').insert({
+      tenant_id: args.tenantId,
+      actor_user_id: null,
+      actor_email: 'stripe-webhook',
+      action: 'billing.tax_review_required',
+      target_type: args.targetType,
+      target_id: args.targetId,
+      payload: { tax_mode: PRICING_TAX_MODE, findings: args.findings, ...args.details },
+    });
+    if (error) console.error(`[stripe-webhook] tax review log failed: ${error.message}`);
+  } catch (e) {
+    console.error(`[stripe-webhook] tax review log failed: ${(e as Error).message}`);
+  }
 }
 
 // deno-lint-ignore no-explicit-any
@@ -593,7 +1020,11 @@ async function sendOnboardingWelcome(admin: SupabaseAdminClient, session: Stripe
   // ohne diese Auflösung bekäme ein Governance-Launch-Käufer eine
   // Willkommensmail über „RealSync Audit-Pro".
   const purchasedPlan = planByKey(session.metadata?.plan_key ?? null);
-  const productLabel = purchasedPlan?.name
+  const voiceOffer = isVoiceAgentSubscription(session.metadata)
+    ? standaloneVoiceOfferById(session.metadata?.voice_offer_id)
+    : undefined;
+  const productLabel = (voiceOffer ? `RealSync Voice Agent ${voiceOffer.name}` : undefined)
+    ?? purchasedPlan?.name
     ?? (isSubscription
       ? "RealSync Cookie-SDK Pro"
       : isOneTime

@@ -1,7 +1,7 @@
 // Daily Digest Email an den Founder.
 //
-// GET /functions/v1/daily-digest   (verify_jwt = false)
-// Optional ?email=… overrides FOUNDER_EMAIL env var.
+// GET/POST /functions/v1/daily-digest   (verify_jwt = false, eigener Bearer-Check)
+// Optional ?email=… overrides FOUNDER_EMAIL env var — nur für den Cron-Aufrufer.
 //
 // Sammelt:
 //   - last 24h audits, leads, pageviews
@@ -11,9 +11,10 @@
 //
 // pg_cron-Setup:
 //   SELECT cron.schedule('daily-digest', '0 8 * * *',
-//     $$ SELECT net.http_get('https://ebljyceifhnlzhjfyxup.supabase.co/functions/v1/daily-digest') $$);
+//     $$ SELECT public.dispatch_cron_function('daily-digest', 'cron_daily_digest_key') $$);
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireCronKey } from '../_shared/cronKey.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 
 interface DailyStats {
@@ -43,6 +44,11 @@ Deno.serve(async (req) => {
 
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
   const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  // Dedizierter Cron-Key statt service_role-Bearer (seit 2026-11-01). pg_cron
+  // sendet Vault `cron_daily_digest_key`; Function Secret CRON_DAILY_DIGEST_KEY oder Vault-Fallback.
+  const denied = await requireCronKey(req, 'CRON_DAILY_DIGEST_KEY', 'cron_daily_digest_key', corsHeaders);
+  if (denied) return denied;
+
   const supa = createClient(SUPABASE_URL, SRK);
 
   const url = new URL(req.url);
@@ -88,7 +94,8 @@ async function fetchStatsDirect(supa: ReturnType<typeof createClient>) {
     supa.from('gdpr_audits').select('*', { count: 'exact', head: true }).gte('created_at', oneDayAgo),
     supa.from('sales_leads').select('*', { count: 'exact', head: true }).gte('created_at', oneDayAgo),
     supa.from('page_views').select('*', { count: 'exact', head: true }).gte('created_at', oneDayAgo).eq('is_bot', false),
-    supa.from('gdpr_audits').select('*', { count: 'exact', head: true }).is('email_sent_at', null).gte('created_at', oneDayAgo),
+    // Audits ohne Empfänger (email = '': Mandanten-/Optimizer-Scan) sind nicht „unversendet“.
+    supa.from('gdpr_audits').select('*', { count: 'exact', head: true }).is('email_sent_at', null).neq('email', '').gte('created_at', oneDayAgo),
     supa.from('subscriptions').select('*', { count: 'exact', head: true }).eq('status', 'active'),
     supa.from('tenants').select('*', { count: 'exact', head: true }),
     supa.from('outreach_contacts').select('*', { count: 'exact', head: true }),

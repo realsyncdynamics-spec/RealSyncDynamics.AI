@@ -31,7 +31,7 @@ export function ToolsHub() {
       icon: '🍪',
       title: 'Cookie-Scanner',
       subtitle: 'Welche Cookies setzt Ihre Website vor Consent?',
-      desc: 'URL eingeben → Set-Cookie-Header + Tracker-Scripts in 15s analysiert. Kein Email-Gate, kein Account.',
+      desc: 'URL eingeben → Set-Cookie-Header + Tracker-Scripts in 15s analysiert. Kein E-Mail-Gate, kein Account.',
       href: '/cookie-scanner',
       badge: 'TDDDG § 25',
       badgeColor: '#3b2a00',
@@ -120,7 +120,7 @@ export function ToolsHub() {
       title: 'DSGVO-Bußgeld-Simulator',
       subtitle: 'Bußgeldrahmen-Simulation nach Art. 83 DSGVO',
       desc: 'Educational Tool — Bandbreiten-Simulation auf Basis Verstoßtyp, Umsatz, Schwere. Keine Vorhersage, keine Rechtsberatung.',
-      href: '/busseld-rechner',
+      href: '/bussgeld-rechner',
       badge: 'Art. 83 DSGVO',
       badgeColor: '#3b1515',
       textColor: '#fca5a5',
@@ -189,7 +189,7 @@ export function ToolsHub() {
         <div style={{ background: '#111', border: '1px solid #1f2937', borderRadius: 12, padding: 40, marginTop: 48, textAlign: 'center' }}>
           <h2 style={{ fontSize: 26, fontWeight: 700, marginBottom: 12 }}>Compliance automatisch überwacht</h2>
           <p style={{ color: '#6b7280', fontSize: 16, maxWidth: 560, margin: '0 auto 28px', lineHeight: 1.6 }}>
-            Mit RealSync Dynamics AI erhalten Sie kontinuierliches DSGVO-Monitoring (geplant-zyklische Re-Scans), automatische Audit-Reports und Drift-Warnungen für Ihr Unternehmen.
+            Mit RealSync Dynamics AI erhalten Sie automatische Audit-Reports für Ihr Unternehmen; kontinuierliches DSGVO-Monitoring mit Re-Scans und Drift-Warnungen ist Coming Soon.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' as const }}>
             <a href="/audit" style={{ background: '#2563eb', color: '#fff', borderRadius: 8, padding: '12px 24px', fontSize: 15, fontWeight: 600, textDecoration: 'none' }}>

@@ -52,7 +52,7 @@ const LAYERS = [
 
 export function Manifest() {
   usePageMeta({
-    title: 'Das KI-Betriebssystem — RealSyncDynamics.AI',
+    title: 'Das KI-Betriebssystem — RealSync Dynamics AI',
     description:
       'Warum die Zukunft der Arbeit nicht denen gehört, die das beste KI-Tool nutzen, sondern denen, die ein System daraus bauen.',
     url: 'https://RealSyncDynamicsAI.de/manifest',
@@ -215,7 +215,6 @@ export function Manifest() {
           <div>© 2026 RealSync Dynamics · Made in Germany · EU-Hosted</div>
           <div className="flex flex-wrap gap-3">
             <Link to="/about" className="hover:text-titanium-300">Über uns</Link>
-            <Link to="/blog" className="hover:text-titanium-300">Blog</Link>
           </div>
         </div>
       </footer>

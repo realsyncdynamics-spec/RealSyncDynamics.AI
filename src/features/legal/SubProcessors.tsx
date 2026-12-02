@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Shield, ExternalLink, CheckCircle2, AlertCircle } from 'lucide-react';
+import { getSupabaseUrl, getSupabaseAnonKey } from '../../lib/supabaseUrl';
 
 interface SubProcessor {
   name: string;
@@ -62,17 +63,29 @@ const SUB_PROCESSORS: SubProcessor[] = [
   },
   {
     name: 'Resend Inc.',
-    purpose: 'Transaktionale Emails (Audit-Reports, Welcome-Emails, System-Notifications)',
+    purpose: 'Transaktionale E-Mails (Audit-Reports, Welcome-E-Mails, System-Notifications)',
     data_categories: ['Email-Adresse des Empfängers', 'Email-Inhalt'],
     region: 'EU (Ireland) — Versand-Endpoint, Storage in EU',
     dpa_url: 'https://resend.com/legal/dpa',
     status: 'available',
   },
   {
+    name: 'Cloudflare, Inc.',
+    purpose:
+      'Auslieferung der oeffentlichen Website (Cloudflare Pages), Edge-/CDN-Zustellung und Web Analytics',
+    data_categories: [
+      'IP-Adresse + User-Agent (Edge-Logs)',
+      'Seitenaufruf-Messwerte (Cloudflare Web Analytics, cookiefrei)',
+    ],
+    region: 'Global Anycast-Edge, USA (mit EU-DPA + SCCs)',
+    dpa_url: 'https://www.cloudflare.com/cloudflare-customer-dpa/',
+    status: 'available',
+  },
+  {
     name: 'GitHub, Inc. (Microsoft Corporation)',
-    purpose: 'Statisches Frontend-Hosting via GitHub Pages CDN, Repository-Hosting',
-    data_categories: ['IP-Adresse + User-Agent (HTTP-Logs, kein PII-Storage)'],
-    region: 'Global CDN (Edge), USA (mit EU-DPA + SCCs)',
+    purpose: 'Repository-Hosting und CI (GitHub Actions) — kein Hosting der oeffentlichen Website',
+    data_categories: ['Commit-Metadaten der Mitwirkenden (kein Besucher-Traffic)'],
+    region: 'USA (mit EU-DPA + SCCs)',
     dpa_url: 'https://github.com/customer-terms/github-data-protection-agreement',
     status: 'available',
   },
@@ -114,7 +127,7 @@ export function SubProcessors() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="text-[11px] font-mono uppercase tracking-[0.25em] text-titanium-100 mb-4">
-          Sub-Prozessoren: Supabase · Anthropic · Google · OpenAI · Stripe · Hostinger · Resend · GitHub
+          Sub-Prozessoren: Supabase · Cloudflare · Anthropic · Google · OpenAI · Stripe · Hostinger · Resend · Sentry · GitHub
         </div>
         <div className="prose prose-invert max-w-none text-titanium-300 text-sm leading-relaxed">
           <p>
@@ -193,8 +206,8 @@ function SubProcessorSubscribeForm() {
   const [status, setStatus] = React.useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = React.useState('');
 
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+  const SUPABASE_URL = getSupabaseUrl();
+  const SUPABASE_ANON_KEY = getSupabaseAnonKey();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

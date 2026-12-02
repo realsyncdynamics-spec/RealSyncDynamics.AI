@@ -13,13 +13,13 @@
  */
 
 import { getSupabase } from '../../../lib/supabase';
+import { getSupabaseUrl } from '../../../lib/supabaseUrl';
 import type { Finding, FindingStatus } from '../../../types/governance/finding';
 import { FINDING_NEXT_STATUS } from '../../../types/governance/finding';
 import type { ScanRun } from '../../../types/governance/scan-run';
 import type { ReportPayload } from '../../../types/governance/report';
 import { buildReportPayload } from '../../../lib/governance/reportMapping';
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+import { notifyTenantDataChanged } from '../tenantDataEvents';
 
 /**
  * List a tenant's most recent scan_runs. Default limit 50; UI
@@ -55,6 +55,58 @@ export async function getScanRun(scanRunId: string): Promise<ScanRun | null> {
   return (data as ScanRun | null) ?? null;
 }
 
+/**
+ * Status, in denen ein Befund noch nicht erledigt ist. `fixed` gehört dazu:
+ * Die Behebung ist gemeldet, aber erst die Nachprüfung setzt `resolved`
+ * (FINDING_NEXT_STATUS; der Report zählt `fixed` noch mit 50 %).
+ */
+export const OPEN_FINDING_STATUSES: readonly FindingStatus[] = ['open', 'acknowledged', 'fixed'];
+
+/** Schlanke Befund-Zeile fürs Dashboard (kein raw_payload). */
+export type OpenFindingRow = Pick<
+  Finding,
+  'id' | 'severity' | 'status' | 'summary' | 'detector' | 'scan_run_id' | 'website_id' | 'created_at'
+> & {
+  /**
+   * governance_events-Zwilling (raw_payload.event_id): email-auth-rescan
+   * schreibt denselben Befund in beide Speicher — zum Entdoppeln.
+   */
+  event_id?: string | null;
+};
+
+/** Stufen, die als Handlungsbedarf zählen — nie durch das Limit verdrängt. */
+const PRIORITY_SEVERITIES = ['critical', 'high', 'medium'] as const;
+
+const OPEN_FINDING_COLUMNS =
+  'id,severity,status,summary,detector,scan_run_id,website_id,created_at,event_id:raw_payload->>event_id';
+
+/**
+ * Offene Befunde eines Mandanten aus der kanonischen `findings`-Tabelle —
+ * dorthin schreibt der Website-Audit (tenant-audit). Neueste zuerst.
+ * Wirft bei RLS-/Netzfehler; der Aufrufer darf das nicht als „0 Befunde“ lesen.
+ *
+ * Zwei Abfragen: die neuesten `limit` Befunde UND die neuesten `limit`
+ * Befunde mit Handlungsbedarf (kritisch/hoch/mittel). Sonst könnten 50
+ * jüngere Niedrig-/Info-Befunde einen älteren kritischen verdrängen, und das
+ * Dashboard meldete „keine kritischen Befunde“.
+ */
+export async function listOpenFindingsForTenant(tenantId: string, limit = 50): Promise<OpenFindingRow[]> {
+  const sb = getSupabase();
+  const base = () => sb.from('findings')
+    .select(OPEN_FINDING_COLUMNS)
+    .eq('tenant_id', tenantId)
+    .in('status', [...OPEN_FINDING_STATUSES]);
+  const [recent, priority] = await Promise.all([
+    base().order('created_at', { ascending: false }).limit(limit),
+    base().in('severity', [...PRIORITY_SEVERITIES]).order('created_at', { ascending: false }).limit(limit),
+  ]);
+  if (recent.error) throw new Error(recent.error.message);
+  if (priority.error) throw new Error(priority.error.message);
+  const byId = new Map<string, OpenFindingRow>();
+  for (const row of [...(priority.data ?? []), ...(recent.data ?? [])] as OpenFindingRow[]) byId.set(row.id, row);
+  return [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
 /** All findings produced by a scan_run. */
 export async function listFindingsForScan(scanRunId: string): Promise<Finding[]> {
   const sb = getSupabase();
@@ -83,7 +135,7 @@ export async function getScanReport(
   return buildReportPayload(scan, findings, { topN: opts.topN ?? 10 });
 }
 
-// ─── Website registry ───────────────────────────────────────────────
+// ─── Website registry ───────────────────────────────
 
 export interface TenantWebsite {
   id:         string;
@@ -105,6 +157,9 @@ export async function listWebsitesForTenant(tenantId: string): Promise<TenantWeb
   if (error) throw new Error(error.message);
   return (data ?? []) as TenantWebsite[];
 }
+
+/** Rollen, die Websites anlegen dürfen (wie public.is_tenant_writer, RLS 20261005150000). */
+export const WEBSITE_WRITER_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'dpo', 'editor']);
 
 /**
  * Adds a website to the tenant's registry. Domain is normalised
@@ -128,7 +183,12 @@ export async function addWebsiteForTenant(
     })
     .select('id, tenant_id, domain, plan_tier, status, created_at')
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    // RLS (20261005150000): nur owner/admin/dpo/editor legen Websites an.
+    if (error.code === '42501') throw new Error('Ihre Rolle darf keine Websites anlegen.');
+    if (error.code === '23505') throw new Error('Diese Domain ist bereits registriert.');
+    throw new Error(error.message);
+  }
   return data as TenantWebsite;
 }
 
@@ -144,18 +204,38 @@ function normaliseDomain(raw: string): string | null {
   return s;
 }
 
+/**
+ * tenant-audit verlangt eine absolute http(s)-URL. Die Registry speichert
+ * nur den Host. Ohne Schema würde die Function 400 INVALID_URL liefern.
+ */
+export function auditTargetUrl(raw: string): string {
+  const value = (raw ?? '').trim();
+  if (!value) return value;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
 /** Exported for unit tests. */
-export const __test = { normaliseDomain };
+export const __test = { normaliseDomain, auditTargetUrl };
 
 // ─── Tenant-scoped scan trigger (via tenant-audit Edge Function) ────
 
 function scanErrorForStatus(status: number): string {
   if (status === 401 || status === 403) return 'Keine Berechtigung für diesen Scan.';
+  if (status === 405) return 'Scan-Dienst nicht unter dieser Adresse erreichbar (HTTP 405).';
   if (status === 429) return 'Scan-Limit erreicht. Bitte später erneut versuchen.';
   if (status === 504) return 'Der Scan hat zu lange gedauert (Timeout).';
-  if (status >= 500)  return 'Der Scan-Dienst ist derzeit nicht verfügbar.';
+  if (status >= 500)  return `Website-Audit fehlgeschlagen — der Audit-Dienst meldet einen Serverfehler (HTTP ${status}). Bitte später erneut versuchen.`;
   return `Scan fehlgeschlagen (HTTP ${status}).`;
 }
+
+/** Gate-2-Fehlercodes von tenant-audit, die ein Nutzer verstehen und beheben kann. */
+const SCAN_ERROR_BY_CODE: Record<string, string> = {
+  TARGET_UNREACHABLE:
+    'Die Website war nicht erreichbar. Es wurde nichts bewertet und kein Befund geändert.',
+  WEBSITE_NOT_FOUND: 'Diese Website gehört nicht zu Ihrem Workspace.',
+  URL_WEBSITE_MISMATCH: 'Die Scan-Adresse passt nicht zur hinterlegten Domain der Website.',
+};
 
 /**
  * Trigger an authenticated scan for the active tenant. Calls the
@@ -172,30 +252,35 @@ export async function triggerTenantAudit(
   const accessToken = sess?.session?.access_token;
   if (!accessToken) throw new Error('Bitte einloggen, um einen Scan zu starten.');
 
+  const target = auditTargetUrl(url);
+  const endpoint = `${getSupabaseUrl()}/functions/v1/tenant-audit`;
+
   let r: Response;
   try {
-    r = await fetch(`${SUPABASE_URL}/functions/v1/tenant-audit`, {
+    r = await fetch(endpoint, {
       method:  'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${accessToken}`,
         'X-Tenant-Id':   tenantId,
       },
-      body: JSON.stringify({ url, website_id: opts.website_id }),
+      body: JSON.stringify({ url: target, website_id: opts.website_id }),
     });
   } catch {
     throw new Error('Scan-Dienst nicht erreichbar. Bitte Verbindung prüfen und erneut versuchen.');
   }
+  // Auch ein fehlgeschlagener Lauf ist als `scan_runs`-Zeile geschrieben.
+  notifyTenantDataChanged(tenantId);
 
   // Die Edge Function antwortet bei Gateway-Timeouts und 5xx teils mit leerem
-  // Body — r.json() würde dann „Unexpected end of JSON input" ins UI werfen.
+  // Body — r.json() würde dann „Unexpected end of JSON input“ ins UI werfen.
   const raw = await r.text().catch(() => '');
   let body: {
     ok?: boolean;
     scan_run_id?: string;
     finding_count?: number;
     severity_max?: string | null;
-    error?: { message?: string };
+    error?: { code?: string; message?: string };
   } = {};
   if (raw.trim()) {
     try {
@@ -204,13 +289,21 @@ export async function triggerTenantAudit(
       throw new Error(
         r.ok
           ? 'Ungültige Antwort vom Scan-Dienst erhalten.'
-          : `Scan fehlgeschlagen (HTTP ${r.status}).`,
+          : scanErrorForStatus(r.status),
       );
     }
   }
 
-  if (!r.ok || !body.ok || !body.scan_run_id) {
-    throw new Error(body.error?.message ?? scanErrorForStatus(r.status));
+  if (!r.ok) {
+    const known = body.error?.code ? SCAN_ERROR_BY_CODE[body.error.code] : undefined;
+    if (known) throw new Error(known);
+    // 5xx u. a. (tenant-audit antwortet derzeit mit 500): Status immer
+    // sichtbar, Server-Detail nur als Zusatz — nie still verschlucken.
+    const detail = body.error?.message;
+    throw new Error(detail ? `${scanErrorForStatus(r.status)} Details: ${detail}` : scanErrorForStatus(r.status));
+  }
+  if (!body.ok || !body.scan_run_id) {
+    throw new Error(body.error?.message ?? 'Website-Audit fehlgeschlagen — der Audit-Dienst hat keinen Lauf angelegt.');
   }
   return {
     scan_run_id:   body.scan_run_id,
@@ -219,18 +312,20 @@ export async function triggerTenantAudit(
   };
 }
 
-// ─── Finding status transitions ─────────────────────────────────────
+// ─── Finding status transitions ─────────────────────────────
 
 /**
- * Update a finding's status. Validates the transition against
- * FINDING_NEXT_STATUS client-side before hitting the DB — the DB
- * doesn't enforce the transition map (only the value range), but
- * surfacing an invalid transition early gives a clearer error.
+ * Update a finding's status through the `set_finding_status` RPC — the only
+ * client write path (Gate 2). A direct `findings` UPDATE matched 0 rows under
+ * RLS without an error, so the UI reported success for a change that never
+ * happened. The RPC checks role, tenant and transition server-side and
+ * returns the written row; no row means nothing was saved, which is an error.
  */
 export async function updateFindingStatus(
   findingId:   string,
   currentStatus: FindingStatus,
   nextStatus:    FindingStatus,
+  tenantId?:     string | null,
 ): Promise<void> {
   const allowed = FINDING_NEXT_STATUS[currentStatus] ?? [];
   if (!allowed.includes(nextStatus)) {
@@ -239,8 +334,25 @@ export async function updateFindingStatus(
     );
   }
   const sb = getSupabase();
-  const { error } = await sb.from('findings')
-    .update({ status: nextStatus })
-    .eq('id', findingId);
-  if (error) throw new Error(error.message);
+  const { data, error } = await sb.rpc('set_finding_status', {
+    p_finding_id: findingId,
+    p_status:     nextStatus,
+  });
+  if (error) throw new Error(findingStatusError(error));
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || (row as { status?: string }).status !== nextStatus) {
+    throw new Error('Status wurde nicht gespeichert.');
+  }
+  if (tenantId) notifyTenantDataChanged(tenantId);
+}
+
+/** Maps RPC error codes of `set_finding_status` to user-facing text. */
+export function findingStatusError(error: { code?: string; message?: string }): string {
+  switch (error.code) {
+    case '42501': return 'Keine Berechtigung, den Status dieses Befunds zu ändern.';
+    case 'P0002': return 'Befund nicht gefunden.';
+    case '22023': return 'Dieser Statuswechsel ist nicht erlaubt.';
+    case '23505': return 'Für diesen Sachverhalt ist bereits ein offener Befund vorhanden.';
+    default:      return error.message || 'Status konnte nicht gespeichert werden.';
+  }
 }

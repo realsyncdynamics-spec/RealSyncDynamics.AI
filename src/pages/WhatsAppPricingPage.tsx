@@ -3,6 +3,7 @@ import { LandingNavbar } from '../components/LandingNavbar';
 import { PublicFooter } from '../enterprise-os/layout/PublicFooter';
 import { Check, MessageCircle, Users, Shield, Zap } from 'lucide-react';
 import { CapabilityAvailabilityNotice } from '../components/landing/CapabilityAvailabilityNotice';
+import { BETA_PUBLIC_OFFER, TRY_FREE } from '../config/beta';
 
 /**
  * Dedicated WhatsApp Pricing Page
@@ -13,8 +14,10 @@ import { CapabilityAvailabilityNotice } from '../components/landing/CapabilityAv
 interface WhatsAppPricingTier {
   id: string;
   name: string;
-  monthlyPrice: number;
-  yearlyPrice?: number;
+  // COMMERCIAL-SSOT: temporary production hotfix.
+  // Canonical source migration tracked in Phase 2.
+  // `null` = Preis auf Anfrage (kein Self-Service-Checkout, manuelle Faktura).
+  monthlyPrice: number | null;
   description: string;
   botLimit: number;
   answersPerMonth: number;
@@ -23,12 +26,19 @@ interface WhatsAppPricingTier {
   cta: { label: string; href: string };
 }
 
+// COMMERCIAL-SSOT: temporary production hotfix.
+// Canonical source migration tracked in Phase 2.
+// Ohne Jahrespreise: `products` traegt fuer `starter_yearly` und
+// `growth_yearly` nur Platzhalter, jeder Jahres-Checkout endete mit
+// PRICE_NOT_CONFIGURED. Die Karten wiesen „oder 790€/Jahr" bzw.
+// „oder 2490€/Jahr" aus, waehrend ihr CTA auf den MONATS-Checkout zeigte —
+// ein zugesicherter Betrag ohne Kaufpfad. Die Monatspreise bleiben
+// unveraendert und sind einloesbar.
 const WHATSAPP_TIERS: WhatsAppPricingTier[] = [
   {
     id: 'starter-wa',
     name: 'Starter WhatsApp',
     monthlyPrice: 79,
-    yearlyPrice: 790,
     description: 'Einzelner WhatsApp-Bot mit grundlegenden Governance-Features',
     botLimit: 1,
     answersPerMonth: 500,
@@ -47,7 +57,6 @@ const WHATSAPP_TIERS: WhatsAppPricingTier[] = [
     id: 'growth-wa',
     name: 'Growth WhatsApp',
     monthlyPrice: 249,
-    yearlyPrice: 2490,
     description: 'Bis zu 2 WhatsApp-Bots mit erweiterten Governance-Features',
     botLimit: 2,
     answersPerMonth: 2000,
@@ -62,34 +71,12 @@ const WHATSAPP_TIERS: WhatsAppPricingTier[] = [
       'Standard-Support (24h Response)',
     ],
     recommended: true,
-    cta: { label: 'Kostenlos testen', href: '/checkout/growth?channel=whatsapp&source=pricing&pilot=true' },
-  },
-  {
-    id: 'agency-wa',
-    name: 'Agency WhatsApp',
-    monthlyPrice: 699,
-    yearlyPrice: 6900,
-    description: 'Bis zu 10 WhatsApp-Bots mit vollständiger White-Label-Lösung',
-    botLimit: 10,
-    answersPerMonth: 25000,
-    features: [
-      'bis zu 10 produktive WhatsApp-Bots',
-      'bis zu 25.000 Antworten/Monat',
-      'White-Label mit eigenem Branding',
-      'Custom Intent-Matching & Fallbearbeitung',
-      'Human Handoff mit Eskalation',
-      'Advanced Analytics & Sentiment-Analyse',
-      'Vollständiger Audit-Trail & Compliance-Logging',
-      'Priority-Setup (1 Stunde, 24/7)',
-      'Dedicated Support (4h Response)',
-      'Branchenbibliothek integriert',
-    ],
-    cta: { label: 'Testen', href: '/checkout/agency?channel=whatsapp&source=pricing&pilot=true' },
+    cta: { label: 'Growth buchen', href: '/checkout/growth?channel=whatsapp&source=pricing' },
   },
   {
     id: 'enterprise-wa',
     name: 'Enterprise WhatsApp',
-    monthlyPrice: 1249,
+    monthlyPrice: null,
     description: 'Bis zu 20 WhatsApp-Bots mit Multi-Tenant-Support',
     botLimit: 20,
     answersPerMonth: 50000,
@@ -101,8 +88,8 @@ const WHATSAPP_TIERS: WhatsAppPricingTier[] = [
       'API Premium + Webhooks',
       'White-Label Light (Branding, Logo, Farben)',
       'Advanced Analytics & Risk-Scoring',
-      'Priority Support (4h Response-Zeit)',
-      'SLA 99,5% Verfügbarkeit',
+      'Priority Support mit vertraglich vereinbarter Reaktionszeit',
+      'SLA nach Vereinbarung',
       'Audit Center Pro + Evidence Vault Enterprise',
     ],
     cta: { label: 'Kontakt', href: '/contact-sales?tier=enterprise&channel=whatsapp&source=pricing' },
@@ -192,10 +179,10 @@ export function WhatsAppPricingPage() {
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
-            to="/checkout/growth?channel=whatsapp&source=pricing&pilot=true"
+            to="/checkout/growth?channel=whatsapp&source=pricing"
             className="px-8 py-3 bg-security-600 hover:bg-security-700 text-white font-semibold rounded-lg transition-colors inline-block text-center"
           >
-            14 Tage kostenlos testen
+            {TRY_FREE.cta}
           </Link>
           <Link
             to="/contact-sales?channel=whatsapp&source=pricing"
@@ -227,10 +214,10 @@ export function WhatsAppPricingPage() {
       <section className="px-4 py-16 max-w-7xl mx-auto w-full">
         <h2 className="text-3xl font-bold mb-2 text-center">Transparente Preise</h2>
         <p className="text-titanium-400 text-center mb-12">
-          Alle Tiers beinhalten WhatsApp-Integration. Monatlich kündbar. 14 Tage kostenlos testen.
+          Alle Tiers beinhalten WhatsApp-Integration. {TRY_FREE.note}
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {WHATSAPP_TIERS.map((tier) => (
             <div
               key={tier.id}
@@ -254,13 +241,15 @@ export function WhatsAppPricingPage() {
 
                 <div className="mb-6">
                   <div className="flex items-baseline gap-2 mb-1">
-                    <span className="text-3xl font-bold">{tier.monthlyPrice}€</span>
-                    <span className="text-titanium-400 text-sm">/Monat</span>
+                    <span className="text-3xl font-bold">
+                      {tier.monthlyPrice === null ? 'Auf Anfrage' : BETA_PUBLIC_OFFER ? '0€' : `${tier.monthlyPrice}€`}
+                    </span>
+                    <span className="text-titanium-400 text-sm">
+                      {tier.monthlyPrice !== null && BETA_PUBLIC_OFFER ? TRY_FREE.phrase : '/Monat'}
+                    </span>
                   </div>
-                  {tier.yearlyPrice && (
-                    <p className="text-xs text-titanium-500">
-                      oder {tier.yearlyPrice}€/Jahr (2-Monate-Rabatt)
-                    </p>
+                  {tier.monthlyPrice !== null && BETA_PUBLIC_OFFER && (
+                    <p className="text-titanium-400 text-sm">danach <s>{tier.monthlyPrice}€</s> /Monat</p>
                   )}
                 </div>
 
@@ -347,7 +336,7 @@ export function WhatsAppPricingPage() {
             },
             {
               q: 'Wie lange dauert das Setup?',
-              a: 'Abhängig vom Tier: Starter/Growth ~2–4 Stunden. Agency/Enterprise: Dedicated Onboarding im Rahmen des Contracts.',
+              a: 'Abhängig vom Tier: Starter/Growth ~2–4 Stunden. Enterprise: Dedicated Onboarding im Rahmen des Contracts.',
             },
             {
               q: 'Welche Zahlungsarten werden akzeptiert?',
@@ -372,11 +361,11 @@ export function WhatsAppPricingPage() {
       <section className="px-4 py-16 max-w-4xl mx-auto w-full text-center">
         <h2 className="text-3xl font-bold mb-4">Bereit anzufangen?</h2>
         <p className="text-titanium-400 mb-8">
-          14 Tage kostenlos testen. Keine Kreditkarte erforderlich. Monatlich kündbar.
+          {TRY_FREE.note}
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
-            to="/checkout/growth?channel=whatsapp&source=pricing&pilot=true"
+            to="/checkout/growth?channel=whatsapp&source=pricing"
             className="px-8 py-3 bg-security-600 hover:bg-security-700 text-white font-semibold rounded-lg transition-colors inline-block text-center"
           >
             Kostenlos starten

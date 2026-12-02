@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Newspaper, Download, Mail, Image as ImageIcon, FileText, Quote } from 'lucide-react';
 import { COMPETITOR_PRICING } from '../config/competitor-pricing';
+import { monthlyPriceText, planById } from '@/shared/pricing';
 
 const FACTS = [
   { k: 'Gegründet', v: '2026 · Frankfurt am Main' },
@@ -9,7 +10,10 @@ const FACTS = [
   { k: 'Modelle', v: 'Anthropic / OpenAI / Google · Ollama EU-local Fallback' },
   { k: 'Compliance-Stack', v: 'DSGVO · AI Act · BAIT · MaRisk · DORA · BfDI 2024' },
   { k: 'Zielmärkte', v: 'HealthTech · Legal-Tech · FinTech · Public Sector · Mittelstand' },
-  { k: 'Pricing', v: 'Free Audit kostenlos · Starter 79 €/M · Growth 249 €/M · Agency 699 €/M · Partner 1.999 €/M · Enterprise 1.249 €/M' },
+  {
+    k: 'Pricing',
+    v: `Free Audit kostenlos · Starter ${monthlyPriceText(planById('starter'))} · Growth ${monthlyPriceText(planById('growth'))} · Agency ${monthlyPriceText(planById('agency'))} · Enterprise ${monthlyPriceText(planById('enterprise'))}, vorerst auf Anfrage`,
+  },
 ];
 
 const QUOTES = [
@@ -76,7 +80,7 @@ export function Press() {
               <p>
                 Die Plattform kombiniert acht kostenfreie Self-Service-Tools (AVV, VVT, DSFA, TOM,
                 AI-Act-Klassifikator, Datenschutz-Generator, Meldepflicht-Timer, Bußgeld-Rechner) mit einem
-                kostenpflichtigen Premium-Tier (Cookie-Consent-SDK, Audit-Trail, Multi-Tenant-Management).
+                kostenpflichtigen Tarifen ab Starter (Cookie-Consent-SDK, Audit-Trail, Multi-Tenant-Management).
                 Hosting erfolgt vollständig in der EU (Frankfurt). KI-Workloads laufen wahlweise auf europäischen
                 Anbietern oder lokal via Ollama (Llama / Mistral) — keine US-Cloud-Default-Pfade.
               </p>
@@ -164,12 +168,12 @@ export function Press() {
             </div>
             <p className="text-titanium-300 text-sm mb-4">
               Interview-Anfragen, Hintergrund-Gespräche, Quotes für laufende Recherchen, Investor-Decks,
-              Konferenz-Slots — schnellste Antwort über das Kontakt-Formular.
+              Konferenz-Slots — schnellste Antwort per E-Mail an hello@realsyncdynamicsai.de.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
-              <Link to="/contact-sales?source=press" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">
+              <a href="mailto:hello@realsyncdynamicsai.de?subject=Presseanfrage" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">
                 Anfrage senden <ArrowRight className="h-4 w-4" />
-              </Link>
+              </a>
               <Link to="/about" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-obsidian-950 border border-titanium-700 hover:border-security-500 text-titanium-200 text-sm font-bold rounded-none">
                 Über uns
               </Link>

@@ -1,13 +1,16 @@
 /**
  * Plan Selector — Interactive tier card grid with Checkout CTA
  *
- * Displays all PUBLIC_PRICING_TIERS (starter → partner) with feature comparison,
- * highlight states, and CTA buttons.
+ * Displays SELLABLE_PRICING_TIERS (Starter, Growth, Agency, Enterprise).
+ * Partner bleibt seit AP2 legacy und steht nicht zur Auswahl.
+ * Starter/Growth/Agency starten Stripe Checkout; Enterprise ist inquiry.
  */
 
 import React from 'react';
-import { PUBLIC_PRICING_TIERS, type TierId, TIER_ACCENT, PRICING_TRUST_NOTE } from '../../config/pricing';
+import { SELLABLE_PRICING_TIERS, type TierId, TIER_ACCENT, tierPriceLabel } from '../../config/pricing';
 import { getComplianceBanner } from '../../lib/compliance-notices';
+import { TRY_FREE } from '../../config/beta';
+import { monthlyPriceText, planById } from '@/shared/pricing';
 
 export interface PlanSelectorProps {
   selectedPlan?: TierId;
@@ -34,7 +37,8 @@ export function PlanSelector({
           </h2>
           <p className="text-titanium-300 max-w-2xl mx-auto">
             Von kostenlos bis Enterprise — alle Funktionen skalieren mit deinen Anforderungen.
-            14 Tage kostenlos testen, jederzeit kündbar.
+            {TRY_FREE.plans}
+            Enterprise: {monthlyPriceText(planById('enterprise'))}, vorerst auf Anfrage. Partner: auf Anfrage.
           </p>
         </div>
 
@@ -46,8 +50,8 @@ export function PlanSelector({
         </div>
 
         {/* Tier Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-12">
-          {PUBLIC_PRICING_TIERS.map((tier) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+          {SELLABLE_PRICING_TIERS.map((tier) => {
             const isSelected = selectedPlan === tier.id;
             const accentStyle = TIER_ACCENT[tier.id];
 
@@ -82,8 +86,8 @@ export function PlanSelector({
                   {/* Price */}
                   <div className="mb-4">
                     <div className="text-3xl font-bold text-titanium-50">
-                      {tier.priceString}
-                      <span className="text-lg text-titanium-400"> €</span>
+                      {tierPriceLabel(tier, '')}
+                      {!tier.priceOnRequest && <span className="text-lg text-titanium-400"> €</span>}
                     </div>
                     <p className="text-sm text-titanium-400">{tier.priceSuffix}</p>
                   </div>
@@ -135,7 +139,7 @@ export function PlanSelector({
 
         {/* Trust Note */}
         <div className="text-center text-sm text-titanium-400">
-          {PRICING_TRUST_NOTE}
+          {TRY_FREE.trustNote}
         </div>
       </div>
     </div>

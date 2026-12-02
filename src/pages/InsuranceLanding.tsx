@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { CTA } from '../content/runtimeVocab';
 
 export function InsuranceLanding() {
   return (
@@ -78,9 +79,8 @@ export function InsuranceLanding() {
 
           <Section title="Beschaffung &amp; Audit-Bereitschaft">
             <p>
-              Pro-Tier-Verträge mit individueller AVV. ISO 27001 / SOC 2 Type 1 in Vorbereitung
-              für 2026 Q4. On-Premise-Variante (Docker-Compose + Lizenz) für Versicherer mit reiner
-              Inhouse-Anforderung verfügbar.
+              Enterprise-Verträge mit individueller AVV. ISO 27001 / SOC 2 Type 1 in Vorbereitung
+              für 2026 Q4.
             </p>
           </Section>
 
@@ -90,7 +90,7 @@ export function InsuranceLanding() {
             </h2>
             <div className="flex flex-col sm:flex-row gap-2 mt-4">
               <Link to="/contact-sales?source=insurance" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">
-                Founding Access starten <ArrowRight className="h-4 w-4" />
+                {CTA.enterprise} <ArrowRight className="h-4 w-4" />
               </Link>
               <Link to="/legal/compliance-matrix" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-obsidian-950 border border-titanium-700 hover:border-security-500 text-titanium-200 text-sm font-bold rounded-none">
                 Provider-Vergleich

@@ -75,14 +75,16 @@ export function PrivacyPolicy() {
             <li><strong>Nutzungsdaten:</strong> AI-Tool-Aufrufe (Prompt-Inhalt, Output, Token-Counts, Kosten), Workflow-Ausführungen, Asset-Metadaten.</li>
             <li><strong>Zahlungsdaten:</strong> über Stripe; wir speichern Customer-ID und Subscription-Status — keine Karten-/IBAN-Daten.</li>
             <li><strong>Technische Daten:</strong> IP-Adresse (kurzzeitig in Server-Logs), User-Agent, Login-Zeitpunkt.</li>
+            <li id="governance-scan"><strong>Kostenloser Governance-Scan (ohne Konto):</strong> Website-Domain, geschäftliche E-Mail-Adresse, optional Unternehmensname, das Scan-Ergebnis zur Domain sowie ein Hash der IP-Adresse (Missbrauchs- und Mengenbegrenzung). Wir speichern diese Angaben, sobald Sie den Scan starten, um den Scan durchzuführen, Ihnen Ergebnis und Bericht zuzuordnen und ein späteres Konto damit zu verknüpfen. Den Bericht versenden wir über Resend (siehe Sub-Prozessoren).</li>
+            <li><strong>Follow-up-E-Mails nach dem Scan:</strong> nur, wenn Sie die optionale Checkbox setzen <em>und</em> die Einwilligung über den Link in unserer Bestätigungs-E-Mail bestätigen (Double-Opt-in). Wir speichern Zeitpunkt und Textfassung der Einwilligung als Nachweis.</li>
           </ul>
         </Section>
 
         <Section title="4. Rechtsgrundlagen (Art. 6 DSGVO)">
           <ul className="list-disc pl-5 space-y-1.5">
-            <li><strong>Art. 6 Abs. 1 lit. b</strong> — Vertragserfüllung: Account-, Subscription-, Workspace-Daten.</li>
+            <li><strong>Art. 6 Abs. 1 lit. b</strong> — Vertragserfüllung und vorvertragliche Maßnahmen: Account-, Subscription-, Workspace-Daten; Durchführung des von Ihnen angeforderten Governance-Scans und Zustellung des Berichts.</li>
             <li><strong>Art. 6 Abs. 1 lit. f</strong> — Berechtigtes Interesse: technische Logs zur Sicherheit, Audit-Trail, Cost-Tracking.</li>
-            <li><strong>Art. 6 Abs. 1 lit. a</strong> — Einwilligung: Cookie-Banner für nicht-notwendige Cookies, Marketing-Mails.</li>
+            <li><strong>Art. 6 Abs. 1 lit. a</strong> — Einwilligung: Cookie-Banner für nicht-notwendige Cookies, Marketing-Mails, Follow-up-E-Mails nach dem Scan (Double-Opt-in, jederzeit widerrufbar).</li>
             <li><strong>Art. 6 Abs. 1 lit. c</strong> — Rechtliche Pflicht: handels- und steuerrechtliche Aufbewahrung von Rechnungen (10 Jahre, HGB/AO).</li>
           </ul>
         </Section>
@@ -94,9 +96,10 @@ export function PrivacyPolicy() {
             der <Link to="/legal/sub-processors" className="text-security-400">Sub-Prozessoren-Seite</Link>.
           </p>
           <p>
-            Wesentliche Empfänger: Supabase (Frankfurt), Anthropic / Google / OpenAI
-            (USA, mit EU-DPA + SCCs nach Art. 46 DSGVO), Stripe (Irland), Hostinger
-            (Deutschland).
+            Wesentliche Empfänger: Cloudflare (Auslieferung der Website, globales
+            Edge-Netz, mit EU-DPA + SCCs), Supabase (Frankfurt), Anthropic / Google /
+            OpenAI (USA, mit EU-DPA + SCCs nach Art. 46 DSGVO), Stripe (Irland),
+            Hostinger (Deutschland).
           </p>
         </Section>
 
@@ -115,12 +118,55 @@ export function PrivacyPolicy() {
           </p>
         </Section>
 
+        <Section title="6a. KI-Systeme & Transparenz (Art. 50 EU AI Act)">
+          <p id="ki-systeme">
+            Innerhalb der Plattform RealSyncDynamics.AI kommen Systeme der
+            künstlichen Intelligenz (KI) zum Einsatz, unter anderem bei der
+            automatisierten Generierung von Compliance-Berichten, Audit-Protokollen
+            und Risikoanalysen. Wenn Du mit einem KI-System interagierst
+            (z. B. Chat-Widget, Report-Generator), wirst Du vor bzw. unmittelbar
+            bei Beginn der Interaktion darauf hingewiesen.
+          </p>
+          <p>
+            <strong>Synthetische Inhalte:</strong> Soweit die Plattform synthetische
+            Medien oder Inhalte erzeugt oder verändert, werden diese technisch so
+            gekennzeichnet (u. a. C2PA-Standard bzw. Metadaten-Wasserzeichen), dass
+            ihre künstliche Erzeugung maschinenlesbar nachvollzogen werden kann.
+          </p>
+          <p>
+            <strong>Menschliche Kontrolle (Human-in-the-Loop):</strong> Sämtliche
+            KI-generierten Analyse-Ergebnisse und Empfehlungen verstehen sich als
+            unterstützende Entwürfe und entbinden Dich nicht von einer
+            eigenverantwortlichen fachlichen Prüfung.
+          </p>
+          <p>
+            Zur Datenresidenz und den eingesetzten KI-Anbietern siehe Abschnitt
+            6 oben. Eine Verwendung Deiner Eingaben zum Training allgemeiner,
+            grundlegender KI-Modelle (GPAI) Dritter findet nicht statt. Wir setzen
+            die Modell-APIs der Anbieter ausschließlich in ihren kostenpflichtigen
+            Tarifen ein, für die die Anbieter ein Modelltraining auf Kundendaten
+            vertraglich ausschließen.
+          </p>
+          <p>
+            <strong>Missbrauchs-Protokolle der Anbieter:</strong> Unabhängig vom
+            Modelltraining protokollieren die eingesetzten KI-Anbieter Ein- und
+            Ausgaben für einen begrenzten Zeitraum, um Verstöße gegen ihre
+            Nutzungsbedingungen zu erkennen und gesetzliche Offenlegungspflichten zu
+            erfüllen. Diese Protokolle können Prompt-Inhalte enthalten; bei OpenAI
+            werden sie regulär bis zu 30 Tage aufbewahrt. Rechtsgrundlage ist
+            Art. 6 Abs. 1 lit. f DSGVO (Sicherheit und Missbrauchsprävention). Im
+            Modus „EU-lokal“ (Abschnitt 6) entstehen solche Protokolle bei Dritten
+            nicht, da die Verarbeitung unseren VPS nicht verlässt.
+          </p>
+        </Section>
+
         <Section title="7. Speicherdauer">
           <ul className="list-disc pl-5 space-y-1.5">
             <li>Account-Daten: bis Account-Löschung.</li>
             <li>Audit-Logs (AI-Tool-Calls, Workflow-Runs): bis Account-Löschung; danach anonymisiert für Cost-Tracking.</li>
             <li>Rechnungen / Subscriptions: 10 Jahre nach § 257 HGB / § 147 AO.</li>
             <li>Magic-Link-E-Mails: nicht persistiert.</li>
+            <li>Governance-Scan ohne Konto: 12 Monate nach Ihrer letzten Aktivität (z. B. letzter Scan). Danach löschen wir die Angaben zur Person automatisch; das Scan-Ergebnis zur Domain bleibt ohne Personenbezug. Ausgenommen sind Angaben, die mit einem Konto verknüpft wurden, und bestätigte, nicht widerrufene Einwilligungen in Follow-up-E-Mails — diese bis zum Widerruf.</li>
           </ul>
         </Section>
 
@@ -128,7 +174,7 @@ export function PrivacyPolicy() {
           <ul className="list-disc pl-5 space-y-1.5">
             <li><strong>Art. 15</strong> Auskunftsrecht — Selfservice-Export unter <Link to="/settings/account" className="text-security-400">/settings/account</Link>.</li>
             <li><strong>Art. 16</strong> Recht auf Berichtigung — direkt im Profil.</li>
-            <li><strong>Art. 17</strong> Recht auf Löschung — Selfservice-Löschung unter /settings/account.</li>
+            <li><strong>Art. 17</strong> Recht auf Löschung — Selfservice-Löschung unter /settings/account; sie umfasst auch Ihre Scan- und Lead-Daten. Ohne Konto genügt eine E-Mail an die unten genannte Adresse.</li>
             <li><strong>Art. 20</strong> Datenübertragbarkeit — der Export liefert maschinenlesbares JSON.</li>
             <li><strong>Art. 21</strong> Widerspruchsrecht gegen Verarbeitung auf Grundlage berechtigter Interessen.</li>
             <li><strong>Art. 77</strong> Beschwerderecht bei der zuständigen Aufsichtsbehörde — für uns:

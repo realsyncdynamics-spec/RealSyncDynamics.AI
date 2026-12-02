@@ -2,10 +2,18 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, AlertTriangle, FileText, Loader2, ShieldCheck, ArrowRight,
-  Linkedin, Share2, Globe, Mail, Clock, Copy, Check, Zap,
+  Linkedin, Share2, Globe, Clock, Copy, Check, Zap,
 } from 'lucide-react';
 import { AgentWidget } from '../governance/AgentWidget/AgentWidget';
+import { websiteHandoffHref } from '../siteos/scanHandoff';
 import type { ScanFinding } from '../../core/onboarding/types';
+import {
+  buildActionPlan,
+  moduleHref,
+  type ActionItem,
+  type ActionTrack,
+} from '@/shared/reality-decision';
+import { bookableModuleById } from '@/shared/pricing';
 
 /**
  * AuditResultView — Render-Surface fuer ein Audit-Ergebnis an
@@ -15,8 +23,9 @@ import type { ScanFinding } from '../../core/onboarding/types';
  * und Conversion):
  *
  *   1. Header
- *   2. Audit-Zusammenfassung (Domain, E-Mail, Zeit, ID, Score, Status,
+ *   2. Audit-Zusammenfassung (Domain, Zeit, ID, Score, Status,
  *      Severity-Counts)            ← "10-Sekunden-Verstaendnis"
+ *      (keine Report-E-Mail auf sharebarer View — Privacy P0)
  *   3. Ergebnis in einem Satz       ← Klartext-Summary
  *   4. Methodik-Disclaimer
  *   5. Befunde nach Severity in Geschaeftssprache
@@ -40,7 +49,6 @@ interface AuditResultViewProps {
   auditId: string;
   domain?:         string;
   score?:          number;
-  email?:          string;
   createdAt?:      string;
   coverage?:       'full' | 'limited' | 'failed';
   coverageNotice?: string;
@@ -156,7 +164,7 @@ function formatDateTime(iso?: string): string | null {
 }
 
 export function AuditResultView({
-  auditId, domain, score, email, createdAt, coverageNotice,
+  auditId, domain, score, createdAt, coverageNotice,
   findings = [], loading = false, error = null,
 }: AuditResultViewProps) {
   const navigate = useNavigate();
@@ -226,7 +234,6 @@ export function AuditResultView({
             <>
               <SummaryBlock
                 domain={domain}
-                email={email}
                 createdAt={createdAt}
                 auditId={auditId}
                 score={score}
@@ -263,6 +270,23 @@ export function AuditResultView({
                 <FindingsBySeverity grouped={grouped} />
               )}
 
+              {findings.length > 0 && <ActionPlanSection findings={findings} />}
+
+              {domain && typeof score === 'number' && (
+                <section className="border border-[#e4cfa2]/35 bg-[#e4cfa2]/[0.05] p-5" aria-label="Frontend nach dem Scan modernisieren">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-[#e4cfa2]">Nächster Schritt · SiteOS Preview</p>
+                  <h2 className="mt-2 text-lg font-semibold">Neues Frontend, bestehendes Backend</h2>
+                  <p className="mt-2 text-sm leading-6 text-titanium-300">
+                    Die erkannte Website übernehmen und eine neue Oberfläche als Vorschau erstellen.
+                    Bestehende APIs, Login, Buchung und Checkout werden nicht verändert.
+                    Ihre Kompatibilität wird erst vor einer Freigabe geprüft. Voice bleibt optional.
+                  </p>
+                  <Link to={websiteHandoffHref(domain, auditId)} className="mt-4 inline-flex items-center gap-2 bg-[#e4cfa2] px-4 py-3 text-sm font-semibold text-obsidian-900 hover:bg-[#f2eee6]">
+                    Frontend-Vorschau starten <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </section>
+              )}
+
               {findings.length > 0 && (
                 <>
                   <GovernanceOnboardingCta onStart={handleGovernanceOnboarding} />
@@ -285,10 +309,9 @@ export function AuditResultView({
 }
 
 function SummaryBlock({
-  domain, email, createdAt, auditId, score, counts,
+  domain, createdAt, auditId, score, counts,
 }: {
   domain?: string;
-  email?: string;
   createdAt?: string;
   auditId: string;
   score?: number;
@@ -317,17 +340,6 @@ function SummaryBlock({
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SumRow icon={<Globe className="h-3.5 w-3.5" />} label="Gescannte Website">
           <span className="font-mono text-sm text-titanium-50">{domain ?? '—'}</span>
-        </SumRow>
-
-        <SumRow icon={<Mail className="h-3.5 w-3.5" />} label="Report-E-Mail">
-          {email ? (
-            <span className="font-mono text-sm text-titanium-200">{email}</span>
-          ) : (
-            <span className="text-xs text-titanium-500">
-              nicht in dieser Ansicht verfuegbar
-              <span className="ml-1.5 text-titanium-600">(geteilte Permalinks zeigen keine E-Mail)</span>
-            </span>
-          )}
         </SumRow>
 
         <SumRow icon={<Clock className="h-3.5 w-3.5" />} label="Scan durchgefuehrt">
@@ -507,7 +519,7 @@ function GovernanceOnboardingCta({ onStart }: { onStart: () => void }) {
           </h3>
           <p className="mt-1.5 text-sm leading-relaxed text-titanium-300">
             Basierend auf Deinen Befunden analysieren wir Dein Governance-Profil und empfehlen
-            den passenden Plan für Deine Needs — mit Zeit-to-Value und konkreten Handlungsschritten.
+            den passenden Plan für Deinen Bedarf — mit Zeit-to-Value und konkreten Handlungsschritten.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -537,11 +549,11 @@ function MonitoringCta() {
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-security-400" />
         <div>
           <h3 className="font-display text-base font-bold text-titanium-50 sm:text-lg">
-            Befunde dauerhaft fixen — mit Continuous Monitoring
+            Befunde dauerhaft fixen — Continuous Monitoring (Coming Soon)
           </h3>
           <p className="mt-1.5 text-sm leading-relaxed text-titanium-300">
             Du siehst beim naechsten Scan den Delta, bekommst Fix-Empfehlungen mit Code-Snippets
-            und einen E-Mail-Alert, sobald sich an Deinem Compliance-Score etwas aendert.
+            und — sobald das Monitoring live ist — einen E-Mail-Alert, wenn sich an Deinem Compliance-Score etwas aendert.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
@@ -661,5 +673,126 @@ function EmptyFindings({ hasScore }: { hasScore: boolean }) {
       die Confidence-Grenzen der statischen Analyse: Server-Side-Tracking, dynamisch geladene
       Skripte und post-consent Tracker werden hier nicht erfasst.
     </div>
+  );
+}
+
+
+// ─── Massnahmenplan ────────────────────────────────────────────────────────
+//
+// Die Befundliste sagt, was ist. Dieser Abschnitt sagt, was zu tun ist —
+// nach Risiko geordnet, mit der geschaeftlichen Auswirkung in Klartext.
+//
+// Die Zuordnung Befund → Handlung steht in `shared/reality-decision.ts` und
+// ist gegen den gemessenen Scanner-Vertrag gepruefT: kein Befund ohne
+// Handlung, keine Handlung ohne Befund. Hier wird nur dargestellt.
+//
+// Rein additiv (CLAUDE.md §10.2): ausschliesslich vorhandene Klassen und
+// Tokens, kein bestehender Text und kein bestehender Aufruf veraendert.
+
+const TRACK_LABEL: Record<ActionTrack, string> = {
+  build:    'Bauen',
+  automate: 'Automatisieren',
+  govern:   'Absichern',
+};
+
+const HORIZON_TITLE: { key: 'now' | 'soon' | 'ongoing'; title: string; hint: string }[] = [
+  { key: 'now',     title: 'Jetzt umsetzen',   hint: 'Kritische und hohe Befunde — hier zuerst anfangen.' },
+  { key: 'soon',    title: 'Danach',           hint: 'Mittlere Befunde, in den naechsten Tagen.' },
+  { key: 'ongoing', title: 'Laufend absichern', hint: 'Geringe Befunde und Hinweise — dauerhaft im Blick behalten.' },
+];
+
+function ActionPlanSection({ findings }: { findings: AuditResultFinding[] }) {
+  const plan = useMemo(
+    () => buildActionPlan(findings.map((f) => ({ id: f.id, severity: f.severity === 'pass' ? 'info' : f.severity }))),
+    [findings],
+  );
+
+  const groups = HORIZON_TITLE
+    .map((h) => ({ ...h, items: plan[h.key] }))
+    .filter((g) => g.items.length > 0);
+
+  // Kein Plan ohne Grundlage: Wenn kein Befund abgebildet ist, wird auch
+  // nichts empfohlen — lieber nichts als eine erfundene Massnahme.
+  if (groups.length === 0) return null;
+
+  return (
+    <section aria-labelledby="massnahmenplan" className="border border-titanium-800 bg-obsidian-900 p-4 sm:p-5">
+      <h2 id="massnahmenplan" className="font-display text-base font-bold text-titanium-50 sm:text-lg">
+        Dein Massnahmenplan
+      </h2>
+      <p className="mt-1.5 text-sm leading-relaxed text-titanium-300">
+        Jeder Befund mit seiner geschaeftlichen Auswirkung und der konkreten Massnahme — nach
+        Risiko geordnet.
+      </p>
+
+      <div className="mt-4 space-y-5">
+        {groups.map((g) => (
+          <div key={g.key}>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h3 className="font-display text-sm font-semibold text-titanium-100">{g.title}</h3>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">
+                {g.items.length} {g.items.length === 1 ? 'Massnahme' : 'Massnahmen'}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[12px] text-titanium-500">{g.hint}</p>
+            <ul className="mt-2.5 space-y-2.5">
+              {g.items.map((item) => <ActionCard key={item.findingCode} item={item} />)}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      {plan.recommendedModules.length > 0 && (
+        <div className="mt-5 border-t border-titanium-900 pt-4">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">
+            Setzt diese Massnahmen um
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {plan.recommendedModules.map((id) => {
+              const mod = bookableModuleById(id);
+              if (!mod) return null;
+              return (
+                <Link
+                  key={id}
+                  to={moduleHref(false)}
+                  className="inline-flex items-center gap-1.5 border border-titanium-700 bg-obsidian-950 px-3 py-1.5 text-[13px] font-semibold text-titanium-200 hover:border-titanium-500"
+                >
+                  {mod.name}
+                  <span className="font-mono text-[11px] text-titanium-500">ab {mod.priceEur} €/Mon.</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ActionCard({ item }: { item: ActionItem }) {
+  const mod = item.module ? bookableModuleById(item.module) : undefined;
+  return (
+    <li className="border border-titanium-800 bg-obsidian-950 p-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">
+          {TRACK_LABEL[item.track]}
+        </span>
+        <span className={`font-mono text-[10px] uppercase tracking-wider ${scoreSevColor(item.severity)}`}>
+          {SEVERITY_LABEL[item.severity]}
+        </span>
+      </div>
+
+      <p className="mt-1.5 text-[13px] leading-relaxed text-titanium-200">{item.impact}</p>
+
+      <div className="mt-2 border-t border-titanium-900 pt-2">
+        <div className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">Massnahme</div>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-titanium-100">{item.action}</p>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-titanium-500">
+        <span className="font-mono text-titanium-600">{item.findingCode}</span>
+        {mod && <span className="text-titanium-400">Modul: {mod.name}</span>}
+      </div>
+    </li>
   );
 }

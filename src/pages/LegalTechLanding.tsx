@@ -1,5 +1,7 @@
 import { Scale, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BranchenLanding, Section, UseCaseGrid } from './branchen/BranchenLanding';
+import { CTA } from '../content/runtimeVocab';
+import { TRY_FREE } from '../config/beta';
 
 export function LegalTechLanding() {
   return (
@@ -24,7 +26,7 @@ export function LegalTechLanding() {
         cta: {
           heading: 'Mandanten-Geheimnis bleibt geheim. KI-Vorteil bleibt erhalten.',
           buttons: [
-            { to: '/contact-sales?source=legaltech', label: 'Founding Access starten', variant: 'primary' },
+            { to: '/contact-sales?source=legaltech', label: CTA.enterprise, variant: 'primary' },
             { to: '/audit', label: 'Kanzlei-Site auditieren', variant: 'secondary' },
             { to: '/avv-generator', label: 'AVV-Template', variant: 'ghost' },
           ],
@@ -119,9 +121,9 @@ export function LegalTechLanding() {
         <p>
           <strong className="text-titanium-50">Starter 79 €/M</strong> für Solo-Anwälte ·
           <strong className="text-titanium-50"> Growth 249 €/M</strong> für Teams (Multi-Tenant + API) ·
-          <strong className="text-titanium-50"> Agency 699 €/M</strong> für mittelgroße Kanzleien (10
-          Mandanten-Sites + White-Label-Reports). 14 Tage Pilot kostenlos · Mandanten-Setup AI-geführt
-          in einem Schritt.
+          <strong className="text-titanium-50"> Enterprise 1.498 €/M</strong> für mittelgroße Kanzleien
+          (mehrere Mandanten-Sites + White-Label-Reports), vorerst auf Anfrage. Starter und Growth {TRY_FREE.phrase}
+          testen, danach gilt der genannte Listenpreis · Mandanten-Setup AI-geführt in einem Schritt.
         </p>
       </Section>
     </BranchenLanding>

@@ -20,7 +20,7 @@ describe('GOVERNANCE_MODULES config', () => {
       expect(mod.label, `label fehlt für ${mod.id}`).toBeTruthy();
       expect(mod.route, `route fehlt für ${mod.id}`).toMatch(/^\//);
       expect(['live', 'beta', 'roadmap'], `status ungültig für ${mod.id}`).toContain(mod.status);
-      expect(['all', 'module', 'permission', 'limit'], `gate ungültig für ${mod.id}`)
+      expect(['all', 'module', 'permission', 'limit', 'entitlement'], `gate ungültig für ${mod.id}`)
         .toContain(mod.gate.kind);
       // Jedes Gate muss von mindestens einem Plan erfüllbar sein — sonst wäre
       // das Modul für niemanden erreichbar.
@@ -63,23 +63,34 @@ describe('GOVERNANCE_MODULES config', () => {
     expect(canAccessModule(risks!, 'free')).toBe(false);
   });
 
-  it('Scheduler und Bulk Jobs folgen der Agency-Berechtigung', () => {
+  it('Scheduler und Bulk Jobs liegen seit AP2 ab Growth', () => {
+    // Vor AP2 lagen beide erst ab Agency. Mit dem Wegfall von Agency als
+    // Self-Service brauchten sie ein Zuhause, sonst wären sie unverkäuflich
+    // geworden (zielzustand-paketmodell.md §1.1). Starter bleibt außen vor.
     const scheduler = GOVERNANCE_MODULES.find((m) => m.id === 'scheduler')!;
     const bulk = GOVERNANCE_MODULES.find((m) => m.id === 'bulk')!;
     for (const mod of [scheduler, bulk]) {
-      expect(canAccessModule(mod, 'growth'), mod.id).toBe(false);
+      expect(canAccessModule(mod, 'starter'), mod.id).toBe(false);
+      expect(canAccessModule(mod, 'growth'), mod.id).toBe(true);
       expect(canAccessModule(mod, 'agency'), mod.id).toBe(true);
       expect(canAccessModule(mod, 'enterprise'), mod.id).toBe(true);
       expect(canAccessModule(mod, 'partner'), mod.id).toBe(true);
     }
   });
 
-  it('Evidence Vault ist ab Starter sichtbar — wie im Pricing ausgewiesen', () => {
-    // Vor dem SSoT-Refactoring war der Vault im Pricing ab Starter enthalten,
-    // in der Navigation aber erst ab Agency. Dieser Test pinnt die Auflösung.
+  it('Evidence Vault (erweitert) ist ab Growth sichtbar — wie evidence.advanced', () => {
+    // Die Route /app/evidence-vault ist der *erweiterte* Vault (Snapshots,
+    // Retention, Legal Hold). View und Server gaten ihn auf
+    // `evidence.advanced`, das ab Growth liegt. Bis 2026-09-01 zeigte die
+    // Kachel ab Starter offen und die Fläche sperrte — jetzt sagen beide
+    // dasselbe. Der Basis-Vault (/app/evidence) bleibt für jeden Plan offen,
+    // damit bleibt die Starter-Zusage „Evidence Vault mit Hash-Chain" gedeckt.
     const vault = GOVERNANCE_MODULES.find((m) => m.id === 'evidence-vault')!;
     expect(canAccessModule(vault, 'free')).toBe(false);
-    expect(canAccessModule(vault, 'starter')).toBe(true);
+    expect(canAccessModule(vault, 'starter')).toBe(false);
+    expect(canAccessModule(vault, 'growth')).toBe(true);
+    const basis = GOVERNANCE_MODULES.find((m) => m.id === 'evidence')!;
+    expect(canAccessModule(basis, 'starter')).toBe(true);
   });
 
   it('akzeptiert Altdaten `scale` als Partner', () => {
@@ -112,9 +123,12 @@ describe('minimumPlanForModule', () => {
     expect(minimumPlanForModule(aiSystems)).toBe('starter');
   });
 
-  it('gibt agency zurück für Scheduler (Berechtigungs-Gate)', () => {
+  it('gibt growth zurück für Scheduler (Berechtigungs-Gate)', () => {
+    // Seit AP2 — siehe oben. Das Gate selbst ist unverändert
+    // `permissions.scheduler`; nur der niedrigste Plan, der es trägt, ist
+    // ein anderer.
     const scheduler = GOVERNANCE_MODULES.find((m) => m.id === 'scheduler')!;
-    expect(minimumPlanForModule(scheduler)).toBe('agency');
+    expect(minimumPlanForModule(scheduler)).toBe('growth');
   });
 });
 

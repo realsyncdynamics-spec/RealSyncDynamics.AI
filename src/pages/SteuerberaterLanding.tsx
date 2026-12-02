@@ -1,5 +1,6 @@
 import { Calculator, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BranchenLanding, Section, UseCaseGrid } from './branchen/BranchenLanding';
+import { CTA } from '../content/runtimeVocab';
 
 export function SteuerberaterLanding() {
   return (
@@ -24,7 +25,7 @@ export function SteuerberaterLanding() {
         cta: {
           heading: 'KI-Effizienz ohne § 203-Risiko',
           buttons: [
-            { to: '/contact-sales?source=steuerberater', label: 'Founding Access starten', variant: 'primary' },
+            { to: '/contact-sales?source=steuerberater', label: CTA.enterprise, variant: 'primary' },
             { to: '/avv-generator?source=steuerberater', label: 'AVV-Vorlage erstellen', variant: 'secondary' },
             { to: '/legal-tech', label: 'Auch für Anwälte?', variant: 'ghost' },
           ],
@@ -142,8 +143,8 @@ export function SteuerberaterLanding() {
       <Section title="Berufsrechts­konforme Pricing-Struktur">
         <p>
           Für Steuerkanzleien bieten wir einen <strong className="text-titanium-50">Kanzlei-Tier</strong>{' '}
-          mit individuellem AVV-Anhang (BStBK/§-203-konform), Mandanten-Trennungs-Workspace,
-          Audit-Trail-Export und optionalem On-Premise-Modus. Pricing nach Anzahl
+          mit individuellem AVV-Anhang (BStBK/§-203-konform), Mandanten-Trennungs-Workspace
+          und Audit-Trail-Export. Pricing nach Anzahl
           Mandate-buchhaltungen — Anfrage über den Kanzlei-Kontakt.
         </p>
       </Section>

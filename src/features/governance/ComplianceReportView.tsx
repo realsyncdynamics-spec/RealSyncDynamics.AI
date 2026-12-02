@@ -180,7 +180,7 @@ function Inner() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <section className="border border-titanium-900 bg-obsidian-900/60 p-5">
           <div className="flex items-center gap-2 mb-2">
-            <ShieldCheck className="h-4 w-4 text-amber-300" />
+            <ShieldCheck className="h-4 w-4 text-rs-cyan" />
             <h2 className="font-display font-bold text-titanium-50 text-lg tracking-tight">
               Point-in-time Snapshot generieren
             </h2>
@@ -188,8 +188,9 @@ function Inner() {
           <p className="text-[13px] text-titanium-300 leading-relaxed mb-4">
             Liest Assets, Policies, Events, Evidence, Framework-Controls und Mappings des aktuellen
             Tenants über tenant-RLS, sortiert deterministisch und serialisiert als JSON. Der SHA-256
-            der Bytes ist die Integritäts-Anker — gleicher DB-Stand erzeugt gleiches File mit
-            gleichem Hash.
+            der Bytes ist der Integritäts-Anker dieser Datei — jede spätere Änderung fällt beim
+            Nachrechnen auf. Report-ID und Zeitstempel gehören zur Datei, ein neuer Export hat
+            daher einen eigenen Hash.
           </p>
           {error && (
             <div className="mb-3 flex items-start gap-2.5 text-sm text-red-300 bg-red-950/50 border border-red-900 rounded-none p-3">
@@ -211,7 +212,7 @@ function Inner() {
                   }
                 }}
                 disabled={busy || !activeTenantId || !allowed}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 text-obsidian-950 text-sm font-bold rounded-none hover:bg-amber-400 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-rs-primary text-white text-sm font-bold rounded-md hover:bg-rs-primary-hover disabled:opacity-50"
               >
                 {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Erzeuge Snapshot…</>
                       : <><FileDown className="h-4 w-4" /> Report jetzt erzeugen + herunterladen</>}
@@ -231,7 +232,7 @@ function Inner() {
             <div className="text-[12px] font-mono text-titanium-200 break-all mb-3">
               <span className="text-titanium-500">file:</span> {lastReport.filename}
             </div>
-            <div className="text-[12px] font-mono text-amber-200 break-all mb-3">
+            <div className="text-[12px] font-mono text-rs-cyan-light break-all mb-3">
               <span className="text-titanium-500">sha256:</span> {lastReport.hash}
             </div>
             <div className="text-[11px] text-titanium-400 mb-3">
@@ -249,11 +250,11 @@ function Inner() {
         )}
 
         <section className="border border-titanium-900 bg-obsidian-900/40 p-4 text-[13px] text-titanium-300 leading-relaxed">
-          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-amber-300 mb-2">
+          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-rs-cyan mb-2">
             Nutzung durch Auditoren
           </div>
           <ul className="list-disc list-inside space-y-1.5">
-            <li>Die Datei ist deterministisch hashbar — zwei Operatoren bekommen denselben SHA-256.</li>
+            <li>Der Hash belegt die Unversehrtheit genau dieser Datei; jeder neue Export (neue Report-ID, neuer Zeitstempel) hat einen eigenen.</li>
             <li>Hash gehört in das Übergabe-Protokoll. Auditor kann später verifizieren: <code>sha256sum &lt;file&gt;</code>.</li>
             <li>
               Sealed-Timestamping mit serverseitigem Receipt (DB-Anchor, signiertes Datum) ist

@@ -8,10 +8,16 @@
 //      last_run_at setzen
 //   4. optional benachrichtigen: governance_webhooks (Slack/Teams/Generic)
 //
-// Auth: Bearer == SERVICE_ROLE_KEY (Cron-Aufruf). verify_jwt bleibt an —
-// der Service-Role-Key ist ein gültiges JWT; zusätzlich prüfen wir explizit.
+// Auth: Bearer == CRON_SCHEDULER_DISPATCH_KEY (Function secret; Fallback:
+// Vault `cron_scheduler_dispatch_key` via _shared/cronKey.ts). pg_cron
+// sends Vault `cron_scheduler_dispatch_key` via dispatch_cron_function.
+// verify_jwt = false. Fail-closed: empty secret → 500 CRON_KEY_MISSING (no
+// work), wrong/missing bearer → 401 "cron only". Never compare
+// inbound Authorization to SUPABASE_SERVICE_ROLE_KEY (service_role is only
+// used after auth for PostgREST/admin).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { resolveCronKey } from '../_shared/cronKey.ts';
 import { handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { detectFormat, formatPayload, type WebhookEnvelope } from '../_shared/webhookFormat.ts';
 
@@ -70,23 +76,60 @@ async function notifyWebhook(admin: ReturnType<typeof createClient>, sched: Sche
   }
 }
 
+async function logCronExecution(
+  admin: ReturnType<typeof createClient>,
+  functionName: string,
+  status: 'success' | 'failure',
+  httpStatus: number,
+  errorCode?: string,
+  errorMessage?: string,
+  durationMs?: number
+) {
+  await admin.from('cron_execution_logs').insert({
+    function_name: functionName,
+    status,
+    http_status: httpStatus,
+    error_code: errorCode || null,
+    error_message: errorMessage ? errorMessage.slice(0, 500) : null,
+    execution_duration_ms: durationMs || null,
+  }).then().catch((e) => {
+    console.error(JSON.stringify({ level: 'error', scope: 'cron_logging_failed', function: functionName, error: String(e) }));
+  });
+}
+
 Deno.serve(async (req) => {
+  const startMs = Date.now();
   const preflight = handleOptions(req);
   if (preflight) return preflight;
-  if (req.method !== 'POST') return jsonError(405, 'METHOD_NOT_ALLOWED', 'POST only');
-
-  const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const authHeader = req.headers.get('Authorization') ?? '';
-  if (authHeader !== `Bearer ${SERVICE_ROLE}`) return jsonError(401, 'UNAUTHORIZED', 'cron only');
+  if (req.method !== 'POST') {
+    return jsonError(405, 'METHOD_NOT_ALLOWED', 'POST only');
+  }
 
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+  const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+
+  const CRON_KEY = await resolveCronKey('CRON_SCHEDULER_DISPATCH_KEY', 'cron_scheduler_dispatch_key');
+  // Fehlendes Function Secret ist Fehlkonfiguration, kein fremder Aufrufer:
+  // 500 statt 401, damit Betrieb „Secret fehlt" von „Secret falsch" trennen
+  // kann (gleicher Vertrag wie email-auth-rescan). Weiterhin fail-closed.
+  if (!CRON_KEY) {
+    return jsonError(500, 'CRON_KEY_MISSING', 'CRON_SCHEDULER_DISPATCH_KEY not configured');
+  }
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (authHeader !== `Bearer ${CRON_KEY}`) {
+    return jsonError(401, 'UNAUTHORIZED', 'cron only');
+  }
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
   const { data: due, error } = await admin.rpc('scan_schedules_due', { p_limit: 100 });
-  if (error) return jsonError(500, 'INTERNAL', 'could not load due schedules');
+  if (error) {
+    const durationMs = Date.now() - startMs;
+    await logCronExecution(admin, 'scheduler-dispatch', 'failure', 500, 'INTERNAL', 'could not load due schedules', durationMs);
+    return jsonError(500, 'INTERNAL', 'could not load due schedules');
+  }
   const schedules = (due ?? []) as Schedule[];
 
   let dispatched = 0;
@@ -113,6 +156,9 @@ Deno.serve(async (req) => {
       console.error(JSON.stringify({ level: 'error', scope: 'scheduler_dispatch_item', schedule_id: sched.id, error: (e as Error)?.message ?? String(e) }));
     }
   }
+
+  const durationMs = Date.now() - startMs;
+  await logCronExecution(admin, 'scheduler-dispatch', 'success', 200, undefined, undefined, durationMs);
 
   return jsonResponse({ ok: true, dispatched, considered: schedules.length });
 });

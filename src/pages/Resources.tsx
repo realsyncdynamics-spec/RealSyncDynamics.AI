@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, ShieldCheck, ArrowRight, BookOpen, Globe, Building2, FileText, Layers,
-  AlertTriangle, GitMerge,
+  AlertTriangle, GitMerge, Plug,
 } from 'lucide-react';
+import { CTA } from '../content/runtimeVocab';
 
 interface Resource {
   href: string;
@@ -28,6 +29,27 @@ const RESOURCES: Resource[] = [
     description: 'Was bedeutet der AI Act für Dein Business? Risiko-Klassen, Pflichten, Fristen, Sanktionen, Praxis-Tipps.',
     badge: 'FAQ',
     icon: <AlertTriangle className="h-5 w-5" />,
+  },
+  {
+    href: '/ai-act-betreiberpflichten',
+    title: 'AI Act Betreiberpflichten (Art. 26)',
+    description: 'Zwölf Prüfpunkte für Betreiber von Hochrisiko-KI, neue Fristen nach dem Digital Omnibus, Art.-25-Rollencheck und Selbstcheck im Browser.',
+    badge: 'Checkliste',
+    icon: <FileText className="h-5 w-5" />,
+  },
+  {
+    href: '/evidence-runtime',
+    title: 'Evidence Runtime erklärt',
+    description: 'Closed Loop von Detect bis Prove: wie aus dem realen Systemzustand Beweisketten für DSGVO, TDDDG und EU AI Act werden — mit ehrlichem Status je Architektur-Ebene.',
+    badge: 'Konzept',
+    icon: <ShieldCheck className="h-5 w-5" />,
+  },
+  {
+    href: '/onboarding-erklaert',
+    title: 'So funktioniert das Onboarding',
+    description: 'Vom Unternehmensprofil über verbundene Systeme bis zu Risiken, Aufgaben und Nachweisen — warum Ihre bestehende IT dabei bleibt.',
+    badge: 'Guide',
+    icon: <Plug className="h-5 w-5" />,
   },
   {
     href: '/schrems-ii-erklaert',
@@ -66,8 +88,8 @@ const RESOURCES: Resource[] = [
   },
   {
     href: '/case-studies',
-    title: 'Customer Cases',
-    description: 'Wie Kanzleien, HealthTechs, FinTechs in 14 Tagen compliance-ready werden. Konkrete Cases aus DACH.',
+    title: 'Referenzszenarien',
+    description: 'Beispielhafte Abläufe für Kanzleien, HealthTechs und FinTechs — als Referenzszenarien gekennzeichnet, keine Kundenstories.',
     badge: 'Stories',
     icon: <BookOpen className="h-5 w-5" />,
   },
@@ -145,7 +167,7 @@ export function Resources() {
               Newsletter — 1× monatlich, immer aktuell.
             </h2>
             <p className="text-sm text-titanium-300 leading-relaxed mb-4">
-              Wir schicken Dir einmal pro Monat die neusten DSGVO-Urteile, AI-Act-Updates, BfDI-Leitlinien
+              Wir schicken Dir einmal pro Monat die neuesten DSGVO-Urteile, AI-Act-Updates, BfDI-Leitlinien
               + 1 konkretes Case aus unserer Praxis. Double-Opt-In gemäß § 7 UWG.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -153,7 +175,7 @@ export function Resources() {
                 Erstmal Site auditen <ArrowRight className="h-4 w-4" />
               </Link>
               <Link to="/contact-sales?source=resources" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-obsidian-950 border border-titanium-700 hover:border-security-500 text-titanium-200 text-sm font-bold rounded-none">
-                Founding Access starten
+                {CTA.enterprise}
               </Link>
             </div>
           </div>

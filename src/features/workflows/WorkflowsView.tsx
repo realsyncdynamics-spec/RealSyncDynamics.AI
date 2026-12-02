@@ -8,6 +8,7 @@ import {
 import { useTenant } from '../../core/access/TenantProvider';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { getSupabase } from '../../lib/supabase';
+import { getSupabaseUrl } from '../../lib/supabaseUrl';
 
 interface Workflow {
   id: string;
@@ -266,7 +267,7 @@ function WorkflowRow({
     if (!session) { setRunState('error'); setRunMsg('Nicht eingeloggt'); return; }
     try {
       const resp = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/workflow-trigger`,
+        `${getSupabaseUrl()}/functions/v1/workflow-trigger`,
         {
           method: 'POST',
           headers: {
@@ -601,7 +602,11 @@ function PlanLocked() {
       <Lock className="h-10 w-10 text-amber-500 mx-auto mb-3" />
       <h2 className="font-display text-lg font-bold text-titanium-50 mb-2">Workflows ab Growth</h2>
       <p className="text-sm text-titanium-400 max-w-md mx-auto leading-relaxed mb-4">
-        n8n-Workflow-Engine ist Teil der Growth- und Agency-Pakete.
+        {/* COMMERCIAL-SSOT: temporary production hotfix. Canonical source
+            migration tracked in Phase 2. Agency ist seit AP2 stillgelegt —
+            das Gate darf nicht auf einen Plan zeigen, den niemand mehr
+            buchen kann. Enterprise fuehrt `n8n` laut SSoT ebenso. */}
+        n8n-Workflow-Engine ist Teil der Growth- und Enterprise-Pakete.
         Im aktuellen Plan ist <code className="text-amber-300">ai.tool.workflows</code> nicht freigeschaltet.
       </p>
       <Link to="/pricing" className="inline-block px-4 py-2 bg-security-500 text-white text-sm font-semibold rounded-none hover:bg-security-600">

@@ -41,6 +41,8 @@
 export type CapabilityStatus =
   /** Backend in Produktion deployt und über die Oberfläche erreichbar. */
   | 'live'
+  /** Oberfläche und Teile erreichbar, produktive Laufzeit noch Vorschau. */
+  | 'preview'
   /** Code vorhanden, Backend nicht in Produktion. Nicht als verfügbar zeigen. */
   | 'building';
 
@@ -68,15 +70,23 @@ export interface PlatformCapability {
   learnMorePath?: string;
 }
 
-/** Datum der letzten Messung gegen Produktion. Bei Statuswechsel mitziehen. */
-export const CAPABILITIES_MEASURED_AT = '2026-08-17';
+/**
+ * Datum der letzten Messung gegen Produktion. Bei Statuswechsel mitziehen.
+ *
+ * Messung 2026-10-28 (Supabase-Management-API, `RealSyncDynamicsLive`):
+ * 196 Functions ACTIVE, jede Function unter `backedBy` ist deployt. Kein
+ * Statuswechsel — `bots` bleibt 'preview', weil Deployment allein noch keine
+ * produktive Provider-Laufzeit belegt.
+ */
+export const CAPABILITIES_MEASURED_AT = '2026-10-28';
 
 export const PLATFORM_CAPABILITIES: readonly PlatformCapability[] = [
   {
     id: 'gdpr-audit',
+    learnMorePath: '/audit',
     name: 'DSGVO- & Tracking-Audit',
     description:
-      'Website-Scan auf Cookies, Tracker, Drittanbieter und Einwilligungspflicht — mit Bericht als PDF und wiederkehrender Nachprüfung.',
+      'Website-Scan auf Cookies, Tracker, Drittanbieter und Einwilligungspflicht — mit druckfertigem Bericht (HTML/Druck-PDF).',
     status: 'live',
     backedBy: ['gdpr-audit', 'cookie-scan', 'cookie-scan-deep', 'audit-report-pdf', 'audit-monitor-cron'],
   },
@@ -85,14 +95,17 @@ export const PLATFORM_CAPABILITIES: readonly PlatformCapability[] = [
     learnMorePath: '/ai-act-governance',
     name: 'EU-AI-Act-Klassifizierung',
     description:
-      'KI-Systeme nach Risikoklasse einordnen, Anforderungen ableiten und den Bestand als Inventar führen.',
+      'KI-Systeme nach Risikoklasse einordnen und Anforderungen ableiten — im öffentlichen Klassifikator; Übernahme ins Tenant-Inventar ist Preview.',
     status: 'live',
-    // `ai-act-auto-classify` gehört bewusst nicht dazu: nicht in Produktion.
-    // Die Klassifizierung arbeitet ohne sie, die Automatik ist der Aufsatz.
+    // `ai-act-auto-classify` gehört bewusst nicht dazu — die Klassifizierung
+    // arbeitet ohne sie, die Automatik ist der Aufsatz. (Seit der Messung
+    // 2026-08-23 ist sie deployt; die Abgrenzung hier ist fachlich, nicht
+    // mehr eine Deployment-Frage.)
     backedBy: ['ai-act-classify', 'ai-act-risk-inventory'],
   },
   {
     id: 'governance-runtime',
+    learnMorePath: '/governance-runtime',
     name: 'Governance Runtime',
     description:
       'Risikobewertung, Vorfälle, Betroffenenanfragen, DSFA, Dienstleister und Freigaben in einer laufenden Kontrollschicht.',
@@ -104,6 +117,7 @@ export const PLATFORM_CAPABILITIES: readonly PlatformCapability[] = [
   },
   {
     id: 'evidence-export',
+    learnMorePath: '/evidence-vault',
     name: 'Nachweis-Export',
     description:
       'Prüfungen, Entscheidungen und Änderungen als auditfähigen Export — für interne Kontrollen und externe Prüfer.',
@@ -112,21 +126,19 @@ export const PLATFORM_CAPABILITIES: readonly PlatformCapability[] = [
   },
   {
     id: 'bots',
-    // Nicht „WhatsApp- & Telefonbot": `bot-chat` bedient auch den Website-Chat.
-    // Der frühere Name legte nahe, der Website-Bot sei davon nicht betroffen.
-    name: 'Bot-Laufzeit — Chat, WhatsApp, Telefon',
+    // Registry-Äquivalent in implementation-status.ts: `channel-bots` (preview);
+    // Telefonie ist dort als `voice-telephony` (coming-soon) getrennt geführt.
+    learnMorePath: '/chatbot/start',
+    name: 'Bot-Laufzeit — Chat, WhatsApp, Telegram',
     description:
-      'Kundenkommunikation über Chat und Sprache auf derselben Governance-Ebene — mit Prüfpfad je Gespräch.',
-    status: 'building',
-    backedBy: ['bot-chat', 'bot-voice-webhook', 'appointment-book', 'order-intake'],
-    // Genau diese Trennung, weil sie den Kunden unterschiedlich trifft: Die
-    // Tabellen (bots, bot_conversations, bot_messages, bot_appointments,
-    // bot_orders) existieren in Produktion mit RLS — Anlegen und Speichern
-    // funktioniert. Keine der vier Functions ist deployt — Antworten nicht.
-    note: 'Bots lassen sich anlegen und speichern; die Laufzeit, die Nachrichten beantwortet, ist nicht in Produktion (Messung 2026-08-17).',
+      'Start-Routen und Builder-UI für Chat-, WhatsApp- und Telegram-Bots erreichbar; volle Provider-Laufzeit noch Preview. Telefonie ist separat geplant (Coming Soon).',
+    status: 'preview',
+    note: 'Start-Routen und Builder-UI sind erreichbar; die volle produktive Provider-Laufzeit befindet sich noch in der Vorschau (Preview). Telefonie (Voice Agent) ist geplant (Coming Soon).',
+    backedBy: ['bot-chat', 'whatsapp-webhook', 'appointment-book', 'order-intake'],
   },
   {
     id: 'ai-gateway',
+    learnMorePath: '/claude-code-optimizer',
     name: 'AI Gateway',
     description:
       'Jeder Modellaufruf läuft über eine kontrollierte Schicht mit Protokollierung, Kostenerfassung und EU-Option.',
@@ -156,14 +168,17 @@ export const PLATFORM_CAPABILITIES: readonly PlatformCapability[] = [
     name: 'Herkunftsnachweis (C2PA)',
     description:
       'Inhalte signieren und ihre Herkunft überprüfbar machen — Ed25519, C2PA Content Credentials.',
-    status: 'building',
+    // Messung 2026-08-23: `c2pa-manifest-generate` ist inzwischen deployt.
+    status: 'live',
     backedBy: ['provenance', 'c2pa-manifest-generate'],
-    note: 'Signaturdienst läuft, die C2PA-Manifest-Erzeugung noch nicht in Produktion.',
   },
 ];
 
 /** Module, die öffentlich als verfügbar dargestellt werden dürfen. */
 export const LIVE_CAPABILITIES = PLATFORM_CAPABILITIES.filter((c) => c.status === 'live');
 
-/** Module in Arbeit — als solche kennzeichnen, nicht verschweigen. */
-export const BUILDING_CAPABILITIES = PLATFORM_CAPABILITIES.filter((c) => c.status === 'building');
+/** Module in Vorschau — nicht als fertige Produktions-Laufzeit darstellen. */
+export const PREVIEW_CAPABILITIES = PLATFORM_CAPABILITIES.filter((c) => c.status === 'preview');
+
+/** Module in Arbeit oder Vorschau — als solche kennzeichnen, nicht verschweigen. */
+export const BUILDING_CAPABILITIES = PLATFORM_CAPABILITIES.filter((c) => c.status !== 'live');

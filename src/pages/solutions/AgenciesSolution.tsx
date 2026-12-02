@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Globe, Users, TrendingUp, Lock } from 'lucide-react';
 import { Logo } from '../../components/Logo';
+import { checkoutHrefForPlan, formatPriceEur, monthlyPriceSuffix, monthlyPriceText, planById } from '@/shared/pricing';
+
+const ENTERPRISE = planById('enterprise');
 
 export function AgenciesSolution() {
   return (
@@ -153,7 +156,13 @@ export function AgenciesSolution() {
               {
                 scenario: 'Szenario 1: Reseller',
                 model: 'Du nutzt RealSyncDynamics.AI, stellst den Kunden deine Domain vor',
-                pricing: 'Partner-Tarif: €1.999/Monat für bis zu 50 Mandanten · Endkundenpreis frei kalkulierbar',
+                // COMMERCIAL-SSOT: temporary production hotfix.
+                // Canonical source migration tracked in Phase 2.
+                // Partner ist seit AP2 stillgelegt (`availability: 'legacy'`);
+                // ein Festpreis waere hier ein Angebot ohne Kaufpfad. Enterprise
+                // hat einen Festpreis mit Checkout; die Mandanten-Kapazitaet
+                // darueber hinaus wird vertraglich vereinbart.
+                pricing: `Enterprise ${monthlyPriceText(ENTERPRISE)} · Mandanten-Kapazität nach Vereinbarung · Endkundenpreis frei kalkulierbar`,
                 margin: 'Verdopplung der Governance-Revenue pro Kunde',
               },
               {
@@ -192,15 +201,24 @@ export function AgenciesSolution() {
       <section className="px-4 sm:px-6 lg:px-8 py-12 border-t border-silver-700">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="font-display font-bold text-2xl text-titanium-50 mb-6">
-            Agency-Paket: Professional Governance
+            Enterprise-Paket: Professional Governance
           </h2>
           <div className="border border-silver-700 p-8 bg-obsidian-900 rounded-none mb-8">
-            <div className="font-display font-bold text-4xl text-titanium-50 mb-2">€699/Monat</div>
-            <p className="text-silver-400 mb-6">Agency-Tarif — White-Label, bis zu 10 Sites, API + Webhooks</p>
+            {/*
+              COMMERCIAL-SSOT: temporary production hotfix.
+              Canonical source migration tracked in Phase 2.
+              Betrag und Checkout-Ziel aus shared/pricing.ts — Enterprise ist
+              seit 2026-10-24 per Self-Service-Checkout buchbar.
+            */}
+            <div className="font-display font-bold text-4xl text-titanium-50 mb-2">
+              {formatPriceEur(ENTERPRISE.price.monthlyEur)}
+              <span className="text-base font-normal text-silver-400"> {monthlyPriceSuffix(ENTERPRISE)}</span>
+            </div>
+            <p className="text-silver-400 mb-6">Enterprise — White-Label, bis zu {ENTERPRISE.limits.sites} Sites, API + Webhooks</p>
             <ul className="space-y-3 text-sm text-silver-300 mb-8 max-w-lg mx-auto">
               {[
-                'Weiße Bluse (dein Logo, deine Domain)',
-                'bis zu 10 Kunden-Domains',
+                'White-Label (dein Logo, deine Domain)',
+                `Bis zu ${ENTERPRISE.limits.domains} Kunden-Domains`,
                 'DSGVO + AI-Act Monitoring',
                 'Evidence Vault',
                 'Team-Zugang (5 Nutzer)',
@@ -213,11 +231,11 @@ export function AgenciesSolution() {
                 </li>
               ))}
             </ul>
-            <button className="surface-mono px-8 py-3 font-bold">Jetzt starten</button>
+            <Link to={checkoutHrefForPlan(ENTERPRISE, { source: 'solutions' })} className="surface-mono inline-block px-8 py-3 font-bold">{ENTERPRISE.ctaLabel}</Link>
           </div>
 
           <p className="text-silver-400 text-sm">
-            Bist du bereit für 50+ Kunden-Websites? Wechseln Sie auf <strong>Partner 1.999 €/Monat</strong> oder frag <Link to="/contact-sales?product=agency&plan=partner" className="text-security-500 hover:text-security-400">Enterprise an</Link>.
+            Mehr als 25 Kunden-Websites? Der Umfang wird im Enterprise-Vertrag festgelegt — <Link to="/contact-sales?tier=enterprise&source=solutions" className="text-security-500 hover:text-security-400">Enterprise anfragen</Link>.
           </p>
         </div>
       </section>

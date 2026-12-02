@@ -25,6 +25,7 @@ import {
   checkoutHrefForPlan,
   formatPriceEur,
   formatLimit,
+  monthlyPriceSuffix,
   addonsFor,
   ADDONS,
   type Plan,
@@ -36,6 +37,7 @@ import {
   type FeatureGroupId,
   type PlanFeatureMatrix,
 } from '@/shared/pricing';
+import { isImplementationLive } from '../product/implementation-status';
 
 // Alles aus der SSoT bleibt über diese Datei erreichbar, damit Oberflächen
 // nicht zwischen zwei Import-Pfaden wählen müssen.
@@ -81,6 +83,14 @@ export interface PricingTier {
   /** Referenz auf den zugrundeliegenden Plan der SSoT */
   plan: Plan;
   priceEur: number;
+  /**
+   * COMMERCIAL-SSOT: temporary production hotfix.
+   * Canonical source migration tracked in Phase 2.
+   *
+   * `true` = kein oeffentlich zugesicherter Festpreis. Oberflaechen zeigen
+   * „Auf Anfrage" statt `priceEur`. Der Betrag bleibt interner Listenpreis.
+   */
+  priceOnRequest: boolean;
   /** Formatierter Betrag ohne Währungszeichen, z.B. "1.999" */
   priceString: string;
   /** "/ Monat", "/ Jahr" oder "einmalig · kein Account" */
@@ -142,11 +152,13 @@ function toTier(plan: Plan, interval: 'month' | 'year'): PricingTier {
     : isYearly ? (plan.price.yearlyEur ?? 0) : plan.price.monthlyEur;
   const id = (isYearly ? `${plan.id}_yearly` : plan.id) as TierId;
 
-  const priceSuffix = isOneTime
+  const priceSuffix = plan.priceOnRequest === true
+    ? 'individuelles Angebot'
+    : isOneTime
     ? 'einmalig'
     : plan.price.monthlyEur === 0
       ? 'einmalig · kein Account'
-      : isYearly ? '/ Jahr' : '/ Monat';
+      : isYearly ? '/ Jahr' : monthlyPriceSuffix(plan);
 
   return {
     id,
@@ -154,16 +166,30 @@ function toTier(plan: Plan, interval: 'month' | 'year'): PricingTier {
     planKey: planKeyFor(plan.id, interval),
     plan,
     priceEur,
+    priceOnRequest: plan.priceOnRequest === true,
     priceString: new Intl.NumberFormat('de-DE').format(priceEur),
     priceSuffix,
     // Free (0 €) und Einmalprodukte (Betrag in `oneTimeEur`) sind beide
     // nicht wiederkehrend. Abo-Oberflächen unterscheiden hierüber, ob ein
     // Tier ein laufendes Abo darstellt.
     recurring: plan.price.monthlyEur > 0,
-    tagline: plan.outcomeHeadline,
+    tagline: isImplementationLive('enterprise-sso')
+      ? plan.outcomeHeadline
+      : plan.outcomeHeadline.replace(/SSO\.$/, 'SSO (Preview, auf Anfrage).'),
     subline: plan.technicalSubheadline,
-    bullets: flattenFeatures(plan.features),
-    featureGroups: plan.features,
+    bullets: flattenFeatures(plan.features).map((b) =>
+      !isImplementationLive('enterprise-sso') && b === 'Single Sign-On'
+        ? 'Single Sign-On (Preview, auf Anfrage)'
+        : b,
+    ),
+    featureGroups: {
+      ...plan.features,
+      multi_tenant_reseller: plan.features.multi_tenant_reseller.map((b) =>
+        !isImplementationLive('enterprise-sso') && b === 'Single Sign-On'
+          ? 'Single Sign-On (Preview, auf Anfrage)'
+          : b,
+      ),
+    },
     badges: isYearly ? [...plan.badges, 'Zwei Monate sparen'] : [...plan.badges],
     highlight: plan.highlight,
     cta: {
@@ -191,7 +217,23 @@ function toTier(plan: Plan, interval: 'month' | 'year'): PricingTier {
 export const PRICING_TIERS: PricingTier[] = [
   ...ORDERED_PLANS.map((plan) => toTier(plan, 'month')),
   ...ONE_TIME_PLANS.map((plan) => toTier(plan, 'month')),
-  ...ORDERED_PLANS.filter((plan) => plan.yearlyPlanKey !== null).map((plan) => toTier(plan, 'year')),
+  // COMMERCIAL-SSOT: temporary production hotfix.
+  // Canonical source migration tracked in Phase 2.
+  // `yearlyCheckoutUnavailable` haelt Jahresvarianten heraus, fuer die in
+  // `public.products` kein echter Stripe-Preis verdrahtet ist. Ein Tier ist
+  // hier die Grundlage jeder Angebotsflaeche — auch des JSON-LD-Guards. Ein
+  // Tier zu erzeugen hiesse, 790 € bzw. 2.490 € oeffentlich zuzusichern,
+  // waehrend `stripe-checkout` jeden Jahres-Abschluss mit
+  // PRICE_NOT_CONFIGURED abweist.
+  //
+  // Bewusst NICHT ueber `yearlyPlanKey: null` geloest: der Key bleibt
+  // erhalten, damit ein bestehendes `_yearly`-Abo weiterhin auf seinen
+  // Basisplan aufloest. `tierByPlanKey()` faellt fuer solche Keys auf die
+  // Monatsvariante desselben Plans zurueck — gleicher Plan, gleiche
+  // Berechtigungen, nur ohne Jahres-Kachel.
+  ...ORDERED_PLANS
+    .filter((plan) => plan.yearlyPlanKey !== null && plan.yearlyCheckoutUnavailable !== true)
+    .map((plan) => toTier(plan, 'year')),
 ];
 
 /**
@@ -206,6 +248,48 @@ export const PRICING_TIERS: PricingTier[] = [
  */
 export const PUBLIC_PRICING_TIERS: PricingTier[] = PRICING_TIERS.filter(
   (tier) => !tier.isYearly && tier.priceEur > 0 && tier.recurring,
+);
+
+/**
+ * Die Monats-Abos, die einem Neukunden **angeboten** werden: Starter,
+ * Growth und Enterprise.
+ *
+ * Der Unterschied zu `PUBLIC_PRICING_TIERS` ist keine Doppelung, sondern
+ * eine Trennung von zwei Fragen, die seit AP2 verschiedene Antworten haben:
+ *
+ *   PUBLIC_PRICING_TIERS    „welche Ränge gibt es?"   — Rangvergleiche,
+ *                            Upgrade/Downgrade, Nachschlagen des eigenen
+ *                            Plans. Muss Agency und Partner enthalten,
+ *                            sonst bekommt ein Bestandskunde dort falsche
+ *                            Antworten.
+ *   SELLABLE_PRICING_TIERS  „was kann man heute kaufen?" — jede Anzeige,
+ *                            jede Auswahl, jedes Raster.
+ *
+ * Wer ein Raster rendert, nimmt diese Liste. Partner ist seit AP2
+ * stillgelegt; Agency ist wieder self_service (Landing-Referenz 2026-09).
+ */
+export const SELLABLE_PRICING_TIERS: PricingTier[] = PUBLIC_PRICING_TIERS.filter(
+  (tier) => tier.plan.availability !== 'legacy',
+);
+
+/**
+ * COMMERCIAL-SSOT: temporary production hotfix.
+ * Canonical source migration tracked in Phase 2.
+ *
+ * Die Tiers, für die sich überhaupt ein Betrag ausrechnen lässt — also die
+ * angebotenen mit öffentlich zugesichertem Festpreis. Rechner und
+ * Vergleiche MÜSSEN diese Liste nutzen: ein Plan ohne Festpreis hat keinen
+ * Monatsbetrag, aus dem sich eine Ersparnis ableiten liesse. Wer ihn
+ * trotzdem einsetzt, veroeffentlicht den internen Listenpreis wieder —
+ * genau das ist im ROI-Rechner passiert, waehrend die Plan-Karte daneben
+ * bereits „Auf Anfrage" zeigte.
+ *
+ * Basis ist `SELLABLE_PRICING_TIERS`, nicht `PUBLIC_PRICING_TIERS`: ein
+ * stillgelegter Plan gehoert in keine Kaufempfehlung, auch nicht als
+ * Rechenbeispiel.
+ */
+export const CALCULABLE_PRICING_TIERS: PricingTier[] = SELLABLE_PRICING_TIERS.filter(
+  (tier) => !tier.priceOnRequest,
 );
 
 /**
@@ -226,6 +310,34 @@ export const YEARLY_PRICING_TIERS: PricingTier[] = PRICING_TIERS.filter((tier) =
 /** Lookup nach Tier-ID. */
 export function tierById(id: TierId): PricingTier | undefined {
   return PRICING_TIERS.find((tier) => tier.id === id);
+}
+
+/** Öffentliche Beschriftung für Pläne ohne zugesicherten Festpreis. */
+export const ON_REQUEST_LABEL = 'Auf Anfrage';
+
+/**
+ * Der öffentliche Preis eines Tiers — die EINZIGE Stelle, an der aus
+ * `priceString` eine Preisangabe für eine Oberfläche wird.
+ *
+ * `priceString` bleibt bewusst der formatierte Listenbetrag, auch für Pläne
+ * mit `priceOnRequest` (`test/contracts/audit-contract.test.ts` hält das fest).
+ * Ausgegeben werden darf er aber nur, wo ein Kaufpfad ihn einlöst. Bis zum
+ * 2026-09-27 prüfte das jede Oberfläche selbst — und sechs taten es nicht:
+ * Optimizer, Governance Score, Upgrade-Dialog, Plan-Auswahl, Billing und die
+ * Enterprise-Sektion zeigten „1.249 €" für einen Plan, der nur per Vertrag
+ * zu haben ist. `check:offer-prices` sah keinen davon, weil der Betrag erst
+ * zur Laufzeit aus der SSoT entsteht und nie als Literal im Quelltext steht.
+ *
+ * Deshalb liegt die Regel hier, und `test/pricing/tier-price-label.test.ts`
+ * verbietet den direkten Zugriff auf `.priceString` in Anzeigen.
+ *
+ * @param suffix wird nur an einen echten Betrag gehängt, nie an das Label.
+ */
+export function tierPriceLabel(
+  tier: Pick<PricingTier, 'priceOnRequest' | 'priceString'>,
+  suffix = ' €',
+): string {
+  return tier.priceOnRequest ? ON_REQUEST_LABEL : `${tier.priceString}${suffix}`;
 }
 
 /**
@@ -261,8 +373,8 @@ const PLAN_ACCENT: Record<PlanId, { border: string; text: string; ring: string }
   agency:     { border: 'border-t-violet-400',   text: 'text-violet-400',   ring: 'ring-violet-400/30' },
   enterprise: { border: 'border-t-emerald-400',  text: 'text-emerald-400',  ring: 'ring-emerald-400/30' },
   partner:    { border: 'border-t-gold-400',     text: 'text-gold-400',     ring: 'ring-gold-400/30' },
-  // Einmalprodukt: `petrol` ist der bestehende Landing-Akzent aus
-  // tailwind.config.ts — kein neues Design-Token, keine neue Variante.
+  // Einmalprodukt: `petrol` ist der bestehende Landing-Akzent aus dem
+  // `@theme`-Block in src/index.css — kein neues Token, keine neue Variante.
   governance_launch: { border: 'border-t-petrol', text: 'text-petrol', ring: 'ring-petrol/30' },
 };
 

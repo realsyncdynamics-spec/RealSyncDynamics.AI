@@ -185,6 +185,12 @@ describe('State Effects', () => {
 
     const agencyStep = getFlowStepById('pricing.checkoutAgency');
     expect(agencyStep?.stateEffect?.selectedPlan).toBe('agency');
+    expect(agencyStep?.primary?.to).toBe('/checkout/agency');
+
+    const enterpriseStep = getFlowStepById('pricing.checkoutEnterprise');
+    expect(enterpriseStep?.stateEffect?.selectedPlan).toBe('enterprise');
+    // Seit 21.11.2026 vorläufig nur auf Anfrage.
+    expect(enterpriseStep?.primary?.to).toBe('/contact-sales');
   });
 
   it('should mark checkout status transitions', () => {

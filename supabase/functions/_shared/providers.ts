@@ -1,7 +1,9 @@
 // Provider abstraction for AI tools.
 //
 // Routes a normalized request to the right model SDK and returns a normalized
-// {text, inputTokens, outputTokens, cachedTokens} result.
+// {text, inputTokens, outputTokens, cachedTokens, pricedUsage} result.
+// pricedUsage is the basis for cost (providerCost.ts); the token fields keep
+// their display/quota meaning.
 //
 // Anthropic:  prompt-caching enabled on the system prompt so repeated tool
 //             invocations only pay full input price for the user prompt.
@@ -14,6 +16,13 @@ import Anthropic from 'npm:@anthropic-ai/sdk@0.32.1';
 import { GoogleGenAI } from 'npm:@google/genai@1.29.0';
 import OpenAI from 'npm:openai@4.77.0';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  fromAnthropicUsage,
+  fromInclusiveCacheUsage,
+  type AnthropicUsage,
+  type TokenUsage,
+} from './providerCost.ts';
+import { supportsSamplingParams } from './aiGateway/anthropicAdapter.ts';
 
 // Edge-Function-Project-Secrets müssen per Dashboard/CLI gesetzt werden.
 // Wenn nicht da: Fallback auf Supabase Vault via SECURITY-DEFINER-RPC.
@@ -81,6 +90,13 @@ export interface ProviderResult {
   outputTokens: number;
   /** Tokens served from prompt cache (counts toward inputTokens for billing display, separate for clarity). */
   cachedTokens: number;
+  /**
+   * Verbrauch auf die vier Preisarten abgebildet — die Grundlage der
+   * Kostenrechnung (providerCost.ts). inputTokens/cachedTokens oben bleiben
+   * für Anzeige und Token-Kontingent, wie sie sind; sie zählen Cache-Tokens je
+   * Anbieter verschieden und taugen deshalb nicht als Preisbasis.
+   */
+  pricedUsage: TokenUsage;
 }
 
 export class ProviderError extends Error {
@@ -88,13 +104,6 @@ export class ProviderError extends Error {
   constructor(message: string, code = 'PROVIDER_ERROR') {
     super(message); this.code = code;
   }
-}
-
-interface AnthropicUsage {
-  input_tokens?: number;
-  output_tokens?: number;
-  cache_creation_input_tokens?: number;
-  cache_read_input_tokens?: number;
 }
 
 interface AnthropicMessageParams {
@@ -144,15 +153,18 @@ async function callAnthropic(req: ProviderRequest): Promise<ProviderResult> {
     ? [{ type: 'text' as const, text: req.systemPrompt, cache_control: { type: 'ephemeral' as const } }]
     : undefined;
 
-  // Anthropic deprecated `temperature` for Claude 4.x+ models — passing it
-  // returns 400 invalid_request_error. Pass it only for older model IDs.
+  // Sampling params are version-gated: Anthropic removed them with the 4.7
+  // generation, so sending one to a newer model fails the request with HTTP
+  // 400 while omitting one on an older model silently drops the tool's
+  // configured temperature. Shares the gate with the ai-gateway adapter so
+  // both Anthropic call paths classify a model id the same way.
   const params: AnthropicMessageParams & { temperature?: number } = {
     model: req.modelId,
     max_tokens: req.maxTokens,
     system: systemBlocks,
     messages: [{ role: 'user', content: req.userPrompt }],
   };
-  if (!/^claude-(opus|sonnet|haiku)-4/.test(req.modelId)) {
+  if (supportsSamplingParams(req.modelId)) {
     params.temperature = req.temperature;
   }
 
@@ -171,11 +183,43 @@ async function callAnthropic(req: ProviderRequest): Promise<ProviderResult> {
     inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
     outputTokens: u.output_tokens ?? 0,
     cachedTokens: u.cache_read_input_tokens ?? 0,
+    pricedUsage: fromAnthropicUsage(u),
   };
 }
 
 // ─── Google (Gemini) ────────────────────────────────────────────────────────
+//
+// Paid-Tier-Zwang: Die Gemini-API-Terms trennen scharf zwischen Paid und
+// Unpaid Services. Fuer Unpaid Services — ausdruecklich einschliesslich der
+// unbezahlten Gemini-API-Quota — nutzt Google Prompts und Antworten, um
+// "Google products and services and machine learning technologies" zu
+// verbessern, und menschliche Pruefer duerfen Ein- und Ausgaben lesen und
+// annotieren. Die Terms warnen woertlich: "Do not submit sensitive,
+// confidential, or personal information to the Unpaid Services."
+// (https://ai.google.dev/gemini-api/terms)
+//
+// Unser AVV garantiert in § 6a Abs. 2 das Gegenteil: keine Verwendung von
+// Kundendaten zum Training allgemeiner KI-Modelle. Diese Garantie haelt nur,
+// wenn der hinterlegte Key zu einem Cloud-Projekt mit aktivem Billing gehoert.
+// Am Endpunkt selbst ist der Billing-Status nicht erkennbar — deshalb wird er
+// hier explizit bestaetigt statt erraten. Ohne Bestaetigung faellt der Aufruf
+// aus, anstatt Mandantendaten in einen Trainingskorpus zu schreiben.
+function assertGeminiPaidTier(): void {
+  const flag = (Deno.env.get('GEMINI_PAID_TIER_CONFIRMED') ?? '').trim().toLowerCase();
+  if (flag === 'true' || flag === '1') return;
+
+  throw new ProviderError(
+    'Gemini ist gesperrt: GEMINI_PAID_TIER_CONFIRMED ist nicht gesetzt. '
+    + 'Die unbezahlte Gemini-API-Quota erlaubt Google, Prompts und Antworten '
+    + 'zum Modelltraining zu nutzen — das widerspricht § 6a Abs. 2 AVV. '
+    + 'Erst Billing im Google-Cloud-Projekt aktivieren, dann das Flag setzen.',
+    'PROVIDER_UNPAID_TIER_BLOCKED',
+  );
+}
+
 async function callGoogle(req: ProviderRequest): Promise<ProviderResult> {
+  assertGeminiPaidTier();
+
   const apiKey = (await getApiKey('GEMINI_API_KEY', 'gemini_api_key'))
               ?? (await getApiKey('GOOGLE_API_KEY', 'google_api_key'));
   if (!apiKey) throw new ProviderError('GEMINI_API_KEY not set (env+vault)', 'PROVIDER_NOT_CONFIGURED');
@@ -200,6 +244,11 @@ async function callGoogle(req: ProviderRequest): Promise<ProviderResult> {
     inputTokens: usage.promptTokenCount ?? 0,
     outputTokens: usage.candidatesTokenCount ?? 0,
     cachedTokens: usage.cachedContentTokenCount ?? 0,
+    pricedUsage: fromInclusiveCacheUsage({
+      promptTokens: usage.promptTokenCount,
+      outputTokens: usage.candidatesTokenCount,
+      cachedTokens: usage.cachedContentTokenCount,
+    }),
   };
 }
 
@@ -269,6 +318,10 @@ async function callOllama(req: ProviderRequest): Promise<ProviderResult> {
     inputTokens: data?.prompt_eval_count ?? 0,
     outputTokens: data?.eval_count ?? 0,
     cachedTokens: 0,
+    pricedUsage: fromInclusiveCacheUsage({
+      promptTokens: data?.prompt_eval_count,
+      outputTokens: data?.eval_count,
+    }),
   };
 }
 
@@ -303,5 +356,10 @@ async function callOpenAI(req: ProviderRequest): Promise<ProviderResult> {
     inputTokens: usage?.prompt_tokens ?? 0,
     outputTokens: usage?.completion_tokens ?? 0,
     cachedTokens: cached,
+    pricedUsage: fromInclusiveCacheUsage({
+      promptTokens: usage?.prompt_tokens,
+      outputTokens: usage?.completion_tokens,
+      cachedTokens: cached,
+    }),
   };
 }

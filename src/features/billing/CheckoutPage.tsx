@@ -3,12 +3,15 @@ import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Loader2, AlertCircle, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { getSupabase } from '../../lib/supabase';
 import { tierByPlanKey } from '../../config/pricing';
-import { normalizePlanKey, planByKey, type PlanKey } from '@/shared/pricing';
+import { ENTERPRISE_SELF_SERVICE_PAUSED, formatPriceEur, monthlyPriceText, normalizePlanKey, planById, planByKey, type PlanKey } from '@/shared/pricing';
 import { createCheckoutSession } from './checkout';
 import { classifyStripeError, getStripeDiagnostic, type StripeDiagnostic } from './stripeDiagnostics';
 import { OAuthProviderButtons } from '../auth/OAuthProviderButtons';
 import { trackMarketingEvent } from '../../lib/marketingAnalytics';
 import { trackConversion } from '../../lib/pixels';
+import { getEntitlementsForTenant } from '../../core/usage/usage-service';
+import { isTrialEligible } from '../../core/billing/trial';
+import { betaSignupHref, isBetaPlan } from '../../config/beta';
 
 /**
  * /checkout/:planKey — Real-Stripe-Checkout-Bridge.
@@ -38,6 +41,9 @@ export function CheckoutPage() {
   const { planKey } = useParams<{ planKey: string }>();
   const [searchParams] = useSearchParams();
   const isPilot = searchParams.get('pilot') === 'true';
+  // Bewusster Kauf während der Beta: muss den Login-Umweg überleben, sonst
+  // landet der Käufer nach der Anmeldung wieder in der Beta-Umleitung.
+  const isPurchase = searchParams.get('purchase') === '1';
   const navigate = useNavigate();
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [checkoutErr, setCheckoutErr] = useState<StripeDiagnostic | null>(null);
@@ -48,10 +54,24 @@ export function CheckoutPage() {
   // /legal/terms §12. Both must be checked to enable submit.
   const [agreedToTerms,    setAgreedToTerms]    = useState(false);
   const [acknowledgedWithdrawal, setAcknowledgedWithdrawal] = useState(false);
+  // Eine Testphase pro Mandant (Spiegel der Regel in `stripe-checkout`):
+  // Wer schon eine hatte oder ein Abo führt, sieht die Sofort-Abbuchung —
+  // sonst verspräche die Seite 14 Tage, die Stripe nicht gewährt.
+  // `pending`: Konditionen werden noch geprüft, Bestellen ist gesperrt.
+  // `unavailable`: Prüfung fehlgeschlagen — angezeigt wird die strengere
+  // Sofort-Abbuchung; gewährt Stripe doch eine Testphase, ist das für den
+  // Kunden nur besser, nie schlechter als zugesagt.
+  const [trialEligibility, setTrialEligibility] =
+    useState<'pending' | 'eligible' | 'ineligible' | 'unavailable'>('pending');
 
   // 1. Validate planKey gegen die SSoT
   const validPlan: PlanKey | null = normalizePlanKey(planKey);
   const tier = validPlan ? tierByPlanKey(validPlan) : undefined;
+  // Trial-Tage kommen aus der Pricing-SSoT (`trialDays`), nicht aus der URL.
+  // Die Preisseite bewirbt „14 Tage kostenlos testen" — der Checkout muss
+  // dasselbe zeigen, was `stripe-checkout` serverseitig als
+  // `trial_period_days` setzt. `?pilot=true` markiert nur noch Sales-Piloten.
+  const trialDays = validPlan ? (planByKey(validPlan)?.trialDays ?? 0) : 0;
 
   // 2. Free + Enterprise + Invalid: redirect away — diese Page nicht zustaendig
   useEffect(() => {
@@ -70,8 +90,43 @@ export function CheckoutPage() {
       window.location.href = '/audit?source=checkout-free-redirect';
       return;
     }
-    if (plan.purchaseMode === 'inquiry') {
+    // Enterprise-Neukauf vorläufig nur auf Anfrage (ENTERPRISE_SELF_SERVICE_PAUSED,
+    // 2026-11-21) — auch über die getippte URL /checkout/enterprise.
+    if (plan.purchaseMode === 'inquiry' || (plan.id === 'enterprise' && ENTERPRISE_SELF_SERVICE_PAUSED)) {
       window.location.href = `/contact-sales?plan=${encodeURIComponent(plan.planKey)}&source=checkout-redirect`;
+      return;
+    }
+    // Beta-Testphase (src/config/beta.ts): Starter/Growth/Agency werden nicht
+    // verkauft, sondern kostenlos getestet → Registrierung + Dashboard.
+    // `?purchase=1` lässt bewusste Käufe weiter in den Stripe-Checkout.
+    if (isBetaPlan(plan.id) && searchParams.get('purchase') !== '1') {
+      window.location.href = betaSignupHref(plan.id, searchParams.get('source') ?? 'checkout-beta-redirect');
+      return;
+    }
+    // Stillgelegte Pläne (Partner) behalten ihren Kaufmodus, weil ihre
+    // laufenden Abos unverändert abrechnen — die *Neuwahl* ist trotzdem
+    // beendet. Agency ist wieder self_service und läuft über Checkout.
+    // Ohne diese Weiche bliebe ein legacy-Plan über die getippte URL
+    // käuflich. Der Server weist ihn ohnehin ab (`stripe-checkout`,
+    // `PLAN_RETIRED`); diese Umleitung erspart dem Besucher die Fehlermeldung.
+    if (plan.availability === 'legacy') {
+      window.location.href = '/pricing?source=checkout-retired';
+      return;
+    }
+    // COMMERCIAL-SSOT: temporary production hotfix.
+    // Canonical source migration tracked in Phase 2.
+    // Jahres-Key ohne verdrahteten Stripe-Preis: `stripe-checkout` antwortet
+    // mit PRICE_NOT_CONFIGURED. Der Plan selbst ist kaufbar, nur eben
+    // monatlich — deshalb geht es hier NICHT auf die Preisseite (wie bei
+    // stillgelegten Plaenen), sondern auf den Monats-Checkout desselben
+    // Plans. Ohne diese Weiche zeigte die Seite unter der Jahres-URL die
+    // Monatskonditionen an, weil `tierByPlanKey()` auf das Monats-Tier
+    // zurueckfaellt — sichtbar waere ein Jahres-Kauf, abgeschlossen ein
+    // Monats-Abo.
+    if (plan.yearlyCheckoutUnavailable && validPlan === plan.yearlyPlanKey) {
+      const query = new URLSearchParams(searchParams);
+      query.set('source', 'checkout-yearly-unavailable');
+      window.location.href = `/checkout/${plan.planKey}?${query.toString()}`;
       return;
     }
   }, [planKey]);
@@ -121,6 +176,12 @@ export function CheckoutPage() {
         return;
       }
       setAuth({ status: 'ready', userEmail, tenantId: firstTenant.tenant_id });
+      try {
+        const decision = await getEntitlementsForTenant(firstTenant.tenant_id);
+        if (!cancelled) setTrialEligibility(isTrialEligible(decision) ? 'eligible' : 'ineligible');
+      } catch {
+        if (!cancelled) setTrialEligibility('unavailable');
+      }
     })();
     return () => { cancelled = true; clearTimeout(timeout); };
   }, [validPlan]);
@@ -154,7 +215,7 @@ export function CheckoutPage() {
     return (
       <ShellWithMessage
         title="Unbekanntes Paket"
-        body={`"${planKey}" ist kein bekannter Plan. Verfügbar: starter / growth / agency / scale (monatlich oder jährlich).`}
+        body={`"${planKey}" ist kein bekannter Plan. Verfügbar monatlich: starter (${formatPriceEur(planById('starter').price.monthlyEur)}) / growth (${formatPriceEur(planById('growth').price.monthlyEur)}) / agency (${formatPriceEur(planById('agency').price.monthlyEur)}) / enterprise (${monthlyPriceText(planById('enterprise'))}).`}
         cta={{ label: 'Zur Preisübersicht', to: '/pricing' }}
         backTo="/pricing"
       />
@@ -173,11 +234,12 @@ export function CheckoutPage() {
   }
 
   if (auth.status === 'no_user') {
-    const checkoutPath = `/checkout/${validPlan}`;
+    // Preserve query (e.g. ?pilot=true) so Welcome returns to the same checkout URL.
+    const checkoutPath = checkoutReturnPath(validPlan, isPilot, isPurchase);
     return (
       <NoUserShell
         title={`Anmelden, um ${tier.name} zu buchen`}
-        body="Wählen Sie einen Login-Weg. Nach Anmeldung sind Sie sofort wieder hier — der Checkout startet automatisch."
+        body="Wählen Sie einen Login-Weg. Nach der Anmeldung kehren Sie hierher zurück — Zustimmung und Bestätigen starten den Checkout."
         oauthRedirect={checkoutPath}
         magicLinkHref={`/welcome?next=${encodeURIComponent(checkoutPath)}`}
         backTo={`/pricing/${validPlan}`}
@@ -186,13 +248,14 @@ export function CheckoutPage() {
   }
 
   if (auth.status === 'no_tenant') {
+    const checkoutPath = checkoutReturnPath(validPlan, isPilot, isPurchase);
     return (
       <ShellWithMessage
         title="Workspace einrichten"
         body={`Eingeloggt als ${auth.userEmail}, aber noch kein Workspace vorhanden. Im nächsten Schritt richten wir Ihren Tenant ein, dann können Sie ${tier.name} buchen.`}
         cta={{
           label: 'Workspace einrichten',
-          to: `/welcome?next=${encodeURIComponent(`/checkout/${validPlan}`)}`,
+          to: `/welcome?next=${encodeURIComponent(checkoutPath)}`,
         }}
         backTo={`/pricing/${validPlan}`}
       />
@@ -205,7 +268,8 @@ export function CheckoutPage() {
       planKey={validPlan}
       tier={tier}
       userEmail={auth.userEmail}
-      isPilot={isPilot}
+      trialDays={trialEligibility === 'eligible' ? trialDays : 0}
+      termsPending={trialEligibility === 'pending'}
       agreedToTerms={agreedToTerms}
       onAgreedToTerms={setAgreedToTerms}
       acknowledgedWithdrawal={acknowledgedWithdrawal}
@@ -236,7 +300,7 @@ function ShellWithMessage({
   backTo?: string;
 }) {
   return (
-    <div className="min-h-screen bg-obsidian-950 text-titanium-100">
+    <div className="min-h-screen rs-paper bg-obsidian-950 text-titanium-100">
       <header className="px-4 sm:px-6 lg:px-8 py-4 border-b border-silver-700/30 flex items-center justify-between">
         <Link
           to={backTo}
@@ -309,7 +373,7 @@ function NoUserShell({
   backTo?: string;
 }) {
   return (
-    <div className="min-h-screen bg-obsidian-950 text-titanium-100" data-testid="checkout-auth-required">
+    <div className="min-h-screen rs-paper bg-obsidian-950 text-titanium-100" data-testid="checkout-auth-required">
       <header className="px-4 sm:px-6 lg:px-8 py-4 border-b border-silver-700/30 flex items-center justify-between">
         <Link
           to={backTo}
@@ -348,7 +412,7 @@ function NoUserShell({
             to={magicLinkHref}
             className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-silver-500 hover:border-gold-400 text-silver-100 hover:text-titanium-50 text-sm font-semibold rounded-none transition-colors"
           >
-            Mit Magic-Link (Email) anmelden
+            Mit Magic-Link (E-Mail) anmelden
           </Link>
 
           <div className="mt-6 inline-flex items-center gap-1.5 text-xs text-silver-500 w-full justify-center">
@@ -378,7 +442,8 @@ function ConsentGateShell({
   planKey,
   tier,
   userEmail,
-  isPilot,
+  trialDays,
+  termsPending,
   agreedToTerms,
   onAgreedToTerms,
   acknowledgedWithdrawal,
@@ -391,7 +456,9 @@ function ConsentGateShell({
   planKey:                  string;
   tier:                     { name: string; priceEur: number };
   userEmail:                string;
-  isPilot:                  boolean;
+  trialDays:                number;
+  /** Trial-Berechtigung noch nicht geprüft: Konditionen offen, Bestellen gesperrt. */
+  termsPending:             boolean;
   agreedToTerms:            boolean;
   onAgreedToTerms:          (value: boolean) => void;
   acknowledgedWithdrawal:   boolean;
@@ -401,10 +468,16 @@ function ConsentGateShell({
   onConfirm:                () => void;
   backTo?:                  string;
 }) {
-  const canSubmit = agreedToTerms && acknowledgedWithdrawal && !redirecting;
+  const canSubmit = agreedToTerms && acknowledgedWithdrawal && !redirecting && !termsPending;
+  // Trial-Banner, sobald der Plan Trial-Tage hat — unabhängig vom Pilot-Flag.
+  // Vorher hing er nur an `?pilot=true`, das öffentliche CTAs nie setzen:
+  // Preisseite versprach 14 Tage gratis, Checkout zeigte Sofort-Abbuchung.
+  // Ein Pilot auf einem Plan ohne Trial-Tage (z. B. Agency) bekommt auch in
+  // Stripe keinen Trial — also auch kein Banner.
+  const hasTrial = trialDays > 0;
 
   return (
-    <div className="min-h-screen bg-obsidian-950 text-titanium-100">
+    <div className="min-h-screen rs-paper bg-obsidian-950 text-titanium-100">
       <header className="px-4 sm:px-6 lg:px-8 py-4 border-b border-silver-700/30 flex items-center justify-between">
         <Link
           to="/pricing"
@@ -428,21 +501,37 @@ function ConsentGateShell({
           <p className="text-center text-silver-300 text-sm sm:text-base mb-1">
             <span>{tier.priceEur} €</span> / Monat · monatlich kündbar · keine Setup-Gebühren
           </p>
-          {isPilot && (
-            <div className="mb-6 p-4 bg-emerald-950 border-2 border-emerald-600 rounded-sm text-center">
+          {hasTrial ? (
+            <div
+              className="mb-6 p-4 bg-emerald-950 border-2 border-emerald-600 rounded-sm text-center"
+              data-testid="checkout-trial-banner"
+            >
               <p className="font-mono font-bold text-base uppercase tracking-wider text-emerald-300 mb-1">
-                ✅ 14 TAGE KOSTENLOS
+                ✅ {trialDays} TAGE KOSTENLOS
               </p>
               <p className="font-mono text-xs text-emerald-200">
-                Keine Zahlung erforderlich. Abo startet automatisch nach der Testphase.
+                Erste Abbuchung erst nach {trialDays} Tagen. Vorher jederzeit kündbar — dann fällt nichts an.
               </p>
             </div>
-          )}
-          {!isPilot && (
+          ) : termsPending ? (
+            <p
+              className="text-center font-mono text-[10px] uppercase tracking-wider text-silver-500 mb-6"
+              data-testid="checkout-terms-pending"
+            >
+              Konditionen werden geprüft …
+            </p>
+          ) : (
             <p className="text-center font-mono text-[10px] uppercase tracking-wider text-silver-500 mb-6">
               Erste Abbuchung sofort nach Bestellung
             </p>
           )}
+          <p className="text-center text-xs text-silver-500 -mt-3 mb-6">
+            Lieber erst in Ruhe umsehen?{' '}
+            <Link to="/audit?source=checkout-free" className="text-gold-300 underline hover:text-gold-200">
+              Dauerhaft kostenlos starten
+            </Link>{' '}
+            — ohne Karte.
+          </p>
 
           <div className="space-y-3 mb-5">
             <label className="flex items-start gap-3 p-3 border border-silver-700/50 hover:border-silver-500 cursor-pointer transition-colors">
@@ -564,4 +653,13 @@ function ConsentGateShell({
       </main>
     </div>
   );
+}
+
+/** Rückkehr-URL nach Login/Workspace-Setup; behält `pilot` und `purchase`. */
+function checkoutReturnPath(plan: string, pilot: boolean, purchase: boolean): string {
+  const q = new URLSearchParams();
+  if (pilot) q.set('pilot', 'true');
+  if (purchase) q.set('purchase', '1');
+  const query = q.toString();
+  return `/checkout/${plan}${query ? `?${query}` : ''}`;
 }

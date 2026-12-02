@@ -19,6 +19,13 @@ export interface Feature {
   customerBenefit: string;
   includedInPlans: string[]; // Plan-Namen/Slugs
   icon?: string; // Optional: icon name
+  /**
+   * 'planned' = noch nicht Teil des buchbaren Leistungsumfangs (Status aus
+   * src/product/implementation-status.ts). Plan- und Feature-Seiten führen
+   * solche Funktionen getrennt unter „Geplante Funktionen“, nie als „enthalten“.
+   * Ohne Angabe gilt die Funktion als verfügbar.
+   */
+  availability?: 'planned';
 }
 
 export interface PricingPlan {
@@ -31,7 +38,7 @@ export interface PricingPlan {
   recommended: boolean;
   shortDescription: string;
   targetAudience: string;
-  whatCustomerGets: string[]; // Bullet points
+  whatCustomerGets: string[]; // Bullet points — nur verfügbare Leistungen
   cta: {
     label: string; // "Starter buchen", "Kostenlosen Audit starten", etc.
     href: string; // "/checkout/starter", etc.
@@ -92,9 +99,11 @@ export const featureDetails: Feature[] = [
     slug: 'monitoring',
     title: 'Monitoring',
     subtitle: 'Regelmäßige Überwachung auf Änderungen',
-    whatItDoes: 'Monitoring prüft regelmäßig, ob sich auf einer Website etwas verändert hat.',
+    // implementation-status: continuous-domain-monitoring = coming-soon.
+    availability: 'planned',
+    whatItDoes: 'Monitoring soll regelmäßig prüfen, ob sich auf einer Website etwas verändert hat.',
     whyItMatters: 'Websites ändern sich ständig: neue Plugins, neue Skripte, neue Tracking-Dienste, neue Formulare oder externe Einbindungen.',
-    customerBenefit: 'Der Kunde erkennt Änderungen frühzeitig, statt Risiken erst Monate später zu bemerken.',
+    customerBenefit: 'Sobald die Funktion verfügbar ist, erkennt der Kunde Änderungen frühzeitig, statt Risiken erst Monate später zu bemerken.',
     includedInPlans: ['Starter', 'Growth', 'Agency', 'Partner', 'Enterprise', 'Starter (Jährlich)', 'Growth (Jährlich)', 'Agency (Jährlich)', 'Partner (Jährlich)'],
   },
   {
@@ -109,7 +118,7 @@ export const featureDetails: Feature[] = [
   {
     slug: 'auto-remediation',
     title: 'Auto-Remediation',
-    subtitle: 'Konkrete Lösungsvorschläge und Code-Snippets',
+    subtitle: 'Konkrete Lösungsvorschläge und Code-Snippets (Beta, mit Review-Pflicht)',
     whatItDoes: 'Auto-Remediation liefert konkrete Lösungsvorschläge und Copy-Paste-Code für typische Probleme.',
     whyItMatters: 'Viele Tools zeigen nur ein Problem. RealSyncDynamics.AI zeigt dem Kunden auch, wie es gelöst werden kann.',
     customerBenefit: 'Der Kunde kann technische Korrektionen schneller umsetzen oder an Entwickler weitergeben.',
@@ -236,7 +245,7 @@ export const pricingPlans: PricingPlan[] = [
       'Ideal zum Testen',
     ],
     cta: {
-      label: 'Kostenlosen Audit starten',
+      label: 'Kostenlosen Governance Scan starten',
       href: '/checkout/free-audit',
     },
     checkoutPath: '/checkout/free-audit',
@@ -264,11 +273,10 @@ export const pricingPlans: PricingPlan[] = [
     shortDescription: 'Die solide Grundausstattung für kleinere Unternehmen, die ihre Website regelmäßig prüfen und Datenschutzrisiken nachvollziehbar dokumentieren möchten.',
     targetAudience: 'Für kleine Unternehmen, Praxen, Kanzleien, Handwerker, lokale Dienstleister und Betreiber einzelner Webseiten.',
     whatCustomerGets: [
-      'Vollständiger DSGVO-Scan',
+      'Website-Prüfung zu Datenschutz und Sicherheit',
       'Genaue Regel- und Risiko-Hinweise',
       'Automatische Datenschutzerklärung',
       'Konkrete Verbesserungsvorschläge für Cookies und Tracking',
-      'Laufendes Monitoring',
       'Audit-Beweise für Datenschutzbeauftragte oder interne Dokumentation',
       '25 automatisierte Scan-Läufe pro Monat',
     ],
@@ -300,7 +308,7 @@ export const pricingPlans: PricingPlan[] = [
     ],
     trial: {
       days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15, monatlich kündbar',
+      description: 'Keine Kosten während der Testphase, monatlich kündbar.',
     },
   },
   {
@@ -317,7 +325,7 @@ export const pricingPlans: PricingPlan[] = [
       'Alle Starter-Features plus:',
       'KI-Governance',
       'AI Risk Register',
-      'Täglich aktualisiertes Risiko-Dashboard',
+      'Risiko-Dashboard (tägliche Aktualisierung: Beta)',
       'Copy-Paste-Lösungen und Code-Snippets',
       'Chatbots für Chat, Telegram und WhatsApp',
       'Bis zu 2.000 Bot-Antworten pro Monat',
@@ -356,17 +364,19 @@ export const pricingPlans: PricingPlan[] = [
     ],
     trial: {
       days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15, monatlich kündbar',
+      description: 'Keine Kosten während der Testphase, monatlich kündbar.',
     },
   },
   {
+    // Agency wieder self_service (Dominik-Landing 2026-09): Monatspreis 699 €
+    // über Stripe Live-Price; Jahresvariante bleibt unverdrahtet.
     slug: 'agency',
     name: 'Agency',
     price: 699,
-    priceString: '699 €',
-    interval: 'monatlich',
+    priceString: '699',
+    interval: 'mtl.',
     recommended: false,
-    shortDescription: 'Die Profi-Suite für Datenschutzbeauftragte, Kanzleien und Agenturen, die mehrere Kunden professionell prüfen, dokumentieren und betreuen möchten.',
+    shortDescription: 'Für Agenturen und mehrere Kunden — White-Label, API und Automatisierung.',
     targetAudience: 'Für externe Datenschutzbeauftragte, Datenschutzkanzleien, Webagenturen, IT-Dienstleister und Compliance-Berater.',
     whatCustomerGets: [
       'Alle Growth-Features plus:',
@@ -383,7 +393,7 @@ export const pricingPlans: PricingPlan[] = [
       '500 automatisierte Läufe pro Monat',
     ],
     cta: {
-      label: 'Agency buchen',
+      label: 'Agency starten',
       href: '/checkout/agency',
     },
     checkoutPath: '/checkout/agency',
@@ -419,41 +429,46 @@ export const pricingPlans: PricingPlan[] = [
         content: 'Agency ist für professionelle Dienstleister gedacht, die Compliance nicht nur für sich selbst, sondern für viele Kunden liefern. Der Plan kombiniert wiederholbare Prüfungen, White-Label-Berichte, API-Anbindung und Automatisierung. Agenturen und Datenschutzbeauftragte können Prüfungen standardisieren, Ergebnisse sauber dokumentieren und Kunden strukturierter betreuen. Die Governance Agents helfen dabei, wiederkehrende Prüf- und Dokumentationsaufgaben zu automatisieren.',
       },
     ],
-    trial: {
-      days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15, monatlich kündbar',
-    },
   },
-  // ─── Jahres-Variante Starter — 12 Monate zum Preis von 10 ───
+  // ─── Jahres-Variante Starter — derzeit nicht buchbar ───
+  // COMMERCIAL-SSOT: temporary production hotfix.
+  // Canonical source migration tracked in Phase 2.
   // Slug identisch zur TierId in src/config/pricing.ts, damit die Info-
   // Buttons der Pricing-Karten (/pricing/<tier.id>) auf echte Detailseiten
-  // führen. Position VOR Partner wegen der Preis-Invariante des Unit-Tests
-  // (bezahlte Pläne aufsteigend: 790 € < 1.999 €).
+  // führen.
+  //
+  // In `public.products` steht für `starter_yearly` kein echter Stripe-Preis,
+  // sondern der Platzhalter `STRIPE_PRICE_STARTER_YEARLY_XXX` — jeder
+  // Jahres-Checkout endete mit PRICE_NOT_CONFIGURED. Deshalb kein Festpreis
+  // und kein Trial-CTA mehr. Anders als bei Agency/Partner ist der Plan
+  // NICHT stillgelegt: Starter monatlich ist verdrahtet und kaufbar, deshalb
+  // führt der CTA dorthin — derselbe Plan, nur monatliche Abrechnung, keine
+  // Plan-Substitution. Sobald der Jahres-Preis verdrahtet ist, kehren Betrag
+  // und Rabatt-Aussage zurück (`yearlyCheckoutUnavailable` in shared/pricing.ts).
   {
     slug: 'starter_yearly',
     name: 'Starter (Jährlich)',
-    price: 790,
-    priceString: '790 €',
-    interval: 'pro Jahr — 12 Monate zum Preis von 10',
+    price: 0,
+    priceString: 'Derzeit nicht buchbar',
+    interval: 'Jahresabrechnung in Vorbereitung',
     recommended: false,
-    badge: 'Sparen Sie 2 Monate',
-    shortDescription: 'Starter mit Jahresabrechnung und 2-Monate-Rabatt: 79 € × 10 = 790 € pro Jahr. Gleicher Funktionsumfang wie Starter (monatlich), ein Jahr durchgehende DSGVO-Grundabsicherung.',
-    targetAudience: 'Für kleine Unternehmen, Praxen, Kanzleien und lokale Dienstleister, die sich für ein Jahr absichern und dabei 2 Monatsraten sparen möchten.',
+    badge: 'In Vorbereitung',
+    shortDescription: 'Die Jahresabrechnung für Starter ist derzeit nicht buchbar. Starter ist monatlich zu 79 € verfügbar — mit denselben derzeit verfügbaren Leistungen und ohne Mindestlaufzeit.',
+    targetAudience: 'Für kleine Unternehmen, Praxen, Kanzleien und lokale Dienstleister, die eine durchgehende DSGVO-Grundabsicherung brauchen.',
     whatCustomerGets: [
       'Alles aus Starter (monatlich)',
-      '2-Monate-Rabatt: zahle 10, nutze 12 Monate',
-      'Automatische Jahres-Verlängerung',
       'Kontinuierliche DSGVO-Compliance ohne Unterbrechung',
+      'Monatliche Abrechnung, jederzeit kündbar',
     ],
     cta: {
-      label: '14 Tage kostenlos testen',
-      href: '/checkout/starter_yearly',
+      label: 'Starter monatlich buchen',
+      href: '/checkout/starter',
     },
-    checkoutPath: '/checkout/starter_yearly',
+    checkoutPath: '/checkout/starter',
     problemsSolved: [
-      'Monatliche Abrechnung erzeugt unnötigen Verwaltungsaufwand',
-      'Compliance-Budget soll planbar fürs ganze Jahr sein',
-      'Schutzlücken durch versehentlich ausgelaufene Monats-Abos',
+      'DSGVO-Pflichten gelten dauerhaft, nicht stichtagsbezogen',
+      'Compliance-Budget soll planbar sein',
+      'Schutzlücken durch versehentlich ausgelaufene Abos',
     ],
     includedFeatureSlugs: [
       'dsgvo-scan',
@@ -465,21 +480,21 @@ export const pricingPlans: PricingPlan[] = [
     ],
     detailedSections: [
       {
-        title: 'Warum die Jahresvariante?',
-        content: 'Die Jahresabrechnung bündelt 12 Monate Starter zum Preis von 10 Monaten. Der Funktionsumfang ist identisch zur monatlichen Variante — laufende Scans, Risiko-Hinweise, automatische Datenschutzerklärung und der prüfbare Nachweis-Verlauf. Für Unternehmen mit festem Jahresbudget entfällt die monatliche Rechnungsstellung.',
+        title: 'Warum steht hier kein Jahrespreis?',
+        content: 'Die Jahresabrechnung für Starter ist derzeit nicht buchbar — es ist kein Jahres-Zahlungsweg hinterlegt. Statt einen Betrag zuzusichern, den der Kauf nicht einlösen kann, weisen wir die Variante als in Vorbereitung aus. Starter ist unverändert monatlich zu 79 € verfügbar, mit denselben derzeit verfügbaren Leistungen und ohne Mindestlaufzeit. Geplante Funktionen wie Monitoring sind in keiner Variante enthalten. Bestehende Jahresabos sind davon nicht betroffen und laufen unverändert weiter.',
       },
     ],
-    trial: {
-      days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15',
-    },
   },
   {
     slug: 'enterprise',
     name: 'Enterprise',
-    price: 1249,
-    priceString: '1.249 €',
-    interval: 'monatlich',
+    // COMMERCIAL-SSOT: temporary production hotfix.
+    // Canonical source migration tracked in Phase 2.
+    // Seit 2026-10-24 (Dominik) per Self-Service-Checkout buchbar, ohne
+    // Testphase. Betrag muss shared/pricing.ts entsprechen.
+    price: 1498,
+    priceString: '1.498 €',
+    interval: '/ Monat',
     recommended: false,
     shortDescription: 'Für Großunternehmen und Konzerne mit erweiterten Governance-Anforderungen, Multi-Org-Verwaltung und SLA-Bedarf.',
     targetAudience: 'Für Großunternehmen, regulierte Industrien, Behörden, Finanzdienstleister und Organisationen mit erweiterten Governance- und Compliance-Prozessen.',
@@ -490,15 +505,16 @@ export const pricingPlans: PricingPlan[] = [
       'Zentrale Benutzerverwaltung & erweiterte Rollen/Rechte',
       'API Premium + Webhooks',
       'White-Label Light (Branding, Logo, Farben)',
-      'Priority Support (4h Response-Zeit)',
+      'Priority Support mit vertraglich vereinbarter Reaktionszeit',
       'Audit Center Pro + Evidence Vault Enterprise',
       'Advanced Analytics & Risk-Scoring',
     ],
     cta: {
-      label: '14 Tage kostenlos testen',
-      href: '/checkout/enterprise',
+      label: 'Enterprise anfragen',
+      href: '/contact-sales?plan=enterprise&source=pricing',
     },
-    checkoutPath: '/checkout/enterprise',
+    // 21.11.2026: vorläufig nur auf Anfrage (ENTERPRISE_SELF_SERVICE_PAUSED).
+    checkoutPath: '/contact-sales?plan=enterprise&intent=enterprise',
     problemsSolved: [
       'Anforderungen gehen über Standard-Pakete hinaus',
       'Besondere Compliance-Regeln notwendig',
@@ -538,11 +554,18 @@ export const pricingPlans: PricingPlan[] = [
     ],
   },
   {
+    // COMMERCIAL-SSOT: temporary production hotfix.
+    // Canonical source migration tracked in Phase 2.
+    // Seit AP2 stillgelegt (`availability: 'legacy'`): `stripe-checkout` weist
+    // neue Abschluesse mit PLAN_RETIRED ab und `/checkout/partner` leitet auf
+    // die Preisseite zurueck. Deshalb kein Festpreis, kein Trial und kein
+    // Checkout-Link mehr. Bestandskunden rechnen unveraendert weiter ab; der
+    // Eintrag bleibt bestehen, damit ihre Plan-Detailseite erreichbar ist.
     slug: 'partner',
     name: 'Partner',
-    price: 1999,
-    priceString: '1.999 €',
-    interval: 'monatlich',
+    price: 0,
+    priceString: 'Nicht mehr im Verkauf',
+    interval: 'individuell',
     recommended: false,
     shortDescription: 'Die Multi-Mandanten-Lösung für Kanzleien, Datenschutzunternehmen und große Agenturen mit bis zu 50 Kundenwebsites.',
     targetAudience: 'Für Organisationen, die viele Mandanten, Kundenprojekte oder Websites zentral verwalten und skalierbar prüfen müssen.',
@@ -557,10 +580,10 @@ export const pricingPlans: PricingPlan[] = [
       'Strukturierte Kundenverwaltung',
     ],
     cta: {
-      label: 'Partner buchen',
-      href: '/checkout/partner',
+      label: 'Enterprise anfragen',
+      href: '/contact-sales?plan=partner&intent=enterprise',
     },
-    checkoutPath: '/checkout/partner',
+    checkoutPath: '/contact-sales?plan=partner&intent=enterprise',
     problemsSolved: [
       'Zu viele einzelne Kundenprüfungen ohne zentrale Übersicht',
       'Kein einheitlicher Prüfstatus über alle Mandanten',
@@ -596,35 +619,38 @@ export const pricingPlans: PricingPlan[] = [
     ],
   },
   // ─── Weitere Jahres-Varianten (siehe starter_yearly weiter oben) ───
-  // Array-Position folgt der Preis-Invariante aus pricingContent.test.ts:
-  // bezahlte Pläne müssen aufsteigend sortiert sein (2.490 → 6.900 → 19.000 €).
+  // COMMERCIAL-SSOT: temporary production hotfix.
+  // Canonical source migration tracked in Phase 2.
+  // Wie starter_yearly: `products.default_for_plan_key='growth_yearly'` traegt
+  // den Platzhalter `STRIPE_PRICE_GROWTH_YEARLY_XXX`, der Jahres-Checkout
+  // endete mit PRICE_NOT_CONFIGURED. Growth monatlich ist verdrahtet und
+  // kaufbar — dorthin fuehrt der CTA.
   {
     slug: 'growth_yearly',
     name: 'Growth (Jährlich)',
-    price: 2490,
-    priceString: '2.490 €',
-    interval: 'pro Jahr — 12 Monate zum Preis von 10',
+    price: 0,
+    priceString: 'Derzeit nicht buchbar',
+    interval: 'Jahresabrechnung in Vorbereitung',
     // recommended bleibt exklusiv beim monatlichen Growth-Plan —
     // pricingContent.test.ts erzwingt genau EINEN empfohlenen Plan.
     recommended: false,
-    badge: 'Sparen Sie 2 Monate',
-    shortDescription: 'Growth mit Jahresabrechnung und 2-Monate-Rabatt: 249 € × 10 = 2.490 € pro Jahr. KI-Governance, AI Risk Register und tägliches Monitoring für ein ganzes Jahr.',
-    targetAudience: 'Für wachsende Unternehmen mit KI-Einsatz, die Governance-Prozesse für ein Jahr fest verankern und dabei 2 Monatsraten sparen möchten.',
+    badge: 'In Vorbereitung',
+    shortDescription: 'Die Jahresabrechnung für Growth ist derzeit nicht buchbar. Growth ist monatlich zu 249 € buchbar. Verfügbar sind dort unter anderem KI-Governance und AI Risk Register. Monitoring ist in Vorbereitung und noch nicht enthalten.',
+    targetAudience: 'Für wachsende Unternehmen mit KI-Einsatz, die Governance-Prozesse dauerhaft verankern wollen.',
     whatCustomerGets: [
       'Alles aus Growth (monatlich)',
-      '2-Monate-Rabatt: zahle 10, nutze 12 Monate',
-      'Automatische Jahres-Verlängerung',
-      'KI-Governance + AI Risk Register für das ganze Jahr',
+      'KI-Governance + AI Risk Register',
+      'Monatliche Abrechnung, jederzeit kündbar',
     ],
     cta: {
-      label: '14 Tage kostenlos testen',
-      href: '/checkout/growth_yearly',
+      label: 'Growth monatlich buchen',
+      href: '/checkout/growth',
     },
-    checkoutPath: '/checkout/growth_yearly',
+    checkoutPath: '/checkout/growth',
     problemsSolved: [
       'KI-Compliance braucht Kontinuität statt Monats-Flickwerk',
-      'Compliance-Budget soll planbar fürs ganze Jahr sein',
-      'AI-Act-Pflichten gelten dauerhaft, nicht monatsweise',
+      'Governance-Prozesse sollen dauerhaft verankert sein',
+      'AI-Act-Pflichten gelten dauerhaft, nicht stichtagsbezogen',
     ],
     includedFeatureSlugs: [
       'dsgvo-scan',
@@ -640,24 +666,22 @@ export const pricingPlans: PricingPlan[] = [
     ],
     detailedSections: [
       {
-        title: 'Warum die Jahresvariante?',
-        content: 'Die Jahresabrechnung bündelt 12 Monate Growth zum Preis von 10 Monaten. KI-Governance und das AI Risk Register laufen ohne Unterbrechung durch — wichtig, weil AI-Act- und DSGVO-Pflichten kontinuierlich gelten. Der Funktionsumfang ist identisch zur monatlichen Variante.',
+        title: 'Warum steht hier kein Jahrespreis?',
+        content: 'Die Jahresabrechnung für Growth ist derzeit nicht buchbar — es ist kein Jahres-Zahlungsweg hinterlegt. Statt einen Betrag zuzusichern, den der Kauf nicht einlösen kann, weisen wir die Variante als in Vorbereitung aus. Growth ist unverändert monatlich zu 249 € verfügbar, mit denselben derzeit verfügbaren Leistungen. Geplante Funktionen wie Monitoring sind in keiner Variante enthalten. Bestehende Jahresabos sind davon nicht betroffen und laufen unverändert weiter.',
       },
     ],
-    trial: {
-      days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15',
-    },
   },
   {
+    // Agency-Jahresvariante: kein Stripe-Jahrespreis verdrahtet
+    // (`yearlyCheckoutUnavailable`). Monats-Agency (699 €) bleibt verkaufbar.
     slug: 'agency_yearly',
     name: 'Agency (Jährlich)',
-    price: 6900,
-    priceString: '6.900 €',
-    interval: 'pro Jahr — 12 Monate zum Preis von 10',
+    price: 0,
+    priceString: 'In Vorbereitung',
+    interval: 'jährl.',
     recommended: false,
     badge: 'Sparen Sie 2 Monate',
-    shortDescription: 'Agency mit Jahresabrechnung und 2-Monate-Rabatt: 699 € × 10 = 6.900 € pro Jahr. Branchenbibliotheken, White-Label und API-Zugriff für ein ganzes Jahr.',
+    shortDescription: 'Agency mit Jahresabrechnung ist derzeit nicht buchbar — der Jahres-Zahlungsweg ist nicht hinterlegt. Agency ist unverändert monatlich zu 699 € verfügbar.',
     targetAudience: 'Für Datenschutzkanzleien, Agenturen und Compliance-Berater, die Mandanten langfristig betreuen und Jahresbudgets bevorzugen.',
     whatCustomerGets: [
       'Alles aus Agency (monatlich)',
@@ -666,10 +690,10 @@ export const pricingPlans: PricingPlan[] = [
       'Branchenbibliothek + White-Label für das ganze Jahr',
     ],
     cta: {
-      label: 'Agency jährlich testen',
-      href: '/checkout/agency_yearly',
+      label: 'Agency monatlich buchen',
+      href: '/checkout/agency',
     },
-    checkoutPath: '/checkout/agency_yearly',
+    checkoutPath: '/checkout/agency',
     problemsSolved: [
       'Mandanten-Betreuung ist auf Jahre angelegt, nicht auf Monate',
       'Compliance-Budget soll planbar fürs ganze Jahr sein',
@@ -696,24 +720,27 @@ export const pricingPlans: PricingPlan[] = [
     ],
     detailedSections: [
       {
-        title: 'Warum die Jahresvariante?',
-        content: 'Die Jahresabrechnung bündelt 12 Monate Agency zum Preis von 10 Monaten. Für Kanzleien und Agenturen, die Mandate über Jahresverträge abrechnen, passt die Laufzeit damit zum eigenen Geschäftsmodell. Der Funktionsumfang ist identisch zur monatlichen Variante.',
+        title: 'Warum steht hier kein Jahrespreis?',
+        content: 'Die Jahresabrechnung für Agency ist derzeit nicht buchbar — es ist kein Jahres-Zahlungsweg hinterlegt. Statt einen Betrag zuzusichern, den der Kauf nicht einlösen kann, weisen wir die Variante als in Vorbereitung aus. Agency ist unverändert monatlich zu 699 € verfügbar, mit denselben derzeit verfügbaren Leistungen. Geplante Funktionen wie Monitoring sind in keiner Variante enthalten. Bestehende Jahresabos sind davon nicht betroffen und laufen unverändert weiter.',
       },
     ],
-    trial: {
-      days: 14,
-      description: '14 Tage kostenlos testen, keine Kosten bis Tag 15',
-    },
   },
   {
+    // COMMERCIAL-SSOT: temporary production hotfix.
+    // Canonical source migration tracked in Phase 2.
+    // Seit AP2 stillgelegt (`availability: 'legacy'`): `stripe-checkout` weist
+    // neue Abschluesse mit PLAN_RETIRED ab und `/checkout/partner_yearly` leitet auf
+    // die Preisseite zurueck. Deshalb kein Festpreis, kein Trial und kein
+    // Checkout-Link mehr. Bestandskunden rechnen unveraendert weiter ab; der
+    // Eintrag bleibt bestehen, damit ihre Plan-Detailseite erreichbar ist.
     slug: 'partner_yearly',
     name: 'Partner (Jährlich)',
-    price: 19000,
-    priceString: '19.000 €',
-    interval: 'pro Jahr — 12 Monate zum Preis von 10',
+    price: 0,
+    priceString: 'Nicht mehr im Verkauf',
+    interval: 'individuell',
     recommended: false,
     badge: 'Reseller',
-    shortDescription: 'Partner mit Jahresabrechnung und 2-Monate-Rabatt: 1.999 € × 10 = 19.000 € pro Jahr. Multi-Tenant-Verwaltung für bis zu 50 Mandanten, ein ganzes Jahr.',
+    shortDescription: 'Partner mit Jahresabrechnung — seit AP2 nicht mehr im Verkauf. Bestehende Jahresabos laufen unverändert weiter; Neukunden mit Bedarf an Multi-Tenant-Verwaltung für viele Mandanten wenden sich an den Vertrieb.',
     targetAudience: 'Für DSB-Kanzleien, Datenschutzunternehmen und große Agenturen mit vielen Mandanten und jahresbasierter Budgetplanung.',
     whatCustomerGets: [
       'Alles aus Partner (monatlich)',
@@ -722,10 +749,10 @@ export const pricingPlans: PricingPlan[] = [
       'Multi-Tenant für bis zu 50 Mandanten das ganze Jahr',
     ],
     cta: {
-      label: 'Partner jährlich buchen',
-      href: '/checkout/partner_yearly',
+      label: 'Enterprise anfragen',
+      href: '/contact-sales?plan=partner_yearly&intent=enterprise',
     },
-    checkoutPath: '/checkout/partner_yearly',
+    checkoutPath: '/contact-sales?plan=partner_yearly&intent=enterprise',
     problemsSolved: [
       'Multi-Mandanten-Betrieb braucht verlässliche Jahreslaufzeiten',
       'Compliance-Budget soll planbar fürs ganze Jahr sein',
@@ -754,7 +781,7 @@ export const pricingPlans: PricingPlan[] = [
     detailedSections: [
       {
         title: 'Warum die Jahresvariante?',
-        content: 'Die Jahresabrechnung bündelt 12 Monate Partner zum Preis von 10 Monaten. Multi-Tenant-Betreiber kalkulieren ihre Mandantenpreise üblicherweise auf Jahresbasis — die Jahresvariante passt Einkaufs- und Verkaufslogik aneinander an. Der Funktionsumfang ist identisch zur monatlichen Variante.',
+        content: 'Die Jahresabrechnung bündelt 12 Monate Partner zum Preis von 10 Monaten. Multi-Tenant-Betreiber kalkulieren ihre Mandantenpreise üblicherweise auf Jahresbasis — die Jahresvariante passt Einkaufs- und Verkaufslogik aneinander an. Die derzeit verfügbaren Leistungen sind dieselben wie in der monatlichen Variante; geplante Funktionen wie Monitoring sind in keiner Variante enthalten.',
       },
     ],
   },
@@ -776,6 +803,20 @@ export function getPlansByFeature(featureSlug: string): PricingPlan[] {
   const feature = getFeatureBySlug(featureSlug);
   if (!feature) return [];
   return pricingPlans.filter((plan) => feature.includedInPlans.includes(plan.name));
+}
+
+export function isPlannedFeature(feature: Feature): boolean {
+  return feature.availability === 'planned';
+}
+
+/** Verfügbare Funktionen eines Plans (ohne geplante). */
+export function getAvailableFeaturesByPlan(planSlug: string): Feature[] {
+  return getFeaturesByPlan(planSlug).filter((f) => !isPlannedFeature(f));
+}
+
+/** Geplante Funktionen eines Plans — noch nicht Teil des Leistungsumfangs. */
+export function getPlannedFeaturesByPlan(planSlug: string): Feature[] {
+  return getFeaturesByPlan(planSlug).filter(isPlannedFeature);
 }
 
 export function getFeaturesByPlan(planSlug: string): Feature[] {

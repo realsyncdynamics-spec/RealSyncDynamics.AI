@@ -5,6 +5,7 @@ import {
   hasModule,
   hasPermission,
   limitOf,
+  planGrants,
   planRank,
   resolvePlan,
   type PlanId,
@@ -24,25 +25,50 @@ import {
  *   module      — Modul muss im Plan freigeschaltet sein
  *   permission  — Berechtigung muss im Plan gesetzt sein
  *   limit       — numerisches Limit muss mindestens `min` betragen
+ *   entitlement — Entitlement-Key muss im Plan gewährt sein (kanonisch,
+ *                 identisch mit View und Server; siehe governanceBrowserTypes)
  */
 export const GOVERNANCE_MODULES: GovernanceModule[] = [
   {
     id: 'overview',
     label: 'Übersicht',
     icon: 'Home',
-    route: '/app',
+    // Canonical Command Center — /app alone only redirects; tab must land on the live surface.
+    route: '/app/dashboard',
     status: 'live',
     gate: { kind: 'all' },
-    description: 'Zentrale Governance-Übersicht',
+    description: 'Zentrale Governance-Übersicht (ComplianceStatusDashboard)',
   },
   {
     id: 'home',
     label: 'Workspace',
     icon: 'LayoutDashboard',
+    // Alias redirect → /app/dashboard (no second dashboard).
     route: '/app/home',
     status: 'live',
     gate: { kind: 'all' },
-    description: 'Echtzeit-Workspace mit Live-Daten (Auth erforderlich)',
+    description: 'Alias auf das Command Center (Auth erforderlich)',
+  },
+  {
+    id: 'modules',
+    label: 'Module',
+    icon: 'Layers',
+    route: '/app/modules',
+    status: 'live',
+    // Für jeden Plan sichtbar: Der Hub zeigt gerade auch gesperrte
+    // Capabilities — mit Aktivierungspfad über das zentrale Billing.
+    gate: { kind: 'all' },
+    description: 'Capability-Übersicht: aktivieren, öffnen, upgraden',
+  },
+  {
+    // Spec: docs/product/governance-activation.md. Org+Scope persist; Blueprint/Extraction Preview.
+    id: 'activation',
+    label: 'Activation',
+    icon: 'Sparkles',
+    route: '/app/activation',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Turn existing data into operational governance',
   },
   {
     id: 'websites',
@@ -61,6 +87,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     status: 'live',
     gate: { kind: 'all' },
     description: 'Hashes, Snapshots und Prüfpfade (read-only im Free Audit)',
+  },
+  {
+    id: 'voice',
+    label: 'Voice',
+    icon: 'Mic',
+    route: '/app/voice',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Governed Voice Sessions · Tool-Verdicts · Evidenz (read-only)',
   },
   {
     id: 'ai-systems',
@@ -90,6 +125,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Laufende Überwachung von Assets und Kontrollen',
   },
   {
+    id: 'ambient-ai',
+    label: 'Ambient AI',
+    icon: 'Activity',
+    route: '/app/ambient-ai',
+    status: 'beta',
+    gate: { kind: 'module', module: 'monitoring' },
+    description: 'Governance für Wearables, Sensoren und physische KI-Runtimes',
+  },
+  {
     id: 'security-signals',
     label: 'Security Signals',
     icon: 'ShieldAlert',
@@ -108,6 +152,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Auftragsverarbeiter und Drittparteienrisiko',
   },
   {
+    id: 'vendor-exposure',
+    label: 'Vendor Exposure',
+    icon: 'ShieldAlert',
+    route: '/app/vendor-exposure',
+    status: 'beta',
+    gate: { kind: 'module', module: 'policy_engine' },
+    description: 'Executive Drittparteien-Exposure aus Risiko, DPA und Transferstatus',
+  },
+  {
     id: 'reports',
     label: 'Berichte',
     icon: 'BarChart3',
@@ -121,7 +174,9 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     label: 'DSFA',
     icon: 'FileSearch',
     route: '/app/dpia',
-    status: 'roadmap',
+    // Die Fläche lädt echte DSFA-Datensätze (DpiasView). „roadmap" hat sie nur
+    // im Dock versteckt, obwohl moduleConfig.ts sie als live führt.
+    status: 'beta',
     gate: { kind: 'module', module: 'policy_engine' },
     description: 'Datenschutz-Folgenabschätzung',
   },
@@ -133,6 +188,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     status: 'beta',
     gate: { kind: 'module', module: 'alerts' },
     description: 'Benachrichtigungen bei neuen Findings',
+  },
+  {
+    id: 'actions',
+    label: 'Action Center',
+    icon: 'ListChecks',
+    route: '/app/actions',
+    status: 'beta',
+    gate: { kind: 'module', module: 'remediation' },
+    description: 'Mandantenweite Maßnahmen aus Incidents, DSRs und DSFA-Reviews',
   },
   {
     id: 'remediation',
@@ -151,6 +215,18 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     status: 'live',
     gate: { kind: 'all' },
     description: 'Plan, Rechnungen und Zahlungsmittel',
+  },
+  {
+    // Gate `all`: Der Marketplace zeigt gerade das, was **noch nicht** im
+    // Plan steckt. Ihn hinter ein Modul-Gate zu legen hiesse, ihn genau
+    // denen zu verbergen, für die er gedacht ist.
+    id: 'marketplace',
+    label: 'Marketplace',
+    icon: 'Store',
+    route: '/app/marketplace',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Zubuchbare Dienste und ihr aktueller Zustand',
   },
   {
     id: 'team',
@@ -180,6 +256,26 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Governance-Agents und ihre Läufe',
   },
   {
+    // M1 Agent Command Center — Agentenregister; Decision Inbox folgt (M2–M4).
+    id: 'agent-command-center',
+    label: 'Agent Command Center',
+    icon: 'Bot',
+    route: '/app/command-center',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Alle Agenten, Status nur aus belegten Quellen',
+  },
+  {
+    // Geräte-lokales Setup: Verbindung, Rolle, Governance-Test, Profil. Kein Server-Speicher.
+    id: 'local-ai',
+    label: 'Local AI',
+    icon: 'Cpu',
+    route: '/app/local-ai/onboarding',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Lokale KI (Ollama) prüfen, testen und kontrolliert freischalten',
+  },
+  {
     id: 'bots',
     label: 'Bots',
     icon: 'MessageSquare',
@@ -198,13 +294,24 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Automationsläufe und Skills',
   },
   {
+    id: 'governance-router',
+    label: 'Router',
+    icon: 'Share2',
+    route: '/app/governance/router',
+    status: 'live',
+    gate: { kind: 'entitlement', key: 'ai.tool.automations' },
+    description: 'OpenAI-kompatibler Governance-Eingang für Cursor und SDKs',
+  },
+  {
     id: 'kodee',
     label: 'Kodee',
     icon: 'Terminal',
     route: '/kodee',
     status: 'live',
-    gate: { kind: 'module', module: 'kodee' },
-    description: 'Server-Operations-Assistent per SSH',
+    // Chat offen (Gateway-Kontingent je Plan); SSH-Aktionen und Diagnose
+    // verlangen ai.tool.vps_status (ActionRunner, KodeeView, functions/kodee).
+    gate: { kind: 'all' },
+    description: 'Server-Operations-Assistent · SSH-Aktionen ab Agency',
   },
   {
     id: 'provenance',
@@ -239,7 +346,10 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     icon: 'Archive',
     route: '/app/evidence-vault',
     status: 'live',
-    gate: { kind: 'permission', permission: 'evidenceVault' },
+    // Die Route ist der *erweiterte* Vault (EvidenceVaultAdvancedView, gated
+    // auf `evidence.advanced`, ab Growth). `permissions.evidenceVault` liegt
+    // schon auf Starter — die Kachel stand offen, die Fläche sperrte.
+    gate: { kind: 'entitlement', key: 'evidence.advanced' },
     description: 'Unveränderliche Snapshots, Retention und Legal Hold',
   },
   {
@@ -248,7 +358,10 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     icon: 'Scale',
     route: '/app/policy-packs',
     status: 'live',
-    gate: { kind: 'module', module: 'dsgvo' },
+    // PolicyPacksView und `policy-packs` (Server) prüfen `policy.packs`, das
+    // ab Starter liegt. Das Modul `dsgvo` hat auch Free — die Kachel zeigte
+    // dem Free-Nutzer offen, was die Fläche ihm dann verweigerte.
+    gate: { kind: 'entitlement', key: 'policy.packs' },
     description: 'Aktive Rahmenwerke des Plans verwalten',
   },
   {
@@ -278,6 +391,127 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     gate: { kind: 'all' },
     description: 'Konto, Sicherheit und Integrationen',
   },
+  // Flächen mit echter Mandanten-API, die bisher nur per Direkt-URL erreichbar
+  // waren (moduleConfig.ts bzw. öffentliche Nav). Keine zweite Registry:
+  // dieselbe Liste speist Seitenleiste und Tab-Leiste. Mock- und Demo-Flächen
+  // (Prüfpfad-Attrappe, Runtime-VVT) bleiben draußen.
+  {
+    id: 'scans',
+    label: 'Scans',
+    icon: 'Activity',
+    route: '/app/scans',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Scan-Läufe des Mandanten',
+  },
+  {
+    id: 'risk-inventory',
+    label: 'Risikoinventar',
+    icon: 'ShieldAlert',
+    route: '/app/risk-inventory',
+    status: 'beta',
+    gate: { kind: 'entitlement', key: 'governance.risk_register' },
+    description: 'AI-Act-Risikoinventar',
+  },
+  {
+    id: 'incidents',
+    label: 'Vorfälle',
+    icon: 'AlertTriangle',
+    route: '/app/incidents',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Sicherheitsvorfälle und Meldestatus',
+  },
+  {
+    id: 'dsr',
+    label: 'Betroffenenrechte',
+    icon: 'ClipboardList',
+    route: '/app/dsr',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Auskunft, Löschung und weitere Betroffenenanfragen',
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics',
+    icon: 'BarChart3',
+    route: '/app/analytics',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'KPI-Verlauf aus gespeicherten Snapshots',
+  },
+  {
+    id: 'approvals',
+    label: 'Freigaben',
+    icon: 'ShieldCheck',
+    route: '/app/approvals',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Warteschlange für entscheidungspflichtige Ereignisse',
+  },
+  {
+    id: 'gates',
+    label: 'Policy-Gates',
+    icon: 'ClipboardCheck',
+    route: '/app/governance/gates',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Vom Policy Decision Point angehaltene Aktionen',
+  },
+  {
+    id: 'mappings',
+    label: 'Zuordnung',
+    icon: 'GitMerge',
+    route: '/app/mappings',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Assets auf Framework-Kontrollen abbilden',
+  },
+  {
+    id: 'webhooks',
+    label: 'Webhooks',
+    icon: 'Zap',
+    route: '/app/webhooks',
+    status: 'beta',
+    gate: { kind: 'entitlement', key: 'webhooks.enabled' },
+    description: 'Ausgehende Ereignis-Endpunkte',
+  },
+  {
+    id: 'connectors',
+    label: 'Anbindungen',
+    icon: 'Share2',
+    route: '/app/connectors',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Externe Systeme anbinden',
+  },
+  {
+    id: 'keys',
+    label: 'Ingest-Keys',
+    icon: 'Server',
+    route: '/app/keys',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Schlüssel für die Governance-Ingest-API',
+  },
+  {
+    id: 'costs',
+    label: 'Kosten',
+    icon: 'CreditCard',
+    route: '/app/costs',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Token-Verbrauch des Mandanten',
+  },
+  {
+    id: 'evidence-integrity',
+    label: 'Beweiskette',
+    icon: 'FileCheck2',
+    route: '/app/governance/evidence',
+    status: 'live',
+    gate: { kind: 'all' },
+    description: 'Unversehrtheit der Evidence-Kette prüfen',
+  },
 ];
 
 /** Alle nicht-Roadmap-Module für die Tab-Leiste. */
@@ -303,6 +537,8 @@ function gateAllows(gate: ModuleGate, planId: PlanId): boolean {
       const value = limitOf(planId, gate.limit);
       return value === -1 || value >= gate.min;
     }
+    case 'entitlement':
+      return planGrants(planId, gate.key);
   }
 }
 

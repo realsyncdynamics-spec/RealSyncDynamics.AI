@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Shield, Target, Compass, Users } from 'lucide-react';
 import { CTA } from '../content/runtimeVocab';
+import { TRY_FREE } from '../config/beta';
 
 export function About() {
   return (
@@ -24,11 +25,11 @@ export function About() {
               <Shield className="h-3 w-3" /> Made in Germany · EU-Hosted · DSGVO-by-Design
             </div>
             <h1 className="text-3xl sm:text-5xl font-display font-bold text-titanium-50 tracking-tight leading-tight mb-4">
-              Wir bauen die <span className="text-security-400">EU-souveräne</span> KI-Compliance-Plattform.
+              Wir bauen die <span className="text-security-400">Control Plane</span> für Enterprise-KI in Europa.
             </h1>
             <p className="text-lg text-titanium-300 leading-relaxed">
-              RealSync Dynamics existiert, weil DSGVO + AI Act + BAIT + DORA für deutsche Mittelständler ein Dschungel sind —
-              und weil US-SaaS-Lösungen (OneTrust, Usercentrics, OpenAI direkt) entweder zu teuer, nicht-souverän oder beides sind.
+              RealSync Dynamics existiert, weil Unternehmen Kontrolle über frontierfähige KI brauchen — nicht
+              noch ein weiteres Modell. DSGVO, EU AI Act, BAIT und DORA bleiben dabei der Proof-Layer.
             </p>
           </div>
 
@@ -90,7 +91,7 @@ export function About() {
               </li>
               <li className="flex items-start gap-2">
                 <Shield className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span><strong className="text-titanium-50">Faire Preise</strong>: Free Audit kostenlos · Starter 79 €/M · Growth 249 €/M · Agency 699 €/M. Keine Setup-Fees. 14 Tage Pilot kostenlos.</span>
+                <span><strong className="text-titanium-50">Faire Preise</strong>: Free Audit kostenlos · {TRY_FREE.plans} Listenpreise danach: Starter 79 €/M · Growth 249 €/M · Agency 699 €/M · Enterprise 1.498 €/M, vorerst auf Anfrage. Keine Setup-Fees.</span>
               </li>
             </ul>
           </Section>
@@ -127,7 +128,7 @@ export function About() {
             <ul className="space-y-1.5 text-sm">
               <li className="flex items-start gap-2"><span className="text-emerald-400 font-mono text-xs mt-0.5">✓ 2026 Q2</span><span className="text-titanium-300">Plattform-Launch · 8 Free-Tools · Cookie-SDK · Industry-Doorways</span></li>
               <li className="flex items-start gap-2"><span className="text-amber-400 font-mono text-xs mt-0.5">→ 2026 Q3</span><span className="text-titanium-300">ISO 27001 Audit-Vorbereitung · TÜV-Süd-Zertifizierungspfad · 100 zahlende Kunden</span></li>
-              <li className="flex items-start gap-2"><span className="text-titanium-500 font-mono text-xs mt-0.5">  2026 Q4</span><span className="text-titanium-400">SOC 2 Type 1 · On-Premise-Variante für Behörden · n8n-Integration GA</span></li>
+              <li className="flex items-start gap-2"><span className="text-titanium-500 font-mono text-xs mt-0.5">  2026 Q4</span><span className="text-titanium-400">SOC 2 Type 1 · n8n-Integration GA</span></li>
               <li className="flex items-start gap-2"><span className="text-titanium-500 font-mono text-xs mt-0.5">  2027 Q1-Q2</span><span className="text-titanium-400">DACH-Vertrieb skalieren · 500 Kunden · Series-A-optional</span></li>
               <li className="flex items-start gap-2"><span className="text-titanium-500 font-mono text-xs mt-0.5">  2027 Q4</span><span className="text-titanium-400">100k €/Monat MRR-Ziel · Standard-Compliance-Plattform für DACH-Mittelstand</span></li>
             </ul>
@@ -169,7 +170,7 @@ export function About() {
                 Wenn Self-Service nicht reicht
               </h3>
               <p className="text-titanium-400 text-sm mb-3">
-                SSO, On-Premise, Behördenverträge, Custom-DPA — dafür gibt es einen Menschen.
+                Single Sign-On (Preview), Behördenverträge, Custom-DPA — dafür gibt es einen Menschen.
                 Presse, Media-Kit und Investor-Anfragen laufen über denselben Kanal.
               </p>
               <div className="flex flex-col sm:flex-row gap-2">

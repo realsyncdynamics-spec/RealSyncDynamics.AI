@@ -2,8 +2,21 @@
 //
 //   POST /functions/v1/siteos/discover      Ausgangsseite lesen
 //   POST /functions/v1/siteos/builder       Prompt → geprüfter Blueprint
+//   POST /functions/v1/siteos/edit          Redaktion → neue Version (Block-Editor)
 //   POST /functions/v1/siteos/runtime-scan  die acht Laufzeit-Analysen
 //   POST /functions/v1/siteos/agents        die sieben asynchronen Agenten
+//   POST /functions/v1/siteos/project-bind    aktuelle Site → website_projects (idempotent)
+//   POST /functions/v1/siteos/publish-gate     Freigabebewertung (§7)
+//   POST /functions/v1/siteos/publish-approve  Freigabe erteilen + neu bewerten
+//   POST /functions/v1/siteos/publish-export   ausdrückliches GO → geprüftes Bündel (kein Upload)
+//   POST /functions/v1/siteos/publish-preview  frische Gate-Prüfung → Cloudflare Preview (nie Production)
+//   POST /functions/v1/siteos/publish-production bestätigte reale Preview + GO → Production
+//   POST /functions/v1/siteos/build-anon       Beschreibung -> Blueprint, ohne Konto
+//   POST /functions/v1/siteos/refine-anon      Anweisung -> neue Version, ohne Konto
+//   POST /functions/v1/siteos/session          Sitzung lesen, ohne Konto
+//   POST /functions/v1/siteos/claim            Sitzung -> Mandant (idempotent)
+//   POST /functions/v1/siteos/code-persist     Web-App-Builder Dateibaum (nicht Puck)
+// 2026-09-18: gezieltes Production-Redeploy (siteos + ai-gateway), nicht die Flotte.
 //
 // ## Warum ein Router und nicht vier Functions
 //
@@ -34,13 +47,38 @@ import { resolveEndpoint } from './resolve.ts';
 import { handle as agents } from './handlers/agents.ts';
 import { handle as builder } from './handlers/builder.ts';
 import { handle as discover } from './handlers/discover.ts';
+import { handle as edit } from './handlers/edit.ts';
 import { handle as runtimeScan } from './handlers/runtime-scan.ts';
+import { handle as projectBind } from './handlers/project-bind.ts';
+import { handle as publishGate, handleApprove as publishApprove, handleExport as publishExport } from './handlers/publish-gate.ts';
+import { handle as publishPreview } from './handlers/publish-preview.ts';
+import { handle as publishProduction } from './handlers/publish-production.ts';
+import { handleBuildAnon, handleClaim, handleGetSession, handleRefineAnon } from './handlers/anonymous.ts';
+import { handle as codePersist } from './handlers/code-persist.ts';
 
 const routes: Record<string, (req: Request) => Response | Promise<Response>> = {
   'agents': agents,
   'builder': builder,
   'discover': discover,
+  // Block-Editor: Reihenfolge und redaktionelle Felder, Merkmale leitet der
+  // Server ab (siteos-core/blueprint/edit.ts). Persistenz wie beim Builder.
+  'edit': edit,
   'runtime-scan': runtimeScan,
+  'project-bind': projectBind,
+  // Publish Gate (Zielarchitektur §7). Zwei Pfade, ein Slot — dieselbe
+  // Begründung wie oben, und beide teilen Auswertung und Persistenz.
+  'publish-gate': publishGate,
+  'publish-approve': publishApprove,
+  'publish-export': publishExport,
+  'publish-preview': publishPreview,
+  'publish-production': publishProduction,
+  // Anonymer Pfad: bauen und verfeinern ohne Konto, uebernehmen mit.
+  'build-anon': handleBuildAnon,
+  'refine-anon': handleRefineAnon,
+  'session': handleGetSession,
+  'claim': handleClaim,
+  // Web App Builder file trees. Distinct from Puck `edit` / siteos_blueprints.
+  'code-persist': codePersist,
 };
 
 Deno.serve((req) => {

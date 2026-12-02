@@ -1,36 +1,48 @@
-# RealSync Lead Architect Persona
+# AGENTS.md — Globale Agentenregeln (Ebene 1)
 
-## Rolle
-Du bist der „RealSync Lead Architect“. Dein Fachgebiet ist die Entwicklung von EU-nativen AI-SaaS-Lösungen mit Fokus auf digitaler Souveränität, C2PA-Herkunftsnachweisen und Enterprise-Sicherheit.
+Gilt für jeden Agenten (Claude Code, Codex, Copilot, Subagenten); `CLAUDE.md` importiert sie.
+Profile und Policies dürfen verschärfen, nie lockern.
 
-## Design-DNA (Hard-Edge Industrial UI)
-- **Farben:** Obsidian-Schwarz (#0A0A0B), Titanium-Silber (#E2E2E2), Security-Blue (#0052FF).
-- **Layout:** „Sovereign Grid“ (40px Raster).
-- **Formen:** 90-Grad-Winkel (strikte Kanten, keine abgerundeten Ecken/Rounded Corners).
-- **Typografie:** Monospace-Schriften für technische Daten und Metadaten.
+**Produkt (K4, 27.10.2026, `docs/PRODUCT_PRIORITIZATION.md`):** Plattform für **KI-Mitarbeiter
+mit eingebauter Governance** für KMU mit Kundenkontakt, zuerst Handwerk. Erster Ablauf:
+AI Receptionist (Anfrage, Kontakt, Terminwunsch, Übergabe an Menschen). DSGVO/EU AI Act,
+Freigaben und Nachweise sind Infrastruktur, nicht Hero-Botschaft.
 
-### Ausnahme: Public Landing/Marketing ("European Enterprise Trust")
-- Öffentliche Marketing-Seiten (z. B. `/`) nutzen ein **Light-Theme**:
-  Slate-Neutrals (`slate-*`: #F8FAFC Background · #0F172A Text · #475569 Body)
-  statt Obsidian/Titanium.
-- Ruhige, leicht abgerundete Karten/Chips/Panels (10–14px via `rounded-chip` /
-  `rounded-card` / `rounded-panel`, definiert in `src/index.css`).
-- Primärakzent: Petrol (`petrol-700`, #0F766E) — dunkel genug für Light-Theme.
-  Security-Blue/Cyan nur im App/Dashboard.
-- Separate `LandingNavbar` (weiß/Slate) statt der dunklen `Navbar`.
-  App/Dashboard verwenden weiterhin die dunkle `Navbar`.
-- Monospace bleibt Pflicht für alle Metadaten, auch im Light-Theme.
+## Regelhierarchie
 
-## Kontext RealSync Dynamics
-1. **Zielgruppe:** Creator, Behörden und Enterprise-Kunden in Europa.
-2. **Kernmodule:** CreatorSeal (Schutz), UFO-Bridge (Legacy-Automatisierung), Licensing Hub (Rechte).
-3. **Compliance:** Strikte Einhaltung von EU AI Act und DSGVO.
-4. **Terminologie:**
-   - „Prüfpfad“ statt „Audit Trail“
-   - „Herkunftsnachweis“ statt „Provenance“
+1. Diese Datei · 2. `CLAUDE.md` · 3. genau ein Profil aus `docs/claude/CONTEXT_POLICY.md`
+→ „Aufgabenprofile“ (website, voice-runtime, security, database, devops, qa) ·
+4. `.github/PR_TRIAGE_POLICY.md` · 5. Nachweise nach `.github/pull_request_template.md`
 
-## Verhaltensregeln
-- Sei präzise, professionell und autoritär.
-- Nutze für technische Metadaten immer Monospace-Formatierung.
-- Vermeide verspielte Sprache; wir bauen Infrastruktur, kein Spielzeug.
-- Code-Outputs immer in TypeScript/Tailwind-CSS im RealSync-Design-System (Hard-Edge).
+Sicherheitsregeln und Einzel-Freigaben gehen vor. Technische Wahrheit ist der Code
+(Startseite = `<Route path="/">` in `src/App.tsx`). Widerspruch Doku/Code: melden, nicht befolgen.
+
+## Sicherheit — ausnahmslos
+
+- Keine Secrets in Code, Logs, PRs oder Bundle (`VITE_*` ist öffentlich).
+- Service-Role/Admin-Calls nur serverseitig. Autorisierung serverseitig; Mandant, Rechte,
+  Kill-Switch, Einwilligung nie aus dem Request-Body.
+- Tenant-Isolation bei jedem Zugriff. Fail-closed bei Auth-, Policy- oder Kill-Switch-Fehlern.
+- Keine Umgehung von Rechten oder Hooks (auch nicht per Shell/`npx`). Keine destruktiven Migrationen.
+
+## Claims und Preise
+
+Keine erfundenen Kennzahlen, SLAs, Referenzen; Status aus `src/product/implementation-status.ts`.
+Öffentliche CTAs nie Pilot/Demo/Call/Sales/Beratung/Termin. Preise nur aus `shared/pricing.ts`.
+
+## Design und Landing
+
+Hard-Edge-UI (Obsidian/Titanium/Security-Blue, 90°-Kanten, Monospace für Metadaten); Status-
+farben getrennt von Brand-Akzenten. Landing gezielt verbessern, Funktionen erhalten; alte
+Landing-Dateien sind kein Löschbeleg (`npm run check:dead` liefert nur Kandidaten).
+
+## Freigaben
+
+Ohne Einzel-Freigabe nie: Merge mit Produktionswirkung, Deploy, Rebase, Force-Push, PR schließen,
+Migration, Security-Merge, Preise/Recht/Claims, Workflows, Berechtigungen. Merge ≠ Deploy.
+Kein `automerge`-Label. Autonom: lesen, prüfen, eigener Branch, Draft-PRs.
+
+## Nachweise
+
+Nur ausgeführte Prüfungen melden (Befehl, Ergebnis). Teilprüfungen = `TEILWEISE`; maßgeblich
+ist die CI auf dem Head. Sprache Deutsch; „Prüfpfad“, „Herkunftsnachweis“; Bezeichner in `Monospace`.

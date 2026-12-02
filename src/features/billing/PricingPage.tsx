@@ -1,24 +1,60 @@
-import { useEffect } from 'react';
+import { showsNetPriceLabel } from '@/shared/pricing';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowRight, Check, Sparkles, Award, Building2, Cookie, ShieldCheck, Zap, Globe, Briefcase, Rocket,
-} from 'lucide-react';
-import { Logo } from '../../components/Logo';
+import { resolveAuditContext, withAuditContext } from '../../core/onboarding/funnelContext';
+import { Check, Sparkles, Award, FlaskConical } from 'lucide-react';
 import { SEOHead } from '../../components/SEOHead';
+import '../../styles/governance-os-handoff.css';
+import { HandoffTopBar } from '../../components/handoff/HandoffTopBar';
+import { useLang } from '../../i18n/useLang';
+import { COMPANY } from '../../config/company';
 import {
-  PUBLIC_PRICING_TIERS, PRICING_TRUST_NOTE, PRICING_TAX_NOTE, TIER_ACCENT,
-  PRODUCT_POSITIONING, ORDERED_PLANS, formatPriceEur, planById,
-  type PricingTier, type PlanId,
+  SELLABLE_PRICING_TIERS, PRICING_TAX_NOTE_STANDARD,
+  formatPriceEur, tierById, planById, PLANS,
+  type PricingTier,
 } from '../../config/pricing';
+import { checkoutHrefForPlan } from '@/shared/pricing';
+import { pricingPlanCopy } from '../../i18n/pricingCopy';
+import { BETA, BETA_PUBLIC_OFFER, betaSignupHref, isBetaPlan } from '../../config/beta';
+
+// COMMERCIAL-SSOT: temporary production hotfix.
+// Canonical source migration tracked in Phase 2.
+// Die Trial-Fussnote wird aus der SSoT abgeleitet statt als Liste gepflegt —
+// ein Plan, dessen `trialDays` auf 0 geht, verschwindet damit automatisch aus
+// dem Versprechen. Frueher stand hier „Starter, Growth, Agency und Enterprise",
+// obwohl Enterprise manuell fakturiert wird und keinen Self-Service-Trial hat.
+const TRIAL_PLAN_NAMES: string[] = PLANS
+  .filter((p) => p.purchaseMode === 'checkout' && p.trialDays > 0)
+  .map((p) => p.name);
+const TRIAL_DAYS: number = PLANS.find((p) => p.trialDays > 0)?.trialDays ?? 14;
+function trialPlanList(lang: 'de' | 'en'): string {
+  if (TRIAL_PLAN_NAMES.length <= 1) return TRIAL_PLAN_NAMES[0] ?? '';
+  const conj = lang === 'en' ? 'and' : 'und';
+  return `${TRIAL_PLAN_NAMES.slice(0, -1).join(', ')} ${conj} ${TRIAL_PLAN_NAMES.at(-1)}`;
+}
+
+// Offene Beta: dieselben Tarife wie auf der Landing (`isBetaPlan`), solange
+// `BETA_PUBLIC_OFFER` an ist. Dann gilt 0 € bis Beta-Ende, der Listenpreis
+// erscheint nur durchgestrichen als „danach“, der CTA führt in die Anmeldung
+// statt in den Checkout. Die Trial-Texte oben greifen erst nach der Beta.
+const BETA_TIER_NAMES: string[] = BETA_PUBLIC_OFFER
+  ? SELLABLE_PRICING_TIERS.filter((tier) => !tier.priceOnRequest && isBetaPlan(tier.plan.id)).map((tier) => tier.name)
+  : [];
+function betaPlanList(lang: 'de' | 'en'): string {
+  if (BETA_TIER_NAMES.length <= 1) return BETA_TIER_NAMES[0] ?? '';
+  const conj = lang === 'en' ? 'and' : 'und';
+  return `${BETA_TIER_NAMES.slice(0, -1).join(', ')} ${conj} ${BETA_TIER_NAMES.at(-1)}`;
+}
+function betaEndsLabel(lang: 'de' | 'en'): string {
+  return lang === 'en' ? BETA.endsLabelEn : BETA.endsLabel;
+}
 import { PricingRoiExampleSection } from '../../components/sections/PricingRoiExampleSection';
-import { GovernanceBotsSection } from '../../components/pricing/GovernanceBotsSection';
 import { CostCalculator } from '../../components/pricing/CostCalculator';
 import { RuntimePipeline } from '../../components/pricing/RuntimePipeline';
 import { DeveloperSection } from '../../components/pricing/DeveloperSection';
-import {
-  PlanFeatureGroups, PlanRuntimeLimits, PlanModuleAreas, PlanComparisonMatrix,
-} from '../../components/pricing/PlanFeatureGroups';
+import { PlanComparisonMatrix } from '../../components/pricing/PlanFeatureGroups';
 import { GovernanceModuleMatrix } from '../../components/pricing/GovernanceModuleMatrix';
+import { RUNTIME_CREDIT_PACK_STUBS } from '@/shared/pricing';
 
 /**
  * /pricing — öffentliche Preisseite der AI Governance Runtime.
@@ -27,119 +63,134 @@ import { GovernanceModuleMatrix } from '../../components/pricing/GovernanceModul
  * stammen aus der SSoT `shared/pricing.ts`. Diese Datei enthält KEINE
  * eigenen Preise, Limits oder Feature-Listen — sie rendert nur.
  *
- * Aufbau je Karte (verbindlich):
- *   Outcome-Headline → technische Subheadline → Preis → Runtime-Limits
- *   → Governance-Module (GOVERN/AUTOMATE/ENGAGE) → Features in vier
- *   Gruppen → CTA
+ * Kopf und Karten folgen dem Governance-OS-Handoff v2 (§ 4): fünf Karten
+ * (Free Audit + die buchbaren Monats-Abos). Der Monatlich/Jährlich-Umschalter
+ * bleibt ausgeblendet, solange Jahres-Preis-IDs in Stripe Platzhalter sind
+ * (`yearlyCheckoutUnavailable`) — sonst endet Checkout mit
+ * PRICE_NOT_CONFIGURED. Details je Plan stehen in der Vergleichsmatrix und
+ * auf /pricing/<id>.
  */
 
-const PLAN_ICONS: Record<PlanId, typeof Cookie> = {
-  free: Cookie,
-  starter: ShieldCheck,
-  growth: Zap,
-  agency: Globe,
-  enterprise: Building2,
-  partner: Briefcase,
-  governance_launch: Rocket,
-};
+type Billing = 'monthly' | 'yearly';
+
+/** True erst, wenn mindestens ein Plan einen echten Jahres-Checkout hat. */
+const YEARLY_BILLING_ENABLED = PLANS.some(
+  (plan) =>
+    plan.yearlyPlanKey !== null &&
+    plan.yearlyCheckoutUnavailable !== true &&
+    plan.price.yearlyEur !== null,
+);
 
 export function PricingPage() {
   // Deep-Link von Startseite/Audit: ?plan=<id> hebt das gewählte Paket hervor
   // und scrollt es in den Blick — so bleibt der Weg zur Paket-Auswahl eindeutig.
   const [params] = useSearchParams();
   const selectedPlan = params.get('plan');
+  const { t, lang } = useLang();
+  const [billing, setBilling] = useState<Billing>('monthly');
   useEffect(() => {
     if (!selectedPlan) return;
     const el = document.getElementById(`plan-${selectedPlan}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [selectedPlan]);
 
+  // Ohne verdrahtete Jahrespreise immer monatlich halten.
+  const effectiveBilling: Billing = YEARLY_BILLING_ENABLED ? billing : 'monthly';
+
   return (
     <>
       <SEOHead />
-      <div className="bg-hero-only min-h-screen flex flex-col text-titanium-50">
-      {/* Top bar */}
-      <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-        <Link to="/" className="inline-flex items-center gap-2 text-xs sm:text-sm text-silver-300 hover:text-titanium-50">
-          <Sparkles className="h-3.5 w-3.5 text-titanium-100" />
-          <span className="font-display font-bold tracking-tight text-titanium-50">RealSyncDynamics.AI</span>
-        </Link>
-        <Link
-          to="/audit?source=pricing-top"
-          className="surface-mono inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-none"
-        >
-          Audit starten <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-
-      {/* Hero */}
-      <section className="px-4 sm:px-6 lg:px-8 pt-10 pb-12 sm:pt-16 sm:pb-16">
-        <div className="max-w-3xl mx-auto text-center">
-          <div className="mb-7 flex flex-col items-center gap-3">
-            <div className="logo-pulse">
-              <Logo size={48} iconOnly />
+      <div className="rs-paper rs-ui rs-page">
+        <HandoffTopBar active="navPricing" />
+        <section className="rs-pricing" aria-labelledby="pricing-heading">
+          <div className="mx-auto max-w-[1400px]">
+            <div className="rs-pricing__head">
+              <div>
+                <h1 id="pricing-heading" className="rs-pricing__title">{t('pricingTitle')}</h1>
+                <p className="rs-pricing__sub">{t('pricingSub')}</p>
+              </div>
+              {YEARLY_BILLING_ENABLED ? (
+                <BillingToggle billing={billing} onChange={setBilling} />
+              ) : (
+                <p
+                  className="rs-pricing__yearly-note"
+                  role="status"
+                  data-testid="pricing-yearly-disabled"
+                  title="Jahrespreise sind in Stripe noch nicht verdrahtet"
+                >
+                  <span className="rs-pill rs-pill--muted">{t('yearlyComingSoon')}</span>
+                  {t('yearlyNote')}
+                </p>
+              )}
             </div>
-            <div className="text-[11px] font-mono uppercase tracking-[0.25em] text-titanium-100">
-              {PRODUCT_POSITIONING} · Preise
+            {YEARLY_BILLING_ENABLED && effectiveBilling === 'yearly' && (
+              <p className="rs-pricing__yearly-note" role="status" data-testid="pricing-yearly-note">
+                <span className="rs-pill rs-pill--cyan">{t('yearlyComingSoon')}</span>
+                {t('yearlyNote')}
+              </p>
+            )}
+            {/* Beta-Banner — nur wenn BETA.active; verschwindet automatisch bei VITE_BETA_PHASE=off */}
+            {BETA.active && (
+              <div
+                className="mb-6 flex items-start gap-3 border-l-2 border-[#FFB347] bg-[#FFB347]/8 px-5 py-4"
+                data-testid="pricing-beta-banner"
+                role="status"
+              >
+                <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-[#FFB347]" aria-hidden />
+                <div className="text-sm leading-relaxed">
+                  <span className="font-semibold text-[#FFB347]">{BETA.headline} </span>
+                  <span className="text-titanium-300">
+                    {BETA.sub}
+                  </span>
+                  <span className="ml-2 font-mono text-[10px] text-titanium-500">
+                    Bis {BETA.endsLabel}.
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="rs-pricing__grid">
+              <FreeAuditCard />
+              {SELLABLE_PRICING_TIERS.map((tier) => (
+                <TierCard key={tier.id} tier={tier} billing={effectiveBilling} selected={tier.id === selectedPlan} />
+              ))}
+            </div>
+            <div className="rs-pricing__foot" data-testid="pricing-foot">
+              <p data-testid="pricing-trust-note">
+                {BETA_PUBLIC_OFFER
+                  ? t('pricingTrustNoteBeta', { until: betaEndsLabel(lang) })
+                  : t('pricingTrustNote', { days: TRIAL_DAYS })}
+              </p>
+              <p data-testid="pricing-trial-foot">
+                {BETA_PUBLIC_OFFER
+                  ? t('pricingTrialFootBeta', { plans: betaPlanList(lang), until: betaEndsLabel(lang) })
+                  : t('pricingTrialFoot', {
+                      plans: trialPlanList(lang),
+                      days: TRIAL_DAYS,
+                      until: TRIAL_DAYS + 1,
+                    })}
+              </p>
+              {/* Steuerhinweis: DE-Wortlaut unverändert lassen (Overlap #1748). */}
+              <p data-testid="pricing-tax-note">
+                {COMPANY.taxMode === 'EXEMPT' ? t('pricingFoot') : `Alle Preise in EUR. ${PRICING_TAX_NOTE_STANDARD}`}
+              </p>
             </div>
           </div>
-          <h1 className="font-display font-bold text-3xl sm:text-5xl text-titanium-50 tracking-tight leading-[1.05] mb-4">
-            Wie viel Governance-Runtime brauchen Sie?
-          </h1>
-          <p className="text-base sm:text-lg text-silver-300 leading-relaxed max-w-2xl mx-auto">
-            Jeder Plan enthält dieselbe Runtime: Scan, Policy Engine, Evidence Vault, Risk Engine,
-            Automation und Audit Export. Der Unterschied liegt in Reichweite und Tempo — wie viele
-            Rahmenwerke geprüft werden, wie oft die Runtime läuft, wie weit die Automatisierung reicht
-            und für wie viele Mandanten sie arbeitet.
-          </p>
-
-          {/* Free Audit → Governance Score → automatische Planempfehlung */}
-          <Link
-            to="/audit?source=pricing-hero"
-            className="mt-7 inline-flex items-center gap-2 surface-mono px-5 py-3 text-sm font-bold rounded-none"
-          >
-            Governance Score ermitteln — der Plan folgt daraus <ArrowRight className="h-4 w-4" />
-          </Link>
-
-          {/* 14-Tage-Trial klar sichtbar — Starter/Growth/Agency starten mit
-              ?pilot=true in den 14-Tage-Testmodus (siehe CheckoutPage). */}
-          <p className="mt-5 inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.18em] text-titanium-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            14 Tage kostenlos testen · keine Kosten bis Tag 15 · monatlich kündbar
-          </p>
-        </div>
-      </section>
-
-      {/* Tier-Cards — 4-spaltig auf Desktop */}
+        </section>
+      </div>
+      <div className="bg-hero-only flex flex-col text-titanium-50">
       <section className="px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20">
         <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 items-stretch">
-            {PUBLIC_PRICING_TIERS.map((tier) => (
-              <TierCard key={tier.id} tier={tier} selected={tier.id === selectedPlan} />
-            ))}
-          </div>
-
-          <div className="mt-8 text-center space-y-2">
-            <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-silver-500">
-              {PRICING_TRUST_NOTE}
-            </p>
-            <p className="text-[10px] font-mono text-titanium-600">
-              Free Audit kostenlos · kein Account nötig · Starter, Growth, Agency und Enterprise:
-              14 Tage kostenlos testen — keine Kosten bis Tag 15, monatlich kündbar · Partner: nach Anfrage
-            </p>
-            <p className="text-[10px] font-mono text-titanium-600">
-              Alle Preise in EUR. {PRICING_TAX_NOTE}
-            </p>
-          </div>
-
           {/* Disclaimer */}
-          <div className="mt-10 max-w-3xl mx-auto p-5 bg-obsidian-900/60 border border-silver-700/30 border-l-2 border-l-titanium-200 rounded-none">
+          <div
+            className="mt-10 max-w-3xl mx-auto p-5 bg-obsidian-900/60 border border-silver-700/30 border-l-2 border-l-titanium-200 rounded-none"
+            data-testid="pricing-disclaimer"
+          >
             <div className="flex items-start gap-3">
               <Award className="h-4 w-4 text-titanium-100 mt-0.5 shrink-0" />
               <p className="text-sm text-silver-300 leading-relaxed">
-                Unsere Outputs sind methodisch und technisch fundiert — aber kein Ersatz für individuelle Rechtsberatung.
-                <strong className="text-titanium-200"> Wir versprechen kein "100 % rechtssicher"</strong>, weil das niemand seriös kann.
-                Generierte Dokumente empfehlen wir anwaltlich prüfen zu lassen.
+                {t('pricingDisclaimerBefore')}
+                <strong className="text-titanium-200">{t('pricingDisclaimerStrong')}</strong>
+                {t('pricingDisclaimerAfter')}
               </p>
             </div>
           </div>
@@ -175,8 +226,70 @@ export function PricingPage() {
           gekennzeichnet, keine Einsparzusagen. */}
       <PricingRoiExampleSection />
 
-      {/* Governance-Bots Section — Bot-Quotas + Add-ons */}
-      <GovernanceBotsSection />
+      {/* Unbestätigte Bots-/Voice-/WhatsApp-Angebote auf der öffentlichen Preisseite ausblenden.
+          Der interne Preis-/Entitlement-Katalog bleibt unverändert; keine Freigabe für den Verkauf.
+          Erst nach E2E-Nachweis und gesonderter Produktfreigabe wieder aktivieren. */}
+      <section className="border-t border-silver-700/30 px-4 sm:px-6 lg:px-8 py-8" data-testid="pricing-unreleased-modules">
+        <div className="max-w-5xl mx-auto">
+          <p className="text-sm text-titanium-400 leading-relaxed">
+            Voice-Agent, Telefonie, WhatsApp-Bot und Agent OS sind derzeit nicht als
+            öffentlich freigegebene Self-Service-Produkte buchbar.
+            Geplante oder nur teilweise implementierte Module sind keine zugesicherte Tarifleistung.
+          </p>
+        </div>
+      </section>
+
+      {/* Runtime-Credits — Quelle: RUNTIME_CREDIT_PACK_STUBS (shared/pricing.ts).
+          Credits sind noch nicht kalibriert (availability='internal', credits=null).
+          Keine Preise, keine Paketgrößen zeigen, solange die Basis fehlt. */}
+      <section
+        className="border-t border-silver-700/30 px-4 sm:px-6 lg:px-8 py-16 sm:py-20"
+        data-testid="pricing-credits-section"
+        aria-labelledby="credits-heading"
+      >
+        <div className="max-w-5xl mx-auto">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-titanium-500 mb-2">
+            Agent-Kapazität
+          </p>
+          <h2
+            id="credits-heading"
+            className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-titanium-50 mb-3"
+          >
+            Runtime Credits
+          </h2>
+          <p className="text-sm text-titanium-400 max-w-2xl leading-relaxed mb-8">
+            Runtime Credits sind die normalisierte Einheit für governed AI capacity — unabhängig davon,
+            welchen Anbieter der Agent im Hintergrund nutzt. Ein Credit repräsentiert eine gesteuerte
+            Aktion innerhalb der Governance-Runtime, nicht einen API-Token eines Drittanbieters.
+          </p>
+          {RUNTIME_CREDIT_PACK_STUBS.map((pack) => (
+            <div
+              key={pack.id}
+              className="inline-flex items-center gap-3 border border-titanium-800 bg-obsidian-900 px-5 py-3"
+              data-testid={`credits-pack-${pack.id}`}
+            >
+              <FlaskConical className="h-4 w-4 text-titanium-500" aria-hidden />
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[.15em] text-titanium-400">
+                  {pack.label}
+                </p>
+                <p className="mt-0.5 text-xs text-titanium-600">
+                  {pack.credits === null
+                    ? 'Kalibrierung läuft — Paketgröße und Preis werden nach Messung festgelegt.'
+                    : `${pack.credits} Credits`}
+                </p>
+              </div>
+              <span className="ml-auto font-mono text-[9px] uppercase tracking-[.15em] border border-titanium-700 px-2 py-0.5 text-titanium-500">
+                Coming Soon
+              </span>
+            </div>
+          ))}
+          <p className="mt-6 text-[11px] text-titanium-600 leading-relaxed max-w-xl">
+            Die Reihenfolge: tatsächlichen Burn messen → Inklusivkontingent festlegen → Paketgröße → Preis.
+            Bis die Kalibrierung abgeschlossen ist, gibt es keine verkaufbare SKU.
+          </p>
+        </div>
+      </section>
 
       {/* Differenzierer */}
       <section className="border-t border-silver-700/30 px-4 sm:px-6 lg:px-8 py-16 sm:py-20 bg-obsidian-900/20">
@@ -200,8 +313,8 @@ export function PricingPage() {
                 body: 'Nicht nur "hier ist das Problem". Sondern: hier ist der Fix-Code, den Sie einfügen können. Script-Blocking, Consent-Injection, Font-Self-Hosting — alles automatisiert.',
               },
               {
-                title: 'Continuous Runtime-Monitoring',
-                body: 'Governance ist kein einmaliger Zustand. Websites und KI-Endpunkte verändern sich. Wir messen täglich, erkennen Drift gegen den letzten Baseline-Stand und alarmieren — damit zwischen den Audits keine stillen Regressionen verschwinden.',
+                title: 'Continuous Runtime-Monitoring (Coming Soon)',
+                body: 'Dauerhafte Domain-Überwachung ist Roadmap (Registry: Coming Soon). Einmal-/Public-Scans laufen live; wiederkehrendes tägliches Drift-Monitoring und Alerts sind geplant — kein bereits laufender Dauerbetrieb.',
               },
               {
                 title: 'Nachweisbarkeit (Audit-Trails)',
@@ -236,31 +349,31 @@ export function PricingPage() {
             {[
               {
                 q: 'Brauche ich einen Account um zu starten?',
-                a: 'Für Free Audit nicht — Sie geben nur die Domain ein und bekommen sofort den Risk-Score. Für alle kostenpflichtigen Tiers legen wir nach Buchung gemeinsam einen Account für Ihr Team an.',
+                a: 'Für Free Audit nicht — Sie geben Domain und E-Mail für den Bericht ein und bekommen sofort den Risk-Score. Für alle kostenpflichtigen Tiers legen wir nach Buchung gemeinsam einen Account für Ihr Team an.',
               },
               {
                 q: 'Was ist Consent-Timing-Analyse?',
-                a: 'Unsere Playwright-Engine lädt Ihre Website im echten Headless-Browser und protokolliert jeden Netzwerk-Request mit präzisem Timestamp — vor und nach dem ersten Klick. So sehen wir, ob Google Analytics, Meta Pixel oder andere Tracker geladen werden, bevor der Nutzer eingewilligt hat. Pre-Consent-Tracking ist die häufigste Schwachstelle im DSGVO-Setup und der Anker, an dem unsere Runtime-Drift-Detection täglich aufsetzt.',
+                a: 'Unsere Playwright-Engine lädt Ihre Website im echten Headless-Browser und protokolliert jeden Netzwerk-Request mit präzisem Timestamp — vor und nach dem ersten Klick. So sehen wir, ob Google Analytics, Meta Pixel oder andere Tracker geladen werden, bevor der Nutzer eingewilligt hat. Pre-Consent-Tracking ist die häufigste Schwachstelle im DSGVO-Setup und der Anker, an dem das geplante tägliche Drift-Monitoring (Coming Soon) aufsetzt.',
               },
               {
                 q: 'Was ist "Auto-Remediation" genau?',
                 a: 'Für erkannte Probleme liefern wir konkrete technische Fixes: Script-Tags mit type="text/plain" und data-consent-Attribut, Consent-Banner-Code-Snippets, Google-Fonts-Self-Hosting-Script, YouTube-NoCookie-Umstellung. Kein LLM-generiertes "schreib eine Datenschutzerklärung", sondern strukturierte Regel-Engine → Template-System.',
               },
               {
-                q: 'Was passiert nach dem Kauf des Agency-Pakets?',
-                a: 'Nach der Zahlung erhalten Sie innerhalb von 15 Minuten eine E-Mail mit Ihrem Account-Zugang. Im Dashboard finden Sie sofort: Ihren API-Key, das White-Label-Konfigurations-Panel (Logo, Farben, eigene Domain), und die Möglichkeit, die ersten 10 Kundenseiten hinzuzufügen. Unser Onboarding-Team meldet sich innerhalb von 24 Stunden für ein optionales Setup-Gespräch.',
+                q: 'Was unterscheidet Agency von Growth?',
+                a: 'Agency richtet sich an Agenturen und Dienstleister: bis zu 10 Domains, White-Label-Berichte, Scheduler, Bulk Jobs und REST-API. Growth bleibt der Ein-Mandanten-Plan mit Risk Register und geplantem täglichem Monitoring (Coming Soon). Agency startet self-service über Stripe Checkout (699 €/Monat). Multi-Org mit SSO (Preview, auf Anfrage) und vertraglichem SLA läuft über Enterprise (/contact-sales).',
               },
               {
-                q: 'Was bedeutet "Priority Support" beim Agency-Paket?',
+                q: 'Was bedeutet "Priority Support" im Agency-Paket?',
                 a: 'Priority Support bedeutet: dedizierter Ansprechpartner per E-Mail mit garantierter Antwort innerhalb von 8 Stunden (Werktage). Für kritische Compliance-Fragen (aktiver Aufsichtsbehörden-Kontakt) eskalieren wir auf 4-Stunden-Response. Kontakt: support@realsyncdynamicsai.de mit Betreff [AGENCY].',
               },
               {
                 q: 'Wie viele Kundenseiten kann ich im Agency-Paket verwalten?',
-                a: '10 Kundenseiten (Domains) sind im Grundpreis enthalten. Weitere Domains können einzeln hinzugebucht werden. Jede Domain bekommt ihr eigenes Monitoring-Dashboard, White-Label-Report und API-Endpunkt. Die Multi-Tenant-Struktur ist vollständig isoliert — jeder Kunde sieht nur seine eigenen Daten.',
+                a: '10 Kundenseiten (Domains) sind enthalten; weitere Domains können einzeln hinzugebucht werden. Jede Domain bekommt ihr eigenes Governance-Dashboard (dauerhafte Domain-Überwachung: Coming Soon), White-Label-Report und API-Endpunkt.',
               },
               {
                 q: 'Gibt es einen AVV (Auftragsverarbeitungsvertrag)?',
-                a: 'Ja. Als Auftragsverarbeiter stellen wir Ihnen und Ihren Kunden einen EU-konformen AVV bereit. Er ist ab Buchung automatisch aktiv und kann unter /legal/avv eingesehen und heruntergeladen werden. Für Agency-Kunden mit eigenen Endkunden stellen wir zusätzlich eine anpassbare AVV-Vorlage bereit.',
+                a: 'Ja. Als Auftragsverarbeiter stellen wir Ihnen und Ihren Kunden einen EU-konformen AVV bereit. Er ist ab Buchung automatisch aktiv und kann unter /legal/avv eingesehen und heruntergeladen werden.',
               },
               {
                 q: 'Wie kündige ich?',
@@ -268,7 +381,7 @@ export function PricingPage() {
               },
               {
                 q: 'Was ist der Enterprise Evidence Vault?',
-                a: 'Ein unveränderliches Archiv aller Scans, Findings, Fix-Bestätigungen und Dokumente — mit kryptografischen Zeitstempeln. Wenn Sie einer Aufsichtsbehörde nachweisen müssen, dass Sie zu einem bestimmten Datum compliant waren, liefert der Vault den Beweis.',
+                a: 'Ein manipulationserkennbares Archiv (SHA-256-Hash-Kette) aller Scans, Findings, Fix-Bestätigungen und Dokumente — mit Zeitstempeln und Integritätsprüfung. Wenn Sie einer Aufsichtsbehörde nachweisen müssen, was zu einem bestimmten Datum geprüft und dokumentiert wurde, liefert der Vault den Prüfpfad.',
               },
             ].map((item) => (
               <details
@@ -313,111 +426,162 @@ export function PricingPage() {
   );
 }
 
-function TierCard({ tier, selected = false }: { tier: PricingTier; selected?: boolean }) {
-  const plan = tier.plan;
-  const TierIcon = PLAN_ICONS[plan.id];
-  const priceDisplay = formatPriceEur(tier.priceEur);
-  const accent = TIER_ACCENT[tier.id];
-
+function BillingToggle({ billing, onChange }: { billing: Billing; onChange: (b: Billing) => void }) {
+  const { t } = useLang();
   return (
-    <div
-      id={`plan-${tier.id}`}
-      className={`relative flex flex-col p-6 sm:p-7 bg-obsidian-900/60 border-x border-b rounded-none border-t-4 transition-colors ${accent.border} ${
-        tier.highlight
-          ? 'border-titanium-200/80 shadow-[0_0_0_1px_rgba(229,231,235,0.25)]'
-          : 'border-silver-700/30 hover:border-titanium-200/60'
-      }${selected ? ' ring-2 ring-cyan-400/70' : ''}`}
-      data-testid={`pricing-card-${tier.id}`}
-    >
-      {tier.highlight && (
-        <div className="absolute -top-3 left-5 px-2 py-0.5 bg-titanium-50 text-obsidian-950 font-mono uppercase tracking-wider text-[10px] font-bold">
-          Empfohlen
-        </div>
-      )}
+    <div className="rs-segment" role="group" aria-label={t('billingToggle')}>
+      <button type="button" aria-pressed={billing === 'monthly'} onClick={() => onChange('monthly')}>
+        {t('monthly')}
+      </button>
+      <button
+        type="button"
+        aria-pressed={billing === 'yearly'}
+        onClick={() => onChange('yearly')}
+        data-testid="pricing-billing-yearly"
+      >
+        {t('yearly')}
+      </button>
+    </div>
+  );
+}
 
-      <div className="flex items-center gap-2 mb-2 mt-1">
-        <TierIcon className={`h-4 w-4 ${accent.text}`} />
-        <div className="font-display font-bold text-titanium-50 text-lg tracking-tight">{tier.name}</div>
+function FeatureList({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="rs-price-card__features">
+      {items.map((item) => (
+        <li key={item}>
+          <Check size={14} aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Kostenloser Einstieg — Preis, Label und Ziel aus der SSoT (`tierById('free')`). */
+function FreeAuditCard() {
+  const { lang, t } = useLang();
+  const free = tierById('free');
+  if (!free) return null;
+  const copy = pricingPlanCopy(lang, 'free');
+  const tagline = copy?.tagline ?? free.tagline;
+  const bullets = copy?.bullets ?? free.bullets.slice(0, 5);
+  const ctaLabel = copy?.ctaLabel ?? free.cta.label;
+  return (
+    <div className="rs-price-card" data-testid="pricing-free-audit" id="plan-free">
+      <div className="rs-price-card__head">
+        <h2 className="rs-price-card__name">{free.name}</h2>
       </div>
-
-      <div className="flex items-baseline gap-1.5 mb-1.5">
-        <div className="text-3xl font-display font-bold text-titanium-100 tabular-nums">{priceDisplay}</div>
-        <div className="text-xs font-mono uppercase tracking-wider text-silver-400">{tier.priceSuffix}</div>
+      <div className="rs-price-card__price">
+        <span className="rs-price-card__amount">{formatPriceEur(free.priceEur)}</span>
+        <span className="rs-price-card__suffix">{lang === 'en' ? t('once') : free.priceSuffix}</span>
       </div>
-
-      {/* Outcome-Headline — was der Kunde bekommt */}
-      <p className="font-display text-sm font-semibold leading-snug text-titanium-100 mb-1.5">
-        {tier.tagline}
-      </p>
-      {/* Technische Subheadline — wie die Runtime das leistet */}
-      <p className="text-xs leading-relaxed text-silver-400 mb-4">{tier.subline}</p>
-
-      {tier.badges && tier.badges.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-4">
-          {tier.badges.map((b) => (
-            <span
-              key={b}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-titanium-200/10 border border-titanium-200/40 text-titanium-100 rounded-none"
-            >
-              <Award className="h-2.5 w-2.5" /> {b}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Runtime-Limits */}
-      <div className="mb-4">
-        <PlanRuntimeLimits plan={plan} />
-      </div>
-
-      {/* Governance-Module nach GOVERN / AUTOMATE / ENGAGE */}
-      <div className="mb-4">
-        <PlanModuleAreas plan={plan} />
-      </div>
-
-      {/* Features in den vier verbindlichen Gruppen */}
-      <div className="mb-6 flex-1">
-        <PlanFeatureGroups plan={plan} />
-      </div>
-
-      <div className="flex flex-col gap-3">
-        {/* Primary CTA: Book / Start */}
-        {tier.cta.href.startsWith('http') ? (
-          <button
-            onClick={() => window.open(tier.cta.href, '_blank')}
-            className={`inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold rounded-none transition-colors ${
-              tier.highlight
-                ? 'surface-mono'
-                : 'border border-silver-500 hover:border-titanium-200 text-silver-100 hover:text-titanium-50'
-            }`}
-            data-testid={`pricing-book-${tier.id}`}
-          >
-            {tier.cta.label} <ArrowRight className="h-4 w-4" />
-          </button>
-        ) : (
-          <button
-            onClick={() => window.location.href = tier.cta.href}
-            className={`inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold rounded-none transition-colors ${
-              tier.highlight
-                ? 'surface-mono'
-                : 'border border-silver-500 hover:border-titanium-200 text-silver-100 hover:text-titanium-50'
-            }`}
-            data-testid={`pricing-book-${tier.id}`}
-          >
-            {tier.cta.label} <ArrowRight className="h-4 w-4" />
-          </button>
-        )}
-
-        {/* Secondary: More Info button (links to plan detail page) */}
-        <button
-          onClick={() => window.location.href = `/pricing/${tier.id}`}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold rounded-none border border-titanium-200/30 text-titanium-300 hover:text-titanium-50 hover:border-titanium-200/60 transition-colors"
-          data-testid={`pricing-info-${tier.id}`}
-        >
-          Mehr erfahren
-        </button>
+      <p className="rs-price-card__tagline">{tagline}</p>
+      <FeatureList items={[...bullets]} />
+      <div className="rs-price-card__cta">
+        <Link to={free.cta.href} className="rs-btn rs-btn--outline rs-btn--h40" data-testid="pricing-book-free">
+          {ctaLabel}
+        </Link>
       </div>
     </div>
   );
 }
 
+function TierCard({ tier, billing, selected = false }: { tier: PricingTier; billing: Billing; selected?: boolean }) {
+  const { lang, t } = useLang();
+  // Der Scan-Kontext reiste bis hierher (`?audit_id=` aus dem Bericht, oder
+  // die Sitzung aus /onboarding) und ging genau an dieser Karte verloren:
+  // `tier.cta.href` kommt aus der Config und kannte ihn nicht. Der Checkout
+  // und der Claim nach der Anmeldung brauchen ihn aber. Ergänzen, nicht neu
+  // zusammensetzen — `source` und `interval` bleiben erhalten.
+  const [params] = useSearchParams();
+  const auditContext = resolveAuditContext(params, params.get('audit') ?? undefined);
+  // COMMERCIAL-SSOT: temporary production hotfix.
+  // Canonical source migration tracked in Phase 2.
+  // Plaene ohne oeffentlich zugesicherten Festpreis duerfen keinen Betrag
+  // ausweisen — sonst steht dort ein Angebot, das der Checkout nicht erfuellt.
+  const yearlyEur = planById(tier.plan.id).price.yearlyEur;
+  // Jahresbetrag nur zeigen, wenn Jahres-Checkout live verdrahtet ist.
+  const showYearly =
+    YEARLY_BILLING_ENABLED &&
+    billing === 'yearly' &&
+    !tier.priceOnRequest &&
+    tier.plan.yearlyPlanKey !== null &&
+    yearlyEur !== null &&
+    tier.plan.yearlyCheckoutUnavailable !== true;
+  // Angezeigter Betrag und Checkout-Intervall gehören zusammen: Jahrespreis
+  // führt in den Jahres-Checkout, nie in den Monats-Checkout.
+  const beta = BETA_PUBLIC_OFFER && !tier.priceOnRequest && isBetaPlan(tier.plan.id);
+  const checkoutHref = beta
+    ? betaSignupHref(tier.plan.id, 'pricing')
+    : showYearly
+      ? checkoutHrefForPlan(tier.plan, { interval: 'year', source: 'pricing' })
+      : tier.cta.href;
+  const ctaHref = checkoutHref.startsWith('http')
+    ? checkoutHref
+    : withAuditContext(checkoutHref, auditContext);
+  const listPrice = formatPriceEur(showYearly && yearlyEur !== null ? yearlyEur : tier.priceEur);
+  const priceDisplay = tier.priceOnRequest ? t('onRequest') : beta ? formatPriceEur(0) : listPrice;
+  const suffix = tier.priceOnRequest
+    ? (lang === 'en' ? 'custom offer' : tier.priceSuffix)
+    : beta
+      ? t('pricingBetaPriceNote', { until: betaEndsLabel(lang) })
+      : showYearly
+      ? t('perYear')
+      : showsNetPriceLabel(tier.plan) ? t('perMonthNet') : t('perMonth');
+  const filled = tier.highlight || selected;
+  const copy = pricingPlanCopy(lang, tier.id);
+  const tagline = copy?.tagline ?? tier.tagline;
+  const bullets = copy?.bullets ?? tier.bullets.slice(0, 5);
+  const ctaLabel = beta ? t('pricingBetaCta') : (copy?.ctaLabel ?? tier.cta.label);
+  const go = () => {
+    if (ctaHref.startsWith('http')) window.open(ctaHref, '_blank', 'noopener');
+    else window.location.href = ctaHref;
+  };
+
+  return (
+    <div
+      id={`plan-${tier.id}`}
+      className={`rs-price-card${tier.highlight ? ' rs-price-card--popular' : ''}${selected ? ' rs-price-card--selected' : ''}`}
+      data-testid={`pricing-card-${tier.id}`}
+      data-billing={billing}
+      data-lang={lang}
+    >
+      <div className="rs-price-card__head">
+        <h2 className="rs-price-card__name">{tier.name}</h2>
+        {selected ? (
+          <span className="rs-pill rs-pill--cyan">{t('selected')} ✓</span>
+        ) : tier.highlight ? (
+          <span className="rs-pill rs-pill--primary">{t('popularBadge')}</span>
+        ) : null}
+      </div>
+
+      <div className="rs-price-card__price">
+        <span className={`rs-price-card__amount${tier.priceOnRequest ? ' rs-price-card__amount--text' : ''}`}>{priceDisplay}</span>
+        <span className="rs-price-card__suffix">{suffix}</span>
+      </div>
+      {beta ? (
+        <p className="rs-price-card__suffix" data-testid={`pricing-list-price-${tier.id}`}>
+          {t('pricingBetaListPrice')} <s>{listPrice}</s> {showYearly ? t('perYear') : t('perMonth')}
+        </p>
+      ) : null}
+
+      <p className="rs-price-card__tagline">{tagline}</p>
+      <FeatureList items={[...bullets]} />
+
+      <div className="rs-price-card__cta">
+        <button
+          type="button"
+          onClick={go}
+          className={`rs-btn ${filled ? 'rs-btn--solid' : 'rs-btn--outline'} rs-btn--h40`}
+          data-testid={`pricing-book-${tier.id}`}
+        >
+          {ctaLabel}
+        </button>
+        <Link to={`/pricing/${tier.id}`} className="rs-price-card__more" data-testid={`pricing-info-${tier.id}`}>
+          {t('moreInfo')}
+        </Link>
+      </div>
+    </div>
+  );
+}

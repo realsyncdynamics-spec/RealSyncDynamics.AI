@@ -58,7 +58,6 @@ Datei öffnen und Werte eintragen:
 - `VITE_SUPABASE_URL` — von Supabase Dashboard
 - `VITE_SUPABASE_ANON_KEY` — von Supabase Dashboard
 - `VITE_SENTRY_DSN` — optional
-- `VITE_GOOGLE_GENAI_API_KEY` — optional
 - `VITE_STRIPE_PUBLISHABLE_KEY` — optional
 
 Beispiel `.env`:
@@ -282,4 +281,4 @@ A: Ja — zusätzliche `docker compose` Ordner (z. B. `docker/realsync-staging/`
 - [Traefik Dokumentation](https://doc.traefik.io/traefik/)
 - [Docker Compose Doku](https://docs.docker.com/compose/)
 - [Vite Production Deployment](https://vitejs.dev/guide/static-deploy.html)
-- [RealSync Deployment Validation](../../DEPLOYMENT_VALIDATION.md)
+- [RealSync Deployment Validation](../../.archive/root-docs/DEPLOYMENT_VALIDATION.md)

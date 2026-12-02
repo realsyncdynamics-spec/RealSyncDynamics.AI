@@ -8,6 +8,7 @@ import { useTenant } from '../../core/access/TenantProvider';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { getAuthToken } from '../../lib/auth';
 import { withPerformanceMonitoring } from './withPerformanceMonitoring';
+import { getSupabaseUrl } from '../../lib/supabaseUrl';
 
 interface Assessor {
   id: string;
@@ -82,7 +83,7 @@ function Inner() {
     try {
       const token = await getAuthToken();
       const response = await fetch(
-        `/functions/v1/auditor-engagement?tenant_id=${activeTenantId}`,
+        `${getSupabaseUrl()}/functions/v1/auditor-engagement?tenant_id=${activeTenantId}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
@@ -122,7 +123,7 @@ function Inner() {
     return (
       <div className="min-h-screen bg-obsidian-950 text-titanium-100">
         <header className="h-14 border-b border-titanium-900 bg-obsidian-900 flex items-center px-4">
-          <Link to="/app/governance" className="p-1.5 rounded-none hover:bg-obsidian-800 text-titanium-400">
+          <Link to="/app/dashboard" className="p-1.5 rounded-none hover:bg-obsidian-800 text-titanium-400">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </header>
@@ -154,7 +155,7 @@ function Inner() {
     <div className="min-h-screen bg-obsidian-950 text-titanium-100">
       <header className="h-14 border-b border-titanium-900 bg-obsidian-900 flex items-center justify-between px-4">
         <div className="flex items-center gap-3">
-          <Link to="/app/governance" className="p-1.5 rounded-none hover:bg-obsidian-800 text-titanium-400">
+          <Link to="/app/dashboard" className="p-1.5 rounded-none hover:bg-obsidian-800 text-titanium-400">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="flex items-center gap-2.5">
@@ -481,7 +482,7 @@ function AddAuditorModal({ onClose, tenantId }: { onClose: () => void; tenantId:
 
     try {
       const token = await getAuthToken();
-      const response = await fetch(`/functions/v1/add-auditor`, {
+      const response = await fetch(`${getSupabaseUrl()}/functions/v1/add-auditor`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

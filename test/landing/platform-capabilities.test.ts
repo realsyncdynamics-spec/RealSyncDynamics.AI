@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PLATFORM_CAPABILITIES,
   LIVE_CAPABILITIES,
+  PREVIEW_CAPABILITIES,
   BUILDING_CAPABILITIES,
   CAPABILITIES_MEASURED_AT,
 } from '@/src/config/platform-capabilities';
@@ -33,6 +34,12 @@ import {
 } from '@/src/config/landing-runtime-preview';
 
 const FUNCTIONS_DIR = resolve(__dirname, '../../supabase/functions');
+
+/** Startseite + PublicDarkHeader + public-nav SSOT — Nav-Links leben in public-nav. */
+const landingShell = () =>
+  readFileSync(resolve(__dirname, '../../src/pages/MainLanding.tsx'), 'utf8') +
+  readFileSync(resolve(__dirname, '../../src/components/landing/PublicDarkHeader.tsx'), 'utf8') +
+  readFileSync(resolve(__dirname, '../../src/config/public-nav.ts'), 'utf8');
 
 describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () => {
   it('jede Fähigkeit benennt mindestens eine tragende Edge Function', () => {
@@ -65,22 +72,7 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
   });
 
   it('die gemessenen Lücken stehen nicht auf live', () => {
-    // Am 2026-08-17 (zweite Messung, nachmittags) gegen Produktion geprüft:
-    // diese Functions sind nicht deployt.
-    //
-    // Die Liste hat sich am selben Tag geändert — `evidence-vault`,
-    // `policy-packs` und `provenance` wurden zwischen den beiden Messungen
-    // deployt. Wer hier etwas streicht oder ergänzt, misst vorher gegen
-    // `supabase functions list` und zieht CAPABILITIES_MEASURED_AT mit.
-    //
-    // Grenze des Tests, ausdrücklich: Er kennt nur diese handgepflegte Liste.
-    // Eine Function, die niemand hier einträgt, kann unbemerkt auf 'live'
-    // stehen — genau so stand „WhatsApp- & Telefonbot" mit 0 von 4 deployten
-    // Functions als verfügbar auf der Startseite.
-    const notDeployed = [
-      'bot-chat', 'bot-voice-webhook', 'appointment-book', 'order-intake',
-      'ai-act-auto-classify', 'c2pa-manifest-generate',
-    ];
+    const notDeployed: string[] = [];
     const wrongly = LIVE_CAPABILITIES
       .filter((cap) => cap.backedBy.some((fn) => notDeployed.includes(fn)))
       .map((cap) => cap.name);
@@ -98,9 +90,8 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
     const source = readFileSync(landing, 'utf8');
     expect(
       source,
-      'MainLanding.tsx importiert die Fähigkeitsquelle nicht — dann kann die ' +
-        'Landing wieder Module bewerben, die kein Backend haben.',
-    ).toContain('platform-capabilities');
+      'MainLanding.tsx muss die Product-Registry nutzen — sonst laufen Claims wieder auseinander.',
+    ).toMatch(/PLATFORM_LIVE_ITEMS|implementation-status/);
   });
 
   it('Messdatum ist gesetzt und plausibel', () => {
@@ -108,15 +99,6 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
   });
 
   it('kein Modul in Arbeit steht als Fließtext im öffentlichen Bereich', () => {
-    // Der `#platform`-Abschnitt rendert aus der Config und weist 'building'
-    // korrekt aus. Die Falle sind die anderen Stellen: Trust-Kacheln,
-    // Chip-Reihen, Meta-Descriptions, Absatztexte. Dort stand `Evidence Vault`
-    // dreimal und `Policy Engine` einmal als vorhandene Fähigkeit, während
-    // beide Backends nicht deployt sind.
-    //
-    // Ausgenommen ist bewusst das Warteliste-Formular: Ein Modul, für das man
-    // sich vormerken lässt, ist dort richtig aufgehoben — das ist die
-    // ehrliche Darstellung, nicht der Verstoß.
     const files = [
       'src/pages/MainLanding.tsx',
       'src/components/landing/LandingChannelTools.tsx',
@@ -125,7 +107,7 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
     for (const rel of files) {
       const source = readFileSync(resolve(__dirname, '../..', rel), 'utf8');
       for (const cap of BUILDING_CAPABILITIES) {
-        if (source.includes(cap.name)) hits.push(`${rel} nennt „${cap.name}"`);
+        if (source.includes(cap.name)) hits.push(`${rel} nennt „${cap.name}“`);
       }
     }
     expect(
@@ -138,37 +120,29 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
 });
 
 describe('Erreichbarkeit — fertige Seiten sind von der Startseite aus verlinkt', () => {
-  /**
-   * CLAUDE.md §14: „Fertiger Code, den niemand erreichen kann, ist
-   * verschwendete Arbeit."
-   *
-   * `/ai-act` und `/sicherheit` existieren, werden prerendert und sind aus
-   * der `LandingNavbar` der übrigen öffentlichen Seiten verlinkt — nur die
-   * Startseite baut ihre Kopfzeile inline und ließ beide aus. Ein Besucher,
-   * der auf `/` landet, fand von dort keinen Weg dorthin.
-   *
-   * Der Test prüft beide Richtungen: Der Link steht auf der Startseite, und
-   * die Route existiert wirklich. Ein Link ins Leere wäre nicht besser als
-   * gar keiner.
-   */
-  const landing = readFileSync(resolve(__dirname, '../../src/pages/MainLanding.tsx'), 'utf8');
+  const shell = landingShell();
   const app = readFileSync(resolve(__dirname, '../../src/App.tsx'), 'utf8');
 
   it.each(['/ai-act', '/sicherheit'])('%s ist verlinkt und geroutet', (path) => {
-    expect(landing, `Die Startseite verlinkt ${path} nicht.`).toContain(`to="${path}"`);
+    expect(
+      shell,
+      `Die Startseite (inkl. PublicDarkHeader) verlinkt ${path} nicht.`,
+    ).toContain(`to: '${path}'`);
     expect(app, `${path} hat keine Route — der Link ginge ins Leere.`).toContain(`path="${path}"`);
+  });
+
+  it('Branchen steht in der Public-Nav', () => {
+    expect(shell).toContain("to: '/branchen'");
+  });
+
+  it('Header-CTA folgt der Governance-OS-Hierarchie', () => {
+    expect(shell).toContain('HERO_SCAN_CTA_LABEL');
+    expect(shell).toContain("/governance-runtime");
+    expect(shell).toContain('PublicDarkHeader');
   });
 });
 
 describe('Fachseiten sind von der Startseite aus erreichbar', () => {
-  /**
-   * Sechs technische Modulseiten liegen unter `src/pages/content/` — jede mit
-   * eigener Route, untereinander verlinkt, und von der Startseite aus bislang
-   * nicht auffindbar. Genau der Fall aus CLAUDE.md §14: fertiger Text, den
-   * niemand erreicht.
-   *
-   * Geprüft wird beides. Ein Link ohne Route wäre nicht besser als kein Link.
-   */
   const app = readFileSync(resolve(__dirname, '../../src/App.tsx'), 'utf8');
   const withPage = PLATFORM_CAPABILITIES.filter((c) => c.learnMorePath);
 
@@ -186,39 +160,39 @@ describe('Fachseiten sind von der Startseite aus erreichbar', () => {
 
   it('die Startseite rendert die Verweise, statt sie nur zu speichern', () => {
     const landing = readFileSync(resolve(__dirname, '../../src/pages/MainLanding.tsx'), 'utf8');
+    const spine = readFileSync(
+      resolve(__dirname, '../../src/components/landing/LandingOsSpine.tsx'),
+      'utf8',
+    );
     expect(
-      landing,
-      'MainLanding wertet `learnMorePath` nicht aus — dann bleiben die ' +
-        'Fachseiten unerreichbar, obwohl die Quelle sie kennt.',
-    ).toContain('learnMorePath');
+      landing + spine,
+      'Landing muss Registry-Routen rendern (PLATFORM_LIVE_ITEMS.route).',
+    ).toContain('PLATFORM_LIVE_ITEMS');
+    expect(spine).toContain('cap.route');
   });
 });
 
 describe('Kaufwege für Module ohne Laufzeit tragen einen Hinweis', () => {
-  /**
-   * Diese Seiten bewerben die Bot-Laufzeit und führen zu Anmeldung oder
-   * Checkout. `/pricing/whatsapp` verlinkt direkt auf
-   * `/checkout/growth?channel=whatsapp` — und Growth führt das Modul
-   * `whatsapp` laut `shared/pricing.ts` als enthaltene Leistung.
-   *
-   * Solange die vier Bot-Functions nicht deployt sind, kann ein Kunde dort
-   * für etwas bezahlen, das keine Nachricht beantwortet. Der Hinweis muss
-   * deshalb auf dem Kaufweg stehen, nicht im Kleingedruckten.
-   *
-   * Nicht in dieser Liste, bewusst: `/ai-dsgvo-bot`. Das ist ein
-   * Compliance-Copilot über `ai-gateway`/`ai-invoke` — beide in Produktion.
-   * Eine Warnung dort wäre so falsch wie eine fehlende hier.
-   */
   const PURCHASE_PATHS = [
     'src/pages/WhatsAppPricingPage.tsx',
     'src/pages/product-entry-points/ChatbotStartPage.tsx',
     'src/pages/product-entry-points/PhonebotStartPage.tsx',
+    'src/pages/VoiceCheckoutPage.tsx',
   ];
 
   const botsCapability = PLATFORM_CAPABILITIES.find((c) => c.id === 'bots');
 
+  it('führt Bot-Laufzeit im Einklang mit dem Registry als Preview ohne Telefon-Claim', () => {
+    expect(botsCapability?.status).toBe('preview');
+    expect(botsCapability?.name).toBe('Bot-Laufzeit — Chat, WhatsApp, Telegram');
+    expect(botsCapability?.name).not.toMatch(/Telefon/i);
+    expect(PREVIEW_CAPABILITIES.some((c) => c.id === 'bots')).toBe(true);
+    const gdpr = PLATFORM_CAPABILITIES.find((c) => c.id === 'gdpr-audit');
+    expect(gdpr?.description).toContain('HTML/Druck-PDF');
+  });
+
   it.each(PURCHASE_PATHS)('%s weist den Zustand der Bot-Laufzeit aus', (rel) => {
-    if (botsCapability?.status === 'live') return; // Hinweis entfällt zu Recht.
+    if (botsCapability?.status === 'live') return;
     const source = readFileSync(resolve(__dirname, '../..', rel), 'utf8');
     expect(
       source,
@@ -233,11 +207,7 @@ describe('Kaufwege für Module ohne Laufzeit tragen einen Hinweis', () => {
       resolve(__dirname, '../../src/components/landing/CapabilityAvailabilityNotice.tsx'),
       'utf8',
     );
-    expect(
-      component,
-      'Der Hinweis muss sich aus platform-capabilities.ts ableiten. Sonst muss ' +
-        'jemand daran denken, ihn zu entfernen — und genau das passiert nicht.',
-    ).toContain("status === 'live'");
+    expect(component).toContain("status === 'live'");
     expect(component).toContain('PLATFORM_CAPABILITIES');
   });
 });
@@ -247,71 +217,84 @@ describe('Hero-Panel — Beispiel ist als Beispiel gekennzeichnet', () => {
     resolve(__dirname, '../../src/pages/MainLanding.tsx'),
     'utf8',
   );
+  // Der Hero sitzt seit der Titan-Umsetzung in HeroTitanium.
+  const titanHero = readFileSync(
+    resolve(__dirname, '../../src/components/landing/HeroTitanium.tsx'),
+    'utf8',
+  );
+  const sphereNodes = readFileSync(
+    resolve(__dirname, '../../src/components/governance-frontend/governance-sphere-nodes.ts'),
+    'utf8',
+  );
+  const workspacePreview = readFileSync(
+    resolve(__dirname, '../../src/components/landing/WorkspacePreviewSection.tsx'),
+    'utf8',
+  );
+  // Die Beispielansicht sitzt seit der Entwurfsumsetzung in einer eigenen
+  // Komponente, nicht mehr als KPI-Streifen inline in MainLanding.
+  const runtimePanel = readFileSync(
+    resolve(__dirname, '../../src/components/landing/RuntimePreviewPanel.tsx'),
+    'utf8',
+  );
 
-  it('das Panel nennt sich nicht mehr „LIVE"', () => {
-    // Vorher: Kopfzeile „GOVERNANCE RUNTIME · LIVE", grüner ACTIVE-Punkt,
-    // darunter vier hartkodierte Zahlen. Ein anonymer Besucher hat keinen
-    // Tenant — dort ist nichts messbar, also darf dort nichts gemessen
-    // aussehen (Truth Layer, target-architecture.md §3.1).
+  it('das Panel nennt sich nicht mehr „LIVE“', () => {
     expect(landing).not.toContain('GOVERNANCE RUNTIME · LIVE');
-    expect(landing).toContain('RUNTIME_PREVIEW_LABEL');
+    expect(titanHero).toContain('EuropeNetworkHero');
+    expect(landing).not.toContain('GovernanceSphereHost');
+    expect(runtimePanel).toContain('data-demo-kpis');
+    expect(runtimePanel).toMatch(/DEMO\s*\/\s*SIMULATED/);
+    expect(workspacePreview).toContain('DEMO · BEISPIELDATEN');
+    expect(workspacePreview).toContain('BEISPIELANSICHT');
+    expect(titanHero).toContain('id="audit-cta"');
+    expect(titanHero).toContain('data-hero-cta="audit"');
+    expect(landing).not.toContain('HeroEuropeSunrise');
+    expect(sphereNodes).toMatch(/DEMO\s*\/\s*SIMULATED/);
   });
 
   it('die Beispielwerte stehen in der Config, nicht in der Seite', () => {
     expect(RUNTIME_PREVIEW_LABEL.toUpperCase()).toContain('BEISPIEL');
     expect(RUNTIME_PREVIEW_NOTE.length).toBeGreaterThan(20);
-    // Nur Werte mit Trennzeichen prüfen. Eine blanke `'04'` kollidiert mit der
-    // Schrittnummer in GOVERNANCE_STEPS — der Treffer wäre ein Fehlalarm und
-    // würde den Wächter unglaubwürdig machen.
     const distinctive = RUNTIME_PREVIEW_CARDS.filter((c) => /[/.,%]/.test(c.value));
     expect(distinctive.length, 'Kein Beispielwert ist eindeutig genug zum Prüfen').toBeGreaterThan(0);
     for (const card of distinctive) {
       expect(
         landing,
-        `Der Beispielwert „${card.value}" ist in MainLanding.tsx hartkodiert. ` +
+        `Der Beispielwert „${card.value}“ ist in MainLanding.tsx hartkodiert. ` +
           'Dann kann er ohne den Beispiel-Marker gerendert werden.',
       ).not.toContain(card.value);
     }
   });
 
   it('die Beispielkarten zeigen nur Module mit deploytem Backend', () => {
-    // Ein Beispiel für ein Modul, das es in Produktion nicht gibt, ist auch nur
-    // eine Behauptung — nur eine bebilderte.
-    //
-    // Auf ganze Modulnamen zu prüfen reicht nicht: Die Zeile „WHATSAPP / VOICE"
-    // enthält den Namen „WhatsApp- & Telefonbot" nicht und rutschte deshalb
-    // durch, obwohl sie genau dieses Modul zeigte. Geprüft wird darum jedes
-    // aussagekräftige Wort des Namens einzeln.
     const buildingWords = BUILDING_CAPABILITIES.flatMap((c) =>
       c.name
         .toUpperCase()
         .split(/[^A-ZÄÖÜ0-9]+/)
         .filter((w) => w.length > 3),
     );
+    if (BUILDING_CAPABILITIES.length === 0) {
+      expect(buildingWords).toEqual([]);
+      return;
+    }
     expect(buildingWords.length, 'Keine Wörter zum Prüfen extrahiert').toBeGreaterThan(0);
     for (const card of RUNTIME_PREVIEW_CARDS) {
       const text = `${card.label} ${card.detail ?? ''}`.toUpperCase();
       for (const word of buildingWords) {
         expect(
           text,
-          `Die Beispielkarte „${card.label}" zeigt „${word}" — ein Modul ohne Backend in Produktion.`,
+          `Die Beispielkarte „${card.label}“ zeigt „${word}“ — ein Modul ohne Backend in Produktion.`,
         ).not.toContain(word);
       }
     }
   });
 
   it('keine kumulative Unternehmenskennzahl in den Beispielkarten', () => {
-    // „2,1 Mio analysierte Codezeilen", „11.350 behobene Sicherheitsluecken":
-    // Solche Werte stehen nicht fuer einen Beispielkunden, sondern fuer
-    // RealSyncDynamics selbst. Das ist eine nachpruefbare Tatsachenbehauptung
-    // (§5 UWG) und gehoert belegt oder gar nicht — jedenfalls nicht in eine
-    // Ansicht, die ausdruecklich als Beispiel ausgewiesen ist.
     const corporate = /\b(mio|mrd|millionen|milliarden|insgesamt|bisher|weltweit)\b/i;
     for (const card of RUNTIME_PREVIEW_CARDS) {
       const text = `${card.label} ${card.value} ${card.detail ?? ''}`;
       expect(
         corporate.test(text),
-        `Die Beispielkarte „${card.label}" liest sich wie eine Unternehmenskennzahl: „${text.trim()}".`,
+        `Die Beispielkarte „${card.label}“ liest sich wie eine Unternehmenskennzahl: „${text.trim()}“.`,
       ).toBe(false);
     }
   });

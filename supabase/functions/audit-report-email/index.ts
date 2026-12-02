@@ -10,11 +10,20 @@
 // Idempotent: skips send if email_sent_at already set.
 // Graceful: if RESEND_API_KEY missing, returns 200 with skipped=true.
 //
-// Auth: requires verify_jwt (caller must be authenticated). Frontend can call
-// directly after submission, OR a background cron sweeps un-sent audits.
+// Auth: `verify_jwt = false` (supabase/config.toml). Der einzige reale Aufrufer
+// ist der anonyme Browser direkt nach dem Free-Scan (AuditChatHero,
+// AuditLanding) — ohne JWT, ohne Header. Die Grenze zieht `decideSend`
+// (./gate.ts): ohne Bearer nur innerhalb von FRESH_WINDOW_MS nach
+// `created_at`; mit Service-Role-Bearer jederzeit. Einen Cron-Sweep für
+// unversandte Audits gibt es derzeit nicht (kein cron.schedule, `gdpr-audit`
+// verkettet nicht) — der Bearer-Pfad hält ihn nur offen.
+//
+// Die Antwort nennt die Empfängeradresse nie: Wer den Versand auslöst, soll
+// sie darüber nicht erfahren.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { decideSend } from './gate.ts';
 
 const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
 
@@ -57,8 +66,23 @@ Deno.serve(async (req) => {
   if (error || !row) return jsonError(404, 'NOT_FOUND', 'audit not found', corsHeaders);
 
   const audit = row as AuditRow;
+  const decision = decideSend({
+    authHeader: req.headers.get('Authorization'),
+    serviceKey: SUPABASE_SERVICE_ROLE_KEY,
+    createdAt: audit.created_at,
+    now: Date.now(),
+  });
+  if (decision === 'denied') {
+    return jsonError(403, 'FORBIDDEN', 'send window closed', corsHeaders);
+  }
+
   if (audit.email_sent_at) {
     return jsonResponse({ ok: true, skipped: 'already_sent', sent_at: audit.email_sent_at }, 200, corsHeaders);
+  }
+
+  // Mandanten- und Optimizer-Scans speichern email = '' (keine Adresse).
+  if (!audit.email) {
+    return jsonResponse({ ok: true, skipped: 'no_recipient' }, 200, corsHeaders);
   }
 
   const apiKey = await getResendKey(supa);
@@ -95,7 +119,8 @@ Deno.serve(async (req) => {
   const sent = await resp.json();
   await supa.from('gdpr_audits').update({ email_sent_at: new Date().toISOString() }).eq('id', id);
 
-  return jsonResponse({ ok: true, sent_id: sent.id, to: audit.email }, 200, corsHeaders);
+  // P0 Privacy: do not return recipient email (to) in the public response.
+  return jsonResponse({ ok: true, sent_id: sent.id }, 200, corsHeaders);
 });
 
 async function getResendKey(supa: ReturnType<typeof createClient>): Promise<string | null> {

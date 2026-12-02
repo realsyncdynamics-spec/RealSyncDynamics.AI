@@ -5,6 +5,9 @@ import {
 import { Navbar } from '../components/Navbar';
 import { usePageMeta } from '../lib/usePageMeta';
 import { CTA } from '../content/runtimeVocab';
+import { checkoutHrefForPlan, monthlyPriceText, planById } from '@/shared/pricing';
+
+const ENTERPRISE = planById('enterprise');
 
 /**
  * /enterprise — Enterprise-Landing mit Case Studies & Testimonials.
@@ -17,7 +20,7 @@ import { CTA } from '../content/runtimeVocab';
 
 export function EnterpriseLanding() {
   usePageMeta({
-    title: 'Enterprise Governance Platform — RealSyncDynamics.AI',
+    title: 'Enterprise Governance Platform — RealSync Dynamics AI',
     description: 'Continuous Compliance Runtime für Großunternehmen. Evidence Vault, Multi-Tenant, 4h SLA, Audit-Ready.',
     url: 'https://realsyncdynamicsai.de/enterprise',
   });
@@ -254,18 +257,32 @@ export function EnterpriseLanding() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/*
+              COMMERCIAL-SSOT: temporary production hotfix.
+              Canonical source migration tracked in Phase 2.
+
+              Kapazitäts- und Zusagenversprechen entschärft. Die früheren
+              Formulierungen widersprachen den Limits in shared/pricing.ts:
+                „unlimited Kunden"        → limits.tenants = 5
+                „Unlimited Users + API Keys" → limits.seats = 50, apiKeys = 50
+                „4h SLA"                  → SLA ist vertraglich zu vereinbaren
+                „Compliance Certifications (ISO, SOC2)" → wir liefern
+                    Policy Packs und Nachweise, keine gehaltenen Zertifikate
+                „Volume Discounts (25%+)" → keine zugesicherte Rabatthöhe
+              Konkrete Kontingente stehen im Vertrag, nicht auf der Landingpage.
+            */}
             {[
-              'Evidence Vault (unveränderlich, mit Audit Trail)',
-              'Multi-Tenant Management (unlimited Kunden)',
+              'Evidence Vault (unveränderlich, mit Prüfpfad)',
+              'Multi-Tenant Management (Mandantenzahl nach Vereinbarung)',
               'White-Label (Logo, Domains, Branding)',
               'REST API + Webhooks',
-              'Priority Support (4h SLA)',
+              'Priority Support mit vereinbarter Reaktionszeit',
               'Custom Training + Onboarding',
-              'Compliance Certifications (ISO, SOC2, etc.)',
-              'Unlimited Users + API Keys',
+              'Policy Packs und prüffähige Nachweise (ISO 27001, NIS2 live; TISAX/DORA Roadmap)',
+              'Nutzer- und API-Schlüssel-Kontingente nach Vereinbarung',
               'Custom Dashboards & Reports',
               'AI Model Selection (Claude, GPT, Gemma)',
-              'Volume Discounts (25%+)',
+              'Mandanten-Kapazität über das Paket hinaus nach Vereinbarung',
               'Dedicated Account Manager',
             ].map((feature) => (
               <div key={feature} className="flex items-start gap-3 p-4 border border-titanium-800 rounded-none">
@@ -284,28 +301,29 @@ export function EnterpriseLanding() {
             Pricing
           </div>
           <h2 className="font-display font-bold text-3xl sm:text-5xl text-titanium-50 tracking-tight mb-6">
-            Custom Enterprise Plans
+            Enterprise zum Festpreis
           </h2>
           <p className="text-lg text-silver-300 leading-relaxed mb-10">
-            Abhängig von Anzahl der Domains, Benutzer, API-Calls, und SLA-Anforderungen.
+            <strong>{monthlyPriceText(ENTERPRISE)}</strong> · ohne Testphase, derzeit auf Anfrage.
             <br />
-            <strong>Start ab €1.249/Monat</strong> · Volume Discounts verfügbar.
+            Fragen zu Domains, Benutzern, API-Calls oder SLA klären wir mit Ihrer Anfrage.
           </p>
 
-          <Link
-            to="/contact-sales?intent=enterprise"
-            className="surface-gold inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold rounded-none"
-          >
-            Angebot anfordern <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            {/* `checkoutHrefForPlan` führt während ENTERPRISE_SELF_SERVICE_PAUSED (seit 21.11.2026) auf /contact-sales. */}
+            <Link
+              to={checkoutHrefForPlan(ENTERPRISE, { source: 'enterprise-landing' })}
+              className="surface-gold inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold rounded-none"
+            >
+              {ENTERPRISE.ctaLabel} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
 
           <div className="mt-10 p-6 bg-obsidian-900/60 border border-silver-700/30 rounded-none text-sm text-silver-300">
             <p>
-              <strong className="text-titanium-50">Flexible Terms:</strong> Jährliche oder monatliche Abrechnung.
+              <strong className="text-titanium-50">Abrechnung:</strong> monatlich über Stripe, per Karte oder SEPA-Lastschrift.
               <br />
               <strong className="text-titanium-50">Customization:</strong> Wir passen Features, Integrations und Workflows an.
-              <br />
-              <strong className="text-titanium-50">Garantie:</strong> 30 Tage Risk-Free Trial mit Daten-Zugang.
             </p>
           </div>
         </div>
@@ -318,7 +336,7 @@ export function EnterpriseLanding() {
             Bereit für Enterprise-Grade Governance?
           </h2>
           <p className="text-lg text-silver-300 mb-8 leading-relaxed">
-            SSO, On-Premise, Custom-DPA und Behördenverträge klären wir direkt — alles andere
+            Single Sign-On (Preview), Custom-DPA und Behördenverträge klären wir auf Anfrage — alles andere
             läuft self-serve über den Free Audit.
           </p>
           <Link

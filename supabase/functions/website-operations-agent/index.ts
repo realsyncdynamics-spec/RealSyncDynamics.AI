@@ -15,6 +15,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { withErrorHandling, generateRequestId, logOperation } from '../_shared/middleware.ts';
+import { requireAuthAndTenant } from '../_shared/auth.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -39,6 +40,8 @@ interface WebsiteGenerationRequest {
 }
 
 interface GeneratedWebsite {
+  /** Der persistierte Projektdatensatz — Quelle fuer die Oberflaeche. */
+  project: Record<string, unknown> | null;
   project_id: string;
   html: string;
   css: string;
@@ -60,26 +63,35 @@ Deno.serve(async (req) => {
     const body: WebsiteGenerationRequest = await req.json();
 
     // Validation
-    if (!body.tenant_id || !body.industry || !body.company_name) {
-      return jsonError(400, 'INVALID_INPUT', 'tenant_id, industry, company_name required');
+    if (!body.industry || !body.company_name) {
+      return jsonError(400, 'INVALID_INPUT', 'industry, company_name required');
     }
 
-    // 1. Verify tenant exists
-    const { data: tenant, error: tenantErr } = await admin
-      .from('tenants')
-      .select('id')
-      .eq('id', body.tenant_id)
-      .single();
-
-    if (tenantErr || !tenant) {
-      return jsonError(404, 'TENANT_NOT_FOUND', 'tenant does not exist');
-    }
+    // 1. Wer ruft, und darf er fuer diesen Mandanten?
+    //
+    // Vorher stand hier nur eine Existenzpruefung ("verify tenant exists"):
+    // jede existierende tenant_id aus dem Body wurde akzeptiert. Da diese
+    // Function mit dem Default `verify_jwt = true` laeuft und der Anon-Key ein
+    // gueltiges JWT ist, das im Frontend-Bundle liegt, konnte damit jeder
+    // einen fremden Mandanten benennen — Provider-Kosten auf Betreiberrechnung
+    // und `website_projects`-Zeilen unter fremdem Mandanten inklusive.
+    //
+    // `requireAuthAndTenant` ist der gemeinsame Resolver aus _shared/auth.ts,
+    // den u. a. website-domain-manager schon nutzt. Existenz wird dabei nicht
+    // mehr separat geprueft: eine Mitgliedschaft setzt den Mandanten voraus,
+    // und ein 403 statt 404 verraet nebenbei nicht, welche Mandanten es gibt.
+    //
+    // Reihenfolge ist Absicht: Diese Pruefung steht vor der ersten
+    // Datenbankabfrage, vor dem ersten Write und vor dem Provider-Aufruf.
+    const auth = await requireAuthAndTenant(req, body.tenant_id);
+    if (auth instanceof Response) return auth;
+    const tenantId = auth.tenantId;
 
     // 2. Create website project entry
     const { data: project, error: projectErr } = await admin
       .from('website_projects')
       .insert({
-        tenant_id: body.tenant_id,
+        tenant_id: tenantId,
         name: body.company_name,
         industry: body.industry,
         description: body.description || null,
@@ -107,29 +119,40 @@ Deno.serve(async (req) => {
     // 3. Generate website using AI
     const website = await generateWebsiteWithAI(body, project.id);
 
-    if (!website.success) {
-      // Log error but don't fail entirely
+    if (website.success === false) {
+      // Fail closed. Vorher lief der Ablauf hier weiter, und zwar bis zum Ende:
+      // Schritt 4 pruefte die Compliance gegen `website.html || ''`, Schritt 5
+      // schrieb das Projekt mit `generated_html: undefined` auf
+      // `status: 'preview'`, Schritt 6 legte ein Deployment-Log mit
+      // `status: 'success'` und dem Titel "Website Generated" an. Der Aufrufer
+      // bekam 200 mit leerem HTML. Ein ausgefallener Provider war damit von
+      // einem geglueckten Lauf weder an der Antwort noch am Log zu
+      // unterscheiden.
       await admin.from('deployment_logs').insert({
         project_id: project.id,
-        tenant_id: body.tenant_id,
+        tenant_id: tenantId,
         event_type: 'build',
         status: 'warning',
         title: 'AI Generation Warning',
         message: website.error,
         triggered_by: 'automation',
       });
+
+      return jsonError(502, 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
     }
 
     // 4. Run compliance checks
     const complianceResult = await runComplianceChecks(
       website.html || '',
       project.id,
-      body.tenant_id,
+      tenantId,
       website.aiDisclosures || []
     );
 
-    // 5. Store generated content
-    await admin
+    // 5. Store generated content — der Rueckgabewert ist der persistierte
+    // Stand, nicht das, was wir zu schreiben glaubten. Die Oberflaeche zeigt
+    // damit die Zeile, die auch nach einem Reload in der Datenbank steht.
+    const { data: persisted, error: persistError } = await admin
       .from('website_projects')
       .update({
         status: 'preview',
@@ -144,12 +167,37 @@ Deno.serve(async (req) => {
         compliance_score: complianceResult.score,
         compliance_findings: complianceResult.findings,
       })
-      .eq('id', project.id);
+      .eq('id', project.id)
+      .select('id, name, industry, status, compliance_score, preview_url, deployment_url, last_deployed_at, created_at')
+      .single();
+
+    // Scheitert das Speichern, ist nichts gebaut, was der Nutzer wiederfindet:
+    // kein Erfolgs-Log, keine 200. Der Provider-Aufruf ist zu diesem Zeitpunkt
+    // bereits bezahlt; das sagt die Fehlermeldung, damit ein Retry bewusst
+    // passiert und nicht als stiller Doppelbezug.
+    if (persistError || !persisted) {
+      console.error('[website-operations-agent] persist failed', persistError);
+      await admin.from('deployment_logs').insert({
+        project_id: project.id,
+        tenant_id: tenantId,
+        event_type: 'build',
+        status: 'failed',
+        title: 'Website Generation Not Saved',
+        message: 'Generated content could not be persisted',
+        details: { error: persistError?.message ?? 'no row returned' },
+        triggered_by: 'automation',
+      });
+      return jsonError(
+        500,
+        'DB_UPDATE',
+        'website generated but could not be saved; the project remains a draft',
+      );
+    }
 
     // 6. Log deployment event
     await admin.from('deployment_logs').insert({
       project_id: project.id,
-      tenant_id: body.tenant_id,
+      tenant_id: tenantId,
       event_type: 'build',
       status: 'success',
       title: 'Website Generated',
@@ -162,6 +210,7 @@ Deno.serve(async (req) => {
     });
 
     const response: GeneratedWebsite = {
+      project: persisted,
       project_id: project.id,
       html: website.html || '',
       css: website.css || '',
@@ -171,7 +220,12 @@ Deno.serve(async (req) => {
       preview_url: `https://${project.id}.preview.realsyncdynamics.pages.dev`,
     };
 
-    return jsonResponse(200, response);
+    // `jsonResponse(body, status)` — Body zuerst. Der Dreher liess
+    // `new Response(..., { status: <Objekt> })` werfen; der Erfolgsfall
+    // landete im catch und antwortete 500, nachdem Projekt, Provider-Aufruf
+    // und Erfolgs-Log bereits geschrieben waren. `jsonError` nimmt den
+    // Status zuerst — daher die Verwechslung.
+    return jsonResponse(response, 200);
   } catch (err) {
     console.error('Error in website-operations-agent:', err);
     return jsonError(500, 'INTERNAL_ERROR', err instanceof Error ? err.message : 'Unknown error');
@@ -182,15 +236,25 @@ Deno.serve(async (req) => {
 // AI Website Generation using Claude
 // ============================================================================
 
-interface AIGenerationResult {
-  success: boolean;
-  html?: string;
-  css?: string;
-  sections: string[];
-  seo: Record<string, unknown>;
-  aiDisclosures: string[];
-  error?: string;
-}
+// Erfolg ist ein Literal: html/css existieren nur im Erfolgszweig, error nur
+// im Fehlerzweig. Nach `website.success === false` mit Ausstieg ist
+// `website` fuer den Rest des Handlers als Erfolg eingeengt.
+type AIGenerationResult =
+  | {
+      success: true;
+      html: string;
+      css: string;
+      sections: string[];
+      seo: Record<string, unknown>;
+      aiDisclosures: string[];
+    }
+  | {
+      success: false;
+      sections: string[];
+      seo: Record<string, unknown>;
+      aiDisclosures: string[];
+      error: string;
+    };
 
 async function generateWebsiteWithAI(
   req: WebsiteGenerationRequest,

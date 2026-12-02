@@ -52,15 +52,29 @@ const EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js'];
  * schlägt auch fehl, wenn eine dieser Dateien wieder erreichbar wird. Dann
  * gehört der Eintrag entfernt, nicht der Test angepasst.
  */
+// AP11 (2026-09-04): `pages/WebsiteBuilderWowFlow.tsx` und
+// `unified-entry/pages/WebsitePreviewRoute.tsx` standen hier als geduldete
+// Wrapper — sie sind mit Freigabe des Eigentümers entfernt (CLAUDE.md §10),
+// deshalb entfällt ihr Eintrag.
 const KNOWN_UNREACHABLE: Readonly<Record<string, string>> = {
-  'src/pages/WebsiteBuilderWowFlow.tsx':
-    'Wiederausfuhr von PreviewSelectionPage. Die Seite selbst ist seit dem 2026-08-19 unter /app/siteos/builder erreichbar; dieser Wrapper bleibt ungenutzt.',
   'src/pages/WowWebsitePreview.tsx':
     'Variante der Builder-Vorschau ohne Route.',
-  'src/unified-entry/pages/WebsitePreviewRoute.tsx':
-    'Router-Wrapper, der selbst nirgends registriert ist.',
   'src/unified-entry/pages/WowPreviewEntryPage.tsx':
     'Einstiegsvariante der Builder-Vorschau, ohne Route.',
+  'src/pages/DemoLoginPage.tsx':
+    'Abgelöst: /demo-login leitet auf /welcome (kanonische OTP/OAuth-Anmeldung).',
+  // Landing v4 ist das einzige öffentliche Frontend; die alten Varianten leiten
+  // auf `/`. Die Dateien bleiben, weil Landing-Verträge (Tests/Baselines) sie lesen.
+  'src/pages/MainLanding.tsx': 'Abgelöst durch Landing v4: /design/titan leitet auf /.',
+  'src/pages/Landing.tsx': 'Abgelöst durch Landing v4: /landing leitet auf /.',
+  'src/pages/LandingPagesOverview.tsx':
+    'Abgelöst durch Landing v4: /landingpages und /landing-uebersicht leiten auf /.',
+  'src/pages/GovernanceRuntimeLayerPage.tsx':
+    'Abgelöst durch Landing v4: /governance-runtime-layer leitet auf /.',
+  'src/pages/EnterpriseAiOsDashboard.tsx':
+    'Abgelöst durch WP11: /dashboard/enterprise-ai-os leitet auf /app/dashboard.',
+  'src/pages/AuditPro.tsx':
+    'Seit 21.11.2026 nicht kaufbar: /audit-pro leitet auf /audit (301). Die Seite kommt erst mit echtem Einmal-Checkout zurück.',
 };
 
 function resolveSpecifier(fromFile: string, spec: string): string | null {

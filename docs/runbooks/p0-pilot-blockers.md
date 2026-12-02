@@ -55,9 +55,9 @@ Returns:
 
    ```bash
    curl -X POST 'https://ebljyceifhnlzhjfyxup.supabase.co/functions/v1/welcome-email' \
-     -H "Authorization: Bearer <SUPABASE_ANON_KEY>" \
+     -H "Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>" \
      -H "Content-Type: application/json" \
-     -d '{"to":"YOUR_EMAIL@realsyncdynamicsai.de","name":"Test"}'
+     -d '{"user_id":"<auth.users.id>"}'
    ```
 
    Check inbox. If 200 but no mail: check Resend dashboard → Logs.
@@ -142,10 +142,10 @@ Rotate every 6 months or on personnel change. Stripe restricted keys cannot be p
 7. Confirm DB write:
 
    ```sql
-   SELECT id, status, stripe_event_id, created_at
-   FROM webhook_events
-   WHERE source = 'stripe' AND created_at > NOW() - INTERVAL '5 minutes'
-   ORDER BY created_at DESC LIMIT 5;
+   SELECT id, type, processed_at
+   FROM public.webhook_events
+   WHERE processed_at > NOW() - INTERVAL '5 minutes'
+   ORDER BY processed_at DESC LIMIT 5;
    ```
 
    Expect at least one row.

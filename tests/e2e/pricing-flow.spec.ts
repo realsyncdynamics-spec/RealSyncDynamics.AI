@@ -1,12 +1,16 @@
 import { test, expect } from '@playwright/test';
+// `shared/pricing.ts` ist bewusst ohne Importe und Laufzeitabhängigkeiten
+// (Kopfkommentar dort) und lässt sich daher direkt im Test-Runner laden.
+import { PRICING_TAX_MODE, PRICING_TAX_NOTE_EXEMPT } from '../../shared/pricing';
 
 const BASE_URL = process.env.TEST_BASE_URL || process.env.BASE_URL || 'http://localhost:3000';
 
+// Die Karten, die auf /pricing stehen. Agency ist wieder self_service;
+// Partner bleibt stillgelegt. Enterprise ist seit 24.10.2026 self_service.
 const CARD_IDS = [
   'starter',
   'growth',
   'agency',
-  'partner',
   'enterprise',
 ];
 
@@ -28,13 +32,20 @@ const DETAIL_SLUGS = [
 // um — in dieser Liste erzeugte er ein Rennen zwischen page.goto und dem
 // Redirect, das der Test mal gewann und mal verlor. Der Redirect wird unten
 // eigens geprüft statt hier ignoriert.
+// Die Plan-Keys, die einen Self-Service-Checkout erreichen. Agency ist wieder
+// dabei (Dominik-Landing 2026-09). Jahres-Keys ohne verdrahteten Stripe-Preis
+// leiten auf den Monats-Checkout um. Enterprise ist seit 21.11.2026 vorläufig
+// nicht dabei (ENTERPRISE_SELF_SERVICE_PAUSED) — Umleitung siehe unten.
 const CHECKOUT_PLAN_KEYS = [
   'starter',
   'growth',
   'agency',
-  'starter_yearly',
-  'growth_yearly',
-  'agency_yearly',
+];
+
+const UNWIRED_YEARLY_REDIRECTS: Array<[string, string]> = [
+  ['starter_yearly', 'starter'],
+  ['growth_yearly', 'growth'],
+  ['agency_yearly', 'agency'],
 ];
 
 test.describe('Pricing Flow', () => {
@@ -45,7 +56,7 @@ test.describe('Pricing Flow', () => {
       const pricingCards = page.locator('[data-testid^="pricing-card-"]');
       await expect(pricingCards.first()).toBeVisible({ timeout: 10000 });
       const cardCount = await pricingCards.count();
-      expect(cardCount).toBeGreaterThanOrEqual(4);
+      expect(cardCount).toBe(CARD_IDS.length);
     });
 
     test('should display all expected plan cards', async ({ page }) => {
@@ -64,6 +75,25 @@ test.describe('Pricing Flow', () => {
       const growthCard = page.locator('[data-testid="pricing-card-growth"]');
       await expect(growthCard).toBeVisible();
     });
+
+    test('Steuerhinweis folgt PRICING_TAX_MODE', async ({ page }) => {
+      // Issue #2155 / PR #2157: Im Kleinunternehmer-Modus (EXEMPT) steht der
+      // §-19-Hinweis, und kein Preis trägt einen USt- oder Netto-Zusatz.
+      // Wechselt der Modus in shared/pricing.ts, zieht der Test mit.
+      await page.goto(`${BASE_URL}/pricing`, { waitUntil: 'domcontentloaded' });
+
+      const note = page.locator('[data-testid="pricing-tax-note"]');
+      await expect(note).toBeVisible({ timeout: 10000 });
+
+      if (PRICING_TAX_MODE === 'EXEMPT') {
+        await expect(note).toContainText(PRICING_TAX_NOTE_EXEMPT);
+        await expect(page.locator('body')).not.toContainText(
+          /Monat netto|zzgl\.\s*(?:der\s+)?(?:gesetzl\w*\s+)?(?:USt|MwSt|Umsatzsteuer)/i,
+        );
+      } else {
+        await expect(note).not.toContainText('§ 19 UStG');
+      }
+    });
   });
 
   test.describe('Plan Detail Pages', () => {
@@ -72,8 +102,9 @@ test.describe('Pricing Flow', () => {
         await page.goto(`${BASE_URL}/pricing/${slug}`);
         await page.waitForLoadState('domcontentloaded');
 
+        // Ohne `.catch()`: Fehlt die Detailseite, soll der Test rot werden.
         const planDetail = page.locator(`[data-testid="plan-detail-${slug}"]`);
-        await expect(planDetail).toBeVisible().catch(() => true);
+        await expect(planDetail, `/pricing/${slug}`).toBeVisible({ timeout: 10000 });
       }
     });
 
@@ -93,23 +124,43 @@ test.describe('Pricing Flow', () => {
   });
 
   test.describe('Checkout Flow', () => {
-    test('should navigate to checkout page from pricing', async ({ page }) => {
+    test('Growth-CTA auf /pricing führt in Checkout oder Beta-Anmeldung', async ({ page }) => {
       await page.goto(`${BASE_URL}/pricing`);
       await page.waitForLoadState('domcontentloaded');
 
+      // Früher `if (await bookButton.isVisible())`: isVisible() wartet nicht,
+      // direkt nach domcontentloaded ist React noch nicht gerendert, und der
+      // Test lief ohne Klick grün durch.
       const bookButton = page.locator('[data-testid="pricing-book-growth"]');
-      if (await bookButton.isVisible()) {
-        await bookButton.click();
-        await expect(page).toHaveURL(/\/checkout\/growth/);
-      }
+      await expect(bookButton).toBeVisible({ timeout: 10000 });
+      await bookButton.click();
+
+      // Ziel hängt am Beta-Schalter (src/config/beta.ts, Standard an):
+      // Beta → /welcome?beta=1&plan=growth…, sonst → /checkout/growth.
+      await expect(page).toHaveURL(/\/checkout\/growth|\/welcome\?(?=.*\bbeta=1\b)(?=.*\bplan=growth\b)/);
     });
 
     test('all bookable checkout pages should be accessible', async ({ page }) => {
       for (const planKey of CHECKOUT_PLAN_KEYS) {
-        await page.goto(`${BASE_URL}/checkout/${planKey}`);
+        // `?purchase=1`: bewusster Kaufpfad — ohne ihn leitet die Beta in die
+        // Registrierung um (src/config/beta.ts).
+        await page.goto(`${BASE_URL}/checkout/${planKey}?purchase=1`);
         await page.waitForLoadState('domcontentloaded');
 
         expect(page.url()).toContain(`/checkout/${planKey}`);
+      }
+    });
+
+    test('Jahres-Checkout ohne verdrahteten Preis leitet auf den Monats-Checkout', async ({ page }) => {
+      for (const [yearlyKey, monthlyKey] of UNWIRED_YEARLY_REDIRECTS) {
+        await page.goto(`${BASE_URL}/checkout/${yearlyKey}?purchase=1`);
+        // Am Ende verankert: `/checkout/starter` ist ein Praefix von
+        // `/checkout/starter_yearly`. Ohne `(\?|$)` waere die Wartebedingung
+        // schon von der Ausgangs-URL erfuellt und der Test gruen, bevor die
+        // Weiterleitung ueberhaupt stattgefunden hat.
+        await page.waitForURL(new RegExp(`/checkout/${monthlyKey}(\\?|$)`));
+        expect(page.url()).toContain(`/checkout/${monthlyKey}`);
+        expect(page.url()).not.toContain(yearlyKey);
       }
     });
 
@@ -127,11 +178,33 @@ test.describe('Pricing Flow', () => {
       await expect(page).toHaveURL(/\/audit/);
     });
 
-    test('enterprise checkout should stay on checkout page', async ({ page }) => {
-      await page.goto(`${BASE_URL}/checkout/enterprise`);
-      // Enterprise ist Self-Service-Checkout wie Agency — kein redirect zu contact-sales.
+    test('enterprise checkout leitet vorläufig auf contact-sales', async ({ page }) => {
+      // 21.11.2026: Enterprise-Neukauf vorläufig nur auf Anfrage
+      // (ENTERPRISE_SELF_SERVICE_PAUSED in shared/pricing.ts). `purchaseMode`
+      // bleibt 'checkout', die CheckoutPage leitet aber auf /contact-sales um —
+      // auch für den Jahres-Key. Auf die Umleitung warten statt direkt nach
+      // domcontentloaded zu prüfen, sonst gewinnt der Test das Rennen nur.
+      for (const planKey of ['enterprise', 'enterprise_yearly']) {
+        await page.goto(`${BASE_URL}/checkout/${planKey}`);
+        await page.waitForURL(/\/contact-sales/);
+        await expect(page).toHaveURL(/plan=enterprise/);
+        await expect(page).not.toHaveURL(/\/checkout\//);
+      }
+    });
+
+    // Partner bleibt legacy + inquiry: die Umleitung auf /contact-sales
+    // ist oben unter „partner checkout should redirect to contact-sales"
+    // abgedeckt. Ein zweiter Test auf /pricing?source=checkout-retired
+    // würde gegen die CheckoutPage-Reihenfolge (inquiry vor legacy) laufen.
+
+    test('agency checkout bleibt auf dem Checkout-Pfad', async ({ page }) => {
+      // `?purchase=1`: bewusster Kaufpfad — ohne ihn leitet die Beta in die
+      // Registrierung um (src/config/beta.ts), und der Test gewann nur das
+      // Rennen gegen die Umleitung.
+      await page.goto(`${BASE_URL}/checkout/agency?purchase=1`);
       await page.waitForLoadState('domcontentloaded');
-      await expect(page).toHaveURL(/\/checkout\/enterprise/);
+      await expect(page).toHaveURL(/\/checkout\/agency/);
+      await expect(page).not.toHaveURL(/source=checkout-retired/);
     });
   });
 

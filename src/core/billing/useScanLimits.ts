@@ -13,12 +13,21 @@ export interface ScanLimitStatus {
 }
 
 /**
- * Hook that manages scan limits for free tier users.
- * Tracks monthly scan quota and prevents scans when limit is reached.
- * Returns null for paid tiers (unlimited scans).
+ * Kontingentprüfung für Website-Scans.
+ *
+ * `null` bedeutet: kein Kontingent, unbegrenzt scannen.
+ *
+ * Seit der Entscheidung vom 2026-08-24 ist das der Normalfall — Scans sind
+ * für jeden Plan kostenlos und unbegrenzt, weil der Scan der Einstieg in den
+ * Trichter ist und nicht die verkaufte Ware. Verkauft wird die dauerhafte
+ * Überwachung (`monitoring.*`), die mit dem ersten gebuchten Paket beginnt.
+ *
+ * Die Mechanik bleibt trotzdem stehen: Sie hängt allein am Wert von
+ * `website.scan_monthly_limit`. Wird dort je wieder eine endliche Zahl
+ * hinterlegt, greift die Zählung ohne Codeänderung.
  */
 export function useScanLimits(): ScanLimitStatus | null {
-  const { tier, getLimit } = useEntitlements();
+  const { getLimit } = useEntitlements();
   const { activeTenantId } = useTenant();
   const [status, setStatus] = useState<ScanLimitStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,8 +38,22 @@ export function useScanLimits(): ScanLimitStatus | null {
       return;
     }
 
-    // Only free tier has limits
-    if (tier !== 'free') {
+    // Hier stand bis 2026-09-28 `if (tier !== 'free') return` — ein
+    // Plan-Name-Vergleich vor der eigentlichen Pruefung. Er war seit dem
+    // 2026-08-24 folgenlos, weil jeder Plan -1 traegt, haette unter
+    // BASE + MODULE + SCALE aber jedem bezahlten Plan still ein unbegrenztes
+    // Kontingent gegeben, egal was der Katalog sagt. Allein der Wert
+    // entscheidet (Zielarchitektur §10, `check:plan-gates`).
+    //
+    // Unbegrenzt (`-1`) oder gar kein Wert → nicht zählen und nicht abfragen.
+    //
+    // Vorher stand hier `getLimit(...) || 3`. Dieser Rückfall hätte das
+    // abgeschaffte Kontingent stillschweigend wieder eingeführt, sobald der
+    // Wert fehlt — und `0` wäre ebenfalls zu `3` geworden. Ein Kontingent
+    // gilt jetzt nur noch, wenn es ausdrücklich als positive Zahl hinterlegt
+    // ist.
+    const limit = getLimit('website.scan_monthly_limit');
+    if (limit === null || limit < 0) {
       setStatus(null);
       setLoading(false);
       return;
@@ -39,19 +62,21 @@ export function useScanLimits(): ScanLimitStatus | null {
     try {
       setLoading(true);
       const sb = getSupabase();
-      const limit = getLimit('website.scan_monthly_limit') || 3;
 
       // Count scans in current month
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      // Exklusive Obergrenze am Ersten des Folgemonats — derselbe Zeitpunkt wie
+      // `resetDate` unten. Vorher `.lte(letzter Tag 00:00)`: Scans vom letzten
+      // Tag des Monats fielen aus der Zaehlung.
+      const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
       const { data, error } = await sb
         .from('scans')
         .select('id', { count: 'exact' })
         .eq('tenant_id', activeTenantId)
         .gte('created_at', monthStart.toISOString())
-        .lte('created_at', monthEnd.toISOString());
+        .lt('created_at', nextMonthStart.toISOString());
 
       if (error) {
         console.error('Failed to fetch scan status:', error);
@@ -76,7 +101,7 @@ export function useScanLimits(): ScanLimitStatus | null {
     } finally {
       setLoading(false);
     }
-  }, [activeTenantId, tier, getLimit]);
+  }, [activeTenantId, getLimit]);
 
   useEffect(() => {
     void fetchScanStatus();

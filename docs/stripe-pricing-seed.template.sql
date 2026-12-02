@@ -1,61 +1,49 @@
--- Stripe-Real-Price-IDs fuer die 4 Pricing-Tiers (Free / Starter / Growth / Agency / Enterprise).
---
--- IMPORTANT: Vor Apply die echten Stripe-Price-IDs aus dem Stripe-Dashboard
--- (Products) eintragen. Free + Enterprise brauchen keine Stripe-Price (Free
--- = Kein Charge, Enterprise = manual invoicing via /contact-sales).
---
--- Schema-Stand 2026-05-10 (verifiziert via Supabase MCP):
---   public.products columns: id (uuid), stripe_price_id (text),
---                            name (text), default_for_plan_key (text),
---                            created_at (timestamptz)
---   KEINE Spalten: currency, is_active, recurring, etc.
---
--- Anwendungsweg:
---   1. Stripe-Dashboard (Test-Mode oder Live): 3 Products + Prices anlegen
---      - Starter: 79 € / Monat recurring
---      - Growth:  249 € / Monat recurring
---      - Agency:  699 € / Monat recurring
---   2. Diese Datei kopieren -> price_REPLACE_*_ID durch echte IDs ersetzen
---   3. Im Supabase-SQL-Editor ausfuehren (oder als Migration committen)
---
--- Idempotent dank ON CONFLICT (stripe_price_id) DO NOTHING.
+-- Stripe Live Price IDs — acct_1TYVIyREjTWueUcG (livemode)
+-- Canonical: migration 20261020130000 (USab* = ACTIVE, tax exclusive / netto zzgl. USt).
+-- Vorher 20260913000000 (UEm*, tax inclusive) — seit 20.10.2026 abgelöst.
+-- Prefer that migration over hand-running this. Do not re-seed inactive TfsV/… IDs.
+-- Self-service: starter/growth/agency only. Enterprise=inquiry. No yearly prices.
 
--- ─── Starter (79 €/Monat) ────────────────────────────────────────────────────
+-- Starter €79 / month
 INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
-VALUES ('price_REPLACE_STARTER_ID', 'Starter', 'starter')
-ON CONFLICT (stripe_price_id) DO NOTHING;
+VALUES ('price_1USabFREjTWueUcGDg9wod9W', 'Starter', 'starter')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
 
--- ─── Growth (249 €/Monat) ────────────────────────────────────────────────────
+-- Growth €249 / month
 INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
-VALUES ('price_REPLACE_GROWTH_ID', 'Growth', 'growth')
-ON CONFLICT (stripe_price_id) DO NOTHING;
+VALUES ('price_1USabNREjTWueUcGu814PvJc', 'Growth', 'growth')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
 
--- ─── Agency (699 €/Monat) ────────────────────────────────────────────────────
+-- Agency €699 / month
 INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
-VALUES ('price_REPLACE_AGENCY_ID', 'Agency', 'agency')
-ON CONFLICT (stripe_price_id) DO NOTHING;
+VALUES ('price_1USabPREjTWueUcGbaNG5WeB', 'Agency', 'agency')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
 
--- ─── Free (kein Stripe-Charge, Sentinel) ─────────────────────────────────────
--- Wenn 'free' Plan-Key im Code-Pfad genutzt wird, sorgt der Sentinel-Eintrag
--- dafuer dass die Edge-Function NICHT in Stripe-API-Call laeuft.
+-- Enterprise €1249 / month — inquiry only
 INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
-VALUES ('internal_default_free_audit', 'Free Audit (sentinel)', 'free')
-ON CONFLICT (stripe_price_id) DO NOTHING;
+VALUES ('price_1USabSREjTWueUcGzUEzTaie', 'Enterprise (inquiry · no self-service checkout)', 'enterprise')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
 
--- ─── Enterprise (manual invoicing, Sentinel) ─────────────────────────────────
+-- Partner / Scale €1999 / month — legacy
 INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
-VALUES ('internal_default_enterprise', 'Enterprise (sentinel · manual invoicing)', 'enterprise')
-ON CONFLICT (stripe_price_id) DO NOTHING;
+VALUES ('price_1USabUREjTWueUcGk8ao5bWw', 'Partner (legacy Scale)', 'partner')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
 
--- ─── Verifikation nach dem Insert ────────────────────────────────────────────
+-- Governance Launch €349 one-time
+INSERT INTO public.products (stripe_price_id, name, default_for_plan_key)
+VALUES ('price_1USabjREjTWueUcG45xZUZgM', 'Governance Launch (einmalig)', 'governance_launch')
+ON CONFLICT (stripe_price_id) DO UPDATE
+  SET name = EXCLUDED.name, default_for_plan_key = EXCLUDED.default_for_plan_key;
+
+-- Verify:
 -- SELECT default_for_plan_key, stripe_price_id, name
 -- FROM public.products
--- WHERE default_for_plan_key IN ('free','starter','growth','agency','enterprise')
+-- WHERE default_for_plan_key IN (
+--   'starter','growth','agency','enterprise','partner','governance_launch'
+-- )
 -- ORDER BY default_for_plan_key;
---
--- Erwartete 5 Rows:
---   agency      price_1...
---   enterprise  internal_default_enterprise
---   free        internal_default_free_audit
---   growth      price_1...
---   starter     price_1...

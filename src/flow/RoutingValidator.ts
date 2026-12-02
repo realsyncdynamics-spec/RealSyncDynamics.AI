@@ -36,7 +36,8 @@ const EXPECTED_EXTERNAL_ROUTES = new Set([
   '/app',                 // Workspace Dashboard
   '/checkout/starter',    // Stripe: Starter Plan
   '/checkout/growth',     // Stripe: Growth Plan
-  '/checkout/agency',     // Stripe: Agency Plan
+  '/checkout/agency',     // Stripe: Agency Plan (self_service, Live-Price)
+  '/contact-sales',       // Vertrieb: Partner / Enterprise-Anfragen
 ]);
 
 /**

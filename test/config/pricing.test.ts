@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRICING_TIERS, PUBLIC_PRICING_TIERS, tierById, tierByPlanKey } from '../../src/config/pricing';
+import { PRICING_TIERS, PUBLIC_PRICING_TIERS, SELLABLE_PRICING_TIERS, tierById, tierByPlanKey } from '../../src/config/pricing';
 import { ORDERED_PLANS, PLAN_ORDER, planById } from '../../shared/pricing';
 
 describe('pricing config (Single Source of Truth)', () => {
@@ -10,13 +10,14 @@ describe('pricing config (Single Source of Truth)', () => {
     ]);
   });
 
-  it('fuehrt erst die Monatsplaene, danach die Jahresvarianten', () => {
+  // `starter_yearly`, `growth_yearly`, `agency_yearly`, `enterprise_yearly`,
+  // `partner_yearly` fehlen hier bewusst: in Live-Stripe existieren KEINE
+  // Yearly-Prices (`yearlyCheckoutUnavailable` auf allen Plänen).
+  it('fuehrt erst die Monatsplaene, danach Einmalprodukte — ohne Yearly-Tiers', () => {
     const ids = PRICING_TIERS.map((tier) => tier.id);
     expect(ids).toEqual([
       'free', 'starter', 'growth', 'agency', 'enterprise', 'partner',
-      // Einmalprodukte stehen nach der Abo-Leiter und vor den Jahresvarianten.
       'governance_launch',
-      'starter_yearly', 'growth_yearly', 'agency_yearly', 'enterprise_yearly', 'partner_yearly',
     ]);
   });
 
@@ -25,16 +26,38 @@ describe('pricing config (Single Source of Truth)', () => {
     expect(planById('starter').price.monthlyEur).toBe(79);
     expect(planById('growth').price.monthlyEur).toBe(249);
     expect(planById('agency').price.monthlyEur).toBe(699);
-    expect(planById('enterprise').price.monthlyEur).toBe(1249);
+    expect(planById('enterprise').price.monthlyEur).toBe(1498);
     expect(planById('partner').price.monthlyEur).toBe(1999);
   });
 
-  it('hat die korrekten Jahrespreise', () => {
-    expect(tierById('starter_yearly')?.priceEur).toBe(790);
-    expect(tierById('growth_yearly')?.priceEur).toBe(2490);
-    expect(tierById('agency_yearly')?.priceEur).toBe(6900);
-    expect(tierById('enterprise_yearly')?.priceEur).toBe(12490);
-    expect(tierById('partner_yearly')?.priceEur).toBe(19000);
+  it('hat die korrekten Jahrespreise in der SSoT, ohne Yearly-Tiers', () => {
+    expect(planById('agency').price.yearlyEur).toBe(6900);
+    expect(planById('enterprise').price.yearlyEur).toBe(14980);
+    expect(planById('partner').price.yearlyEur).toBe(19000);
+    expect(tierById('agency_yearly')).toBeUndefined();
+    expect(tierById('enterprise_yearly')).toBeUndefined();
+    expect(tierById('partner_yearly')).toBeUndefined();
+  });
+
+  // Der Betrag bleibt in der SSoT — er ist ja richtig, nur nicht einloesbar.
+  // Oeffentlich wird er nicht mehr: kein Tier, damit auch keine Karte, kein
+  // JSON-LD-Offer und keine Rechengrundlage.
+  it('haelt die nicht verdrahteten Jahresbetraege aus den Tiers heraus', () => {
+    expect(planById('starter').price.yearlyEur).toBe(790);
+    expect(planById('growth').price.yearlyEur).toBe(2490);
+    expect(planById('starter').yearlyCheckoutUnavailable).toBe(true);
+    expect(planById('growth').yearlyCheckoutUnavailable).toBe(true);
+    expect(planById('agency').yearlyCheckoutUnavailable).toBe(true);
+    expect(tierById('starter_yearly')).toBeUndefined();
+    expect(tierById('growth_yearly')).toBeUndefined();
+    expect(tierById('agency_yearly')).toBeUndefined();
+  });
+
+  // Bestandsschutz: der Jahres-Key loest weiterhin auf, nur eben auf das
+  // Monats-Tier desselben Plans — gleicher Plan, gleiche Berechtigungen.
+  it('loest bestehende Jahres-Keys weiterhin auf ihren Basisplan auf', () => {
+    expect(tierByPlanKey('starter_yearly')?.plan.id).toBe('starter');
+    expect(tierByPlanKey('growth_yearly')?.plan.id).toBe('growth');
   });
 
   it('kennt den Begriff „Scale" nicht mehr', () => {
@@ -47,7 +70,8 @@ describe('pricing config (Single Source of Truth)', () => {
 
   it('bildet Altdaten `scale` transparent auf Partner ab', () => {
     expect(tierByPlanKey('scale')?.id).toBe('partner');
-    expect(tierByPlanKey('scale_yearly')?.id).toBe('partner_yearly');
+    // Ohne Yearly-Tier fällt scale_yearly auf das Monats-Partner-Tier zurück.
+    expect(tierByPlanKey('scale_yearly')?.plan.id).toBe('partner');
     expect(tierByPlanKey('free')?.id).toBe('free');
     expect(tierByPlanKey('voellig-unbekannt')).toBeUndefined();
   });
@@ -83,15 +107,44 @@ describe('pricing config (Single Source of Truth)', () => {
     }
   });
 
-  it('genau Growth ist hervorgehoben (monatlich + jaehrlich)', () => {
+  // Nur noch der Monats-Tier: die Jahresvariante von Growth ist mangels
+  // verdrahtetem Stripe-Preis kein Tier mehr (siehe oben).
+  it('genau Growth ist hervorgehoben', () => {
     const highlighted = PRICING_TIERS.filter((tier) => tier.highlight);
-    expect(highlighted.map((t) => t.id)).toEqual(['growth', 'growth_yearly']);
+    expect(highlighted.map((t) => t.id)).toEqual(['growth']);
   });
 
-  it('PUBLIC_PRICING_TIERS enthaelt die fuenf buchbaren Monatsplaene', () => {
+  it('PUBLIC_PRICING_TIERS enthaelt weiterhin alle fuenf Monatsraenge', () => {
+    // Bewusst unveraendert nach AP2: Diese Liste beantwortet „welche Raenge
+    // gibt es?" und wird fuer Rangvergleiche und das Nachschlagen des
+    // eigenen Plans benutzt. Fielen Agency und Partner hier heraus, bekaeme
+    // ein Bestandskunde dort falsche Antworten.
     expect(PUBLIC_PRICING_TIERS.map((t) => t.id)).toEqual([
       'starter', 'growth', 'agency', 'enterprise', 'partner',
     ]);
+  });
+
+  it('SELLABLE_PRICING_TIERS enthaelt die angebotenen Stufen inkl. Agency', () => {
+    // Agency ist seit Dominik-Landing 2026-09 wieder self_service (Stripe
+    // Live-Price). Partner bleibt stillgelegt.
+    expect(SELLABLE_PRICING_TIERS.map((t) => t.id)).toEqual([
+      'starter', 'growth', 'agency', 'enterprise',
+    ]);
+  });
+
+  it('SELLABLE_PRICING_TIERS ist eine Teilmenge von PUBLIC_PRICING_TIERS', () => {
+    // Beide leiten aus derselben Quelle ab. Ein Tier, das im Verkauf steht,
+    // aber keinen Rang hat, waere ein Plan ohne Upgrade-Pfad.
+    const raenge = new Set(PUBLIC_PRICING_TIERS.map((t) => t.id));
+    for (const tier of SELLABLE_PRICING_TIERS) {
+      expect(raenge.has(tier.id), tier.id).toBe(true);
+    }
+  });
+
+  it('kein angebotenes Tier gehoert zu einem stillgelegten Plan', () => {
+    for (const tier of SELLABLE_PRICING_TIERS) {
+      expect(tier.plan.availability, tier.id).not.toBe('legacy');
+    }
   });
 
   it('Preise steigen entlang der kanonischen Reihenfolge streng an', () => {
@@ -99,5 +152,12 @@ describe('pricing config (Single Source of Truth)', () => {
     for (let i = 1; i < prices.length; i++) {
       expect(prices[i], `Plan ${ORDERED_PLANS[i].id}`).toBeGreaterThan(prices[i - 1]);
     }
+  });
+  it('kennzeichnet Enterprise Single Sign-On in den Tier-Projektionen als Preview auf Anfrage (E-V8)', () => {
+    const enterprise = tierById('enterprise')!;
+    expect(enterprise.tagline).toContain('SSO (Preview, auf Anfrage).');
+    expect(enterprise.bullets).toContain('Single Sign-On (Preview, auf Anfrage)');
+    expect(enterprise.bullets).not.toContain('Single Sign-On');
+    expect(enterprise.featureGroups.multi_tenant_reseller).toContain('Single Sign-On (Preview, auf Anfrage)');
   });
 });

@@ -1,5 +1,6 @@
 import { Building2, Workflow, FileBarChart } from 'lucide-react';
 import { NicheLanding, type NicheConfig } from './NicheLanding';
+import { monthlyPriceText, planById } from '@/shared/pricing';
 
 const AGENTUREN_CONFIG: NicheConfig = {
   segment: 'Agentur',
@@ -7,7 +8,7 @@ const AGENTUREN_CONFIG: NicheConfig = {
   eyebrow: 'Für Agenturen + Web-Studios',
   headline: 'DSGVO + AI-Act Compliance für 50 Kundenseiten — ohne 50 Consent-Tools.',
   subline:
-    'Sie betreuen Marketing-Sites, Lead-Funnels und KI-Kampagnen für viele Mandanten parallel — und ein einmaliger Audit verfällt mit dem nächsten Theme-Update. Wir liefern Continuous Monitoring pro Domain plus ein Multi-Tenant-Dashboard, in dem Ihre Projektleiter und Account-Manager Drift-Alerts gemeinsam lesen.',
+    'Sie betreuen Marketing-Sites, Lead-Funnels und KI-Kampagnen für viele Mandanten parallel — und ein einmaliger Audit verfällt mit dem nächsten Theme-Update. Wir liefern Scans und Befund-Reports pro Domain; eine Mandanten-Übersicht für mehrere Kundenseiten ist Coming Soon. Continuous Monitoring mit Drift-Alerts ist Coming Soon.',
   primaryCtaHref: '/audit?source=fuer-agenturen',
   painCards: [
     {
@@ -38,17 +39,17 @@ const AGENTUREN_CONFIG: NicheConfig = {
     },
     {
       title: 'White-Label-Reports + Wiedervorlage',
-      body: 'Strukturierter Befund-PDF mit Ihrem Logo (Pro+), Wiedervorlage-Cadence (monatlich / quartalsweise), Mandanten-Kommunikations-Template.',
+      body: 'Strukturierter Befund-PDF pro Mandant mit Wiedervorlage-Cadence (monatlich / quartalsweise) und Mandanten-Kommunikations-Template. Reports mit Ihrem Logo (White-Label) sind auf der Roadmap.',
     },
   ],
   faqs: [
     {
       q: 'Können wir das Tool unter unserem Logo verkaufen?',
-      a: 'White-Label-Reports und Multi-Mandanten-Dashboards sind im Pro/Business-Plan vorgesehen. Aktuell im Beta-Programm — der AI Agent liefert auf Anfrage die genaue Roadmap.',
+      a: 'Noch nicht. White-Label-Reports sind auf der Roadmap (Enterprise, nach Vertrag); ein White-Label-Dashboard bieten wir derzeit nicht an. Befund-PDFs können Sie heute schon an Ihre Mandanten weitergeben.',
     },
     {
       q: 'Wie sieht das Pricing für Agenturen aus?',
-      a: 'Die finalen Tier-Preise (Starter / Business / Enterprise) folgen sobald die Stripe-Anbindung steht. Bis dahin bieten wir Pilot-Verträge mit 5-50 Mandanten-Domains.',
+      a: `Starter ${monthlyPriceText(planById('starter'))}, Growth ${monthlyPriceText(planById('growth'))}, Agency ${monthlyPriceText(planById('agency'))}, Enterprise ${monthlyPriceText(planById('enterprise'))} – Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. Die jeweils gültigen Preise und Kontingente stehen auf /pricing.`,
     },
     {
       q: 'Wer haftet, wenn ein Mandant trotzdem abgemahnt wird?',

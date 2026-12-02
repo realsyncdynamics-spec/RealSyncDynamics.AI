@@ -15,7 +15,10 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { sha256Hex, randomToken } from '../_shared/hash.ts';
 import { audit } from '../_shared/auditLog.ts';
-import { AiGatewayEdgeClient } from '../_shared/aiGateway/edgeClient.ts';
+import { AiGatewayEdgeClient, AiGatewayEdgeError } from '../_shared/aiGateway/edgeClient.ts';
+import { internalGatewayConfig } from '../_shared/aiGateway/internalClient.ts';
+import { gateFeature, EntitlementError } from '../_shared/entitlements.ts';
+import { telegramWebhookAuthorized } from './auth.ts';
 
 const SUPABASE_URL      = Deno.env.get('SUPABASE_URL')!;
 const SRK               = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -23,12 +26,13 @@ const BOT_TOKEN         = Deno.env.get('TELEGRAM_BOT_TOKEN');
 const WEBHOOK_SECRET    = Deno.env.get('TELEGRAM_WEBHOOK_SECRET');
 const APP_BASE_URL      = Deno.env.get('PUBLIC_APP_URL') ?? Deno.env.get('APP_BASE_URL') ?? 'https://app.realsyncdynamicsai.de';
 
-if (!WEBHOOK_SECRET) {
-  // Webhook ohne Secret ist spoofbar — beim Start laut warnen.
+if (!telegramWebhookAuthorized(WEBHOOK_SECRET, WEBHOOK_SECRET)) {
+  // Nicht nur warnen: jede eingehende Nachricht bleibt ohne gültiges
+  // Provider-Secret dauerhaft gesperrt (keine Service-Role-DB-Zugriffe).
   console.error(JSON.stringify({
-    level: 'warn',
+    level: 'error',
     scope: 'telegram_webhook_startup',
-    msg:   'TELEGRAM_WEBHOOK_SECRET not set — webhook is unauthenticated. Set the secret via BotFather and configure this env var.',
+    msg:   'TELEGRAM_WEBHOOK_SECRET is missing or invalid — all Telegram updates are rejected.',
   }));
 }
 
@@ -112,7 +116,16 @@ async function routeToAgent(
   command: string,
   text: string,
 ): Promise<string> {
-  const gatewayClient = new AiGatewayEdgeClient({ supabaseUrl: SUPABASE_URL, apiKey: SRK });
+  // Service-Pfad des ai-gateway (kein Nutzer-JWT im Telegram-Webhook):
+  // x-internal-key + x-internal-caller, tenant_id im Body. Früher ging hier
+  // der service_role-Key als Bearer raus — das akzeptiert der Gateway nicht
+  // mehr, und der Key soll dieses Isolat nicht verlassen.
+  const gw = internalGatewayConfig('telegram-webhook', (n) => Deno.env.get(n));
+  if (!gw.ok) {
+    console.error(JSON.stringify({ level: 'warn', scope: 'agent_route_failed', error: `ai-gateway not configured (missing ${gw.missing.join(', ')})` }));
+    return `Hier geht es weiter: <a href="${APP_BASE_URL}/app">${APP_BASE_URL}/app</a>`;
+  }
+  const gatewayClient = new AiGatewayEdgeClient(gw.config);
 
   const featureMap: Record<string, string> = {
     '/audit':      'compliance_audit',
@@ -131,7 +144,8 @@ async function routeToAgent(
     const result = await gatewayClient.generate({
       feature,
       task_type:     'chat',
-      model_profile: 'cloud-fallback',
+      // Kein Cloud-Profil mehr im ai-gateway (fail-closed ohne EU-Provider).
+      model_profile: 'fast-local',
       tenant_id:     tenantId,
       input:         userText,
     });
@@ -140,7 +154,10 @@ async function routeToAgent(
     if (output != null) return JSON.stringify(output);
     return 'Keine Antwort erhalten.';
   } catch (e) {
-    console.error(JSON.stringify({ level: 'warn', scope: 'agent_route_failed', feature, error: (e as Error)?.message }));
+    // Status/Code des ai-gateway mitloggen (503 = lokaler Provider nicht
+    // erreichbar, fail-closed ohne Cloud-Kette); der Nutzer bekommt den Link.
+    const gwErr = e instanceof AiGatewayEdgeError ? { status: e.status, code: e.code } : {};
+    console.error(JSON.stringify({ level: 'warn', scope: 'agent_route_failed', feature, ...gwErr, error: (e as Error)?.message }));
     const linkMap: Record<string, string> = {
       '/audit':      `${APP_BASE_URL}/app/websites`,
       '/risks':      `${APP_BASE_URL}/app/risks`,
@@ -353,13 +370,12 @@ Deno.serve(async (req) => {
       return new Response('OK', { status: 200 });
     }
 
-    // Webhook-Secret prüfen — falls konfiguriert ist es Pflicht
-    if (WEBHOOK_SECRET) {
-      const incomingSecret = req.headers.get('x-telegram-bot-api-secret-token');
-      if (incomingSecret !== WEBHOOK_SECRET) {
-        // Stille Ablehnung — kein Detail nach außen
-        return new Response('OK', { status: 200 });
-      }
+    // Provider-Secret ist AUSNAHMSLOS Pflicht: auch ohne gesetzte ENV wird
+    // kein Update verarbeitet. 200 vermeidet Telegram-Retry-Loops; es werden
+    // weder DB noch KI-/Outbound-Provider aufgerufen.
+    const incomingSecret = req.headers.get('x-telegram-bot-api-secret-token');
+    if (!telegramWebhookAuthorized(WEBHOOK_SECRET, incomingSecret)) {
+      return new Response('OK', { status: 200 });
     }
 
     if (!BOT_TOKEN) {
@@ -411,6 +427,29 @@ Deno.serve(async (req) => {
       );
       await logTelegramEvent(admin, { tenant_id: null, user_id: null, telegram_user_id: telegramUserId, command, intent: 'unauthorized', outcome: 'blocked' });
       return new Response('OK', { status: 200 });
+    }
+
+    // Entitlement-Gate (AP9, Welle 1): Alles, was an den KI-Gateway geht,
+    // kostet Token. Der Telegram-Kanal liegt laut Quelle ab Growth
+    // (`plan.channels`); der zugehörige Key ist `bots.multi_channel` — ein
+    // eigener `bots.telegram`-Key existiert nicht und wird nicht erfunden
+    // (entitlement-vocabulary.test.ts). Verbinden, /start, /help, /settings
+    // und /status bleiben frei: Sie erzeugen keine Kosten.
+    const kostenpflichtig = new Set(['/audit', '/risks', '/evidence', '/compliance', '/assistant']);
+    const willRouten = (command && kostenpflichtig.has(command)) || (!command && text && isConnected);
+    if (willRouten && tenantId) {
+      try {
+        await gateFeature(admin, tenantId, 'bots.multi_channel');
+      } catch (e) {
+        if (!(e instanceof EntitlementError)) throw e;
+        await sendMessage(chatId,
+          `<b>Telegram-Kanal nicht im Plan</b>\n\n` +
+          `Der KI-Assistent über Telegram ist ab dem Plan Growth enthalten. ` +
+          `Plan und Add-ons verwalten Sie unter /app/marketplace.`,
+        );
+        await logTelegramEvent(admin, { tenant_id: tenantId, user_id: userId, telegram_user_id: telegramUserId, command, intent: command ? command.slice(1) : 'freetext', outcome: 'entitlement_missing' });
+        return new Response('OK', { status: 200 });
+      }
     }
 
     // Command-Routing

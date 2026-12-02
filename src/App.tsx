@@ -3,208 +3,229 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, generatePath, useLocation, useParams } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SEOHead } from './components/SEOHead';
 import { RequireAal2 } from './core/access/RequireAal2';
 import { SupabaseAuthProvider } from './features/supabase/SupabaseAuthContext';
 import { ProtectedRoute } from './features/demo/ProtectedRoute';
 import { AppGate } from './features/auth/AppGate';
-import { DemoLoginPage } from './pages/DemoLoginPage';
-import { DemoGovernanceDashboard } from './pages/DemoGovernanceDashboard';
-import { DemoLandingPage } from './pages/DemoLandingPage';
-import { DemoTourStartPage } from './pages/DemoTourStartPage';
-import { DemoTourSignupPage } from './pages/DemoTourSignupPage';
-import { DemoTourCheckoutPage } from './pages/DemoTourCheckoutPage';
-import { DemoTourDashboard } from './pages/DemoTourDashboard';
+import { SuperAdminRoute } from './features/admin/SuperAdminRoute';
+import { LegacySiteOsBuilderRedirect } from './features/build-studio/legacyBuilderRedirect';
 import { DemoTourProvider } from './core/demo/DemoTourContext';
-// ── Public entry: Governance-OS Workspace Preview (replaces Marketing Landing on /)
-// ── Public entry: MainLanding (Unternehmenshauptseite, Earth-at-Night) auf /
-import { MainLanding } from './pages/MainLanding';
-// ── Product Entry Points (/scan/start, /chatbot/start, /phonebot/start)
-import { ScanStartPage } from './pages/product-entry-points/ScanStartPage';
-import { ChatbotStartPage } from './pages/product-entry-points/ChatbotStartPage';
-import { PhonebotStartPage } from './pages/product-entry-points/PhonebotStartPage';
-// ── AetherOS Landing (3D-Konzept) — weiterhin als eigene Route verfügbar
-import { AetherOSLanding } from './pages/AetherOSLanding';
-// ── RealSyncDynamics Landing Page (eigene Route /realsync-landing) ──
-import { RealSyncDynamicsLanding } from './marketing/landing/RealSyncDynamicsLanding';
-// ── Governance-OS Workspace Preview (moved to /preview) ──
-import { PublicWorkspacePreview } from './pages/PublicWorkspacePreview';
-import { GovernanceBrowserPage } from './pages/GovernanceBrowserPage';
-// ── Legacy marketing landing — kept for reuse / SEO sub-paths ──
-import { Landing } from './pages/Landing';
-import { LandingPagesOverview } from './pages/LandingPagesOverview';
-import { AgenciesLanding } from './pages/AgenciesLanding';
-import { AuditLanding } from './pages/AuditLanding';
-import { AutomationsLanding } from './pages/AutomationsLanding';
-import { AuditResultPage } from './pages/AuditResultPage';
-import { DsgvoKiChecklist } from './pages/DsgvoKiChecklist';
-import { AuditShare } from './pages/AuditShare';
-import { AiActFaq } from './pages/AiActFaq';
-import { SchremsIIErklaert } from './pages/SchremsIIErklaert';
-import { BaitMaRiskGuide } from './pages/BaitMaRiskGuide';
-import { NewsletterConfirm } from './pages/NewsletterConfirm';
-import { CaseStudies } from './pages/CaseStudies';
-import { Resources } from './pages/Resources';
-import { Blog } from './pages/Blog';
-import { Roadmap } from './pages/Roadmap';
-import { GovernanceRuntimePage } from './pages/GovernanceRuntimePage';
-import { GovernanceDocs } from './pages/GovernanceDocs';
-import { RuntimePage } from './pages/RuntimePage';
-import { MonitoringPage, MonitoringSurface } from './pages/MonitoringPage';
-import { AgentsPage } from './pages/AgentsPage';
-import { AiActPage } from './pages/AiActPage';
-import { AiDsgvoBotPage } from './pages/AiDsgvoBotPage';
-import { WaitlistLanding } from './pages/WaitlistLanding';
-import { DocsRuntimePage } from './pages/DocsRuntimePage';
-import { EvidencePage } from './pages/EvidencePage';
-import { DigitalSovereignty } from './pages/DigitalSovereignty';
-import { GovernanceScorePage } from './pages/GovernanceScorePage';
-import { FixPaket } from './pages/FixPaket';
-import { PreConsentTracking } from './pages/seo/PreConsentTracking';
-import { GoogleAnalyticsConsent } from './pages/seo/GoogleAnalyticsConsent';
-import { ContinuousCompliance } from './pages/seo/ContinuousCompliance';
-import { AiActReadiness } from './pages/seo/AiActReadiness';
-import { MatomoDsgvoKonfiguration } from './pages/seo/MatomoDsgvoKonfiguration';
-import { CookieConsentSdk } from './pages/CookieConsentSdk';
-import { AuditPro } from './pages/AuditPro';
-import { DsgvoToolVergleich } from './pages/DsgvoToolVergleich';
-import { ContactSales } from './pages/ContactSales';
-import { EnterpriseAiOs } from './pages/EnterpriseAiOs';
-import { EnterpriseAiOsFoundingAccess } from './pages/EnterpriseAiOsFoundingAccess';
-import { EnterpriseAiOsDashboard } from './pages/EnterpriseAiOsDashboard';
-import { AiCommandCenterShowcase } from './pages/AiCommandCenterShowcase';
-import { EnterpriseAiOsDiscovery } from './pages/EnterpriseAiOsDiscovery';
-import { EnterpriseLanding } from './pages/EnterpriseLanding';
-import { SaaSSolution } from './pages/solutions/SaaSSolution';
-import { AgenciesSolution } from './pages/solutions/AgenciesSolution';
-import { GovernanceOnboarding } from './pages/GovernanceOnboarding';
-import { GovernanceRecommendation } from './pages/GovernanceRecommendation';
-// ── Unified Entry: Scan → Dashboard with Trial ──
-import { UnifiedEntryShell } from './unified-entry/UnifiedEntryShell';
-import { ScanEntryPage } from './unified-entry/pages/ScanEntryPage';
-import { DashboardPreviewPage } from './unified-entry/pages/DashboardPreviewPage';
-import { TrialOfferPage } from './unified-entry/pages/TrialOfferPage';
-import { RegisterPage } from './unified-entry/pages/RegisterPage';
-import { PostRegisterOnboardingPage } from './unified-entry/pages/PostRegisterOnboardingPage';
-import { SuccessPage } from './unified-entry/pages/SuccessPage';
-// ── Geführter, seitenbasierter Flow (/flow/*) ──
+// ── Public entry: Claude-Design Governance AI surface on / — eager for LCP
+import { LogoutPage } from './pages/LogoutPage';
+import { Welcome } from './pages/Welcome';
+// FlowProvider stays eager (wraps Routes at root); FlowStepRoute is lazy below.
 import { FlowProvider } from './flow/FlowContext';
-import { FlowStepRoute } from './flow/FlowStepRoute';
-// ── Phase 2: Onboarding Setup Assistant (Free Tier)
+// ── Phase 1: Public/marketing/SEO/demo/unified-entry pages → lazy
+// Keeps the live Governance-AI landing + auth shell eager for LCP / resume.
+const DemoGovernanceDashboard = lazy(() => import('./pages/DemoGovernanceDashboard').then((m) => ({ default: m.DemoGovernanceDashboard })));
+const DemoLandingPage = lazy(() => import('./pages/DemoLandingPage').then((m) => ({ default: m.DemoLandingPage })));
+const DemoTourStartPage = lazy(() => import('./pages/DemoTourStartPage').then((m) => ({ default: m.DemoTourStartPage })));
+const DemoTourSignupPage = lazy(() => import('./pages/DemoTourSignupPage').then((m) => ({ default: m.DemoTourSignupPage })));
+const DemoTourCheckoutPage = lazy(() => import('./pages/DemoTourCheckoutPage').then((m) => ({ default: m.DemoTourCheckoutPage })));
+const DemoTourDashboard = lazy(() => import('./pages/DemoTourDashboard').then((m) => ({ default: m.DemoTourDashboard })));
+const LandingV2 = lazy(() => import('./pages/LandingV2').then((m) => ({ default: m.LandingV2 })));
+const LandingV4 = lazy(() => import('./pages/LandingV4').then((m) => ({ default: m.LandingV4 })));
+const LandingV5 = lazy(() => import('./pages/LandingV5').then((m) => ({ default: m.LandingV5 })));
+const LandingV6 = lazy(() => import('./pages/LandingV6').then((m) => ({ default: m.LandingV6 })));
+const LandingV7 = lazy(() => import('./pages/LandingV7').then((m) => ({ default: m.LandingV7 })));
+// 17.11.2026: Startseite v3 (Claude Design) ist `/`. Three.js lädt nur hier und nur auf geeigneten Geräten.
+const TelefonassistentLanding = lazy(() => import('./pages/products/KiBotsLanding'));
+const ProductLanding = lazy(() => import('./pages/products/ProductLanding'));
+const LandingV3 = lazy(() => import('./pages/LandingV3').then((m) => ({ default: m.LandingV3 })));
+// 13.11.2026: Interaktive 3D-Landingpage (Template-Vorschau, fiktives Unternehmen). Three.js lädt nur auf dieser Route.
+const Demo3DLandingPage = lazy(() => import('./pages/Demo3DLandingPage'));
+const ScanStartPage = lazy(() => import('./pages/product-entry-points/ScanStartPage').then((m) => ({ default: m.ScanStartPage })));
+const NeedsCheckPage = lazy(() => import('./pages/NeedsCheckPage').then((m) => ({ default: m.NeedsCheckPage })));
+const NeedsCheckSavedPage = lazy(() => import('./pages/NeedsCheckSavedPage').then((m) => ({ default: m.NeedsCheckSavedPage })));
+const ChatbotStartPage = lazy(() => import('./pages/product-entry-points/ChatbotStartPage').then((m) => ({ default: m.ChatbotStartPage })));
+const PhonebotStartPage = lazy(() => import('./pages/product-entry-points/PhonebotStartPage').then((m) => ({ default: m.PhonebotStartPage })));
+const VoiceCheckoutPage = lazy(() => import('./pages/VoiceCheckoutPage').then((m) => ({ default: m.VoiceCheckoutPage })));
+const AetherOSLandingRoute = lazy(() =>
+  import('./pages/AetherOSLandingRoute').then((m) => ({ default: m.AetherOSLandingRoute })),
+);
+const EnterpriseKonfigurator = lazy(() => import('./pages/EnterpriseKonfigurator'));
+const PublicWorkspacePreview = lazy(() => import('./pages/PublicWorkspacePreview').then((m) => ({ default: m.PublicWorkspacePreview })));
+const GovernanceBrowserPage = lazy(() => import('./pages/GovernanceBrowserPage').then((m) => ({ default: m.GovernanceBrowserPage })));
+const AgenciesLanding = lazy(() => import('./pages/AgenciesLanding').then((m) => ({ default: m.AgenciesLanding })));
+const AuditLanding = lazy(() => import('./pages/AuditLanding').then((m) => ({ default: m.AuditLanding })));
+const AutomationsLanding = lazy(() => import('./pages/AutomationsLanding').then((m) => ({ default: m.AutomationsLanding })));
+const AuditResultPage = lazy(() => import('./pages/AuditResultPage').then((m) => ({ default: m.AuditResultPage })));
+const DsgvoKiChecklist = lazy(() => import('./pages/DsgvoKiChecklist').then((m) => ({ default: m.DsgvoKiChecklist })));
+const AuditShare = lazy(() => import('./pages/AuditShare').then((m) => ({ default: m.AuditShare })));
+const AiActFaq = lazy(() => import('./pages/AiActFaq').then((m) => ({ default: m.AiActFaq })));
+const SchremsIIErklaert = lazy(() => import('./pages/SchremsIIErklaert').then((m) => ({ default: m.SchremsIIErklaert })));
+const OnboardingErklaert = lazy(() => import('./pages/OnboardingErklaert').then((m) => ({ default: m.OnboardingErklaert })));
+const KiGovernanceFuenfSchritte = lazy(() => import('./pages/KiGovernanceFuenfSchritte').then((m) => ({ default: m.KiGovernanceFuenfSchritte })));
+const EvidenceRuntime = lazy(() => import('./pages/EvidenceRuntime').then((m) => ({ default: m.EvidenceRuntime })));
+const BaitMaRiskGuide = lazy(() => import('./pages/BaitMaRiskGuide').then((m) => ({ default: m.BaitMaRiskGuide })));
+const NewsletterConfirm = lazy(() => import('./pages/NewsletterConfirm').then((m) => ({ default: m.NewsletterConfirm })));
+const CaseStudies = lazy(() => import('./pages/CaseStudies').then((m) => ({ default: m.CaseStudies })));
+const Resources = lazy(() => import('./pages/Resources').then((m) => ({ default: m.Resources })));
+const Blog = lazy(() => import('./pages/Blog').then((m) => ({ default: m.Blog })));
+const Roadmap = lazy(() => import('./pages/Roadmap').then((m) => ({ default: m.Roadmap })));
+const GovernanceRuntimePage = lazy(() => import('./pages/GovernanceRuntimePage').then((m) => ({ default: m.GovernanceRuntimePage })));
+const GovernanceDocs = lazy(() => import('./pages/GovernanceDocs').then((m) => ({ default: m.GovernanceDocs })));
+const RuntimePage = lazy(() => import('./pages/RuntimePage').then((m) => ({ default: m.RuntimePage })));
+const MonitoringPage = lazy(() => import('./pages/MonitoringPage').then((m) => ({ default: m.MonitoringPage })));
+const MonitoringSurface = lazy(() => import('./pages/MonitoringPage').then((m) => ({ default: m.MonitoringSurface })));
+const AgentsPage = lazy(() => import('./pages/AgentsPage').then((m) => ({ default: m.AgentsPage })));
+const AiActPage = lazy(() => import('./pages/AiActPage').then((m) => ({ default: m.AiActPage })));
+const AiDsgvoBotPage = lazy(() => import('./pages/AiDsgvoBotPage').then((m) => ({ default: m.AiDsgvoBotPage })));
+const WaitlistLanding = lazy(() => import('./pages/WaitlistLanding').then((m) => ({ default: m.WaitlistLanding })));
+const DocsRuntimePage = lazy(() => import('./pages/DocsRuntimePage').then((m) => ({ default: m.DocsRuntimePage })));
+const EvidencePage = lazy(() => import('./pages/EvidencePage').then((m) => ({ default: m.EvidencePage })));
+const DigitalSovereignty = lazy(() => import('./pages/DigitalSovereignty').then((m) => ({ default: m.DigitalSovereignty })));
+const GovernanceScorePage = lazy(() => import('./pages/GovernanceScorePage').then((m) => ({ default: m.GovernanceScorePage })));
+const FixPaket = lazy(() => import('./pages/FixPaket').then((m) => ({ default: m.FixPaket })));
+const PreConsentTracking = lazy(() => import('./pages/seo/PreConsentTracking').then((m) => ({ default: m.PreConsentTracking })));
+const GoogleAnalyticsConsent = lazy(() => import('./pages/seo/GoogleAnalyticsConsent').then((m) => ({ default: m.GoogleAnalyticsConsent })));
+const ContinuousCompliance = lazy(() => import('./pages/seo/ContinuousCompliance').then((m) => ({ default: m.ContinuousCompliance })));
+const AiActReadiness = lazy(() => import('./pages/seo/AiActReadiness').then((m) => ({ default: m.AiActReadiness })));
+const MatomoDsgvoKonfiguration = lazy(() => import('./pages/seo/MatomoDsgvoKonfiguration').then((m) => ({ default: m.MatomoDsgvoKonfiguration })));
+const CookieConsentSdk = lazy(() => import('./pages/CookieConsentSdk').then((m) => ({ default: m.CookieConsentSdk })));
+const DsgvoToolVergleich = lazy(() => import('./pages/DsgvoToolVergleich').then((m) => ({ default: m.DsgvoToolVergleich })));
+const ContactSales = lazy(() => import('./pages/ContactSales').then((m) => ({ default: m.ContactSales })));
+const FrontendBuilderLanding = lazy(() => import('./pages/frontend-builder/FrontendBuilderLanding').then((m) => ({ default: m.FrontendBuilderLanding })));
+const KontaktPage = lazy(() => import('./pages/KontaktPage').then((m) => ({ default: m.KontaktPage })));
+const CompanyLanding = lazy(() => import('./pages/CompanyLanding').then((m) => ({ default: m.CompanyLanding })));
+const EnterpriseAiOs = lazy(() => import('./pages/EnterpriseAiOs').then((m) => ({ default: m.EnterpriseAiOs })));
+const EnterpriseAiOsFoundingAccess = lazy(() => import('./pages/EnterpriseAiOsFoundingAccess').then((m) => ({ default: m.EnterpriseAiOsFoundingAccess })));
+const AiCommandCenterShowcase = lazy(() => import('./pages/AiCommandCenterShowcase').then((m) => ({ default: m.AiCommandCenterShowcase })));
+const EnterpriseAiOsDiscovery = lazy(() => import('./pages/EnterpriseAiOsDiscovery').then((m) => ({ default: m.EnterpriseAiOsDiscovery })));
+const EnterpriseLanding = lazy(() => import('./pages/EnterpriseLanding').then((m) => ({ default: m.EnterpriseLanding })));
+const SaaSSolution = lazy(() => import('./pages/solutions/SaaSSolution').then((m) => ({ default: m.SaaSSolution })));
+const AgenciesSolution = lazy(() => import('./pages/solutions/AgenciesSolution').then((m) => ({ default: m.AgenciesSolution })));
+const GovernanceOnboarding = lazy(() => import('./pages/GovernanceOnboarding').then((m) => ({ default: m.GovernanceOnboarding })));
+const GovernanceRecommendation = lazy(() => import('./pages/GovernanceRecommendation').then((m) => ({ default: m.GovernanceRecommendation })));
+const UnifiedEntryShell = lazy(() => import('./unified-entry/UnifiedEntryShell').then((m) => ({ default: m.UnifiedEntryShell })));
+const ScanEntryPage = lazy(() => import('./unified-entry/pages/ScanEntryPage').then((m) => ({ default: m.ScanEntryPage })));
+const DashboardPreviewPage = lazy(() => import('./unified-entry/pages/DashboardPreviewPage').then((m) => ({ default: m.DashboardPreviewPage })));
+const TrialOfferPage = lazy(() => import('./unified-entry/pages/TrialOfferPage').then((m) => ({ default: m.TrialOfferPage })));
+const RegisterPage = lazy(() => import('./unified-entry/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const PostRegisterOnboardingPage = lazy(() => import('./unified-entry/pages/PostRegisterOnboardingPage').then((m) => ({ default: m.PostRegisterOnboardingPage })));
+const SuccessPage = lazy(() => import('./unified-entry/pages/SuccessPage').then((m) => ({ default: m.SuccessPage })));
+const PathChoicePage = lazy(() => import('./unified-entry/pages/PathChoicePage').then((m) => ({ default: m.PathChoicePage })));
+const FlowStepRoute = lazy(() => import('./flow/FlowStepRoute').then((m) => ({ default: m.FlowStepRoute })));
+const AvvGenerator = lazy(() => import('./pages/AvvGenerator').then((m) => ({ default: m.AvvGenerator })));
+const CookieScanner = lazy(() => import('./pages/CookieScanner').then((m) => ({ default: m.CookieScanner })));
+const ConsentTimingAnalysis = lazy(() => import('./pages/ConsentTimingAnalysis').then((m) => ({ default: m.ConsentTimingAnalysis })));
+const Features = lazy(() => import('./pages/Features').then((m) => ({ default: m.Features })));
+const RiskDashboard = lazy(() => import('./pages/RiskDashboard').then((m) => ({ default: m.RiskDashboard })));
+const DokumenteBundle = lazy(() => import('./pages/DokumenteBundle').then((m) => ({ default: m.DokumenteBundle })));
+const AiActWorkflows = lazy(() => import('./pages/AiActWorkflows').then((m) => ({ default: m.AiActWorkflows })));
+const SaasLanding = lazy(() => import('./pages/niche/SaasLanding').then((m) => ({ default: m.SaasLanding })));
+const AgenturenLanding = lazy(() => import('./pages/niche/AgenturenLanding').then((m) => ({ default: m.AgenturenLanding })));
+const AgenturenConversionLanding = lazy(() => import('./pages/niche/AgenturenConversionLanding').then((m) => ({ default: m.AgenturenConversionLanding })));
+const PraxenLanding = lazy(() => import('./pages/niche/PraxenLanding').then((m) => ({ default: m.PraxenLanding })));
+const KanzleienLanding = lazy(() => import('./pages/niche/KanzleienLanding').then((m) => ({ default: m.KanzleienLanding })));
+const ArztpraxenLanding = lazy(() => import('./pages/niche/ArztpraxenLanding').then((m) => ({ default: m.ArztpraxenLanding })));
+const WordpressDsgvoLanding = lazy(() => import('./pages/niche/WordpressDsgvoLanding').then((m) => ({ default: m.WordpressDsgvoLanding })));
+const ChatgptDsgvoLanding = lazy(() => import('./pages/niche/ChatgptDsgvoLanding').then((m) => ({ default: m.ChatgptDsgvoLanding })));
+const ShopifyDsgvoLanding = lazy(() => import('./pages/niche/ShopifyDsgvoLanding').then((m) => ({ default: m.ShopifyDsgvoLanding })));
+const VvtWizard = lazy(() => import('./pages/VvtWizard').then((m) => ({ default: m.VvtWizard })));
+const AiActClassifier = lazy(() => import('./pages/AiActClassifier').then((m) => ({ default: m.AiActClassifier })));
+const TomGenerator = lazy(() => import('./pages/TomGenerator').then((m) => ({ default: m.TomGenerator })));
+const MeldepflichtTimer = lazy(() => import('./pages/MeldepflichtTimer').then((m) => ({ default: m.MeldepflichtTimer })));
+const DatenschutzGenerator = lazy(() => import('./pages/DatenschutzGenerator').then((m) => ({ default: m.DatenschutzGenerator })));
+const DsfaWizard = lazy(() => import('./pages/DsfaWizard').then((m) => ({ default: m.DsfaWizard })));
+const BusseldRechner = lazy(() => import('./pages/BusseldRechner').then((m) => ({ default: m.BusseldRechner })));
+const ToolsHub = lazy(() => import('./pages/ToolsHub').then((m) => ({ default: m.ToolsHub })));
+const HealthTechLanding = lazy(() => import('./pages/HealthTechLanding').then((m) => ({ default: m.HealthTechLanding })));
+const KmuWebsiteLanding = lazy(() => import('./pages/KmuWebsiteLanding').then((m) => ({ default: m.KmuWebsiteLanding })));
+const Branchen = lazy(() => import('./pages/Branchen').then((m) => ({ default: m.Branchen })));
+const IndustryDetail = lazy(() => import('./pages/branchen/IndustryDetail').then((m) => ({ default: m.IndustryDetail })));
+const LegalTechLanding = lazy(() => import('./pages/LegalTechLanding').then((m) => ({ default: m.LegalTechLanding })));
+const OneTrustAlternative = lazy(() => import('./pages/OneTrustAlternative').then((m) => ({ default: m.OneTrustAlternative })));
+const FinTechLanding = lazy(() => import('./pages/FinTechLanding').then((m) => ({ default: m.FinTechLanding })));
+const PublicSectorLanding = lazy(() => import('./pages/PublicSectorLanding').then((m) => ({ default: m.PublicSectorLanding })));
+const UsercentricsAlternative = lazy(() => import('./pages/UsercentricsAlternative').then((m) => ({ default: m.UsercentricsAlternative })));
+const DataGuardAlternative = lazy(() => import('./pages/DataGuardAlternative').then((m) => ({ default: m.DataGuardAlternative })));
+const BorlabsAlternative = lazy(() => import('./pages/BorlabsAlternative').then((m) => ({ default: m.BorlabsAlternative })));
+const CookiebotAlternative = lazy(() => import('./pages/CookiebotAlternative').then((m) => ({ default: m.CookiebotAlternative })));
+const ProlianceAlternative = lazy(() => import('./pages/ProlianceAlternative').then((m) => ({ default: m.ProlianceAlternative })));
+const CaralegalAlternative = lazy(() => import('./pages/CaralegalAlternative').then((m) => ({ default: m.CaralegalAlternative })));
+const InsuranceLanding = lazy(() => import('./pages/InsuranceLanding').then((m) => ({ default: m.InsuranceLanding })));
+const EcommerceLanding = lazy(() => import('./pages/EcommerceLanding').then((m) => ({ default: m.EcommerceLanding })));
+const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
+const Manifest = lazy(() => import('./pages/Manifest').then((m) => ({ default: m.Manifest })));
+const SkillsPage = lazy(() => import('./pages/SkillsPage').then((m) => ({ default: m.SkillsPage })));
+const Press = lazy(() => import('./pages/Press').then((m) => ({ default: m.Press })));
+const Security = lazy(() => import('./pages/Security').then((m) => ({ default: m.Security })));
+const Trust = lazy(() => import('./pages/Trust').then((m) => ({ default: m.Trust })));
+const PilotReadiness = lazy(() => import('./pages/PilotReadiness').then((m) => ({ default: m.PilotReadiness })));
+const ShopifyIntegrationPage = lazy(() => import('./pages/integrations/Shopify').then((m) => ({ default: m.ShopifyIntegrationPage })));
+const ShopifySuccessPage = lazy(() => import('./pages/integrations/ShopifySuccess').then((m) => ({ default: m.ShopifySuccessPage })));
+const ShopifyErrorPage = lazy(() => import('./pages/integrations/ShopifyError').then((m) => ({ default: m.ShopifyErrorPage })));
+const TelegramIntegrationPage = lazy(() => import('./pages/integrations/TelegramIntegration').then((m) => ({ default: m.TelegramIntegrationPage })));
+const Developers = lazy(() => import('./pages/Developers').then((m) => ({ default: m.Developers })));
+const AiActGovernancePage = lazy(() => import('./pages/content/AiActGovernancePage').then((m) => ({ default: m.AiActGovernancePage })));
+const AgentGovernancePage = lazy(() => import('./pages/content/AgentGovernancePage').then((m) => ({ default: m.AgentGovernancePage })));
+const GovernanceGraphPage = lazy(() => import('./pages/content/GovernanceGraphPage').then((m) => ({ default: m.GovernanceGraphPage })));
+const EvidenceVaultPage = lazy(() => import('./pages/content/EvidenceVaultPage').then((m) => ({ default: m.EvidenceVaultPage })));
+const PolicyEnginePage = lazy(() => import('./pages/content/PolicyEnginePage').then((m) => ({ default: m.PolicyEnginePage })));
+const DeploymentGovernancePage = lazy(() => import('./pages/content/DeploymentGovernancePage').then((m) => ({ default: m.DeploymentGovernancePage })));
+const Status = lazy(() => import('./pages/Status').then((m) => ({ default: m.Status })));
+const Faq = lazy(() => import('./pages/Faq').then((m) => ({ default: m.Faq })));
+const Changelog = lazy(() => import('./pages/Changelog').then((m) => ({ default: m.Changelog })));
+const SaasAnbieterLanding = lazy(() => import('./pages/SaasAnbieterLanding').then((m) => ({ default: m.SaasAnbieterLanding })));
+const Marktanalyse = lazy(() => import('./pages/Marktanalyse').then((m) => ({ default: m.Marktanalyse })));
+const EducationLanding = lazy(() => import('./pages/EducationLanding').then((m) => ({ default: m.EducationLanding })));
+const HrSoftwareLanding = lazy(() => import('./pages/HrSoftwareLanding').then((m) => ({ default: m.HrSoftwareLanding })));
+const IubendaAlternative = lazy(() => import('./pages/IubendaAlternative').then((m) => ({ default: m.IubendaAlternative })));
+const ApiDocs = lazy(() => import('./pages/ApiDocs').then((m) => ({ default: m.ApiDocs })));
+const Integrations = lazy(() => import('./pages/Integrations').then((m) => ({ default: m.Integrations })));
+const SteuerberaterLanding = lazy(() => import('./pages/SteuerberaterLanding').then((m) => ({ default: m.SteuerberaterLanding })));
+const PartnersPage = lazy(() => import('./pages/PartnersPage').then((m) => ({ default: m.PartnersPage })));
+const BaitCompliance = lazy(() => import('./pages/seo/BaitCompliance').then((m) => ({ default: m.BaitCompliance })));
+const MariskAudit = lazy(() => import('./pages/seo/MariskAudit').then((m) => ({ default: m.MariskAudit })));
+const EuAiActCheck = lazy(() => import('./pages/seo/EuAiActCheck').then((m) => ({ default: m.EuAiActCheck })));
+const AiActBetreiberpflichten = lazy(() => import('./pages/seo/AiActBetreiberpflichten').then((m) => ({ default: m.AiActBetreiberpflichten })));
+const AiActBetreiberSelbstcheck = lazy(() => import('./pages/seo/AiActBetreiberSelbstcheck').then((m) => ({ default: m.AiActBetreiberSelbstcheck })));
+const CookieCompliance = lazy(() => import('./pages/seo/CookieCompliance').then((m) => ({ default: m.CookieCompliance })));
+const PricingPage = lazy(() => import('./features/billing/PricingPage').then((m) => ({ default: m.PricingPage })));
+const WhatsAppPricingPage = lazy(() => import('./pages/WhatsAppPricingPage').then((m) => ({ default: m.WhatsAppPricingPage })));
+const CheckoutPage = lazy(() => import('./features/billing/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
+const CheckoutCancelledPage = lazy(() => import('./features/billing/CheckoutCancelledPage').then((m) => ({ default: m.CheckoutCancelledPage })));
+const PricingDetailPageWrapper = lazy(() => import('./pages/pricing/PricingDetailPage').then((m) => ({ default: m.PricingDetailPageWrapper })));
+const FeatureDetailPageWrapper = lazy(() => import('./pages/pricing/FeatureDetailPage').then((m) => ({ default: m.FeatureDetailPageWrapper })));
+const PrivacyPolicy = lazy(() => import('./features/legal/PrivacyPolicy').then((m) => ({ default: m.PrivacyPolicy })));
+const SubProcessors = lazy(() => import('./features/legal/SubProcessors').then((m) => ({ default: m.SubProcessors })));
+const Impressum = lazy(() => import('./features/legal/Impressum').then((m) => ({ default: m.Impressum })));
+const AVVTemplate = lazy(() => import('./features/legal/AVVTemplate').then((m) => ({ default: m.AVVTemplate })));
+const ComplianceMatrix = lazy(() => import('./features/legal/ComplianceMatrix').then((m) => ({ default: m.ComplianceMatrix })));
+const LegalMethodology = lazy(() => import('./features/legal/LegalMethodology').then((m) => ({ default: m.LegalMethodology })));
+const LegalTerms = lazy(() => import('./features/legal/LegalTerms').then((m) => ({ default: m.LegalTerms })));
+const Widerrufsbelehrung = lazy(() => import('./features/legal/Widerrufsbelehrung').then((m) => ({ default: m.Widerrufsbelehrung })));
+const StripeOAuthCallback = lazy(() => import('./pages/integrations/StripeOAuthCallback').then((m) => ({ default: m.StripeOAuthCallback })));
+const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess').then((m) => ({ default: m.CheckoutSuccess })));
+const Limits = lazy(() => import('./pages/Limits').then((m) => ({ default: m.Limits })));
+const AiGovernancePage = lazy(() => import('./pages/AiGovernancePage').then((m) => ({ default: m.AiGovernancePage })));
+
 const SetupAssistant = lazy(() => import('./features/onboarding/SetupAssistant').then((m) => ({ default: m.SetupAssistant })));
+const WorkspaceGuide = lazy(() => import('./features/onboarding/WorkspaceGuide').then((m) => ({ default: m.WorkspaceGuide })));
 // ── Phase 2: Dashboard Router (Adaptive based on tier)
 const DashboardRouter = lazy(() => import('./features/governance/dashboard/DashboardRouter').then((m) => ({ default: m.DashboardRouter })));
-// ── SMB Experience Layer: vereinfachte Business-Ansicht für Einzelunternehmer.
-//    Konsumiert nur bestehende Services (siehe src/features/smb/README.md).
-const SmbDashboardView = lazy(() => import('./features/smb/SmbDashboardView').then((m) => ({ default: m.SmbDashboardView })));
+const SampleWorkspacePage = lazy(() => import('./features/governance/dashboard/SampleWorkspacePage').then((m) => ({ default: m.SampleWorkspacePage })));
+// Voice dashboard (PR 5/6) — read-only sessions behind AppGate + shell.
+const VoiceRouter = lazy(() => import('./features/governance/voice/VoiceRouter').then((m) => ({ default: m.VoiceRouter })));
+// Governance AI (/app/assistant) steht hinter GOVERNANCE_AI (src/config/featureFlags.ts,
+// Standard aus). GovernanceAiRoute zeigt dann nur einen Hinweis und lädt den Workspace nicht.
+const GovernanceAiRoute = lazy(() => import('./features/governance/dashboard/GovernanceAiRoute').then((m) => ({ default: m.GovernanceAiRoute })));
+// ── Modul-Hub: Capability-Übersicht des Workspaces (Aktivieren/Öffnen je Entitlement)
+const ModulesHubView = lazy(() => import('./features/modules/ModulesHubView').then((m) => ({ default: m.ModulesHubView })));
+const GovernanceActivationView = lazy(() =>
+  import('./features/activation/GovernanceActivationView').then((m) => ({ default: m.GovernanceActivationView })),
+);
 // ── Phase 3: Advanced Governance Views
 const ComplianceFrameworkSelector = lazy(() => import('./features/governance/dashboard/ComplianceFrameworkSelector').then((m) => ({ default: m.ComplianceFrameworkSelector })));
 const Iso42001ComplianceHub = lazy(() => import('./features/governance/dashboard/Iso42001ComplianceHub').then((m) => ({ default: m.Iso42001ComplianceHub })));
 // BusinessDashboard zieht recharts → aus dem Landing-Critical-Path lazyen.
 const BusinessDashboard = lazy(() => import('./pages/BusinessDashboard').then((m) => ({ default: m.BusinessDashboard })));
-// CreatorDashboard ist auth-gated → lazy
-const CreatorDashboard = lazy(() => import('./pages/CreatorDashboard').then((m) => ({ default: m.CreatorDashboard })));
-// Compliance Tools (Free)
-import { AvvGenerator } from './pages/AvvGenerator';
-import { CookieScanner } from './pages/CookieScanner';
-// Consent-Timing prueft Requests VOR der Einwilligung (§ 25 TDDDG) — Free-Tier,
-// daher public und eager. Lag bis 2026-08 ohne Route im Repo.
-import { ConsentTimingAnalysis } from './pages/ConsentTimingAnalysis';
-import { Features } from './pages/Features';
-// Risiko-Uebersicht ueber ueberwachte Domains — liest tenant_users/monitored_domains,
-// deshalb hinter ProtectedRoute.
-import { RiskDashboard } from './pages/RiskDashboard';
-import { DokumenteBundle } from './pages/DokumenteBundle';
-import { AiActWorkflows } from './pages/AiActWorkflows';
-import { SaasLanding } from './pages/niche/SaasLanding';
-import { AgenturenLanding } from './pages/niche/AgenturenLanding';
-import { AgenturenConversionLanding } from './pages/niche/AgenturenConversionLanding';
-import { PraxenLanding } from './pages/niche/PraxenLanding';
-import { KanzleienLanding } from './pages/niche/KanzleienLanding';
-import { ArztpraxenLanding } from './pages/niche/ArztpraxenLanding';
-import { WordpressDsgvoLanding } from './pages/niche/WordpressDsgvoLanding';
-import { ChatgptDsgvoLanding } from './pages/niche/ChatgptDsgvoLanding';
-import { ShopifyDsgvoLanding } from './pages/niche/ShopifyDsgvoLanding';
-import { VvtWizard } from './pages/VvtWizard';
-import { AiActClassifier } from './pages/AiActClassifier';
-import { TomGenerator } from './pages/TomGenerator';
-import { MeldepflichtTimer } from './pages/MeldepflichtTimer';
-import { DatenschutzGenerator } from './pages/DatenschutzGenerator';
-import { DsfaWizard } from './pages/DsfaWizard';
-import { BusseldRechner } from './pages/BusseldRechner';
-import { ToolsHub } from './pages/ToolsHub';
-// Industry + Competitor Doorways
-import { HealthTechLanding } from './pages/HealthTechLanding';
-import { KmuWebsiteLanding } from './pages/KmuWebsiteLanding';
-import { Branchen } from './pages/Branchen';
-import { IndustryDetail } from './pages/branchen/IndustryDetail';
-import { LegalTechLanding } from './pages/LegalTechLanding';
-import { OneTrustAlternative } from './pages/OneTrustAlternative';
-import { FinTechLanding } from './pages/FinTechLanding';
-import { PublicSectorLanding } from './pages/PublicSectorLanding';
-import { UsercentricsAlternative } from './pages/UsercentricsAlternative';
-import { DataGuardAlternative } from './pages/DataGuardAlternative';
-import { BorlabsAlternative } from './pages/BorlabsAlternative';
-import { CookiebotAlternative } from './pages/CookiebotAlternative';
-import { ProlianceAlternative } from './pages/ProlianceAlternative';
-import { InsuranceLanding } from './pages/InsuranceLanding';
-import { EcommerceLanding } from './pages/EcommerceLanding';
-import { About } from './pages/About';
-import { Manifest } from './pages/Manifest';
-import { SkillsPage } from './pages/SkillsPage';
-import { Press } from './pages/Press';
-import { Security } from './pages/Security';
-import { Trust } from './pages/Trust';
-import { PilotReadiness } from './pages/PilotReadiness';
-import { ShopifyIntegrationPage } from './pages/integrations/Shopify';
-import { ShopifySuccessPage } from './pages/integrations/ShopifySuccess';
-import { ShopifyErrorPage } from './pages/integrations/ShopifyError';
-import { TelegramIntegrationPage } from './pages/integrations/TelegramIntegration';
-import { Developers } from './pages/Developers';
-import { AiActGovernancePage } from './pages/content/AiActGovernancePage';
-import { AgentGovernancePage } from './pages/content/AgentGovernancePage';
-import { GovernanceGraphPage } from './pages/content/GovernanceGraphPage';
-import { EvidenceVaultPage } from './pages/content/EvidenceVaultPage';
-import { PolicyEnginePage } from './pages/content/PolicyEnginePage';
-import { DeploymentGovernancePage } from './pages/content/DeploymentGovernancePage';
-import { Status } from './pages/Status';
-import { Faq } from './pages/Faq';
-import { Changelog } from './pages/Changelog';
-import { SaasAnbieterLanding } from './pages/SaasAnbieterLanding';
-import { Marktanalyse } from './pages/Marktanalyse';
-import { EducationLanding } from './pages/EducationLanding';
-import { HrSoftwareLanding } from './pages/HrSoftwareLanding';
-import { IubendaAlternative } from './pages/IubendaAlternative';
-import { ApiDocs } from './pages/ApiDocs';
-import { Integrations } from './pages/Integrations';
-import { SteuerberaterLanding } from './pages/SteuerberaterLanding';
-import { Welcome } from './pages/Welcome';
-import { PartnersPage } from './pages/PartnersPage';
-import { BaitCompliance } from './pages/seo/BaitCompliance';
-import { MariskAudit } from './pages/seo/MariskAudit';
-import { EuAiActCheck } from './pages/seo/EuAiActCheck';
-import { CookieCompliance } from './pages/seo/CookieCompliance';
-// Public Legal-Pages bleiben eager (SEO + small bundle)
-import { PricingPage } from './features/billing/PricingPage';
-import { WhatsAppPricingPage } from './pages/WhatsAppPricingPage';
-import { CheckoutPage } from './features/billing/CheckoutPage';
-import { CheckoutSuccessPage } from './features/billing/CheckoutSuccessPage';
-import { CheckoutCancelledPage } from './features/billing/CheckoutCancelledPage';
-// Pricing detail pages — new detail routes for plans/features/checkout
-import { PricingDetailPageWrapper } from './pages/pricing/PricingDetailPage';
-import { FeatureDetailPageWrapper } from './pages/pricing/FeatureDetailPage';
-import { PrivacyPolicy } from './features/legal/PrivacyPolicy';
-import { SubProcessors } from './features/legal/SubProcessors';
-import { Impressum } from './features/legal/Impressum';
-import { AVVTemplate } from './features/legal/AVVTemplate';
-import { ComplianceMatrix } from './features/legal/ComplianceMatrix';
-import { LegalMethodology } from './features/legal/LegalMethodology';
-import { LegalTerms } from './features/legal/LegalTerms';
-import { Widerrufsbelehrung } from './features/legal/Widerrufsbelehrung';
 
-// Auth-gated Features → lazy. Reduzieren Initial-Bundle für public Audit-Page.
+// Auth-gated Features → lazy. Reduzieren Initial-Bundle für public Landing.
 const KodeeView = lazy(() => import('./features/kodee/KodeeView').then((m) => ({ default: m.KodeeView })));
 const ConnectionsView = lazy(() => import('./features/kodee/connections/ConnectionsView').then((m) => ({ default: m.ConnectionsView })));
 const UsageView = lazy(() => import('./features/billing/UsageView').then((m) => ({ default: m.UsageView })));
@@ -220,6 +241,11 @@ const GovernanceKeysView = lazy(() => import('./features/governance/KeysView').t
 const RuntimeVvtView = lazy(() => import('./features/governance/vvt/RuntimeVvtView').then((m) => ({ default: m.RuntimeVvtView })));
 const AgentRegistryView = lazy(() => import('./features/governance/agents/AgentRegistryView').then((m) => ({ default: m.AgentRegistryView })));
 const AiSystemRegistryView = lazy(() => import('./features/governance/ai-registry/AiSystemRegistryView').then((m) => ({ default: m.AiSystemRegistryView })));
+const AiSystemDetailView = lazy(() => import('./features/governance/ai-registry/AiSystemDetailView').then((m) => ({ default: m.AiSystemDetailView })));
+const EnforcementPanel = lazy(() => import('./features/governance/handoff/EnforcementPanel').then((m) => ({ default: m.EnforcementPanel })));
+const EvidenceChainPanel = lazy(() => import('./features/governance/handoff/EvidenceChainPanel').then((m) => ({ default: m.EvidenceChainPanel })));
+const ReportsGrid = lazy(() => import('./features/governance/handoff/ReportsGrid').then((m) => ({ default: m.ReportsGrid })));
+const CommandCenterView = lazy(() => import('./features/command-center/CommandCenterView').then((m) => ({ default: m.CommandCenterView })));
 const GovernanceAgentsCenterView = lazy(() => import('./features/governance/agents/AgentsCenterView').then((m) => ({ default: m.AgentsCenterView })));
 const GovernanceDocumentsView = lazy(() => import('./features/governance/documents/DocumentsView').then((m) => ({ default: m.DocumentsView })));
 const GovernanceAuditExportView = lazy(() => import('./features/governance/audit/AuditExportView').then((m) => ({ default: m.AuditExportView })));
@@ -234,6 +260,21 @@ const SiteOsDashboardView = lazy(() => import('./features/siteos/SiteOsDashboard
 // seit ihrer Entstehung ohne Route im Repo — fertiger Code, den niemand
 // erreichen konnte (CLAUDE.md §14).
 const SiteOsBuilderPage = lazy(() => import('./unified-entry/pages/PreviewSelectionPage'));
+// App Builder Workspace: Topbar · Projekt-Navigation · Puck-Leinwand ·
+// Assistent · Konsole/Probleme/Verlauf/Governance. Lazy aus demselben Grund
+// wie der Editor: Puck gehört nicht in den kritischen Pfad.
+const AppBuilderWorkspacePage = lazy(() => import('./features/siteos/workspace/AppBuilderWorkspacePage'));
+const BoltCodeBuilderPage = lazy(() => import('./features/app-builder/BoltCodeBuilderPage'));
+// Build Studio: Prompt → vollständige Website → Live-Vorschau, ohne Konto.
+//
+// Abweichung von der Regel „Public Pages eager" (CLAUDE.md §7): Diese Seite
+// ist kein Inhalts-, sondern ein Werkzeugeinstieg — sie trägt keinen Text,
+// den eine Suchmaschine indexieren soll, und zieht mit `packages/siteos-core`
+// Blueprint-Synthese, Analyse und Renderer in ihr Bündel. Eager importiert
+// läge das im kritischen Pfad jeder Landingpage.
+const BuildStudioPage = lazy(() => import('./unified-entry/pages/BuildStudioPage'));
+const SiteOsClaimView = lazy(() => import('./features/siteos/SiteOsClaimView').then((m) => ({ default: m.SiteOsClaimView })));
+const FmtModernizeWizard = lazy(() => import('./features/siteos/fmt/FmtModernizeWizard').then((m) => ({ default: m.FmtModernizeWizard })));
 const LegalRagView = lazy(() => import('./features/legal-rag/LegalRagView').then((m) => ({ default: m.LegalRagView })));
 const AgentOsAdminPage = lazy(() => import('./features/agent-os-admin/AgentOsAdminPage').then((m) => ({ default: m.AgentOsAdminPage })));
 const GovernanceDashboardView = lazy(() => import('./features/governance/GovernanceDashboardView').then((m) => ({ default: m.GovernanceDashboardView })));
@@ -253,12 +294,8 @@ const OptimizerOptimizing = lazy(() => import('./pages/optimizer/OptimizerOptimi
 const OptimizerComplete = lazy(() => import('./pages/optimizer/OptimizerComplete').then((m) => ({ default: m.OptimizerComplete })));
 const WebsiteGovernanceView = lazy(() => import('./features/governance/websites/WebsiteGovernanceView').then((m) => ({ default: m.WebsiteGovernanceView })));
 // ── Phase 2: Multi-Framework Governance Views (10 new modules)
-const AiRegisterView = lazy(() => import('./features/governance/AiRegisterView').then((m) => ({ default: m.AiRegisterView })));
-const DsgvoDirectoryView = lazy(() => import('./features/governance/DsgvoDirectoryView').then((m) => ({ default: m.DsgvoDirectoryView })));
-const AiActRiskAssessmentView = lazy(() => import('./features/governance/AiActRiskAssessmentView').then((m) => ({ default: m.AiActRiskAssessmentView })));
-const Nis2IncidentsView = lazy(() => import('./features/governance/Nis2IncidentsView').then((m) => ({ default: m.Nis2IncidentsView })));
-const Iso27001ControlsView = lazy(() => import('./features/governance/Iso27001ControlsView').then((m) => ({ default: m.Iso27001ControlsView })));
-const Iso42001View = lazy(() => import('./features/governance/Iso42001View').then((m) => ({ default: m.Iso42001View })));
+const LocalAiOnboardingView = lazy(() => import('./features/local-ai/LocalAiOnboardingView').then((m) => ({ default: m.LocalAiOnboardingView })));
+const IndustrialOtWizardView = lazy(() => import('./features/governance/IndustrialOtWizardView').then((m) => ({ default: m.IndustrialOtWizardView })));
 const Iso42001ControlDetailView = lazy(() => import('./features/governance/Iso42001ControlDetailView').then((m) => ({ default: m.Iso42001ControlDetailView })));
 const CertificationReadinessDashboard = lazy(() => import('./features/governance/CertificationReadinessDashboard').then((m) => ({ default: m.CertificationReadinessDashboard })));
 const Iso42001ControlsLibraryView = lazy(() => import('./features/governance/Iso42001ControlsLibraryView').then((m) => ({ default: m.Iso42001ControlsLibraryView })));
@@ -270,12 +307,6 @@ const MemoryGovernanceView = lazy(() => import('./features/governance/MemoryGove
 const Iso42001GapAnalysisView = lazy(() => import('./features/governance/Iso42001GapAnalysisView').then((m) => ({ default: m.Iso42001GapAnalysisView })));
 const Iso42001RemediationWorkflowView = lazy(() => import('./features/governance/Iso42001RemediationWorkflowView').then((m) => ({ default: m.Iso42001RemediationWorkflowView })));
 const Iso42001MaintenanceView = lazy(() => import('./features/governance/Iso42001MaintenanceView').then((m) => ({ default: m.Iso42001MaintenanceView })));
-const GapAnalysisView = lazy(() => import('./features/governance/GapAnalysisView').then((m) => ({ default: m.GapAnalysisView })));
-const EvidenceVaultAdvancedViewNew = lazy(() => import('./features/governance/EvidenceVaultAdvancedView').then((m) => ({ default: m.EvidenceVaultAdvancedView })));
-const RemediationPlanViewNew = lazy(() => import('./features/governance/RemediationPlanView').then((m) => ({ default: m.RemediationPlanView })));
-const AuditReportAdvancedViewNew = lazy(() => import('./features/governance/AuditReportAdvancedView').then((m) => ({ default: m.AuditReportAdvancedView })));
-const GovernanceApiKeysView = lazy(() => import('./features/governance/GovernanceApiKeysView').then((m) => ({ default: m.GovernanceApiKeysView })));
-const GovernanceWorkflowRecommendation = lazy(() => import('./features/governance/GovernanceWorkflowRecommendation').then((m) => ({ default: m.GovernanceWorkflowRecommendation })));
 // ── Phase 5A: ISO Templates & Advanced Reporting (3 new views)
 const IsoControlLibraryView = lazy(() => import('./features/governance/IsoControlLibraryView').then((m) => ({ default: m.IsoControlLibraryView })));
 const ReportBuilderView = lazy(() => import('./features/governance/reporting/AdvancedReportingView').then((m) => ({ default: m.AdvancedReportingView })));
@@ -283,7 +314,6 @@ const ComplianceRoadmapView = lazy(() => import('./features/governance/Complianc
 // ── Phase 5B: Custom Frameworks & Integrations (3 new views)
 const CustomFrameworkBuilderView = lazy(() => import('./features/governance/frameworks/CustomFrameworkBuilder').then((m) => ({ default: m.CustomFrameworkBuilder })));
 const CustomFrameworkView = lazy(() => import('./features/governance/CustomFrameworkView').then((m) => ({ default: m.CustomFrameworkView })));
-const IntegrationsView = lazy(() => import('./features/governance/IntegrationsView').then((m) => ({ default: m.IntegrationsView })));
 // ── Phase 5C: Analytics, Bulk Operations, Collaboration (5 new views)
 const ComplianceAnalyticsView = lazy(() => import('./features/governance/ComplianceAnalyticsView').then((m) => ({ default: m.ComplianceAnalyticsView })));
 const BulkOperationsView = lazy(() => import('./features/governance/BulkOperationsView').then((m) => ({ default: m.BulkOperationsView })));
@@ -298,15 +328,23 @@ const GovernanceEventDetailView = lazy(() => import('./features/governance/Event
 const GovernanceAssetDetailView = lazy(() => import('./features/governance/AssetDetailView').then((m) => ({ default: m.AssetDetailView })));
 const GovernanceApprovalsView = lazy(() => import('./features/governance/ApprovalsView').then((m) => ({ default: m.ApprovalsView })));
 const GovernanceAdminLogView = lazy(() => import('./features/governance/AdminLogView').then((m) => ({ default: m.AdminLogView })));
+const GovernanceApprovalGatesView = lazy(() => import('./features/governance/ApprovalGatesView').then((m) => ({ default: m.ApprovalGatesView })));
+const GovernanceEvidenceIntegrityView = lazy(() => import('./features/governance/EvidenceIntegrityView').then((m) => ({ default: m.EvidenceIntegrityView })));
+const GovernanceConnectorRegistryView = lazy(() => import('./features/governance/ConnectorRegistryView').then((m) => ({ default: m.ConnectorRegistryView })));
+const GovernanceShadowReadinessView = lazy(() => import('./features/governance/ShadowReadinessView').then((m) => ({ default: m.ShadowReadinessView })));
+const GovernanceRouterView = lazy(() => import('./features/governance/GovernanceRouterView').then((m) => ({ default: m.GovernanceRouterView })));
+const GovernanceMicrosoft365View = lazy(() => import('./features/governance/Microsoft365View').then((m) => ({ default: m.Microsoft365View })));
 const GovernancePolicyTemplatesView = lazy(() => import('./features/governance/PolicyTemplatesView').then((m) => ({ default: m.PolicyTemplatesView })));
 const GovernanceComplianceReportView = lazy(() => import('./features/governance/ComplianceReportView').then((m) => ({ default: m.ComplianceReportView })));
 const GovernanceDpiasView = lazy(() => import('./features/governance/DpiasView').then((m) => ({ default: m.DpiasView })));
 const GovernanceDsrTrackerView = lazy(() => import('./features/governance/DsrTrackerView').then((m) => ({ default: m.DsrTrackerView })));
 const GovernanceIncidentsView = lazy(() => import('./features/governance/IncidentsView').then((m) => ({ default: m.IncidentsView })));
+const ActionCenterView = lazy(() => import('./features/governance/ActionCenterView').then((m) => ({ default: m.ActionCenterView })));
 const RiskCenterView = lazy(() => import('./features/governance/risks/RiskCenterView').then((m) => ({ default: m.RiskCenterView })));
 const SecuritySignalsView = lazy(() => import('./features/governance/security-signals/SecuritySignalsView').then((m) => ({ default: m.SecuritySignalsView })));
 const GovernanceConnectorsView = lazy(() => import('./features/governance/ConnectorsView').then((m) => ({ default: m.ConnectorsView })));
 const GovernanceVendorInventoryView = lazy(() => import('./features/governance/VendorInventoryView').then((m) => ({ default: m.VendorInventoryView })));
+const VendorExposureView = lazy(() => import('./features/governance/VendorExposureView').then((m) => ({ default: m.VendorExposureView })));
 const GovernanceCostTrackingView = lazy(() => import('./features/governance/CostTrackingView').then((m) => ({ default: m.CostTrackingView })));
 const GovernanceAuditorConsoleView = lazy(() => import('./features/governance/AuditorConsoleView').then((m) => ({ default: m.AuditorConsoleView })));
 const DashboardAnalyticsView = lazy(() => import('./features/governance/analytics/DashboardAnalyticsView').then((m) => ({ default: m.DashboardAnalyticsView })));
@@ -316,6 +354,7 @@ const GovernanceScanDetailView = lazy(() => import('./features/governance/scans/
 const AiActRiskInventoryView = lazy(() => import('./features/governance/AiActRiskInventoryView').then((m) => ({ default: m.AiActRiskInventoryView })));
 const AiActDataGovernanceView = lazy(() => import('./features/governance/data-governance/AiActDataGovernanceView').then((m) => ({ default: m.AiActDataGovernanceView })));
 const MonitoringRuntimeView = lazy(() => import('./features/governance/monitoring/MonitoringRuntimeView').then((m) => ({ default: m.MonitoringRuntimeView })));
+const AmbientAiGovernanceView = lazy(() => import('./features/governance/ambient/AmbientAiGovernanceView').then((m) => ({ default: m.AmbientAiGovernanceView })));
 const AdminSocialPreviewPage = lazy(() => import('./features/admin/social/SocialPreviewPage').then((m) => ({ default: m.AdminSocialPreviewPage })));
 const RemediationPlansView      = lazy(() => import('./features/governance/remediation/RemediationPlansView').then((m) => ({ default: m.RemediationPlansView })));
 const RemediationPlanDetailView = lazy(() => import('./features/governance/remediation/RemediationPlanDetailView').then((m) => ({ default: m.RemediationPlanDetailView })));
@@ -324,6 +363,8 @@ const OperationsItemsView       = lazy(() => import('./features/operations/Inven
 const BotsView                  = lazy(() => import('./features/bots/BotsView').then((m) => ({ default: m.BotsView })));
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
+const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
+const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
 const OperationsSuppliersView   = lazy(() => import('./features/operations/SuppliersView').then((m) => ({ default: m.SuppliersView })));
 const OperationsLocationsView   = lazy(() => import('./features/operations/LocationsView').then((m) => ({ default: m.LocationsView })));
@@ -352,20 +393,22 @@ const RateLimitingAnalytics = lazy(() => import('./features/api/RateLimitingAnal
 const SettingsView = lazy(() => import('./features/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
 const SecuritySettings = lazy(() => import('./features/settings/SecuritySettings').then((m) => ({ default: m.SecuritySettings })));
 const TenantAdminConsole = lazy(() => import('./features/tenants/TenantAdminConsole').then((m) => ({ default: m.TenantAdminConsole })));
-const WorkspaceHome = lazy(() => import('./features/workspace/WorkspaceHome').then((m) => ({ default: m.WorkspaceHome })));
-const GovernanceOsDashboard = lazy(() => import('./features/governance/dashboard/GovernanceOsDashboard').then((m) => ({ default: m.GovernanceOsDashboard })));
-const CeoCockpitView = lazy(() => import('./features/governance/cockpit/CeoCockpitView').then((m) => ({ default: m.CeoCockpitView })));
 const CeoBriefPrintView = lazy(() => import('./features/governance/cockpit/CeoBriefPrintView').then((m) => ({ default: m.CeoBriefPrintView })));
 const WorkspaceEmbed = lazy(() => import('./features/workspace/WorkspaceEmbed').then((m) => ({ default: m.WorkspaceEmbed })));
 const CompanyView = lazy(() => import('./features/company/CompanyView').then((m) => ({ default: m.CompanyView })));
 const WorkflowsView = lazy(() => import('./features/workflows/WorkflowsView').then((m) => ({ default: m.WorkflowsView })));
 const MarketGapsView = lazy(() => import('./features/market/MarketGapsView').then((m) => ({ default: m.MarketGapsView })));
+const MarketplaceView = lazy(() => import('./features/market/MarketplaceView').then((m) => ({ default: m.MarketplaceView })));
 const OutreachView = lazy(() => import('./features/outreach/OutreachView').then((m) => ({ default: m.OutreachView })));
 const AnalyticsView = lazy(() => import('./features/analytics/AnalyticsView').then((m) => ({ default: m.AnalyticsView })));
 const AuditDashboardView = lazy(() => import('./features/audit/AuditDashboardView').then((m) => ({ default: m.AuditDashboardView })));
 const LeadsView = lazy(() => import('./features/admin/LeadsView').then((m) => ({ default: m.LeadsView })));
+const BetaFeedbackView = lazy(() => import('./features/admin/BetaFeedbackView').then((m) => ({ default: m.BetaFeedbackView })));
 const SystemHealthView = lazy(() => import('./features/admin/SystemHealthView').then((m) => ({ default: m.SystemHealthView })));
+const AiOsCommandCenter = lazy(() => import('./features/ai-os/AiOsCommandCenter').then((m) => ({ default: m.AiOsCommandCenter })));
 const CustomersView = lazy(() => import('./features/admin/CustomersView').then((m) => ({ default: m.CustomersView })));
+const ConversionBillingView = lazy(() => import('./features/admin/billing/ConversionBillingView').then((m) => ({ default: m.ConversionBillingView })));
+const ComplianceGovernanceView = lazy(() => import('./features/admin/compliance/ComplianceGovernanceView').then((m) => ({ default: m.ComplianceGovernanceView })));
 const OnboardingView = lazy(() => import('./features/admin/OnboardingView').then((m) => ({ default: m.OnboardingView })));
 const RebuildsView = lazy(() => import('./features/admin/RebuildsView').then((m) => ({ default: m.RebuildsView })));
 // ── Tenant Admin Panel (Phase 1) ──
@@ -380,16 +423,12 @@ const SuperAdminDashboard = lazy(() => import('./features/admin/SuperAdminDashbo
 // ── SEO-Marketing-SaaS-Dashboard (auth-gated)
 const SEOMarketingDashboard = lazy(() => import('./features/seo-marketing-dashboard/SEOMarketingDashboard').then((m) => ({ default: m.SEOMarketingDashboard })));
 // ── OAuth Callbacks (public, no auth required)
-import { StripeOAuthCallback } from './pages/integrations/StripeOAuthCallback';
-import { CheckoutSuccess } from './pages/CheckoutSuccess';
-// ── Enterprise OS Prototype (/os, /os/app/*) — Phase 1 Foundation:
-// neues Designsystem + Enterprise-Shell, Mockdaten, kein Backend-Zugriff. ──
+// ── Enterprise OS (/os) — eigenstaendige Public Pages im Enterprise-Designsystem.
+// Der fruehere App-Prototyp unter /os/app/* ist auf die kanonische /app/*-Runtime
+// umgelegt (siehe ./enterprise-os/legacyRouteMap); seine Flaechen sind entfernt. ──
+import { LEGACY_OS_APP_ROUTES } from './enterprise-os/legacyRouteMap';
 const EnterpriseLandingPage = lazy(() => import('./enterprise-os/pages/LandingPage').then((m) => ({ default: m.LandingPage })));
-const EnterpriseAppShell = lazy(() => import('./enterprise-os/layout/AppShell').then((m) => ({ default: m.AppShell })));
-const EnterpriseAppHomePage = lazy(() => import('./enterprise-os/pages/AppHomePage').then((m) => ({ default: m.AppHomePage })));
-const EnterprisePlaceholderPage = lazy(() => import('./enterprise-os/pages/PlaceholderPage').then((m) => ({ default: m.PlaceholderPage })));
-// Phase 2 — Public Pages (Pricing, Audit, AI Governance, Agenturen, Auth, Legal, Checkout)
-const EnterpriseAuthPage = lazy(() => import('./enterprise-os/pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+// Phase 2 — Public Pages (Pricing, Audit, AI Governance, Agenturen, Legal, Checkout)
 const EnterpriseAuditLandingPage = lazy(() => import('./enterprise-os/pages/AuditLandingPage').then((m) => ({ default: m.AuditLandingPage })));
 const EnterpriseAiGovernancePage = lazy(() => import('./enterprise-os/pages/AiGovernancePage').then((m) => ({ default: m.AiGovernancePage })));
 const EnterpriseAgenciesPage = lazy(() => import('./enterprise-os/pages/AgenciesPage').then((m) => ({ default: m.AgenciesPage })));
@@ -397,14 +436,9 @@ const EnterpriseDatenschutzPage = lazy(() => import('./enterprise-os/pages/Legal
 const EnterpriseImpressumPage = lazy(() => import('./enterprise-os/pages/LegalPage').then((m) => ({ default: m.ImpressumPage })));
 const EnterpriseCheckoutEntryPage = lazy(() => import('./enterprise-os/pages/CheckoutEntryPage').then((m) => ({ default: m.CheckoutEntryPage })));
 const EnterpriseCheckoutPageWrapper = lazy(() => import('./enterprise-os/pages/CheckoutPageWrapper').then((m) => ({ default: m.CheckoutPageWrapper })));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
 const EnterpriseWelcomeWizardPage = lazy(() => import('./enterprise-os/pages/WelcomeWizardPage').then((m) => ({ default: m.WelcomeWizardPage })));
 
-// Phase 4 — App Workspace (Websites, Risiken, Compliance, Evidence, Monitoring)
-const EnterpriseWebsitesPage = lazy(() => import('./enterprise-os/pages/WebsitesPage').then((m) => ({ default: m.WebsitesPage })));
-const EnterpriseRisksPage = lazy(() => import('./enterprise-os/pages/RisksPage').then((m) => ({ default: m.RisksPage })));
-const EnterpriseCompliancePage = lazy(() => import('./enterprise-os/pages/CompliancePage').then((m) => ({ default: m.CompliancePage })));
-const EnterpriseEvidencePage = lazy(() => import('./enterprise-os/pages/EvidencePage').then((m) => ({ default: m.EvidencePage })));
-const EnterpriseMonitoringPage = lazy(() => import('./enterprise-os/pages/MonitoringPage').then((m) => ({ default: m.MonitoringPage })));
 // ── Gov OS — Verwaltungsbetriebssystem mit Automatisierung (/gov, /gov/os/*)
 const GovLandingPage = lazy(() => import('./gov-os/pages/GovLandingPage').then((m) => ({ default: m.GovLandingPage })));
 const GovOsShell = lazy(() => import('./gov-os/layout/GovOsShell').then((m) => ({ default: m.GovOsShell })));
@@ -424,30 +458,62 @@ const GovAgentenPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m
 const GovDokumentePage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.DokumentePage })));
 const GovEinstellungenPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.EinstellungenPage })));
 
-const AgentsOverviewPage = lazy(() => import('./features/agents/AgentsOverviewPage').then((m) => ({ default: m.AgentsOverviewPage })));
 const AutomationAgentPage = lazy(() => import('./features/agents/AutomationAgentPage').then((m) => ({ default: m.AutomationAgentPage })));
 const SupportAgentPage = lazy(() => import('./features/agents/SupportAgentPage').then((m) => ({ default: m.SupportAgentPage })));
 const CallAgentSusiPage = lazy(() => import('./features/agents/CallAgentSusiPage').then((m) => ({ default: m.CallAgentSusiPage })));
 const ScreenshotAgentPage = lazy(() => import('./features/agents/ScreenshotAgentPage').then((m) => ({ default: m.ScreenshotAgentPage })));
-const DashboardView = lazy(() => import('./features/dashboard/DashboardView').then((m) => ({ default: m.DashboardView })));
 // ── Claude Code Optimizer — geführter Flow (Überblick → Scan → Ergebnis → Anmeldung → Bericht) ──
 const OptimizerOverview = lazy(() => import('./pages/claude-code-optimizer').then((m) => ({ default: m.OptimizerOverview })));
 const OptimizerResult = lazy(() => import('./pages/claude-code-optimizer').then((m) => ({ default: m.OptimizerResult })));
 const OptimizerSignup = lazy(() => import('./pages/claude-code-optimizer').then((m) => ({ default: m.OptimizerSignup })));
 const OptimizerReport = lazy(() => import('./pages/claude-code-optimizer').then((m) => ({ default: m.OptimizerReport })));
-import { Limits } from './pages/Limits';
-import { AiGovernancePage } from './pages/AiGovernancePage';
 // CheckoutPage already imported at line 112 (PR #290) — duplicate removed.
 import { CookieConsent } from './components/CookieConsent';
 import { ScrollToTop } from './components/ScrollToTop';
 import { GovernanceBrowserShell } from './components/governance-os/GovernanceBrowserShell';
-import { RemediationPlaceholder } from './components/governance-os/RemediationPlaceholder';
 const AssistentChip = lazy(() => import('./components/AssistentChip').then((m) => ({ default: m.AssistentChip })));
 import { TenantProvider } from './core/access/TenantProvider';
 import { DemoModeProvider } from './core/demo/DemoModeProvider';
 import { EnvironmentProvider } from './features/governance/EnvironmentContext';
 import { useTrackPageview } from './lib/track';
 import { initMarketingPixels } from './lib/pixels';
+
+/** Legacy-Redirect mit Pfad-Parametern — `<Navigate to="/x/:id">` setzt `:id` nicht ein. */
+function ParamRedirect({ to }: { to: string }) {
+  const params = useParams();
+  return <Navigate to={generatePath(to, params as Record<string, string>)} replace />;
+}
+
+/**
+ * WP10 — Kanonischer Onboarding-Redirect: leitet überzählige Einstiege per
+ * `<Navigate replace>` auf den Zielpfad (`/audit` → `/welcome` → `/app/activation`
+ * → `/app/dashboard`) um und erhält Query-Parameter (inkl. `:scanId` aus
+ * `/onboarding/:scanId`).
+ */
+export function canonicalOnboardingRedirectTarget(
+  targetPathname: string,
+  search: string,
+  sourcePathname?: string,
+): string {
+  const params = new URLSearchParams(search);
+  if (sourcePathname?.startsWith('/onboarding/')) {
+    const rawScanId = sourcePathname.slice('/onboarding/'.length).split('/')[0];
+    if (rawScanId) {
+      let decoded = rawScanId;
+      try {
+        decoded = decodeURIComponent(rawScanId);
+      } catch {
+        // Fallback auf Rohwert bei ungültigem Encoding.
+      }
+      if (!params.has('scanId')) {
+        params.set('scanId', decoded);
+      }
+    }
+  }
+  const qs = params.toString();
+  if (!qs) return targetPathname;
+  return targetPathname.includes('?') ? `${targetPathname}&${qs}` : `${targetPathname}?${qs}`;
+}
 
 const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined;
 
@@ -461,14 +527,17 @@ function LazyFallback() {
 
 function RoutesWithTracking() {
   useTrackPageview();
+  const { pathname, search } = useLocation();
+  const withSearch = (target: string) =>
+    canonicalOnboardingRedirectTarget(target, search, pathname);
   return (
     <>
       <SEOHead />
       <Suspense fallback={<LazyFallback />}>
         <Routes>
-          {/* Demo Routes — Mock Auth + Governance Dashboard */}
+          {/* Demo Routes — mock surfaces. /demo-login → canonical /welcome. */}
           <Route path="/demo-landing" element={<DemoLandingPage />} />
-          <Route path="/demo-login" element={<DemoLoginPage />} />
+      <Route path="/demo-login" element={<Navigate to="/welcome?next=/app/dashboard" replace />} />
           <Route
             path="/demo-app"
             element={
@@ -483,19 +552,58 @@ function RoutesWithTracking() {
           <Route path="/demo-tour/signup" element={<DemoTourProvider><DemoTourSignupPage /></DemoTourProvider>} />
           <Route path="/demo-tour/checkout" element={<DemoTourProvider><DemoTourCheckoutPage /></DemoTourProvider>} />
           <Route path="/demo-tour/dashboard" element={<DemoTourProvider><DemoTourDashboard /></DemoTourProvider>} />
-      {/* Public — Startseite ist die Governance-OS-Workspace-Vorschau;
-          die Marketing-Landing bleibt unter /landing erreichbar. */}
-      <Route path="/" element={<MainLanding />} />
+      {/* Public `/` = Landing v4 „Klassisch" (Claude-Design-Handoff v4, 1:1) — das einzige
+          öffentliche Frontend. Ältere Landing-/Design-Varianten leiten auf `/`;
+          v2 bleibt nur als Referenz unter /design/landing-v2. */}
+      {/* 13.10.2026: Landing v5 (v2-Design/Hero/Buttons + v4-Texte + 3D + Beta) ist Startseite.
+          v4 bleibt unverändert als Referenz/Rückfall unter /design/landing-v4. */}
+      {/* 13.10.2026 (Owner): Landing v6 (Claude-Design „The Governance OS für DSGVO und
+          EU AI Act", Inhalte an Pricing-SSoT/Beta/Implementierungsstatus angepasst) ist
+          Startseite. v5 bleibt unverändert als Referenz/Rückfall unter /design/landing-v5. */}
+      {/* 26.10.2026 (Owner): Landing v6 (Claude-Design „The Governance OS für DSGVO und
+          EU AI Act", Inhalte an Landing-Spezifikation, Pricing-SSoT, Beta und Implementierungsstatus
+          angepasst) ist wieder Startseite. v7 (Titan/Nacht) bleibt als Vorschau unter
+          /design/landing-v7; /design/landing-v6 bleibt für bereits geteilte Links. */}
+      {/* 17.11.2026 (Owner): Startseite v3 (Claude Design „Ihre Ideen. In Bewegung.") ist
+          Startseite. Landing v6 bleibt unverändert als Rückfall unter /design/landing-v6;
+          die frühere Vorschau /design/startseite-v3 leitet auf `/`. */}
+      <Route path="/" element={<LandingV3 />} />
+      <Route path="/telefonassistent" element={<TelefonassistentLanding />} />
+      <Route path="/ki-bots" element={<TelefonassistentLanding />} />
+      <Route path="/landingpage-builder" element={<ProductLanding key="landingpage-builder" product="landingpage-builder" />} />
+      <Route path="/app-builder" element={<ProductLanding key="app-builder" product="app-builder" />} />
+      <Route path="/governance-os" element={<ProductLanding key="governance-os" product="governance-os" />} />
+      <Route path="/design/landing-v7" element={<LandingV7 />} />
+      <Route path="/design/startseite-v3" element={<Navigate to="/" replace />} />
+      <Route path="/demo/3d-landingpage" element={<Demo3DLandingPage builderHref="/build" backHref="/#websites" />} />
+      <Route path="/design/landing-v6" element={<LandingV6 />} />
+      <Route path="/design/landing-v5" element={<LandingV5 />} />
+      <Route path="/design/landing-v4" element={<LandingV4 />} />
+      <Route path="/design/landing-v2" element={<LandingV2 />} />
+      <Route path="/design/governance-ai" element={<Navigate to="/" replace />} />
+      <Route path="/design/titan" element={<Navigate to="/" replace />} />
+      <Route path="/design/ledger" element={<Navigate to="/" replace />} />
+      <Route path="/design/tribunal" element={<Navigate to="/" replace />} />
+      <Route path="/governance-runtime-layer" element={<Navigate to="/" replace />} />
+
+      {/* Der kanonische Scan-Einstieg ist `/audit` (siehe
+          docs/product/canonical-funnel-decision.md). `/scan` gab es kurzzeitig
+          als zweiten Trichter mit eigenem Datensatz; er ist mit dem Schnitt
+          von PR #1129 entfallen, damit es genau einen Einstieg gibt. */}
+      <Route path="/scan" element={<Navigate to="/audit" replace />} />
+
       {/* Product Entry Points */}
       <Route path="/scan/start" element={<ScanStartPage />} />
       <Route path="/chatbot/start" element={<ChatbotStartPage />} />
       <Route path="/phonebot/start" element={<PhonebotStartPage />} />
-      <Route path="/aetheros" element={<AetherOSLanding />} />
+      <Route path="/voice/checkout/:offerId" element={<VoiceCheckoutPage />} />
+      <Route path="/aetheros" element={<AetherOSLandingRoute />} />
       <Route path="/preview" element={<PublicWorkspacePreview />} />
-      <Route path="/landing" element={<Landing />} />
-      <Route path="/landingpages" element={<LandingPagesOverview />} />
-      <Route path="/landing-uebersicht" element={<LandingPagesOverview />} />
-      <Route path="/realsync-landing" element={<RealSyncDynamicsLanding />} />
+      <Route path="/landing" element={<Navigate to="/" replace />} />
+      <Route path="/landingpages" element={<Navigate to="/" replace />} />
+      <Route path="/landing-uebersicht" element={<Navigate to="/" replace />} />
+      <Route path="/realsync-landing" element={<Navigate to="/" replace />} />
+      <Route path="/enterprise-konfigurator" element={<EnterpriseKonfigurator />} />
       <Route path="/governance-browser" element={<GovernanceBrowserPage />} />
       <Route path="/runtime"    element={<RuntimePage />} />
       <Route path="/monitoring" element={<MonitoringPage />} />
@@ -508,6 +616,13 @@ function RoutesWithTracking() {
       <Route path="/governance-complexity-score"   element={<GovernanceScorePage />} />
       <Route path="/ai-act"     element={<AiActPage />} />
       <Route path="/ai-governance" element={<Navigate to="/ai-act" replace />} />
+      {/* Deutsche Alias-URLs (Ads, getippte Adressen). Serverseitig 301 via public/_redirects.
+          /preise muss auch clientseitig existieren — _redirects greift nicht bei SPA-Navigation. */}
+      <Route path="/preise" element={<Navigate to="/pricing" replace />} />
+      <Route path="/preise/" element={<Navigate to="/pricing" replace />} />
+      <Route path="/produkt" element={<Navigate to="/runtime" replace />} />
+      <Route path="/loesungen" element={<Navigate to="/branchen" replace />} />
+      <Route path="/demo" element={<Navigate to="/demo-tour" replace />} />
       <Route path="/ai-dsgvo-bot" element={<AiDsgvoBotPage />} />
       {/* Warteliste. /waitlist ist das englische Alias und leitet weiter —
           serverseitig via public/_redirects (301), hier fuer die
@@ -517,6 +632,9 @@ function RoutesWithTracking() {
       <Route path="/docs"       element={<DocsRuntimePage />} />
       <Route path="/agencies" element={<AgenciesLanding />} />
       <Route path="/audit" element={<AuditLanding />} />
+      <Route path="/check" element={<NeedsCheckPage />} />
+      <Route path="/check/ergebnisse" element={<NeedsCheckSavedPage />} />
+      <Route path="/check/ergebnisse/:id" element={<NeedsCheckSavedPage />} />
       {/* Cloud Code Optimizer — Page-by-Page-Flow (Phase 1) */}
       <Route path="/optimizer" element={<OptimizerLanding />} />
       <Route path="/optimizer/scan" element={<OptimizerScan />} />
@@ -551,12 +669,17 @@ function RoutesWithTracking() {
       <Route path="/shopify-dsgvo"   element={<ShopifyDsgvoLanding />} />
       <Route path="/audit/share/:token" element={<AuditShare />} />
       <Route path="/audit/result/:auditId" element={<AuditResultPage />} />
-      {/* Guided post-scan onboarding flow — Phase 2 */}
-      <Route path="/onboarding/:scanId" element={<GovernanceOnboarding />} />
+      {/* Guided post-scan onboarding flow — Phase 2 (WP10: kanonisch /app/activation) */}
+      {/* Nacktes /onboarding hat keine Seite. /onboarding/:scanId bleibt. */}
+      <Route path="/onboarding" element={<Navigate to="/welcome" replace />} />
+      <Route path="/onboarding/:scanId" element={<Navigate to={withSearch('/app/activation')} replace />} />
       <Route path="/recommendation/:scanId" element={<GovernanceRecommendation />} />
       <Route path="/dsgvo-ki-checkliste" element={<DsgvoKiChecklist />} />
       <Route path="/ai-act-faq" element={<AiActFaq />} />
       <Route path="/schrems-ii-erklaert" element={<SchremsIIErklaert />} />
+      <Route path="/onboarding-erklaert" element={<OnboardingErklaert />} />
+      <Route path="/ki-governance-in-5-schritten" element={<KiGovernanceFuenfSchritte />} />
+      <Route path="/evidence-runtime" element={<EvidenceRuntime />} />
       <Route path="/bait-marisk-compliance-guide" element={<BaitMaRiskGuide />} />
       <Route path="/newsletter/confirm" element={<NewsletterConfirm />} />
       <Route path="/case-studies" element={<CaseStudies />} />
@@ -573,25 +696,34 @@ function RoutesWithTracking() {
       <Route path="/ai-act-readiness" element={<AiActReadiness />} />
       <Route path="/resources/matomo-dsgvo-konfiguration" element={<MatomoDsgvoKonfiguration />} />
       <Route path="/cookie-consent-sdk" element={<CookieConsentSdk />} />
-      <Route path="/audit-pro" element={<AuditPro />} />
+      {/* 21.11.2026: Audit Pro (499-€-Einmalkauf) nicht kaufbar — der Button führte ins
+          Growth-Abo, Preis und Geld-zurück-Garantie standen in keiner Quelle. Serverseitig
+          301 via public/_redirects; die Seite kommt erst mit echtem Einmal-Checkout zurück. */}
+      <Route path="/audit-pro" element={<Navigate to="/audit" replace />} />
       <Route path="/dsgvo-tool-vergleich" element={<DsgvoToolVergleich />} />
       <Route path="/contact-sales" element={<ContactSales />} />
+      <Route path="/frontend-builder" element={<FrontendBuilderLanding />} />
+      <Route path="/kontakt" element={<KontaktPage />} />
+      {/* 02.11.2026: Unternehmens-Landing v5 — Gerüst (noindex) bis Design-Handoff vorliegt; `/` ist Startseite v3. */}
+      <Route path="/unternehmen" element={<CompanyLanding />} />
+      <Route path="/contact" element={<Navigate to="/kontakt" replace />} />
       <Route path="/enterprise" element={<EnterpriseLanding />} />
-      {/* Enterprise AI OS — Founding Access + Dashboard */}
+      {/* Enterprise AI OS — Landing, Altadresse des Founding-Programms (→ Enterprise-Checkout) + Dashboard */}
       <Route path="/enterprise-ai-os" element={<EnterpriseAiOs />} />
       <Route path="/enterprise-ai-os/founding-access" element={<EnterpriseAiOsFoundingAccess />} />
-      <Route path="/dashboard/enterprise-ai-os" element={<EnterpriseAiOsDashboard />} />
-      {/* AI Command Center — kompakte Operating-Layer-UI (frontend-only, no backend) */}
-      <Route path="/command-center" element={<Navigate to="/assistant" replace />} />
-      <Route path="/ai-command-center" element={<Navigate to="/assistant" replace />} />
+      <Route path="/dashboard/enterprise-ai-os" element={<Navigate to="/app/dashboard" replace />} />
+      {/* AI Command Center — Aliase der Workspace-Fläche, nicht mehr eine
+          eigene Chat-Seite. /assistant und /dashboard sind dieselbe Fläche. */}
+      <Route path="/command-center" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/ai-command-center" element={<Navigate to="/app/dashboard" replace />} />
       <Route path="/command-center/showcase" element={<AiCommandCenterShowcase />} />
-      <Route path="/dashboard/enterprise-ai-os/discovery" element={<EnterpriseAiOsDiscovery />} />
+      <Route path="/dashboard/enterprise-ai-os/discovery" element={<SuperAdminRoute><EnterpriseAiOsDiscovery /></SuperAdminRoute>} />
       {/* Onboarding nach Stripe-Checkout */}
       <Route path="/checkout/success" element={<CheckoutSuccess />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/setup" element={<Welcome />} />
-      {/* Phase 2: Free Tier Setup Assistant (3-step wizard) */}
-      <Route path="/setup-assistant" element={<AppGate><SetupAssistant /></AppGate>} />
+      {/* Phase 2: Free Tier Setup Assistant → WP10 kanonisch /app/activation */}
+      <Route path="/setup-assistant" element={<Navigate to={withSearch('/app/activation')} replace />} />
       {/* Tools Hub */}
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
@@ -620,6 +752,7 @@ function RoutesWithTracking() {
       <Route path="/borlabs-alternative" element={<BorlabsAlternative />} />
       <Route path="/cookiebot-alternative" element={<CookiebotAlternative />} />
       <Route path="/proliance-alternative" element={<ProlianceAlternative />} />
+      <Route path="/caralegal-alternative" element={<CaralegalAlternative />} />
       {/* More Industry-Doorways */}
       <Route path="/versicherungen" element={<InsuranceLanding />} />
       <Route path="/insurance" element={<InsuranceLanding />} />
@@ -639,7 +772,7 @@ function RoutesWithTracking() {
       <Route path="/integrations/stripe/callback" element={<StripeOAuthCallback />} />
       <Route path="/shopify/success" element={<ShopifySuccessPage />} />
       <Route path="/shopify/error" element={<ShopifyErrorPage />} />
-      <Route path="/app/settings/integrations/telegram" element={<TelegramIntegrationPage />} />
+      <Route path="/app/settings/integrations/telegram" element={<AppGate><GovernanceBrowserShell><TelegramIntegrationPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/developers" element={<Developers />} />
       <Route path="/ai-act-governance" element={<AiActGovernancePage />} />
       <Route path="/agent-governance" element={<AgentGovernancePage />} />
@@ -689,6 +822,8 @@ function RoutesWithTracking() {
       <Route path="/bait-compliance" element={<BaitCompliance />} />
       <Route path="/marisk-audit" element={<MariskAudit />} />
       <Route path="/eu-ai-act-check" element={<EuAiActCheck />} />
+      <Route path="/ai-act-betreiberpflichten" element={<AiActBetreiberpflichten />} />
+      <Route path="/ai-act-betreiberpflichten/selbstcheck" element={<AiActBetreiberSelbstcheck />} />
       <Route path="/cookie-compliance" element={<CookieCompliance />} />
       {/* Compliance Tools (Free) */}
       <Route path="/avv-generator" element={<AvvGenerator />} />
@@ -707,8 +842,9 @@ function RoutesWithTracking() {
       <Route path="/tools/dsfa-wizard" element={<DsfaWizard />} />
       <Route path="/busseld-rechner" element={<BusseldRechner />} />
       <Route path="/tools/busseld-rechner" element={<BusseldRechner />} />
-      {/* Bußgeld-Rechner: aliases for the correct-spelling URLs.
-          Canonical /busseld-rechner stays the SEO target. */}
+      {/* Bußgeld-Rechner: /bussgeld-rechner ist kanonisch (SEO-Sprint KW 40).
+          Die Tippfehler-URL /busseld-rechner bleibt als SPA-Route erhalten
+          und wird beim vollen Aufruf per 301 umgeleitet (public/_redirects). */}
       <Route path="/bussgeld-rechner"  element={<BusseldRechner />} />
       <Route path="/bussgeldrechner"   element={<BusseldRechner />} />
       <Route path="/meldepflicht-timer" element={<MeldepflichtTimer />} />
@@ -719,7 +855,7 @@ function RoutesWithTracking() {
       {/* Dashboard */}
       {/* ── Kanonische Workspace-Routen (/app/*) — Governance OS ──
           Wiederverwendung bestehender Views; alte Pfade redirecten unten.
-          Chat (CreatorDashboard) bleibt als Assistent unter /assistant. */}
+          Dashboard ist Compliance-Status; Assistent liegt unter /app/assistant. */}
       {/* ── Governance OS Browser Shell — alle /app/* Routen ──
           GovernanceBrowserShell: TopBar + Tabs + Canvas + AssistantPanel + StatusBar.
           Auth Guards bleiben in den View-Komponenten selbst (AuthGate / RequireAal2). */}
@@ -733,142 +869,202 @@ function RoutesWithTracking() {
       {/* SMB Experience Layer — vereinfachte Ansicht für Einzelunternehmer/kleine
           Unternehmen. Zusätzliche Sicht auf dieselben Services; die
           Enterprise-Ansicht (/app/dashboard) bleibt unverändert. */}
-      <Route path="/app/mein-geschaeft" element={<AppGate><SmbDashboardView /></AppGate>} />
-      <Route path="/app/simple" element={<Navigate to="/app/mein-geschaeft" replace />} />
-      <Route path="/app/intelligence" element={<AppGate><ProtectedRoute><DashboardView /></ProtectedRoute></AppGate>} />
+      <Route path="/app/mein-geschaeft" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/simple" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/intelligence" element={<Navigate to="/app/dashboard" replace />} />
       {/* Liest tenant_users/monitored_domains — Tenant-Daten, daher auth-gegatet. */}
-      <Route path="/app/risk" element={<AppGate><ProtectedRoute><RiskDashboard /></ProtectedRoute></AppGate>} />
-      {/* DashboardRouter conditionally shows FreeTierDashboard or CeoCockpitView. */}
+      <Route path="/app/risk" element={<AppGate><GovernanceBrowserShell><ProtectedRoute><RiskDashboard /></ProtectedRoute></GovernanceBrowserShell></AppGate>} />
+      {/* DashboardRouter rendert den live Compliance-Status (kein Chat-Default). */}
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/app/cockpit/brief" element={<CeoBriefPrintView />} />
+      {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
+      <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/voice/:sessionId" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/assistant" element={<AppGate><GovernanceBrowserShell><GovernanceAiRoute /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/cockpit" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/cockpit/brief" element={<AppGate><CeoBriefPrintView /></AppGate>} />
       <Route path="/app/seo-marketing-dashboard" element={<AppGate><GovernanceBrowserShell><SEOMarketingDashboard /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/app/overview" element={<GovernanceBrowserShell><GovernanceOsDashboard /></GovernanceBrowserShell>} />
-      <Route path="/app/home" element={<GovernanceBrowserShell><WorkspaceHome /></GovernanceBrowserShell>} />
-      <Route path="/app/company" element={<GovernanceBrowserShell><CompanyView /></GovernanceBrowserShell>} />
-      <Route path="/app/websites" element={<GovernanceBrowserShell><WebsiteGovernanceView /></GovernanceBrowserShell>} />
+      {/* Marketplace: zubuchbare Dienste mit ihrem tatsaechlichen Zustand.
+          Liest die Entitlements des Mandanten, daher auth-gegatet. */}
+      <Route path="/app/marketplace" element={<AppGate><GovernanceBrowserShell><MarketplaceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/overview" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/modules" element={<AppGate><GovernanceBrowserShell><ModulesHubView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/local-ai/onboarding" element={<AppGate><GovernanceBrowserShell><LocalAiOnboardingView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/local-ai" element={<Navigate to="/app/local-ai/onboarding" replace />} />
+      <Route path="/app/start" element={<AppGate><GovernanceBrowserShell><WorkspaceGuide /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/activation" element={<AppGate><GovernanceBrowserShell><GovernanceActivationView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/home" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/company" element={<AppGate><GovernanceBrowserShell><CompanyView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/websites" element={<AppGate><GovernanceBrowserShell><WebsiteGovernanceView /></GovernanceBrowserShell></AppGate>} />
       {/* Phase 2 Governance Views: Multi-Framework Compliance */}
-      <Route path="/app/governance/ai-register" element={<GovernanceBrowserShell><AiRegisterView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/dsgvo-directory" element={<GovernanceBrowserShell><DsgvoDirectoryView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/ai-act-assessment" element={<GovernanceBrowserShell><AiActRiskAssessmentView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/memory" element={<GovernanceBrowserShell><MemoryGovernanceView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/nis2-incidents" element={<GovernanceBrowserShell><Nis2IncidentsView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso27001" element={<GovernanceBrowserShell><Iso27001ControlsView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-hub" element={<GovernanceBrowserShell><Iso42001CertificationHubView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001" element={<GovernanceBrowserShell><Iso42001View /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-readiness" element={<GovernanceBrowserShell><CertificationReadinessDashboard /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-library" element={<GovernanceBrowserShell><Iso42001ControlsLibraryView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-auditors" element={<GovernanceBrowserShell><AuditorEngagementView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-reports" element={<GovernanceBrowserShell><CertificationReportGeneratorView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-evidence" element={<GovernanceBrowserShell><Iso42001EvidenceVaultView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-gaps" element={<GovernanceBrowserShell><Iso42001GapAnalysisView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-remediation" element={<GovernanceBrowserShell><Iso42001RemediationWorkflowView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001-maintenance" element={<GovernanceBrowserShell><Iso42001MaintenanceView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/iso42001/:controlId" element={<GovernanceBrowserShell><Iso42001ControlDetailView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/gaps" element={<GovernanceBrowserShell><GapAnalysisView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/evidence-vault-advanced" element={<GovernanceBrowserShell><EvidenceVaultAdvancedViewNew /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/remediation-plans" element={<GovernanceBrowserShell><RemediationPlanViewNew /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/audit-reports" element={<GovernanceBrowserShell><AuditReportAdvancedViewNew /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/api-keys" element={<GovernanceBrowserShell><GovernanceApiKeysView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/recommendation" element={<GovernanceWorkflowRecommendation />} />
+      {/* KI-Register und AI-Act-Prüfung leben unter /app/ai-systems (Inventar + Klassifizierung).
+          Die früheren Ansichten riefen relative /functions/v1-URLs auf (SPA-Fallback statt Supabase)
+          und speicherten nichts — sie sind entfernt, die Pfade bleiben als Weiterleitung. */}
+      <Route path="/app/governance/ai-register" element={<Navigate to="/app/ai-systems" replace />} />
+      {/* Das frühere Verzeichnis hatte kein Backend (Laden/Anlegen scheiterten, Bearbeiten/Löschen waren Attrappen).
+          Das Verarbeitungsverzeichnis nach Art. 30 DSGVO erzeugt /app/documents (generate-document). */}
+      <Route path="/app/governance/dsgvo-directory" element={<Navigate to="/app/documents" replace />} />
+      <Route path="/app/governance/ai-act-assessment" element={<Navigate to="/app/ai-systems" replace />} />
+      <Route path="/app/governance/industrial-ot" element={<AppGate><GovernanceBrowserShell><IndustrialOtWizardView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/memory" element={<AppGate><GovernanceBrowserShell><MemoryGovernanceView /></GovernanceBrowserShell></AppGate>} />
+      {/* Diese Pfade zeigten Ansichten, die governance-resources per GET abfragten (die Function
+          nimmt nur POST an) und den Token als Promise sendeten — sie luden nie Daten. Die Funktion
+          lebt jeweils an der Zielroute (ISO 27001/NIS2 als Policy Packs). */}
+      <Route path="/app/governance/nis2-incidents" element={<Navigate to="/app/policy-packs" replace />} />
+      <Route path="/app/governance/iso27001" element={<Navigate to="/app/policy-packs" replace />} />
+      <Route path="/app/governance/iso42001-hub" element={<AppGate><GovernanceBrowserShell><Iso42001CertificationHubView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001" element={<Navigate to="/app/governance/iso42001-library" replace />} />
+      <Route path="/app/governance/iso42001-readiness" element={<AppGate><GovernanceBrowserShell><CertificationReadinessDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-library" element={<AppGate><GovernanceBrowserShell><Iso42001ControlsLibraryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-auditors" element={<AppGate><GovernanceBrowserShell><AuditorEngagementView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-reports" element={<AppGate><GovernanceBrowserShell><CertificationReportGeneratorView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-evidence" element={<AppGate><GovernanceBrowserShell><Iso42001EvidenceVaultView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-gaps" element={<AppGate><GovernanceBrowserShell><Iso42001GapAnalysisView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-remediation" element={<AppGate><GovernanceBrowserShell><Iso42001RemediationWorkflowView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001-maintenance" element={<AppGate><GovernanceBrowserShell><Iso42001MaintenanceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/iso42001/:controlId" element={<AppGate><GovernanceBrowserShell><Iso42001ControlDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/gaps" element={<Navigate to="/app/risks" replace />} />
+      <Route path="/app/governance/evidence-vault-advanced" element={<Navigate to="/app/evidence-vault" replace />} />
+      <Route path="/app/governance/remediation-plans" element={<Navigate to="/app/remediation" replace />} />
+      <Route path="/app/governance/audit-reports" element={<Navigate to="/app/reports" replace />} />
+      <Route path="/app/governance/api-keys" element={<Navigate to="/app/keys" replace />} />
+      <Route path="/app/governance/recommendation" element={<Navigate to="/app/dashboard" replace />} />
       {/* Phase 3: Advanced Governance Views */}
-      <Route path="/app/governance/frameworks" element={<AppGate><ComplianceFrameworkSelector /></AppGate>} />
+      <Route path="/app/governance/frameworks" element={<AppGate><GovernanceBrowserShell><ComplianceFrameworkSelector /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/governance/iso-42001-hub" element={<AppGate><GovernanceBrowserShell><Iso42001ComplianceHub /></GovernanceBrowserShell></AppGate>} />
       {/* Phase 5A: ISO Templates & Advanced Reporting */}
-      <Route path="/app/governance/iso-control-library" element={<GovernanceBrowserShell><IsoControlLibraryView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/report-builder" element={<GovernanceBrowserShell><ReportBuilderView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/compliance-roadmap" element={<GovernanceBrowserShell><ComplianceRoadmapView /></GovernanceBrowserShell>} />
+      <Route path="/app/governance/iso-control-library" element={<AppGate><GovernanceBrowserShell><IsoControlLibraryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/report-builder" element={<AppGate><GovernanceBrowserShell><ReportBuilderView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/compliance-roadmap" element={<AppGate><GovernanceBrowserShell><ComplianceRoadmapView /></GovernanceBrowserShell></AppGate>} />
       {/* Phase 5B: Custom Frameworks & Integrations */}
-      <Route path="/app/governance/custom-framework-builder" element={<GovernanceBrowserShell><CustomFrameworkBuilderView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/custom-frameworks" element={<GovernanceBrowserShell><CustomFrameworkView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/integrations" element={<GovernanceBrowserShell><IntegrationsView /></GovernanceBrowserShell>} />
+      <Route path="/app/governance/custom-framework-builder" element={<AppGate><GovernanceBrowserShell><CustomFrameworkBuilderView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/custom-frameworks" element={<AppGate><GovernanceBrowserShell><CustomFrameworkView /></GovernanceBrowserShell></AppGate>} />
+      {/* 2026-09-14: /app/governance/integrations war eine zweite Webhook-Oberfläche,
+          die Endpoints nur im React-State hielt, das Signing Secret clientseitig
+          würfelte und „Test payload sent!" meldete, ohne je zu senden. Die echte
+          Webhook-Runtime (Endpoints, Deliveries, Retry) liegt unter /app/webhooks. */}
+      <Route path="/app/governance/integrations" element={<Navigate to="/app/webhooks" replace />} />
       {/* Phase 5C: Analytics, Bulk Operations, Collaboration */}
-      <Route path="/app/governance/compliance-analytics" element={<GovernanceBrowserShell><ComplianceAnalyticsView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/bulk-operations" element={<GovernanceBrowserShell><BulkOperationsView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/compliance-calendar" element={<GovernanceBrowserShell><ComplianceCalendarView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/audit-trail" element={<GovernanceBrowserShell><AuditTrailView /></GovernanceBrowserShell>} />
-      <Route path="/app/governance/team-collaboration" element={<GovernanceBrowserShell><GovernanceTeamView /></GovernanceBrowserShell>} />
-      <Route path="/app/ai-systems" element={<GovernanceBrowserShell><AiSystemRegistryView /></GovernanceBrowserShell>} />
-      <Route path="/app/ai-systems/agents" element={<GovernanceBrowserShell><AgentRegistryView /></GovernanceBrowserShell>} />
-      <Route path="/app/automations" element={<GovernanceBrowserShell><AutomationSkillsView /></GovernanceBrowserShell>} />
-      <Route path="/app/provenance" element={<GovernanceBrowserShell><ProvenanceView /></GovernanceBrowserShell>} />
-      <Route path="/app/bulk" element={<GovernanceBrowserShell><BulkJobsView /></GovernanceBrowserShell>} />
-      <Route path="/app/scheduler" element={<GovernanceBrowserShell><SchedulerView /></GovernanceBrowserShell>} />
-      <Route path="/app/evidence-vault" element={<GovernanceBrowserShell><EvidenceVaultAdvancedView /></GovernanceBrowserShell>} />
-      <Route path="/app/policy-packs" element={<GovernanceBrowserShell><PolicyPacksView /></GovernanceBrowserShell>} />
-      <Route path="/app/siteos" element={<GovernanceBrowserShell><SiteOsDashboardView /></GovernanceBrowserShell>} />
-      <Route path="/app/siteos/builder" element={<SiteOsBuilderPage />} />
-      <Route path="/app/bots" element={<GovernanceBrowserShell><BotsView /></GovernanceBrowserShell>} />
-      <Route path="/app/bots/inbox" element={<GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell>} />
-      <Route path="/app/bots/:botId" element={<GovernanceBrowserShell><BotBuilderView /></GovernanceBrowserShell>} />
-      <Route path="/app/monitoring/legacy" element={<GovernanceBrowserShell><MonitoringSurface embedded /></GovernanceBrowserShell>} />
-      <Route path="/app/security-signals" element={<GovernanceBrowserShell><SecuritySignalsView /></GovernanceBrowserShell>} />
-      <Route path="/app/legal-rag" element={<LegalRagView />} />
-      <Route path="/app/workflows" element={<GovernanceBrowserShell><WorkflowsView /></GovernanceBrowserShell>} />
-      <Route path="/app/risks" element={<GovernanceBrowserShell><RiskCenterView /></GovernanceBrowserShell>} />
-      <Route path="/app/compliance" element={<GovernanceBrowserShell><GovernanceComplianceReportView /></GovernanceBrowserShell>} />
-      <Route path="/app/evidence" element={<GovernanceBrowserShell><EvidenceVaultView /></GovernanceBrowserShell>} />
-      <Route path="/app/evidence/auditor" element={<GovernanceBrowserShell><RequireAal2 action="Evidence-Export"><GovernanceAuditorConsoleView /></RequireAal2></GovernanceBrowserShell>} />
-      <Route path="/app/monitoring" element={<GovernanceBrowserShell><MonitoringRuntimeView /></GovernanceBrowserShell>} />
-      <Route path="/app/vendors" element={<GovernanceBrowserShell><GovernanceVendorInventoryView /></GovernanceBrowserShell>} />
-      <Route path="/app/reports" element={<GovernanceBrowserShell><GovernanceComplianceReportView /></GovernanceBrowserShell>} />
-      <Route path="/app/dpia" element={<GovernanceBrowserShell><GovernanceDpiasView /></GovernanceBrowserShell>} />
-      <Route path="/app/dsr" element={<GovernanceBrowserShell><GovernanceDsrTrackerView /></GovernanceBrowserShell>} />
-      <Route path="/app/incidents" element={<GovernanceBrowserShell><GovernanceIncidentsView /></GovernanceBrowserShell>} />
-      <Route path="/app/remediation" element={<GovernanceBrowserShell><RemediationPlansView /></GovernanceBrowserShell>} />
-      <Route path="/app/remediation/:planId" element={<GovernanceBrowserShell><RemediationPlanDetailView /></GovernanceBrowserShell>} />
-      <Route path="/app/keys" element={<GovernanceBrowserShell><GovernanceKeysView /></GovernanceBrowserShell>} />
-      <Route path="/app/vvt" element={<GovernanceBrowserShell><RuntimeVvtView /></GovernanceBrowserShell>} />
-      <Route path="/app/webhooks" element={<GovernanceBrowserShell><GovernanceWebhooksView /></GovernanceBrowserShell>} />
+      <Route path="/app/governance/compliance-analytics" element={<AppGate><GovernanceBrowserShell><ComplianceAnalyticsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/bulk-operations" element={<AppGate><GovernanceBrowserShell><BulkOperationsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/compliance-calendar" element={<AppGate><GovernanceBrowserShell><ComplianceCalendarView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/audit-trail" element={<AppGate><GovernanceBrowserShell><AuditTrailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/team-collaboration" element={<AppGate><GovernanceBrowserShell><GovernanceTeamView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/ai-systems" element={<AppGate><GovernanceBrowserShell><AiSystemRegistryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/ai-systems/agents" element={<AppGate><GovernanceBrowserShell><AgentRegistryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/ai-systems/:id" element={<AppGate><GovernanceBrowserShell><AiSystemDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/automations" element={<AppGate><GovernanceBrowserShell><AutomationSkillsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/provenance" element={<AppGate><GovernanceBrowserShell><ProvenanceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/bulk" element={<AppGate><GovernanceBrowserShell><BulkJobsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/scheduler" element={<AppGate><GovernanceBrowserShell><SchedulerView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/evidence-vault" element={<AppGate><GovernanceBrowserShell><EvidenceVaultAdvancedView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/policy-packs" element={<AppGate><GovernanceBrowserShell><EnforcementPanel /><PolicyPacksView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/siteos" element={<AppGate><GovernanceBrowserShell><SiteOsDashboardView /></GovernanceBrowserShell></AppGate>} />
+      {/* Altes Builder-Ziel: Quell-Links → Transformation, sonst /build — Query bleibt (legacyBuilderRedirect.tsx). */}
+      <Route path="/app/siteos/builder" element={<AppGate><LegacySiteOsBuilderRedirect /></AppGate>} />
+      <Route path="/app/siteos/modernize" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/siteos/modernize/:projectId" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />
+      {/* Claim: AppGate + View-eigener Resume nach /welcome?next=. */}
+      <Route path="/app/siteos/claim" element={<AppGate><GovernanceBrowserShell><SiteOsClaimView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/bots/whatsapp" element={<AppGate><GovernanceBrowserShell><WhatsAppChannelsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/bots/:botId" element={<AppGate><GovernanceBrowserShell><BotBuilderView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/monitoring/legacy" element={<AppGate><GovernanceBrowserShell><MonitoringSurface embedded /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/security-signals" element={<AppGate><GovernanceBrowserShell><SecuritySignalsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/legal-rag" element={<AppGate><GovernanceBrowserShell><LegalRagView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/workflows" element={<AppGate><GovernanceBrowserShell><WorkflowsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/risks" element={<AppGate><GovernanceBrowserShell><RiskCenterView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/compliance" element={<AppGate><GovernanceBrowserShell><GovernanceComplianceReportView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/evidence" element={<AppGate><GovernanceBrowserShell><EvidenceChainPanel /><EvidenceVaultView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/evidence/auditor" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="Evidence-Export"><GovernanceAuditorConsoleView /></RequireAal2></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/monitoring" element={<AppGate><GovernanceBrowserShell><MonitoringRuntimeView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/ambient-ai" element={<AppGate><GovernanceBrowserShell><AmbientAiGovernanceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/vendors" element={<AppGate><GovernanceBrowserShell><GovernanceVendorInventoryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/vendor-exposure" element={<AppGate><GovernanceBrowserShell><VendorExposureView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/reports" element={<AppGate><GovernanceBrowserShell><ReportsGrid /><GovernanceComplianceReportView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/dpia" element={<AppGate><GovernanceBrowserShell><GovernanceDpiasView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/dsr" element={<AppGate><GovernanceBrowserShell><GovernanceDsrTrackerView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/incidents" element={<AppGate><GovernanceBrowserShell><GovernanceIncidentsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/actions" element={<AppGate><GovernanceBrowserShell><ActionCenterView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/remediation" element={<AppGate><GovernanceBrowserShell><RemediationPlansView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/remediation/:planId" element={<AppGate><GovernanceBrowserShell><RemediationPlanDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/keys" element={<AppGate><GovernanceBrowserShell><GovernanceKeysView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/vvt" element={<AppGate><GovernanceBrowserShell><RuntimeVvtView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/webhooks" element={<AppGate><GovernanceBrowserShell><GovernanceWebhooksView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/terminal" element={<AppGate><GovernanceBrowserShell><GovernanceTerminalView /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/app/onboarding" element={<GovernanceBrowserShell><GovernanceOnboardingView /></GovernanceBrowserShell>} />
-      <Route path="/app/mappings" element={<GovernanceBrowserShell><GovernanceMappingsView /></GovernanceBrowserShell>} />
-      <Route path="/app/events/:eventId" element={<GovernanceBrowserShell><GovernanceEventDetailView /></GovernanceBrowserShell>} />
-      <Route path="/app/assets/:assetId" element={<GovernanceBrowserShell><GovernanceAssetDetailView /></GovernanceBrowserShell>} />
-      <Route path="/app/approvals" element={<GovernanceBrowserShell><GovernanceApprovalsView /></GovernanceBrowserShell>} />
-      <Route path="/app/admin-log" element={<GovernanceBrowserShell><GovernanceAdminLogView /></GovernanceBrowserShell>} />
-      <Route path="/app/policies/templates" element={<GovernanceBrowserShell><GovernancePolicyTemplatesView /></GovernanceBrowserShell>} />
-      <Route path="/app/connectors" element={<GovernanceBrowserShell><GovernanceConnectorsView /></GovernanceBrowserShell>} />
-      <Route path="/app/costs" element={<GovernanceBrowserShell><GovernanceCostTrackingView /></GovernanceBrowserShell>} />
-      <Route path="/app/scans" element={<GovernanceBrowserShell><GovernanceScansListView /></GovernanceBrowserShell>} />
-      <Route path="/app/scans/:scanId" element={<GovernanceBrowserShell><GovernanceScanDetailView /></GovernanceBrowserShell>} />
-      <Route path="/app/risk-inventory" element={<GovernanceBrowserShell><AiActRiskInventoryView /></GovernanceBrowserShell>} />
-      <Route path="/app/alerts" element={<GovernanceBrowserShell><GovernanceAlertsView /></GovernanceBrowserShell>} />
-      <Route path="/app/monitoring/dashboard" element={<GovernanceBrowserShell><ComplianceMonitoringDashboard /></GovernanceBrowserShell>} />
-      <Route path="/app/monitoring/rules" element={<GovernanceBrowserShell><RequireAal2 action="Compliance Rules"><ComplianceAlertRulesView /></RequireAal2></GovernanceBrowserShell>} />
-      <Route path="/app/optimize" element={<GovernanceBrowserShell><OptimizationView /></GovernanceBrowserShell>} />
-      <Route path="/app/billing" element={<GovernanceBrowserShell><RequireAal2 action="Billing-Verwaltung"><BillingView /></RequireAal2></GovernanceBrowserShell>} />
-      <Route path="/app/datasets" element={<GovernanceBrowserShell><AiActDataGovernanceView /></GovernanceBrowserShell>} />
-      <Route path="/app/analytics" element={<GovernanceBrowserShell><Suspense fallback={<div>Loading...</div>}><DashboardAnalyticsView /></Suspense></GovernanceBrowserShell>} />
-      <Route path="/app/monitoring/sources" element={<GovernanceBrowserShell><MonitoringSourcesView /></GovernanceBrowserShell>} />
-      <Route path="/app/team" element={<GovernanceBrowserShell><RequireAal2 action="Team-Verwaltung"><TenantAdminConsole /></RequireAal2></GovernanceBrowserShell>} />
-      <Route path="/app/settings/team" element={<GovernanceBrowserShell><RequireAal2 action="Team-Verwaltung"><TenantAdminConsole /></RequireAal2></GovernanceBrowserShell>} />
-      {/* Admin Panel Routes */}
+      <Route path="/app/onboarding" element={<Navigate to={withSearch('/app/activation')} replace />} />
+      <Route path="/app/mappings" element={<AppGate><GovernanceBrowserShell><GovernanceMappingsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/events/:eventId" element={<AppGate><GovernanceBrowserShell><GovernanceEventDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/assets/:assetId" element={<AppGate><GovernanceBrowserShell><GovernanceAssetDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/approvals" element={<AppGate><GovernanceBrowserShell><GovernanceApprovalsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/admin-log" element={<AppGate><GovernanceBrowserShell><GovernanceAdminLogView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/gates" element={<AppGate><GovernanceBrowserShell><GovernanceApprovalGatesView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/governance/start" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/governance/evidence" element={<AppGate><GovernanceBrowserShell><GovernanceEvidenceIntegrityView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/connectors" element={<AppGate><GovernanceBrowserShell><GovernanceConnectorRegistryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/microsoft365" element={<AppGate><GovernanceBrowserShell><GovernanceMicrosoft365View /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/shadow" element={<AppGate><GovernanceBrowserShell><GovernanceShadowReadinessView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/governance/router" element={<AppGate><GovernanceBrowserShell><GovernanceRouterView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/policies/templates" element={<AppGate><GovernanceBrowserShell><GovernancePolicyTemplatesView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/connectors" element={<AppGate><GovernanceBrowserShell><GovernanceConnectorsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/costs" element={<AppGate><GovernanceBrowserShell><GovernanceCostTrackingView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/scans" element={<AppGate><GovernanceBrowserShell><GovernanceScansListView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/scans/:scanId" element={<AppGate><GovernanceBrowserShell><GovernanceScanDetailView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/risk-inventory" element={<AppGate><GovernanceBrowserShell><AiActRiskInventoryView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/alerts" element={<AppGate><GovernanceBrowserShell><GovernanceAlertsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/monitoring/dashboard" element={<AppGate><GovernanceBrowserShell><ComplianceMonitoringDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/monitoring/rules" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="Compliance Rules"><ComplianceAlertRulesView /></RequireAal2></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/optimize" element={<AppGate><GovernanceBrowserShell><OptimizationView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/billing" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="Billing-Verwaltung"><BillingView /></RequireAal2></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/datasets" element={<AppGate><GovernanceBrowserShell><AiActDataGovernanceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/analytics" element={<AppGate><GovernanceBrowserShell><Suspense fallback={<div>Loading...</div>}><DashboardAnalyticsView /></Suspense></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/monitoring/sources" element={<AppGate><GovernanceBrowserShell><MonitoringSourcesView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/team" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="Team-Verwaltung"><TenantAdminConsole /></RequireAal2></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/settings/team" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="Team-Verwaltung"><TenantAdminConsole /></RequireAal2></GovernanceBrowserShell></AppGate>} />
+      {/* Admin Panel Routes — die Unterseiten hatten bis 2026-09-01 keinen
+          Auth-Wrapper (Befund Zugriffsregister); AppGate ist rein additiv. */}
       <Route path="/app/admin" element={<AppGate><GovernanceBrowserShell><AdminDashboard /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/app/admin/members" element={<AdminMembersPage />} />
-      <Route path="/app/admin/settings" element={<AdminSettingsPage />} />
-      <Route path="/app/admin/billing" element={<AdminBillingPage />} />
-      <Route path="/app/admin/api-keys" element={<AdminAPIKeysPage />} />
-      <Route path="/app/admin/audit" element={<AdminAuditPage />} />
-      <Route path="/app/agents" element={<GovernanceBrowserShell><GovernanceAgentsCenterView /></GovernanceBrowserShell>} />
-      <Route path="/app/documents" element={<GovernanceBrowserShell><GovernanceDocumentsView /></GovernanceBrowserShell>} />
-      <Route path="/app/audit" element={<GovernanceBrowserShell><GovernanceAuditExportView /></GovernanceBrowserShell>} />
-      <Route path="/app/settings" element={<GovernanceBrowserShell><SettingsView /></GovernanceBrowserShell>} />
-      <Route path="/app/agents" element={<GovernanceBrowserShell><AgentsOverviewPage /></GovernanceBrowserShell>} />
-      <Route path="/app/agents/automation" element={<GovernanceBrowserShell><AutomationAgentPage /></GovernanceBrowserShell>} />
-      <Route path="/app/agents/support" element={<GovernanceBrowserShell><SupportAgentPage /></GovernanceBrowserShell>} />
-      <Route path="/app/agents/susi" element={<GovernanceBrowserShell><CallAgentSusiPage /></GovernanceBrowserShell>} />
-      <Route path="/app/agents/screenshot" element={<GovernanceBrowserShell><ScreenshotAgentPage /></GovernanceBrowserShell>} />
+      <Route path="/app/admin/members" element={<AppGate><GovernanceBrowserShell><AdminMembersPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/admin/settings" element={<AppGate><GovernanceBrowserShell><AdminSettingsPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/admin/billing" element={<AppGate><GovernanceBrowserShell><AdminBillingPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/admin/api-keys" element={<AppGate><GovernanceBrowserShell><AdminAPIKeysPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/admin/audit" element={<AppGate><GovernanceBrowserShell><AdminAuditPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/command-center" element={<AppGate><CommandCenterView /></AppGate>} />
+      <Route path="/app/agents" element={<AppGate><GovernanceBrowserShell><GovernanceAgentsCenterView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/documents" element={<AppGate><GovernanceBrowserShell><GovernanceDocumentsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/audit" element={<AppGate><GovernanceBrowserShell><GovernanceAuditExportView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/settings" element={<AppGate><GovernanceBrowserShell><SettingsView /></GovernanceBrowserShell></AppGate>} />
+      {/* Billing-Aliase: Bookmarks /settings/billing und Kurz-URL /billing
+          landen auf der kanonischen Abrechnung — Ziel trägt AppGate. */}
+      <Route path="/app/settings/billing" element={<Navigate to="/app/billing" replace />} />
+      {/* /app/agents ist oben bereits auf GovernanceAgentsCenterView registriert —
+          eine zweite Registrierung (AgentsOverviewPage) war unerreichbar und wurde
+          nach Freigabe vom 2026-08-23 entfernt; die Unterrouten bleiben. */}
+      <Route path="/app/agents/automation" element={<AppGate><GovernanceBrowserShell><AutomationAgentPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/agents/support" element={<AppGate><GovernanceBrowserShell><SupportAgentPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/agents/susi" element={<AppGate><GovernanceBrowserShell><CallAgentSusiPage /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/agents/screenshot" element={<AppGate><GovernanceBrowserShell><ScreenshotAgentPage /></GovernanceBrowserShell></AppGate>} />
 
       {/* ── Redirects: konkurrierende Einstiege → kanonische Workspace-URL ──
           Alte URLs werden NICHT entfernt (keine 404 / keine toten Bookmarks).
-          Chat bleibt als Assistent unter /assistant erreichbar. */}
-      <Route path="/assistant" element={<CreatorDashboard />} />
-      <Route path="/dashboard" element={<Navigate to="/app" replace />} />
-      <Route path="/dashboard/business" element={<BusinessDashboard />} />
-      <Route path="/dashboard/audit" element={<AuditDashboardView />} />
-      <Route path="/dashboard/agents" element={<AgentOsAdminPage />} />
-      <Route path="/business" element={<BusinessDashboard />} />
-      <Route path="/kodee" element={<KodeeView />} />
+          /assistant und /dashboard bleiben Aliase auf /app/dashboard
+          (Compliance-Status). Chat: /app/assistant + Sidebar. Das Ziel
+          trägt AppGate; die Aliase selbst brauchen keinen zweiten Guard. */}
+      <Route path="/assistant" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/dashboard/business" element={<SuperAdminRoute><BusinessDashboard /></SuperAdminRoute>} />
+      <Route path="/dashboard/audit" element={<SuperAdminRoute><AuditDashboardView /></SuperAdminRoute>} />
+      <Route path="/dashboard/agents" element={<SuperAdminRoute><AgentOsAdminPage /></SuperAdminRoute>} />
+      <Route path="/business" element={<SuperAdminRoute><BusinessDashboard /></SuperAdminRoute>} />
+      {/* `/kodee` führt denselben Gateway-Aufruf wie der frühere Assistent
+          (`processAIGatewayRequest`) und braucht deshalb denselben Schutz:
+          ohne Gate könnte jeder Besucher Modellaufrufe auslösen.
+          `/kodee/connections` ist nicht betroffen — `ConnectionsView`
+          bringt einen eigenen `AuthGate` mit. */}
+      <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
       <Route path="/kodee/connections" element={<ConnectionsView />} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
       <Route path="/pricing" element={<PricingPage />} />
@@ -878,9 +1074,13 @@ function RoutesWithTracking() {
       {/* Uebersicht zu den bereits vorhandenen /features/:slug-Detailseiten. */}
       <Route path="/features" element={<Features />} />
       <Route path="/features/:slug" element={<FeatureDetailPageWrapper />} />
-      {/* Checkout routes - specific paths must come before parameterized routes */}
-      <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+      {/* Checkout routes - specific paths must come before parameterized routes.
+          /checkout/success ist oben (pages/CheckoutSuccess) registriert; eine
+          zweite Registrierung (features/billing/CheckoutSuccessPage) war
+          unerreichbar und wurde am 2026-09-01 samt Datei entfernt. */}
       <Route path="/checkout/cancelled" element={<CheckoutCancelledPage />} />
+      {/* Nacktes /checkout hat keine Seite. /checkout/:planKey bleibt. */}
+      <Route path="/checkout" element={<Navigate to="/pricing" replace />} />
       <Route path="/checkout/:planKey" element={<CheckoutPage />} />
       {/* End of Pricing Detail Routes */}
       {/* Konsolidiert auf eine kanonische Paket-Auswahl unter /pricing */}
@@ -896,10 +1096,10 @@ function RoutesWithTracking() {
       <Route path="/governance/vvt" element={<Navigate to="/app/vvt" replace />} />
       <Route path="/governance/agents" element={<Navigate to="/app/ai-systems" replace />} />
       <Route path="/governance/webhooks" element={<Navigate to="/app/webhooks" replace />} />
-      <Route path="/governance/onboarding" element={<Navigate to="/app/onboarding" replace />} />
+      <Route path="/governance/onboarding" element={<Navigate to={withSearch('/app/activation')} replace />} />
       <Route path="/governance/mappings" element={<Navigate to="/app/mappings" replace />} />
-      <Route path="/governance/events/:eventId" element={<Navigate to="/app/events/:eventId" replace />} />
-      <Route path="/governance/assets/:assetId" element={<Navigate to="/app/assets/:assetId" replace />} />
+      <Route path="/governance/events/:eventId" element={<ParamRedirect to="/app/events/:eventId" />} />
+      <Route path="/governance/assets/:assetId" element={<ParamRedirect to="/app/assets/:assetId" />} />
       <Route path="/governance/approvals" element={<Navigate to="/app/approvals" replace />} />
       <Route path="/governance/admin-log" element={<Navigate to="/app/admin-log" replace />} />
       <Route path="/governance/policies/templates" element={<Navigate to="/app/policies/templates" replace />} />
@@ -910,11 +1110,11 @@ function RoutesWithTracking() {
       <Route path="/governance/connectors" element={<Navigate to="/app/connectors" replace />} />
       <Route path="/governance/vendors" element={<Navigate to="/app/vendors" replace />} />
       <Route path="/governance/remediation" element={<Navigate to="/app/remediation" replace />} />
-      <Route path="/governance/remediation/:planId" element={<Navigate to="/app/remediation/:planId" replace />} />
+      <Route path="/governance/remediation/:planId" element={<ParamRedirect to="/app/remediation/:planId" />} />
       <Route path="/governance/costs" element={<Navigate to="/app/costs" replace />} />
       <Route path="/governance/auditor" element={<Navigate to="/app/evidence" replace />} />
       <Route path="/governance/scans" element={<Navigate to="/app/scans" replace />} />
-      <Route path="/governance/scans/:scanId" element={<Navigate to="/app/scans/:scanId" replace />} />
+      <Route path="/governance/scans/:scanId" element={<ParamRedirect to="/app/scans/:scanId" />} />
       <Route path="/governance/risk-inventory" element={<Navigate to="/app/risk-inventory" replace />} />
       {/* Operations Runtime — auth-gated inventory / warenwirtschaft module.
           NOT linked from the public navbar; tenants reach it from the
@@ -945,26 +1145,35 @@ function RoutesWithTracking() {
       <Route path="/settings/account" element={<AppGate><GovernanceBrowserShell><AccountSettings /></GovernanceBrowserShell></AppGate>} />
       <Route path="/settings/api-keys" element={<AppGate><GovernanceBrowserShell><ApiKeysSettings /></GovernanceBrowserShell></AppGate>} />
       <Route path="/settings/branding" element={<AppGate><GovernanceBrowserShell><RequireAal2 action="White-Label Branding"><BrandingSettings /></RequireAal2></GovernanceBrowserShell></AppGate>} />
-      <Route path="/app/api/setup" element={<GovernanceBrowserShell><ApiSetupWizard /></GovernanceBrowserShell>} />
-      <Route path="/app/api/docs" element={<GovernanceBrowserShell><ApiDocumentation /></GovernanceBrowserShell>} />
-      <Route path="/app/api/monitoring" element={<GovernanceBrowserShell><ApiMonitoringDashboard /></GovernanceBrowserShell>} />
-      <Route path="/app/api/monitoring-advanced" element={<GovernanceBrowserShell><AdvancedMonitoringDashboard /></GovernanceBrowserShell>} />
-      <Route path="/app/api/email-templates" element={<GovernanceBrowserShell><EmailTemplateManager /></GovernanceBrowserShell>} />
-      <Route path="/app/api/webhook-retry" element={<GovernanceBrowserShell><WebhookRetryManagement /></GovernanceBrowserShell>} />
-      <Route path="/app/api/webhook-tester" element={<GovernanceBrowserShell><WebhookTester /></GovernanceBrowserShell>} />
-      <Route path="/app/api/rate-limiting" element={<GovernanceBrowserShell><RateLimitingAnalytics /></GovernanceBrowserShell>} />
+      <Route path="/app/api/setup" element={<AppGate><GovernanceBrowserShell><ApiSetupWizard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/docs" element={<AppGate><GovernanceBrowserShell><ApiDocumentation /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/monitoring" element={<AppGate><GovernanceBrowserShell><ApiMonitoringDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/monitoring-advanced" element={<AppGate><GovernanceBrowserShell><AdvancedMonitoringDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/email-templates" element={<AppGate><GovernanceBrowserShell><EmailTemplateManager /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/webhook-retry" element={<AppGate><GovernanceBrowserShell><WebhookRetryManagement /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/webhook-tester" element={<AppGate><GovernanceBrowserShell><WebhookTester /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/api/rate-limiting" element={<AppGate><GovernanceBrowserShell><RateLimitingAnalytics /></GovernanceBrowserShell></AppGate>} />
       <Route path="/workflows" element={<WorkflowsView />} />
       <Route path="/market-gaps" element={<MarketGapsView />} />
       <Route path="/outreach" element={<OutreachView />} />
       {/* Admin */}
-      <Route path="/admin" element={<SuperAdminDashboard />} />
-      <Route path="/admin/analytics" element={<AnalyticsView />} />
-      <Route path="/admin/leads" element={<LeadsView />} />
-      <Route path="/admin/system" element={<SystemHealthView />} />
-      <Route path="/admin/social" element={<AdminSocialPreviewPage />} />
-      <Route path="/admin/customers" element={<CustomersView />} />
-      <Route path="/admin/onboarding" element={<OnboardingView />} />
-      <Route path="/admin/rebuilds" element={<RebuildsView />} />
+      <Route path="/admin" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
+      <Route path="/admin/analytics" element={<SuperAdminRoute><AnalyticsView /></SuperAdminRoute>} />
+      <Route path="/admin/leads" element={<SuperAdminRoute><LeadsView /></SuperAdminRoute>} />
+      <Route path="/admin/beta-feedback" element={<SuperAdminRoute><BetaFeedbackView /></SuperAdminRoute>} />
+      {/* Lead-Verwaltung im System-Bereich. Zugriff prüft die Datenbank
+          (admin_funnel_leads → is_platform_operator), nicht der Router. */}
+      <Route path="/app/leads" element={<LeadsView />} />
+      <Route path="/admin/system" element={<SuperAdminRoute><SystemHealthView /></SuperAdminRoute>} />
+      {/* Internes AI-OS — nur Plattform-Operatoren, Prüfung zusätzlich serverseitig in ai-os-control. */}
+      <Route path="/admin/ai-os" element={<SuperAdminRoute><AiOsCommandCenter /></SuperAdminRoute>} />
+      <Route path="/admin/ai-os/:section" element={<SuperAdminRoute><AiOsCommandCenter /></SuperAdminRoute>} />
+      <Route path="/admin/social" element={<SuperAdminRoute><AdminSocialPreviewPage /></SuperAdminRoute>} />
+      <Route path="/admin/customers" element={<SuperAdminRoute><CustomersView /></SuperAdminRoute>} />
+      <Route path="/admin/billing" element={<SuperAdminRoute><ConversionBillingView /></SuperAdminRoute>} />
+      <Route path="/admin/compliance" element={<SuperAdminRoute><ComplianceGovernanceView /></SuperAdminRoute>} />
+      <Route path="/admin/onboarding" element={<SuperAdminRoute><OnboardingView /></SuperAdminRoute>} />
+      <Route path="/admin/rebuilds" element={<SuperAdminRoute><RebuildsView /></SuperAdminRoute>} />
       {/* Legal */}
       <Route path="/legal/privacy" element={<PrivacyPolicy />} />
       <Route path="/legal/sub-processors" element={<SubProcessors />} />
@@ -987,10 +1196,26 @@ function RoutesWithTracking() {
 
       {/* Common auth entry points users expect */}
       {/* Auth Entry Points — Canonical path is /welcome (OTP magic link via Supabase) */}
-      <Route path="/login" element={<Navigate to="/welcome" replace />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route path="/signin" element={<Navigate to="/welcome" replace />} />
       <Route path="/signup" element={<Navigate to="/welcome" replace />} />
       <Route path="/register" element={<Navigate to="/welcome" replace />} />
+      <Route path="/auth" element={<Navigate to="/welcome" replace />} />
+      <Route path="/auth/login" element={<Navigate to="/welcome" replace />} />
+      <Route path="/auth/register" element={<Navigate to="/welcome" replace />} />
+      <Route path="/account" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/activate" element={<Navigate to="/app/activation" replace />} />
+      {/* Kurz-URL /billing → kanonische Abrechnung (/app/billing + AppGate).
+          /billing/usage bleibt eigene Usage-Route und wird nicht umgeleitet. */}
+      <Route path="/billing" element={<Navigate to="/app/billing" replace />} />
+      <Route path="/logout" element={<LogoutPage />} />
+      <Route path="/signout" element={<LogoutPage />} />
+      {/* Canonical app dashboard aliases */}
+      <Route path="/app/home" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/governance/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/domain-check" element={<Navigate to="/audit" replace />} />
+      <Route path="/domain-checker" element={<Navigate to="/audit" replace />} />
+      <Route path="/websites" element={<Navigate to="/welcome?next=/app/websites" replace />} />
 
       {/* ── Enterprise OS Prototype — neues Designsystem + IA (Phase 1 Foundation) ──
           Eigenständiger Klick-Prototyp mit Mockdaten unter /os, /os/app/*.
@@ -1001,108 +1226,23 @@ function RoutesWithTracking() {
       <Route path="/os/audit" element={<EnterpriseAuditLandingPage />} />
       <Route path="/os/ai-act" element={<EnterpriseAiGovernancePage />} />
       <Route path="/os/agencies" element={<EnterpriseAgenciesPage />} />
-      <Route path="/os/login" element={<EnterpriseAuthPage mode="login" />} />
-      <Route path="/os/signup" element={<EnterpriseAuthPage mode="signup" />} />
+      <Route path="/os/login" element={<Navigate to="/welcome?next=/app/dashboard" replace />} />
+      <Route path="/os/signup" element={<Navigate to="/welcome?next=/app/dashboard" replace />} />
       <Route path="/os/checkout" element={<EnterpriseCheckoutEntryPage />} />
-      <Route path="/os/welcome" element={<EnterpriseWelcomeWizardPage />} />
+      <Route path="/os/welcome" element={<Navigate to={withSearch('/app/activation')} replace />} />
       <Route path="/os/datenschutz" element={<EnterpriseDatenschutzPage />} />
       <Route path="/os/impressum" element={<EnterpriseImpressumPage />} />
-      <Route
-        path="/os/app"
-        element={
-          <EnterpriseAppShell title="Home" breadcrumb={['Übersicht']}>
-            <EnterpriseAppHomePage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/websites"
-        element={
-          <EnterpriseAppShell title="Websites" breadcrumb={['Übersicht']}>
-            <EnterpriseWebsitesPage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/risks"
-        element={
-          <EnterpriseAppShell title="Risiken" breadcrumb={['Übersicht']}>
-            <EnterpriseRisksPage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/compliance"
-        element={
-          <EnterpriseAppShell title="Compliance" breadcrumb={['Governance']}>
-            <EnterpriseCompliancePage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/evidence"
-        element={
-          <EnterpriseAppShell title="Evidence Vault" breadcrumb={['Governance']}>
-            <EnterpriseEvidencePage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/monitoring"
-        element={
-          <EnterpriseAppShell title="Monitoring" breadcrumb={['Governance']}>
-            <EnterpriseMonitoringPage />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/ai-usecases"
-        element={
-          <EnterpriseAppShell title="AI Use Cases" breadcrumb={['Governance']}>
-            <EnterprisePlaceholderPage title="AI Use Case Registry" description="Die vollständige Registry aller KI-Systeme inkl. Risikoklassifizierung nach EU AI Act folgt in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/agents"
-        element={
-          <EnterpriseAppShell title="Agenten" breadcrumb={['Governance']}>
-            <EnterprisePlaceholderPage title="Agenten" description="Die vollständige Agent-Verwaltung mit Konfiguration, Laufzeiten und Logs folgt in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/reports"
-        element={
-          <EnterpriseAppShell title="Reports" breadcrumb={['Governance']}>
-            <EnterprisePlaceholderPage title="Audit Reports" description="Die vollständige Report-Bibliothek mit Export- und Freigabe-Workflows folgt in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/team"
-        element={
-          <EnterpriseAppShell title="Team" breadcrumb={['Organisation']}>
-            <EnterprisePlaceholderPage title="Team & Rollen" description="Die vollständige Team-, Rollen- und Berechtigungsverwaltung folgt in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/billing"
-        element={
-          <EnterpriseAppShell title="Billing" breadcrumb={['Organisation']}>
-            <EnterprisePlaceholderPage title="Billing" description="Die vollständige Abrechnungs- und Plan-Verwaltung folgt in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
-      <Route
-        path="/os/app/settings"
-        element={
-          <EnterpriseAppShell title="Einstellungen" breadcrumb={['Organisation']}>
-            <EnterprisePlaceholderPage title="Einstellungen" description="Die vollständigen Organisations- und Account-Einstellungen folgen in Phase 3." />
-          </EnterpriseAppShell>
-        }
-      />
+      {/* Der Prototyp-Workspace unter /os/app/* ist entfernt: zwoelf Routen auf
+          Mockdaten (erfundener Mandant, erfundene Scores, simulierte Chromium-
+          Laufzeit) ohne Backend-Zugriff. Zwei Oberflaechen fuer dieselbe Funktion
+          heissen, dass eine davon Ergebnisse nur behauptet. Es bleibt genau eine
+          Runtime: /app/* inklusive AppGate, RequireAal2 und Entitlement-Gates.
+          Die alten Pfade leiten granular weiter, damit Lesezeichen ihre konkrete
+          Zielseite behalten. Mapping: src/enterprise-os/legacyRouteMap.ts
+          (uebernommen aus PR #1373). */}
+      {LEGACY_OS_APP_ROUTES.map(([legacyPath, canonicalPath]) => (
+        <Route key={legacyPath} path={legacyPath} element={<Navigate to={canonicalPath} replace />} />
+      ))}
 
       {/* Gov OS — Verwaltungsbetriebssystem. Demo-Mandant, keine echten Bürgerdaten. */}
       <Route path="/gov" element={<GovLandingPage />} />
@@ -1126,72 +1266,39 @@ function RoutesWithTracking() {
         <Route path="einstellungen" element={<GovEinstellungenPage />} />
       </Route>
 
-      {/* Unified Entry: Scan → Dashboard with Trial */}
-      <Route path="/builder" element={<Navigate to="/unified-entry/scan" replace />} />
-      <Route path="/app/bauen" element={<Navigate to="/unified-entry/scan" replace />} />
-      <Route path="/unified-entry" element={<Navigate to="/unified-entry/scan" replace />} />
-      <Route
-        path="/unified-entry/scan"
-        element={
-          <UnifiedEntryShell currentStep={1} totalSteps={5}>
-            <ScanEntryPage />
-          </UnifiedEntryShell>
-        }
-      />
-      <Route
-        path="/unified-entry/preview"
-        element={
-          <UnifiedEntryShell currentStep={2} totalSteps={5}>
-            <DashboardPreviewPage />
-          </UnifiedEntryShell>
-        }
-      />
-      <Route path="/unified-entry/transformation" element={<SiteOsBuilderPage />} />
-      <Route
-        path="/unified-entry/trial-offer"
-        element={
-          <UnifiedEntryShell currentStep={3} totalSteps={5}>
-            <TrialOfferPage />
-          </UnifiedEntryShell>
-        }
-      />
-      <Route
-        path="/unified-entry/register"
-        element={
-          <UnifiedEntryShell currentStep={3} totalSteps={5}>
-            <RegisterPage />
-          </UnifiedEntryShell>
-        }
-      />
-      <Route
-        path="/unified-entry/onboarding"
-        element={
-          <SupabaseAuthProvider>
-            <TenantProvider>
-              <UnifiedEntryShell currentStep={4} totalSteps={5}>
-                <PostRegisterOnboardingPage />
-              </UnifiedEntryShell>
-            </TenantProvider>
-          </SupabaseAuthProvider>
-        }
-      />
-      <Route
-        path="/unified-entry/success"
-        element={
-          <SupabaseAuthProvider>
-            <TenantProvider>
-              <UnifiedEntryShell currentStep={5} totalSteps={5} showProgress={false}>
-                <SuccessPage />
-              </UnifiedEntryShell>
-            </TenantProvider>
-          </SupabaseAuthProvider>
-        }
-      />
+      {/* Unified Entry.
+          Der Einstieg ist seit dem Umbau auf die Build-Reihenfolge das Studio:
+          Idee → Bau → vollständige Vorschau → Konto → Übernahme.
 
-      {/* Geführter Flow — erklärt jeden Klick auf einer eigenen Seite.
-          `/flow/*` fängt auch verschachtelte Slugs wie `checkout/starter`. */}
-      <Route path="/flow" element={<Navigate to="/flow/start-scan" replace />} />
-      <Route path="/flow/*" element={<FlowStepRoute />} />
+          Die Aliase `/builder` und `/app/bauen` zeigen mit — sie sind der
+          beworbene Einstieg in den Builder, und der beginnt jetzt mit der
+          Beschreibung statt mit einer URL. Der URL-Scan bleibt unter
+          `/unified-entry/scan` erreichbar und wird vom Studio aus verlinkt;
+          er ist nicht mehr das Tor. */}
+      <Route path="/builder" element={<Navigate to="/build" replace />} />
+      <Route path="/app/bauen" element={<Navigate to="/build" replace />} />
+      <Route path="/unified-entry" element={<Navigate to="/build" replace />} />
+      <Route path="/unified-entry/build" element={<Navigate to="/build" replace />} />
+      <Route path="/build" element={<BuildStudioPage />} />
+      {/* WP10: Überzählige Onboarding-Einstiege leiten unter Erhalt der Query-Parameter
+          auf den kanonischen Zielpfad (/audit → /welcome → /app/activation → /app/dashboard). */}
+      <Route path="/unified-entry/scan" element={<Navigate to={withSearch('/audit')} replace />} />
+      <Route path="/unified-entry/entscheidung" element={<Navigate to={withSearch('/welcome')} replace />} />
+      <Route path="/unified-entry/preview" element={<Navigate to={withSearch('/welcome')} replace />} />
+      <Route path="/unified-entry/transformation" element={<SiteOsBuilderPage />} />
+      {/* App Builder Workspace: Puck bleibt der visuelle Editor unter /builder/:slug.
+          Die Code-Workbench ist additiv unter /builder/:slug/code — kein zweites Produkt.
+          Anmeldung prüft die jeweilige Seite selbst, damit `next` erhalten bleibt. */}
+      <Route path="/builder/:slug/code" element={<BoltCodeBuilderPage />} />
+      <Route path="/builder/:slug" element={<AppBuilderWorkspacePage />} />
+      <Route path="/unified-entry/trial-offer" element={<Navigate to={withSearch('/welcome')} replace />} />
+      <Route path="/unified-entry/register" element={<Navigate to={withSearch('/welcome')} replace />} />
+      <Route path="/unified-entry/onboarding" element={<Navigate to={withSearch('/app/activation')} replace />} />
+      <Route path="/unified-entry/success" element={<Navigate to={withSearch('/app/dashboard')} replace />} />
+
+      {/* Geführter Flow — WP10: leitet auf den kanonischen Scan-Einstieg /audit um. */}
+      <Route path="/flow" element={<Navigate to={withSearch('/audit')} replace />} />
+      <Route path="/flow/*" element={<Navigate to={withSearch('/audit')} replace />} />
 
       {/* 404 catch-all — must be last */}
       <Route path="*" element={<NotFoundPage />} />

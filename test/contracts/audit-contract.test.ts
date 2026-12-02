@@ -9,9 +9,12 @@ import { PRICING_TIERS, tierById, type TierId } from '../../src/config/pricing';
 import { PLAN_CONFIG, diffPricingTiersAgainstPlanConfig, planForTier } from '../../src/lib/billing/planConfig';
 
 describe('PRICING_TIERS — Single Source of Truth', () => {
-  it('has all 12 tier ids (6 base + 5 yearly variants + 1 one-time)', () => {
+  // Live Stripe has no yearly prices — all yearlyCheckoutUnavailable.
+  it('has all 7 tier ids (6 base + 1 one-time, no yearly)', () => {
     const ids = PRICING_TIERS.map((t) => t.id).sort();
-    expect(ids).toEqual(['agency', 'agency_yearly', 'enterprise', 'enterprise_yearly', 'free', 'governance_launch', 'growth', 'growth_yearly', 'partner', 'partner_yearly', 'starter', 'starter_yearly']);
+    expect(ids).toEqual([
+      'agency', 'enterprise', 'free', 'governance_launch', 'growth', 'partner', 'starter',
+    ]);
   });
 
   it('Starter price is 79 €', () => {
@@ -43,8 +46,8 @@ describe('PRICING_TIERS — Single Source of Truth', () => {
     expect(f?.recurring).toBe(false);
   });
 
-  it('Enterprise has priceString="1.249"', () => {
-    expect(tierById('enterprise')?.priceString).toBe('1.249');
+  it('Enterprise has priceString="1.498"', () => {
+    expect(tierById('enterprise')?.priceString).toBe('1.498');
   });
 
   it('every tier has a non-empty bullets array', () => {
@@ -92,7 +95,10 @@ describe('PLAN_CONFIG alignment with PRICING_TIERS', () => {
     expect(PLAN_CONFIG.free_audit.mode).toBe('free');
   });
 
-  it('enterprise mode is "checkout"', () => {
+  it('enterprise mode is "checkout" since 2026-10-24', () => {
+    // Dominik 2026-10-24: Enterprise per Self-Service-Checkout (vorher seit
+    // AP2 Vertrag/`inquiry`). `PLAN_CONFIG` ist aus der SSoT abgeleitet —
+    // dieser Fall belegt, dass die Ableitung mitzieht.
     expect(PLAN_CONFIG.enterprise.mode).toBe('checkout');
   });
 });

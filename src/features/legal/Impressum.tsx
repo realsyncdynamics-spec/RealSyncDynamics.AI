@@ -79,7 +79,7 @@ export function Impressum() {
         <Section title="Kontakt">
           <p>
             Telefon: <a className="text-security-400" href="tel:+4917640132161">+49 176 4013 2161</a><br />
-            E-Mail: <a className="text-security-400" href="mailto:hello@realsyncdynamicsai.de">hello@realsyncdynamicsai.de</a><br />
+            E-Mail: <a className="text-security-400" href="mailto:info@realsyncdynamicsai.de">info@realsyncdynamicsai.de</a><br />
             Datenschutz: <a className="text-security-400" href="mailto:privacy@realsyncdynamicsai.de">privacy@realsyncdynamicsai.de</a><br />
             Web: <a className="text-security-400" href="https://RealSyncDynamicsAI.de">RealSyncDynamicsAI.de</a>
           </p>
@@ -130,7 +130,8 @@ export function Impressum() {
             </p>
           ) : (
             <p>
-              Kleinunternehmer i. S. v. § 19 UStG (Umsatzsteuer-Befreiung). Es wird keine Umsatzsteuer ausgewiesen.
+              {/* TODO(Dominik): USt-IdNr. nach Vergabe durch das BZSt in VITE_BUSINESS_VAT_ID setzen — keine Nummer erfinden. */}
+              Eine Umsatzsteuer-Identifikationsnummer ist noch nicht vergeben.
             </p>
           )}
         </Section>
@@ -161,14 +162,6 @@ export function Impressum() {
           <p>
             <strong className="text-titanium-50">Dominik Steiner</strong><br />
             Anschrift wie Anbieter (siehe oben).
-          </p>
-        </Section>
-
-        <Section title="EU-Streitschlichtung">
-          <p>
-            Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS)
-            bereit: <a href="https://ec.europa.eu/consumers/odr/" target="_blank" rel="noreferrer noopener" className="text-security-400">https://ec.europa.eu/consumers/odr/</a>.
-            Unsere E-Mail-Adresse findest Du oben unter „Kontakt".
           </p>
         </Section>
 

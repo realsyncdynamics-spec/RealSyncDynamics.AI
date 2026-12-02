@@ -2,6 +2,7 @@
 // Connect, validate, disconnect domains with Cloudflare integration
 //
 // POST /functions/v1/website-domain-manager
+// Authorization: Bearer <user JWT>
 // Body: { project_id, tenant_id, action, domain? }
 //
 // Actions:
@@ -9,14 +10,59 @@
 //   2. validate-domain — Check DNS propagation
 //   3. disconnect-domain — Remove domain mapping
 //   4. check-ssl — Verify SSL certificate
+//
+// Custom domains stay Preview until Cloudflare Vault/ops is live:
+// validate-domain must NOT mark custom domains as cloudflare_status=active
+// based on a public DNS lookup alone.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { requireAuthAndTenant } from '../_shared/auth.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
+
+/** Die Zone, deren Subdomains wir selbst verwalten. */
+const MANAGED_ZONE = 'realsyncdynamicsai.de';
+
+/**
+ * Gehoert diese Domain zu unserer verwalteten Zone?
+ *
+ * Die Punkt-Grenze ist der ganze Punkt. Vorher stand an beiden Aufrufstellen
+ * `domain.endsWith('realsyncdynamicsai.de')` — ohne fuehrenden Punkt. Damit
+ * galten auch `xrealsyncdynamicsai.de`, `boesrealsyncdynamicsai.de` und
+ * `meine-realsyncdynamicsai.de` als verwaltete Subdomain. Solche Domains kann
+ * jeder registrieren, und wer sie registriert, kontrolliert ihr DNS.
+ *
+ * Das hebelte die Preview-Regel im Dateikopf aus: eine Fremddomain wurde als
+ * verwaltet eingestuft, bestand damit den DNS-Check (er prueft nur, ob der
+ * Name aufloest) und konnte `cloudflare_status: 'active'` samt
+ * `dns_validated_at` erhalten — eine Domain-Anbindung ohne tatsaechliche
+ * Verifikation.
+ *
+ * Kleingeschrieben wird verglichen, weil DNS nicht zwischen Gross- und
+ * Kleinschreibung unterscheidet, `endsWith` aber schon. Dasselbe Idiom steht
+ * in `src/lib/sentry.ts` und `src/lib/csrf.ts`.
+ */
+function isManagedDomain(domain: string): boolean {
+  const host = domain.trim().toLowerCase();
+  return host === MANAGED_ZONE || host.endsWith(`.${MANAGED_ZONE}`);
+}
+
+/**
+ * Kanonische Schreibweise einer Domain fuer alle DB-Lese- und Schreibzugriffe.
+ *
+ * `website_domains.domain` ist ein gewoehnliches `VARCHAR UNIQUE` und
+ * unterscheidet Gross- und Kleinschreibung, DNS nicht. Ohne diese
+ * Normalisierung koennte ein zweiter Mandant `APP.REALSYNCDYNAMICSAI.DE`
+ * anlegen, obwohl `app.realsyncdynamicsai.de` vergeben ist — und
+ * `validateDomain` wuerde den Doppelgaenger aktivieren.
+ */
+function normalizeDomain(raw: string | undefined): string {
+  return (raw ?? '').trim().toLowerCase();
+}
 
 interface DomainManagementRequest {
   project_id: string;
@@ -40,7 +86,10 @@ Deno.serve(async (req) => {
       return jsonError(400, 'INVALID_INPUT', 'project_id, tenant_id, action required');
     }
 
-    // Verify project exists
+    const auth = await requireAuthAndTenant(req, body.tenant_id);
+    if (auth instanceof Response) return auth;
+
+    // Verify project exists for this tenant
     const { data: project } = await admin
       .from('website_projects')
       .select('*')
@@ -52,19 +101,21 @@ Deno.serve(async (req) => {
       return jsonError(404, 'PROJECT_NOT_FOUND', 'project does not exist');
     }
 
+    const domain = normalizeDomain(body.domain);
+
     let result;
     switch (body.action) {
       case 'connect-domain':
-        result = await connectDomain(body.project_id, body.tenant_id, body.domain || '');
+        result = await connectDomain(body.project_id, body.tenant_id, domain);
         break;
       case 'validate-domain':
-        result = await validateDomain(body.project_id, body.domain || '');
+        result = await validateDomain(body.project_id, domain);
         break;
       case 'disconnect-domain':
-        result = await disconnectDomain(body.project_id, body.domain || '');
+        result = await disconnectDomain(body.project_id, domain);
         break;
       case 'check-ssl':
-        result = await checkSSL(body.domain || '');
+        result = await checkSSL(domain);
         break;
       default:
         return jsonError(400, 'INVALID_ACTION', 'unknown action');
@@ -74,7 +125,7 @@ Deno.serve(async (req) => {
       return jsonError(500, result.code || 'DOMAIN_OPERATION_FAILED', result.error);
     }
 
-    return jsonResponse(200, { success: true, data: result.data });
+    return jsonResponse({ ok: true, success: true, data: result.data });
   } catch (err) {
     console.error('Error in website-domain-manager:', err);
     return jsonError(500, 'INTERNAL_ERROR', err instanceof Error ? err.message : 'Unknown error');
@@ -94,7 +145,7 @@ async function connectDomain(
     return { success: false, error: 'Invalid domain format', code: 'INVALID_DOMAIN' };
   }
 
-  const isSubdomain = domain.endsWith('realsyncdynamicsai.de');
+  const isSubdomain = isManagedDomain(domain);
   const domainType = isSubdomain ? 'subdomain' : 'custom';
 
   // Check if domain already exists
@@ -172,24 +223,31 @@ async function validateDomain(
   projectId: string,
   domain: string
 ): Promise<{ success: boolean; data?: unknown; error?: string; code?: string }> {
-  // Check DNS propagation
+  const isManagedSubdomain = isManagedDomain(domain);
   const dnsValid = await checkDNSPropagation(domain);
 
-  const status = dnsValid ? 'active' : 'validating';
+  // Preview policy: only managed subdomains may become `active` from a DNS check.
+  // Custom domains stay `validating` / `pending` until Cloudflare Vault/ops wires live DNS.
+  let status: string;
+  if (isManagedSubdomain && dnsValid) {
+    status = 'active';
+  } else if (dnsValid) {
+    status = 'validating';
+  } else {
+    status = 'validating';
+  }
 
-  // Update domain status
   await admin
     .from('website_domains')
     .update({
       cloudflare_status: status,
-      dns_validated_at: dnsValid ? new Date().toISOString() : null,
+      dns_validated_at: dnsValid && isManagedSubdomain ? new Date().toISOString() : null,
       last_checked_at: new Date().toISOString(),
     })
     .eq('domain', domain)
     .eq('project_id', projectId);
 
-  if (dnsValid) {
-    // Trigger SSL certificate issuance
+  if (isManagedSubdomain && dnsValid) {
     await admin
       .from('website_domains')
       .update({
@@ -198,8 +256,6 @@ async function validateDomain(
       })
       .eq('domain', domain);
 
-    // In production, this would trigger Cloudflare SSL provisioning
-    // For now, we simulate success
     return {
       success: true,
       data: {
@@ -207,7 +263,7 @@ async function validateDomain(
         status: 'active',
         dns_valid: true,
         ssl_status: 'pending',
-        message: 'Domain validated. SSL certificate will be issued within 5 minutes.',
+        message: 'Managed subdomain validated. SSL certificate will be issued within 5 minutes.',
       },
     };
   }
@@ -217,8 +273,11 @@ async function validateDomain(
     data: {
       domain,
       status: 'validating',
-      dns_valid: false,
-      message: 'DNS not yet propagated. Please check your DNS settings and try again in a few minutes.',
+      dns_valid: dnsValid,
+      preview: !isManagedSubdomain,
+      message: isManagedSubdomain
+        ? 'DNS not yet propagated. Please check your DNS settings and try again in a few minutes.'
+        : 'Custom domain recorded (Preview). Live Cloudflare activation requires Vault/ops — status stays validating.',
     },
   };
 }

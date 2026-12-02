@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck, ArrowRight, ArrowLeft, AlertTriangle, Building2 } from 'lucide-react';
+import { TRY_FREE } from '../config/beta';
+import { CTA } from '../content/runtimeVocab';
+import { monthlyPriceText, planById } from '@/shared/pricing';
 
 export function BaitMaRiskGuide() {
   return (
@@ -108,17 +111,18 @@ export function BaitMaRiskGuide() {
                 <AlertTriangle className="h-6 w-6 text-security-400 shrink-0 mt-0.5" />
                 <div>
                   <h2 className="font-display font-bold text-titanium-50 text-xl mb-2">
-                    BaFin-ready bis Ende 2026 — wir machen das in 14 Tagen.
+                    BAIT- und MaRisk-Nachweise für Ihre KI an einem Ort.
                   </h2>
                   <p className="text-sm text-titanium-300 leading-relaxed">
-                    Setup + erstes Audit-Log live in 14 Tagen. Pilot 14 Tage kostenlos,
-                    danach Growth 249 €/Monat (passt für KMU-FinTechs bis ~50 Mitarbeitende).
+                    Audit-Log pro KI-Aufruf, AVV-Vorlagen und Human-Oversight im Produkt — die Bewertung
+                    gegenüber der Aufsicht bleibt bei Ihnen. Growth {TRY_FREE.phrase} testen, danach{' '}
+                    {monthlyPriceText(planById('growth'))}.
                   </p>
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <Link to="/contact-sales?source=bait-marisk" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">
-                  Founding Access starten <ArrowRight className="h-4 w-4" />
+                  {CTA.enterprise} <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link to="/audit" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-obsidian-950 border border-titanium-700 hover:border-security-500 text-titanium-200 text-sm font-bold rounded-none">
                   Kostenloser Site-Audit
@@ -153,7 +157,7 @@ export function BaitMaRiskGuide() {
             description: 'BAIT AT 4.5, MaRisk AT 7.2, DORA — wie regulierte FinTechs KI-Dienste compliant einsetzen. Mit konkreten BaFin-Anforderungen.',
             datePublished: '2026-05-06',
             inLanguage: 'de-DE',
-            author: { '@type': 'Organization', name: 'RealSync Dynamics' },
+            author: { '@type': 'Organization', name: 'RealSync Dynamics AI' },
           }),
         }}
       />

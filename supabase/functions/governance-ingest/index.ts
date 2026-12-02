@@ -19,6 +19,9 @@
 //   5. Insert events
 //   6. Insert caller-supplied evidence + auto `policy_snapshot` evidence for every
 //      event that the engine matched
+//      — caller evidence is chained server-side: snapshot hash + locked
+//        compare-and-swap append (append_governance_evidence); the caller's
+//        own content_hash / previous_hash stay in metadata.client_* (evidence.ts)
 //   7. Stamp `last_used_at` on the API key
 //   8. Fire enabled tenant webhooks whose `min_risk_level` is matched by the
 //      event (HMAC-SHA256 signed payload, 3s timeout, last_status persisted).
@@ -29,11 +32,23 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { sha256Hex } from '../_shared/hash.ts';
 import {
+  appendCallerEvidence,
+  EvidenceChainBusyError,
+  MAX_CALLER_EVIDENCE,
+  type ChainStore,
+} from './evidence.ts';
+import {
   evaluatePolicies,
   type AssetForEval,
   type PolicyDecision,
   type PolicyRow,
 } from '../_shared/policyEngine.ts';
+import {
+  buildSnapshot,
+  evaluateSnapshot,
+  toLegacyGovAction,
+  type GovernancePolicyRowInput,
+} from '../_shared/pdp/core.ts';
 import {
   detectFormat,
   formatPayload,
@@ -136,12 +151,21 @@ Deno.serve(async (req) => {
   for (let i = 0; i < items.length; i++) {
     const v = validateEvent(items[i].event, allowedSources);
     if (v) return jsonError(400, 'BAD_REQUEST', `events[${i}]: ${v}`);
+    if (items[i].evidence != null && !Array.isArray(items[i].evidence)) {
+      return jsonError(400, 'BAD_REQUEST', `events[${i}].evidence must be an array`);
+    }
     if (items[i].evidence) {
       for (let j = 0; j < items[i].evidence!.length; j++) {
         const ev = validateEvidence(items[i].evidence![j]);
         if (ev) return jsonError(400, 'BAD_REQUEST', `events[${i}].evidence[${j}]: ${ev}`);
       }
     }
+  }
+
+  // Each caller evidence row is one locked chain append — bound the work per request.
+  const callerEvidenceCount = items.reduce((n, i) => n + (i.evidence?.length ?? 0), 0);
+  if (callerEvidenceCount > MAX_CALLER_EVIDENCE) {
+    return jsonError(400, 'EVIDENCE_TOO_MANY', `max ${MAX_CALLER_EVIDENCE} evidence items per request`);
   }
 
   // Cross-tenant guard + fetch full asset rows for policy evaluation
@@ -209,6 +233,11 @@ Deno.serve(async (req) => {
     );
   });
 
+  // ─── PDP-v2-Shadow (Plan P0-5) ─────────────────────────────────────────
+  // v2 rechnet auf DENSELBEN geladenen Policy-Zeilen mit; Divergenzen landen
+  // in pdp_shadow_log. Entscheidet weiterhin ausschliesslich die Alt-Engine.
+  await runPdpShadow(admin, keyRow.tenant_id, policiesForEval, items, assetsById, decisions);
+
   // Stamp policy_id + policy_action from the engine's decision when one matches;
   // otherwise leave caller-supplied hint values intact.
   const eventRows = items.map((i, idx) => {
@@ -237,23 +266,58 @@ Deno.serve(async (req) => {
     .select('id');
   if (insertErr) return jsonError(500, 'INSERT_FAILED', insertErr.message);
 
-  // Caller-supplied evidence + auto policy_snapshot for every engine-matched event
+  // Caller evidence: one chain link each, appended under the tenant's chain
+  // lock (evidence.ts). Same head query and order as append_governance_evidence.
+  const chain: ChainStore = {
+    async latestHead(tenantId) {
+      const { data, error } = await admin.from('governance_evidence')
+        .select('content_hash')
+        .eq('tenant_id', tenantId)
+        .not('content_hash', 'is', null)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1);
+      if (error) throw new Error(`governance_evidence head: ${error.message}`);
+      return (data?.[0]?.content_hash as string | undefined) ?? null;
+    },
+    async append(row, expectedPreviousHash) {
+      const { data, error } = await admin.rpc('append_governance_evidence', {
+        p_row: row,
+        p_expected_previous_hash: expectedPreviousHash,
+      });
+      if (error) throw new Error(`append_governance_evidence: ${error.message}`);
+      return data ? { id: data as string } : 'conflict';
+    },
+  };
+
+  let insertedEvidence: Array<{ id: string }> = [];
+  try {
+    for (let idx = 0; idx < insertedEvents!.length; idx++) {
+      for (const e of items[idx].evidence ?? []) {
+        insertedEvidence.push(await appendCallerEvidence(chain, e, {
+          tenantId: keyRow.tenant_id,
+          eventId: insertedEvents![idx].id,
+          assetId: items[idx].event.asset_id ?? null,
+          evidenceId: crypto.randomUUID(),
+        }));
+      }
+    }
+  } catch (err) {
+    // Not retryable as-is: the events (and any evidence appended before the
+    // failure) are already stored. Report exactly what was written so the
+    // client can reconcile instead of replaying the whole request.
+    const partial = {
+      partial: true,
+      event_ids: insertedEvents!.map((e) => e.id),
+      evidence_ids: insertedEvidence.map((e) => e.id),
+    };
+    const code = err instanceof EvidenceChainBusyError ? 'EVIDENCE_CHAIN_CONFLICT' : 'EVIDENCE_INSERT_FAILED';
+    return jsonError(500, code, (err as Error)?.message ?? String(err), corsHeaders, partial);
+  }
+
+  // Auto policy_snapshot for every engine-matched event (unchanged: not chained).
   const evidenceRows: Array<Record<string, unknown>> = [];
   insertedEvents!.forEach((ev, idx) => {
-    const caller = items[idx].evidence ?? [];
-    for (const e of caller) {
-      evidenceRows.push({
-        tenant_id: keyRow.tenant_id,
-        event_id: ev.id,
-        asset_id: items[idx].event.asset_id ?? null,
-        evidence_type: e.evidence_type,
-        title: e.title,
-        storage_path: e.storage_path ?? null,
-        content_hash: e.content_hash ?? null,
-        previous_hash: e.previous_hash ?? null,
-        metadata: e.metadata ?? {},
-      });
-    }
     const decision = decisions[idx];
     if (decision) {
       evidenceRows.push({
@@ -274,20 +338,33 @@ Deno.serve(async (req) => {
     }
   });
 
-  let insertedEvidence: Array<{ id: string }> = [];
   if (evidenceRows.length > 0) {
     const { data: ev, error: evErr } = await admin
       .from('governance_evidence')
       .insert(evidenceRows)
       .select('id');
-    if (evErr) return jsonError(500, 'EVIDENCE_INSERT_FAILED', evErr.message);
-    insertedEvidence = ev ?? [];
+    if (evErr) {
+      return jsonError(500, 'EVIDENCE_INSERT_FAILED', evErr.message, corsHeaders, {
+        partial: true,
+        event_ids: insertedEvents!.map((e) => e.id),
+        evidence_ids: insertedEvidence.map((e) => e.id),
+      });
+    }
+    insertedEvidence = [...insertedEvidence, ...(ev ?? [])];
   }
 
+  const usedAt = new Date().toISOString();
   await admin
     .from('governance_ingest_keys')
-    .update({ last_used_at: new Date().toISOString() })
+    .update({ last_used_at: usedAt })
     .eq('id', keyRow.id);
+  // Connector-Verifikation (Tenant-Boot): das erste angenommene Event macht
+  // aus `issued` ein `verified`. Nur einmal gesetzt, nie ueberschrieben.
+  await admin
+    .from('governance_ingest_keys')
+    .update({ first_event_at: usedAt })
+    .eq('id', keyRow.id)
+    .is('first_event_at', null);
 
   const policyDecisions = insertedEvents!.map((ev, idx) => {
     const d = decisions[idx];
@@ -540,3 +617,65 @@ function uniq<T>(arr: T[]): T[] {
   return Array.from(new Set(arr));
 }
 
+
+// ─── PDP-v2-Shadow-Helfer (Plan P0-5) ────────────────────────────────────────
+// Batch-Variante: ein Snapshot, N Auswertungen, EIN Insert. Eigener
+// try/catch — der Shadow-Mode darf den Ingest-Pfad nie beeinflussen.
+async function runPdpShadow(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  tenantId: string,
+  policiesForEval: PolicyRow[],
+  items: IngestItem[],
+  assetsById: Map<string, AssetForEval>,
+  decisions: Array<PolicyDecision | null>,
+): Promise<void> {
+  try {
+    const snapshot = buildSnapshot(
+      tenantId,
+      [],
+      policiesForEval as unknown as GovernancePolicyRowInput[],
+    );
+    const rows = items.map((i, idx) => {
+      const asset = i.event.asset_id ? assetsById.get(i.event.asset_id) ?? null : null;
+      const result = evaluateSnapshot(snapshot, {
+        contract: 'v1',
+        tenant_id: tenantId,
+        action: {
+          verb: 'ingest',
+          channel: 'governance_ingest',
+          event_type: i.event.event_type,
+          event_source: i.event.event_source,
+        },
+        target: { vendor: i.event.vendor ?? undefined, model: i.event.model_name ?? undefined },
+        data: { data_types: i.event.data_types ?? [], risk_level: i.event.risk_level ?? 'info' },
+        asset: asset
+          ? { id: asset.id, asset_type: asset.asset_type, ai_act_class: asset.ai_act_class }
+          : undefined,
+        payload: i.event.payload ?? {},
+      });
+      const legacy = decisions[idx]?.action ?? null;
+      const v2 = toLegacyGovAction(result);
+      return {
+        tenant_id: tenantId,
+        source: 'governance-ingest',
+        legacy_status: legacy,
+        v2_status: v2,
+        diverged: legacy !== v2,
+        snapshot_version: snapshot.version,
+        detail: {
+          legacy_policy: decisions[idx]?.policy_id ?? null,
+          v2_policy: result.primary_policy_id,
+          event_type: i.event.event_type,
+          event_source: i.event.event_source,
+        },
+      };
+    });
+    if (rows.length > 0) {
+      const { error } = await admin.from('pdp_shadow_log').insert(rows);
+      if (error) console.error('[governance-ingest] pdp shadow insert failed', error.message);
+    }
+  } catch (e) {
+    console.error('[governance-ingest] pdp shadow failed', e);
+  }
+}

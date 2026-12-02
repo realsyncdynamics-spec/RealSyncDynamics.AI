@@ -5,6 +5,8 @@
 // module exists so the next refactor pass can grep the codebase for
 // drift mechanically.
 
+import { TRY_FREE } from '../config/beta';
+
 export const PRODUCT_NAME = 'RealSync Runtime';
 export const BRAND_NAME = 'RealSyncDynamics.AI';
 
@@ -23,10 +25,10 @@ export const LAYERS = [
     id: 'monitor',
     short: '02',
     title: 'Monitor',
-    role: 'Continuous Runtime',
+    role: 'Continuous Runtime · Coming Soon',
     blurb:
-      'Sobald die Runtime aktiv ist, läuft sie weiter. Drift, Consent-Änderungen, neue Tracker, geänderte Header werden in Echtzeit detektiert.',
-    bullets: ['Drift Detection', 'Alerts · Re-Scans', 'Consent Changes', 'Deploy Monitoring'],
+      'Dauerhafte Domain-Überwachung (Coming Soon): Post-Scan „Diese Domain überwachen“ — öffentlicher Funnel geplant. Einmal-/Public-Scans laufen live; wiederkehrendes Drift-Monitoring ist Roadmap.',
+    bullets: ['Drift Detection (Coming Soon)', 'Alerts · Re-Scans (Coming Soon)', 'Consent Changes', 'Deploy Monitoring (Coming Soon)'],
   },
   {
     id: 'govern',
@@ -50,48 +52,16 @@ export const LAYERS = [
 
 export type LayerId = (typeof LAYERS)[number]['id'];
 
-/** 4 plans only — no historic Starter/Growth/Agency/Enterprise mix. */
-export const PLANS = [
-  {
-    id: 'free',
-    name: 'Free',
-    tagline: 'One scan',
-    headline: '€0',
-    bullets: ['1× Free Audit', 'Score + Top-3 Findings', 'Keine Karte nötig'],
-    cta: { label: 'Run scan', to: '/audit?source=pricing-free', kind: 'primary' as const },
-  },
-  {
-    id: 'monitoring',
-    name: 'Monitoring',
-    tagline: 'Continuous runtime',
-    headline: '€49',
-    bullets: ['1 Domain · 24/7 Drift', 'Email + Slack Alerts', 'Weekly Re-Scan', 'Evidence-Chain'],
-    cta: { label: 'Enable monitoring', to: '/audit?plan=monitoring', kind: 'primary' as const },
-  },
-  {
-    id: 'governance',
-    name: 'Governance',
-    tagline: 'AI Act layer',
-    headline: '€199',
-    bullets: ['AI-Usecase-Registry', 'AI-Act-Klassifikation', 'Policies · DPIA-Templates', 'Audit-Trail · §13 Drafts'],
-    cta: { label: 'Enable governance', to: '/audit?plan=governance', kind: 'primary' as const },
-  },
-  {
-    id: 'partner',
-    name: 'Partner',
-    tagline: 'Multi-tenant',
-    headline: 'Custom',
-    bullets: ['Unlimited Domains', 'Agent-Customisation', 'SSO · SCIM', 'Dedicated Runtime'],
-    cta: { label: 'Talk to runtime', to: '/contact-sales?intent=partner', kind: 'secondary' as const },
-  },
-] as const;
-
 /**
  * Canonical Self-Service CTA copy (Deutsch). Die EINZIGEN Strings, die auf
  * öffentlichen CTAs erlaubt sind. RealSyncDynamics.AI ist ein vollständig
  * automatisiertes Self-Service-SaaS — jede CTA muss eine Aktion sein, die
- * der Nutzer ohne Mensch ausführen kann. Einzige Ausnahme: Enterprise
- * (`enterprise` → SSO / On-Prem / Behördenvertrag / Custom-DPA / PO).
+ * der Nutzer ohne Mensch ausführen kann. Ausnahmen (kontaktbasiert):
+ *   - Enterprise (`enterprise` → SSO-Preview / Behördenvertrag / Custom-DPA / PO).
+ *   - Individuelle Dienstleistung (`webdesign` → Landingpages, Websites und
+ *     maßgeschneiderte Dashboards nach Projektumfang, persönliches
+ *     Festangebot). Entscheidung Owner 18.10.2026: eigenständiges Angebot,
+ *     keine Enterprise-Testphase. Die Softwareprodukte bleiben Self-Service.
  *
  *   Kostenlos starten     → Free Audit / Onboarding
  *   Audit starten         → Scan auslösen
@@ -102,7 +72,8 @@ export const PLANS = [
  *   Report herunterladen  → PDF/JSON-Report
  *   Jetzt upgraden        → Tarifwechsel (self-serve)
  *   Tarif starten         → Tarif self-serve kaufen (inkl. Agency)
- *   Enterprise anfragen   → EINZIGE kontaktbasierte CTA
+ *   Enterprise anfragen   → kontaktbasiert (Software-Vertrag)
+ *   Individuelles Webdesign anfragen → kontaktbasiert (Dienstleistung)
  */
 export const CTA = {
   startFree:          'Kostenlos starten',
@@ -115,12 +86,14 @@ export const CTA = {
   upgrade:            'Jetzt upgraden',
   startPlan:          'Tarif starten',
   enterprise:         'Enterprise anfragen',
-  foundingAccess:     'Founding Access sichern',
+  webdesign:          'Individuelles Webdesign anfragen',
+  // Ehemals der CTA des Founding-Programms (endete 02.08.2026); Kontakt läuft wie `enterprise`.
+  foundingAccess:     'Enterprise anfragen',
   startFreeAudit:     'Kostenlosen Audit starten',
   viewAutomationSkills: 'Automation Skills ansehen',
   applyForBeta:       'Für Beta bewerben',
   // Governance-OS-Positionierung — Self-Serve, kein Demo-/Sales-Zwang.
-  startTrial:         '14 Tage gratis starten',
+  startTrial:         TRY_FREE.cta,
   startGovernanceAudit: 'Governance Audit starten',
 } as const;
 
@@ -154,8 +127,8 @@ export const CI_FORBIDDEN_CTA = [
   'Vertrieb kontaktieren',
   'Sales kontaktieren',
   // Termin-/Kalender-Sprache: widerspricht direkt der Positionierung
-  // „Tools statt Beratung". Auch der Enterprise-Pfad — die einzige
-  // kontaktbasierte Ausnahme — nutzt `CTA.enterprise`, nicht einen Termin.
+  // „Tools statt Beratung". Auch die kontaktbasierten Ausnahmen nutzen
+  // `CTA.enterprise` bzw. `CTA.webdesign`, nicht einen Termin.
   'Termin vereinbaren',
   'Termin buchen',
   'Beratungsanfrage',

@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
+import { ENTERPRISE_CHECKOUT_PRICE_WIRED,
+  ENTERPRISE_SELF_SERVICE_PAUSED,
   ADDONS,
   ALL_MODULES,
   ALL_PLANS_ORDERED,
@@ -30,6 +31,7 @@ import {
   recommendPlan,
   resolvePlan,
 } from '../../shared/pricing';
+import { CALCULABLE_PRICING_TIERS, PUBLIC_PRICING_TIERS } from '../../src/config/pricing';
 import { buildPlanCatalogSql } from '../../scripts/generate-plan-catalog-sql';
 import { buildGenerated } from '../../scripts/sync-shared-pricing.mjs';
 
@@ -52,7 +54,7 @@ describe('Pricing SSoT — Struktur', () => {
       ['starter', 79],
       ['growth', 249],
       ['agency', 699],
-      ['enterprise', 1249],
+      ['enterprise', 1498],
       ['partner', 1999],
     ]);
   });
@@ -123,6 +125,33 @@ describe('Pricing SSoT — Struktur', () => {
       for (const addon of plan.addons) {
         expect(addonIds.has(addon), `${plan.id} referenziert unbekanntes Add-on ${addon}`).toBe(true);
       }
+    }
+  });
+
+  it('markiert nicht-live Module ehrlich (Registry-aligned, kein „Im Produkt:“)', () => {
+    const expected: Record<string, 'preview' | 'coming-soon'> = {
+      // automation-n8n = preview
+      n8n: 'preview',
+      // channel-bots = preview
+      ai_bots: 'preview',
+      voice: 'preview',
+      whatsapp: 'preview',
+      telegram: 'preview',
+      website_chat: 'preview',
+      multi_channel_messaging: 'preview',
+      // Human Handoff: kein Code → Roadmap
+      human_handoff: 'coming-soon',
+      // Kodee: kein Registry-Eintrag, VPS abgelaufen → Roadmap
+      kodee: 'preview',
+      // framework-tisax-dora = coming-soon
+      tisax: 'coming-soon',
+      dora: 'coming-soon',
+    };
+    for (const [id, availability] of Object.entries(expected)) {
+      const mod = ALL_MODULES.find((m) => m.id === id);
+      expect(mod, id).toBeDefined();
+      expect(mod!.availability, id).toBe(availability);
+      expect(mod!.description, id).not.toMatch(/Im Produkt:/);
     }
   });
 
@@ -229,7 +258,8 @@ describe('Pricing SSoT — Checkout-Ziele', () => {
       expect(href.startsWith('/'), `${plan.id}: ${href}`).toBe(true);
       if (plan.purchaseMode === 'free') expect(href).toContain('/audit');
       if (plan.purchaseMode === 'inquiry') expect(href).toContain('/contact-sales');
-      if (plan.purchaseMode === 'checkout') expect(href).toContain(`/checkout/${plan.planKey}`);
+      if (plan.purchaseMode === 'checkout' && plan.id === 'enterprise' && (!ENTERPRISE_CHECKOUT_PRICE_WIRED || ENTERPRISE_SELF_SERVICE_PAUSED)) expect(href).toContain('/contact-sales');
+      else if (plan.purchaseMode === 'checkout') expect(href).toContain(`/checkout/${plan.planKey}`);
       // Einmalprodukte nutzen denselben Checkout-Einstieg wie Abos; der
       // Kaufmodus wird serverseitig aus der SSoT abgeleitet, nicht aus der URL.
       if (plan.purchaseMode === 'one_time') expect(href).toContain(`/checkout/${plan.planKey}`);
@@ -386,5 +416,112 @@ describe('Abgeleitete Artefakte bleiben synchron', () => {
     expect(catalogMigration, 'Katalog-Migration nicht gefunden').toBeDefined();
     const sql = readFileSync(join(migrationsDir, catalogMigration!), 'utf8');
     expect(sql).toContain(buildPlanCatalogSql());
+  });
+});
+
+/**
+ * COMMERCIAL-SSOT: temporary production hotfix.
+ * Canonical source migration tracked in Phase 2.
+ *
+ * Produktions-Sicherheit: Ein öffentlich ausgewiesener Festpreis ist ein
+ * Angebot. Es darf nur dort stehen, wo der Self-Service-Checkout es auch
+ * einlösen kann. Enterprise verletzte das — 1.249 €/Monat plus 14-Tage-Trial
+ * standen öffentlich, während `public.products` für den Plan-Key nur einen
+ * Sentinel trägt und `stripe-checkout` jeden Versuch mit
+ * `PRICE_NOT_CONFIGURED` abweist.
+ */
+describe('Öffentliche Angebote sind erfüllbar', () => {
+  it('kein Self-Service-Plan verbirgt seinen Preis', () => {
+    // Umgekehrter Fehlerfall: Wer kaufbar ist, muss den Preis auch nennen.
+    for (const plan of PLANS.filter((p) => p.purchaseMode === 'checkout')) {
+      expect(plan.priceOnRequest ?? false).toBe(false);
+    }
+  });
+
+  it('ein Plan ohne öffentlichen Festpreis ist weder kaufbar noch testbar', () => {
+    for (const plan of PLANS.filter((p) => p.priceOnRequest === true)) {
+      // Kein Self-Service-Checkout …
+      expect(plan.purchaseMode).toBe('inquiry');
+      // … und damit auch kein Self-Service-Trial.
+      expect(plan.trialDays).toBe(0);
+
+      const href = checkoutHrefForPlan(plan, { interval: 'month' });
+      expect(href).toContain('/contact-sales');
+      expect(href).not.toContain('/checkout/');
+      expect(href).not.toContain('pilot=true');
+    }
+  });
+
+  it('Enterprise ist vorläufig nur auf Anfrage, Festpreis bleibt, ohne Trial (21.11.2026)', () => {
+    // Dominik 2026-10-24: 1.498 € / Monat per Checkout. 2026-11-21:
+    // Self-Service bis zur Live-Abnahme des Checkouts ausgesetzt — über
+    // ENTERPRISE_SELF_SERVICE_PAUSED, nicht über den Kaufmodus (der steht
+    // auch in plan_catalog und bliebe sonst nur per Migration änderbar).
+    const enterprise = planById('enterprise');
+    expect(enterprise.purchaseMode).toBe('checkout');
+    expect(enterprise.availability).toBe('self_service');
+    expect(enterprise.priceOnRequest ?? false).toBe(false);
+    expect(enterprise.price.monthlyEur).toBe(1498);
+    expect(enterprise.trialDays).toBe(0);
+
+    const href = checkoutHrefForPlan(enterprise, { interval: 'month' });
+    // Live-Price-ID price_1UVxUrREjTWueUcGuSjqctMH bleibt verdrahtet; die
+    // Pause lenkt trotzdem auf den Kontaktweg.
+    expect(ENTERPRISE_CHECKOUT_PRICE_WIRED).toBe(true);
+    expect(ENTERPRISE_SELF_SERVICE_PAUSED).toBe(true);
+    expect(href).toContain('/contact-sales');
+    expect(href).not.toContain('/checkout/');
+    expect(href).not.toContain('pilot=true');
+
+    // Die Jahresvariante hat keinen Stripe-Preis und bleibt gesperrt.
+    expect(enterprise.yearlyCheckoutUnavailable).toBe(true);
+  });
+
+  it('ein Trial-Versprechen setzt einen einlösbaren Kaufpfad voraus', () => {
+    // Verhindert die Rückkehr des Enterprise-Falls über einen anderen Plan:
+    // Trial-Tage ohne Einlöseweg sind ein Versprechen ohne Deckung. Zwei
+    // Wege führen dahin, und beide sind hier gesperrt — kein
+    // Self-Service-Checkout (Enterprise bis 2026-10-24), oder stillgelegt, sodass
+    // `stripe-checkout` den Neuabschluss mit PLAN_RETIRED abweist (Agency).
+    for (const plan of PLANS.filter((p) => p.trialDays > 0)) {
+      expect(plan.purchaseMode).toBe('checkout');
+      expect(plan.availability).not.toBe('legacy');
+    }
+  });
+});
+
+/**
+ * COMMERCIAL-SSOT: temporary production hotfix.
+ * Canonical source migration tracked in Phase 2.
+ *
+ * Nachgezogen nach einem Fund auf der Cloudflare-Preview: die Plan-Karte
+ * zeigte bereits „Auf Anfrage", während der ROI-Rechner daneben weiterhin
+ * „Enterprise 1249 €/Mo" rechnete und daraus eine konkrete Ersparnis ableitete.
+ * Ursache: der Rechner las `tier.priceEur` aus `PUBLIC_PRICING_TIERS` und
+ * umging damit `priceOnRequest`. Ein Literal-Grep nach „1249" findet so etwas
+ * nicht — der Betrag stammte aus der SSoT, nicht aus dem Quelltext.
+ */
+describe('Rechen-Oberflächen führen keinen Plan ohne Festpreis', () => {
+  it('CALCULABLE_PRICING_TIERS enthält keinen Auf-Anfrage-Plan', () => {
+    for (const tier of CALCULABLE_PRICING_TIERS) {
+      expect(tier.priceOnRequest).toBe(false);
+      // Jeder verbleibende Tier muss einen echten Betrag haben — sonst
+      // rechnet der ROI-Rechner mit 0 und behauptet falsche Ersparnisse.
+      expect(tier.priceEur).toBeGreaterThan(0);
+    }
+  });
+
+  it('genau die stillgelegten und die Auf-Anfrage-Pläne fehlen gegenüber PUBLIC_PRICING_TIERS', () => {
+    // Zwei Gründe schliessen einen Plan aus der Rechen-Liste aus, und nur
+    // diese zwei: er ist stillgelegt (AP2, `availability: 'legacy'` — gehoert
+    // in keine Kaufempfehlung, auch nicht als Rechenbeispiel), oder er hat
+    // keinen oeffentlichen Festpreis, aus dem sich etwas ableiten liesse.
+    const excluded = PUBLIC_PRICING_TIERS
+      .filter((tier) => !CALCULABLE_PRICING_TIERS.includes(tier))
+      .map((tier) => tier.plan.id);
+    const notCalculable = PUBLIC_PRICING_TIERS
+      .filter((tier) => tier.plan.availability === 'legacy' || tier.priceOnRequest)
+      .map((tier) => tier.plan.id);
+    expect(excluded).toEqual(notCalculable);
   });
 });

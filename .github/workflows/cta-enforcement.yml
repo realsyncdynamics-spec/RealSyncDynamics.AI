@@ -6,6 +6,9 @@ name: CTA Enforcement
 # Quelle der Wahrheit: src/content/runtimeVocab.ts → CI_FORBIDDEN_CTA.
 # Diese Liste hier muss damit synchron bleiben.
 #
+# Zusätzlich: Landing-Claim-Hygiene gegen src/product/implementation-status.ts
+# (keine „vollständig / complete runtime“-Live-Behauptungen für Preview).
+#
 # Bewusst PRÄZISE (Mehrwort-Phrasen): bare „Pilot"/„Beratung" werden NICHT
 # geprüft, weil sie legitime Kontexte haben („Pilotkunden", der Pflicht-
 # Disclaimer „ersetzt keine Rechtsberatung", Positionierung „Tools statt
@@ -18,6 +21,8 @@ on:
       - 'src/pages/**'
       - 'src/components/**'
       - 'src/content/runtimeVocab.ts'
+      - 'src/product/implementation-status.ts'
+      - 'scripts/check-landing-claims.mjs'
       - '.github/workflows/cta-enforcement.yml'
   workflow_dispatch:
 
@@ -44,8 +49,11 @@ jobs:
             echo ""
             echo "::error::Verbotene CTA-/Kontakt-Phrasen im öffentlichen Frontend gefunden."
             echo "RealSyncDynamics.AI ist Self-Service-SaaS: keine Beratungs-/Pilot-/Demo-/Call-/Sales-Sprache."
-            echo "Erlaubte CTAs siehe src/content/runtimeVocab.ts → CTA. Einzige kontaktbasierte CTA: 'Enterprise anfragen'."
+            echo "Erlaubte CTAs siehe src/content/runtimeVocab.ts → CTA. Kontaktbasiert nur: 'Enterprise anfragen' und 'Individuelles Webdesign anfragen'."
             exit 1
           fi
 
           echo "✓ Keine verbotenen CTA-Phrasen im öffentlichen Frontend."
+
+      - name: Landing claims vs implementation-status registry
+        run: node scripts/check-landing-claims.mjs

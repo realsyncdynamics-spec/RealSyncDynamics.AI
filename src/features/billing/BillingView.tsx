@@ -11,7 +11,9 @@ import { PlanUpgradeModal } from './PlanUpgradeModal';
 import { TrialCountdownBanner } from './TrialCountdownBanner';
 import { createCheckoutSession } from '../../lib/stripe';
 import { useAuth } from '../../lib/useAuth';
-import { PUBLIC_PRICING_TIERS, planByKey, type TierId } from '../../config/pricing';
+import { SELLABLE_PRICING_TIERS, planByKey, tierPriceLabel, type TierId } from '../../config/pricing';
+import { isSelfServiceCheckoutOpen } from '@/shared/pricing';
+import { getSupabaseUrl } from '../../lib/supabaseUrl';
 
 interface Subscription {
   plan_key: string | null;
@@ -46,16 +48,23 @@ function planLabelFor(planKey: string | null | undefined): string {
   return planByKey(planKey)?.name ?? `${planKey} (historisch)`;
 }
 
-// Available plans for billing dashboard — excluding yearly variants
-const AVAILABLE_PLANS = PUBLIC_PRICING_TIERS
+// Buchbare Pläne im Billing-Dashboard — ohne Jahresvarianten und ohne die
+// seit AP2 stillgelegten Stufen. Der *aktuelle* Plan wird weiter über
+// `planByKey()` aufgelöst, damit ein Bestandskunde auf Agency seinen
+// Plannamen sieht statt „(historisch)".
+const AVAILABLE_PLANS = SELLABLE_PRICING_TIERS
   .filter((tier) => !tier.id.includes('yearly'))
   .map((tier) => ({
     id: tier.id,
     key: tier.planKey,
     name: tier.name,
-    price: tier.priceString,
+    price: tierPriceLabel(tier, ''),
     suffix: tier.priceSuffix,
     tagline: tier.tagline,
+    // Ohne offenen Self-Service-Checkout (Anfrage-Pläne, Enterprise während
+    // ENTERPRISE_SELF_SERVICE_PAUSED) führt der Button zur Anfrage.
+    inquiry: tier.plan.purchaseMode !== 'free' && !isSelfServiceCheckoutOpen(tier.plan),
+    inquiryHref: tier.cta.href,
   }));
 
 export function BillingView() {
@@ -123,7 +132,7 @@ export function BillingView() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) throw new Error('not signed in');
       const resp = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stripe-portal`,
+        `${getSupabaseUrl()}/functions/v1/stripe-portal`,
         {
           method: 'POST',
           headers: {
@@ -146,6 +155,14 @@ export function BillingView() {
   }
 
   async function handlePlanUpgrade(planId: TierId) {
+    // Pläne ohne offenen Self-Service-Checkout nie an Stripe reichen —
+    // `stripe-checkout` weist sie mit INQUIRY_ONLY ab. Gilt für die
+    // Plankarten und das Upgrade-Modal.
+    const inquiryPlan = AVAILABLE_PLANS.find((p) => p.id === planId && p.inquiry);
+    if (inquiryPlan) {
+      window.location.href = inquiryPlan.inquiryHref;
+      return;
+    }
     if (!activeTenantId || !user) return;
     setUpgradingPlan(true);
     setError(null);
@@ -353,7 +370,7 @@ export function BillingView() {
       {/* Available Plans */}
       <div>
         <h2 className="text-lg font-display font-bold text-titanium-50 tracking-tight mb-4">Verfügbare Pläne</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {AVAILABLE_PLANS.map((plan) => {
             const isCurrentPlan = sub !== 'none' && sub.plan_key === plan.key;
             return (
@@ -385,7 +402,7 @@ export function BillingView() {
                     disabled={upgradingPlan}
                     className="w-full py-2 px-3 bg-security-500 hover:bg-security-600 disabled:opacity-50 text-white text-xs font-semibold rounded-none"
                   >
-                    Zu diesem Plan
+                    {plan.inquiry ? 'Anfragen' : 'Zu diesem Plan'}
                   </button>
                 )}
               </div>

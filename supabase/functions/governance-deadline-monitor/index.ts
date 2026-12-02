@@ -11,6 +11,7 @@
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { requireCronKey } from '../_shared/cronKey.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -28,11 +29,12 @@ interface DeadlineAlert {
 }
 
 Deno.serve(async (req: Request) => {
-  // Verify this is a scheduled job (from Supabase cron)
-  const authHeader = req.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return new Response('Unauthorized', { status: 401 });
-  }
+  // Cron-Endpunkt: liest Fristen ueber alle Tenants und loest Alarme aus.
+  // Zuvor genuegte ein beliebiges Bearer-Praefix (Befund F-04). Seit
+  // 2026-11-01 dedizierter Cron-Key statt service_role-Bearer
+  // (verify_jwt = false; pg_cron sendet Vault `cron_governance_deadline_key`).
+  const denied = await requireCronKey(req, 'CRON_GOVERNANCE_DEADLINE_KEY', 'cron_governance_deadline_key');
+  if (denied) return denied;
 
   try {
     console.log('Starting governance deadline monitoring...');

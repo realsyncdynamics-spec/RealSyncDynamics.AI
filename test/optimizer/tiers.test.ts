@@ -24,7 +24,7 @@ describe('OPTIMIZER_TIERS', () => {
 });
 
 describe('isSelfServeCheckout', () => {
-  it('nur starter/growth/agency sind self-service', () => {
+  it('starter/growth/agency sind self-service; enterprise seit 21.11.2026 pausiert (ENTERPRISE_SELF_SERVICE_PAUSED)', () => {
     expect(isSelfServeCheckout('starter')).toBe(true);
     expect(isSelfServeCheckout('growth')).toBe(true);
     expect(isSelfServeCheckout('agency')).toBe(true);
@@ -63,8 +63,16 @@ describe('formatTierPrice', () => {
     const bronze = OPTIMIZER_TIERS.find((t) => t.id === 'bronze')!; // → starter €79
     expect(formatTierPrice(bronze)).toBe('€79 / Monat');
   });
-  it('nutzt für Enterprise (Diamant) den realen Preis aus der Pricing-Config', () => {
-    const diamant = OPTIMIZER_TIERS.find((t) => t.id === 'diamant')!; // → enterprise €1249
-    expect(formatTierPrice(diamant)).toBe('€1249 / Monat');
+  it('zeigt Enterprise (Diamant) mit Festpreis, auch während der Self-Service-Pause', () => {
+    const diamant = OPTIMIZER_TIERS.find((t) => t.id === 'diamant')!; // → enterprise, /contact-sales
+    expect(formatTierPrice(diamant)).toBe('€1498 / Monat');
+  });
+  it('zeigt für Partner (Platin) keinen Fake-Festpreis', () => {
+    const platin = OPTIMIZER_TIERS.find((t) => t.id === 'platin')!;
+    expect(formatTierPrice(platin)).toBe('Individuell');
+  });
+  it('zeigt Agency (Gold) als Self-Service-Preis', () => {
+    const gold = OPTIMIZER_TIERS.find((t) => t.id === 'gold')!;
+    expect(formatTierPrice(gold)).toBe('€699 / Monat');
   });
 });

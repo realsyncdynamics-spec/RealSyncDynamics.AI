@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Shield, Zap, BarChart3, Lightbulb } from 'lucide-react';
 import { Logo } from '../../components/Logo';
+import { checkoutHrefForPlan, formatPriceEur, monthlyPriceSuffix, planById } from '@/shared/pricing';
+
+const ENTERPRISE = planById('enterprise');
 
 export function SaaSSolution() {
   return (
@@ -193,8 +196,17 @@ export function SaaSSolution() {
             SaaS-Paket: Professional Governance
           </h2>
           <div className="border border-silver-700 p-8 bg-obsidian-900 rounded-none mb-8">
-            <div className="font-display font-bold text-4xl text-titanium-50 mb-2">€699/Monat</div>
-            <p className="text-silver-400 mb-6">Agency-Tarif — für SaaS-Anbieter mit bis zu 10 Websites/Produkten</p>
+            {/*
+              COMMERCIAL-SSOT: temporary production hotfix.
+              Canonical source migration tracked in Phase 2.
+              Betrag und Checkout-Ziel aus shared/pricing.ts — Enterprise ist
+              seit 2026-10-24 per Self-Service-Checkout buchbar.
+            */}
+            <div className="font-display font-bold text-4xl text-titanium-50 mb-2">
+              {formatPriceEur(ENTERPRISE.price.monthlyEur)}
+              <span className="text-base font-normal text-silver-400"> {monthlyPriceSuffix(ENTERPRISE)}</span>
+            </div>
+            <p className="text-silver-400 mb-6">Enterprise — für SaaS-Anbieter, bis zu {ENTERPRISE.limits.sites} Websites/Produkte</p>
             <ul className="space-y-3 text-sm text-silver-300 mb-8 max-w-lg mx-auto">
               {[
                 'KI-System-Inventar (unbegrenzt)',
@@ -210,7 +222,7 @@ export function SaaSSolution() {
                 </li>
               ))}
             </ul>
-            <button className="surface-mono px-8 py-3 font-bold">Jetzt starten</button>
+            <Link to={checkoutHrefForPlan(ENTERPRISE, { source: 'solutions' })} className="surface-mono inline-block px-8 py-3 font-bold">{ENTERPRISE.ctaLabel}</Link>
           </div>
 
           <p className="text-silver-400 text-sm mb-6">

@@ -1,29 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/**
- * Playwright-Config für die Testkatalog-Suite (tests/e2e/*).
- *
- * Diese Suite prüft öffentliche Routen, Navigation, Audit, AI-Act, Checkout,
- * Consent und Rechtstexte gegen eine deploybare Ziel-URL (Default: Live).
- * Sie ist bewusst von der App-internen Demo-/Dashboard-Suite (./e2e, via
- * `npm run e2e`) getrennt: andere Ziel-URL, andere ENV-Konvention.
- *
- * Ziel-URL überschreiben:
- *   TEST_BASE_URL=http://localhost:3000 npm run test:e2e   # lokal
- *   TEST_BASE_URL=https://staging.example npm run test:e2e # Staging
- *
- * CI: .github/workflows/e2e.yml (setzt TEST_BASE_URL + STRIPE_TEST_MODE).
- */
-const BASE_URL = process.env.TEST_BASE_URL ?? 'https://realsyncdynamicsai.de';
+const LOCAL_PREVIEW = 'http://127.0.0.1:4173';
+const BASE_URL = process.env.TEST_BASE_URL ?? process.env.E2E_BASE_URL ?? LOCAL_PREVIEW;
+const isLocalTarget = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(BASE_URL);
+
+const CI_LAUNCH_ARGS = [
+  '--disable-dev-shm-usage',
+  '--disable-gpu',
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--mute-audio',
+  '--disable-extensions',
+  '--disable-background-networking',
+];
 
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? 3 : undefined,
+  timeout: 45_000,
+  expect: { timeout: 8_000 },
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : 'list',
@@ -31,9 +29,10 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: process.env.CI ? 'retain-on-failure' : 'off',
-    actionTimeout: 15_000,
-    navigationTimeout: 30_000,
+    video: 'off',
+    actionTimeout: 10_000,
+    navigationTimeout: 20_000,
+    launchOptions: { args: CI_LAUNCH_ARGS },
   },
   projects: [
     {
@@ -41,4 +40,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
+  webServer: isLocalTarget
+    ? {
+        command: 'npx vite preview --port 4173 --host 127.0.0.1',
+        url: 'http://127.0.0.1:4173',
+        reuseExistingServer: true,
+        timeout: 60_000,
+      }
+    : undefined,
 });

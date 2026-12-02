@@ -10,4 +10,120 @@ https://www.realsyncdynamicsai.de/* https://realsyncdynamicsai.de/:splat 301
 # Problem an der Wurzel, statt es per canonical zu reparieren.
 /waitlist  /warteliste  301
 
+# Web-App-Builder: der dokumentierte Pfad (docs/ARCHITECTURE_CURRENT.md)
+# fuehrt in das Build Studio. Frueher zeigte diese Regel auf
+# /handwerk-website und nannte dabei den OS-Sidebar-Pfad mit — den konnte
+# sie aber nie erreichen: Die Sidebar navigiert clientseitig, ein
+# _redirects-Eintrag greift nur beim vollen Seitenaufruf. Der Sidebar-Knopf
+# lief deshalb bis 2026-08-30 ins 404 und zeigt seither auf /build. Beide
+# Wege landen jetzt am selben Ort, statt an zweien.
+/website-builder  /build  301
+
+# Abgeloeste Service-Doorway. Die Route wurde beim Product-Clarity-Cleanup
+# bewusst entfernt (siehe Kommentar in src/App.tsx), der Sitemap-Eintrag blieb
+# stehen — der Prerender machte daraus eine 404-Seite mit HTTP 200. Sitemap und
+# Metadaten sind raus; dieser 301 faengt Altbestand aus Index und Backlinks ab,
+# statt sie weiter auf den /*-Fallback laufen zu lassen. Ziel ist /audit: der
+# kanonische kostenlose DSGVO-Scan, also der inhaltliche Nachfolger.
+/dsgvo-website  /audit  301
+
+# Workspace-Aliase: Assistent und Dashboard sind dieselbe Fläche
+# (/app/dashboard). Exakte Pfade, damit /dashboard/business und
+# /dashboard/audit unberührt bleiben. Client-Navigation greift über
+# die SPA-Routen in App.tsx; diese 301s gelten für den vollen Aufruf.
+/assistant          /app/dashboard  301
+/dashboard          /app/dashboard  301
+/command-center     /app/dashboard  301
+/ai-command-center  /app/dashboard  301
+
+# Public IA aliases (header/footer chrome) — edge 301 for full page loads.
+# SPA Navigate in App.tsx covers client navigation.
+# /login ist seit Handoff v2 eine eigene Seite (LoginPage) — kein Redirect.
+/signin             /welcome  301
+/signup             /welcome  301
+/register           /welcome  301
+/signout            /logout  301
+/auth               /welcome  301
+/auth/login         /welcome  301
+/auth/register      /welcome  301
+/account            /app/dashboard  301
+/activate           /app/activation  301
+# Billing aliases → canonical /app/billing (AppGate + Stripe portal).
+# Exact /billing only — /billing/usage stays a separate SPA route.
+/billing            /app/billing  301
+/app/settings/billing /app/billing  301
+/os/login           /welcome  301
+/os/signup          /welcome  301
+/demo-login         /welcome  301
+# /kontakt ist nur ein Client-Alias (KontaktPage → /contact-sales). Ohne Edge-301
+# bekam ein Crawler die Startseiten-Shell samt Startseiten-Canonical.
+# Ziel ohne eigenen Query-String: nur dann reicht Cloudflare ?utm_* durch.
+/contact            /contact-sales  301
+/kontakt            /contact-sales  301
+/domain-check       /audit  301
+/domain-checker     /audit  301
+# 21.11.2026: Audit Pro (499-€-Einmalkauf) ist kein lieferbares Produkt — der
+# Button führte ins Growth-Abo. Bis Checkout, Umfang und Garantie freigegeben sind.
+/audit-pro          /audit  301
+/preise             /pricing  301
+/preise/            /pricing  301
+# Nackte Pfade haben keine Router-Route (nur /checkout/:planKey und
+# /onboarding/:scanId). Exakt, damit /checkout/success, /checkout/:planKey,
+# /onboarding/:scanId und /onboarding-erklaert stehen bleiben.
+/checkout           /pricing  301
+/checkout/          /pricing  301
+/onboarding         /welcome  301
+/onboarding/        /welcome  301
+/produkt            /runtime  301
+/loesungen          /branchen  301
+/demo               /demo-tour  301
+
+# SEO-Sprint KW 40, Befund 1 + 9: Synonym- und DE/EN-Duplikate. Die Aliase
+# rendern dieselbe Komponente wie die kanonische URL (src/App.tsx) und
+# zeigten bisher nur per
+# canonical dorthin — standen aber weiter in der Sitemap. Die
+# Aliase sind aus der Sitemap raus; diese 301s konsolidieren Index und
+# Backlinks. Echte EN-Übersetzungen gibt es nicht, daher kein hreflang.
+# Client-Navigation auf einen Alias rendert weiter die SPA-Route mit
+# canonical auf das Ziel (src/config/seo.ts).
+# Rechtstexte (/datenschutz, /legal/datenschutz, /impressum) bewusst NICHT:
+# Umleitungen dort brauchen eine Einzel-Freigabe; bis dahin konsolidiert
+# der canonical in seo.ts.
+/press               /presse            301
+/resources           /ressourcen        301
+/sicherheit          /security          301
+/about               /ueber-uns         301
+/faq                 /haeufige-fragen   301
+/saas-providers      /saas-anbieter     301
+/steuerkanzlei       /steuerberater     301
+/bildung             /schulen           301
+/education           /schulen           301
+/market-analysis     /marktanalyse      301
+/busseld-rechner     /bussgeld-rechner  301
+/bussgeldrechner     /bussgeld-rechner  301
+
+# 26.11.2026 Routing-Prüfung: Diese Aliase lieferten HTTP 200 mit eigenem
+# Prerender-HTML, der canonical zeigte aber auf das Ziel — 13 davon standen
+# zusätzlich in der Sitemap (Sitemap meldet Nicht-Canonical-URLs). Ein 301
+# konsolidiert Index und Backlinks an der Wurzel. Die SPA-Routen in App.tsx
+# bleiben für Client-Navigation bestehen; Ziele = jeweiliger canonical.
+/ai-governance       /ai-act                    301
+/api                 /api-docs                  301
+/behoerden           /oeffentliche-verwaltung   301
+/ecommerce           /online-shops              301
+/hr-software         /personalwesen             301
+/integrations        /integrationen             301
+/release-notes       /changelog                 301
+/versicherungen      /insurance                 301
+/kanzleien           /legal-tech                301
+/impressum           /legal/impressum           301
+/datenschutz         /legal/privacy             301
+/legal/datenschutz   /legal/privacy             301
+/agb                 /legal/terms               301
+/methodik            /legal/methodology         301
+/widerruf            /legal/widerruf            301
+# /avv war nur ein Client-Navigate — ohne Edge-301 bekam ein Crawler die
+# Startseiten-Shell samt Startseiten-Canonical.
+/avv                 /legal/avv                 301
+
 /*  /index.html  200

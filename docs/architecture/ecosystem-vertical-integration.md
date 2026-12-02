@@ -111,7 +111,7 @@ Dazu kommen **drei Kunden-Schalen** für dieselbe Anmeldung:
 | Enterprise-OS | `/os` · `/os/app/*` | Zweite App-Schale, eigener Login-Pfad. |
 | Funnel / Demo | `/unified-entry/*` · `/flow/*` · `/demo-*` | Erwerb und Simulation, nicht Runtime. |
 
-Öffentlich: `/` (MainLanding, Design-Freeze), plus `/landing`,
+Öffentlich: `/` (LandingV3, seit 17.11.2026), plus `/landing`,
 `/realsync-landing`, Branchen-LPs, Tool-Doorways. Die Sitemap hat 116 Einträge;
 der Router hat ein Vielfaches.
 

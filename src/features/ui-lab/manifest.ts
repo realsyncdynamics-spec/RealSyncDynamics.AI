@@ -7,7 +7,7 @@ export const SOURCE_FILES = {
 } as const;
 
 export const FORBIDDEN_PATHS = [
-  'src/pages/MainLanding.tsx',
+  'src/pages/LandingV3.tsx',
   'src/styles/enterprise-hero.css',
   'src/features/siteos',
   'src/features/dashboard/components/ScoreCard.tsx',

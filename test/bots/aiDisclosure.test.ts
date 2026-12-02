@@ -121,8 +121,9 @@ describe('Verdrahtung WhatsApp-Webhook', () => {
     expect(sends.length).toBe(5);
     for (const args of sends) {
       const text = args.split(',').slice(2).join(',').trim();
-      expect(text, `ungeschützter Versand: ${text}`).toMatch(/applyAiDisclosure\(|disclose\(|\.text$/);
-      expect(text, `Nutzertext statt Bot-Antwort: ${text}`).not.toMatch(/^msg\./);
+      // Vollständig verankert: nur das Ergebnis von applyAiDisclosure/disclose
+      // (als `<name>.text`) darf an den Kunden gehen, nie `msg.*`.
+      expect(text, `ungeschützter Versand: ${text}`).toMatch(/^(?!msg\.)(?:[A-Za-z]\w*|(?:applyAiDisclosure|disclose)\(.*\))\.text$/);
     }
   });
 

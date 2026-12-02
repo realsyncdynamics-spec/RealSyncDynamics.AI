@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PUBLIC_FOOTER_LINKS } from '../../config/public-nav';
+import { COMPANY } from '../../config/company';
 import { CTA } from '../../content/runtimeVocab';
 import { GA_LINE_SOFT, GA_MONO, GA_MUTED, GA_SILVER, GA_TEXT, GA_TITAN } from './governance-ai-theme';
 
@@ -21,7 +22,7 @@ const COLUMNS: readonly { title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <strong className="font-medium" style={{ color: GA_SILVER }}>
-          RealSync Dynamics &amp; AI
+          {COMPANY.companyName}
         </strong>
         <br />
         Einzelunternehmen · Dominik Steiner

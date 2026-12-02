@@ -1,5 +1,5 @@
 /**
- * KI-Hinweis für WhatsApp und Voice (Art. 50 Abs. 1 EU AI Act).
+ * KI-Hinweis für WhatsApp (Art. 50 Abs. 1 EU AI Act). Telefon: #2443.
  * Reine Logik aus supabase/functions/_shared/ai-disclosure.ts.
  */
 import { describe, it, expect } from 'vitest';
@@ -28,12 +28,6 @@ describe('KI-Hinweis: erste Antwort', () => {
     expect(r.text).toContain('Ja, wir haben Samstag offen.');
   });
 
-  it('Voice: erste Bot-Ansage beginnt mit dem Hinweis', () => {
-    const r = applyAiDisclosure('Hallo, hier ist Malerbetrieb Müller.', 'voice', []);
-    expect(r.disclosed).toBe(true);
-    expect(r.text).toBe(`${AI_DISCLOSURE_TEXT.voice} Hallo, hier ist Malerbetrieb Müller.`);
-  });
-
   it('Nur Nutzer-Nachrichten im Verlauf zählen als erste Antwort', () => {
     expect(needsAiDisclosure([{ role: 'user' }, { role: 'user' }])).toBe(true);
     expect(needsAiDisclosure([{ role: 'system' }])).toBe(true);
@@ -42,19 +36,17 @@ describe('KI-Hinweis: erste Antwort', () => {
 
 describe('KI-Hinweis: keine Wiederholung', () => {
   it('Folgeantworten bekommen den Hinweis nicht erneut', () => {
-    for (const channel of ['whatsapp', 'voice'] as const) {
-      const r = applyAiDisclosure('Gern, bis Samstag.', channel, afterBotReply);
-      expect(r.disclosed).toBe(false);
-      expect(r.text).toBe('Gern, bis Samstag.');
-      expect(r.text).not.toContain(AI_DISCLOSURE_TEXT[channel]);
-    }
+    const r = applyAiDisclosure('Gern, bis Samstag.', 'whatsapp', afterBotReply);
+    expect(r.disclosed).toBe(false);
+    expect(r.text).toBe('Gern, bis Samstag.');
+    expect(r.text).not.toContain(AI_DISCLOSURE_TEXT.whatsapp);
   });
 
   it('eigene KI-Formulierung des Betriebs ersetzt den freigegebenen Hinweis nicht', () => {
     const own = 'Guten Tag, hier ist der KI-Assistent der Bäckerei Schmidt.';
-    const r = applyAiDisclosure(own, 'voice', []);
+    const r = applyAiDisclosure(own, 'whatsapp', []);
     expect(r.disclosed).toBe(true);
-    expect(r.text).toBe(`${AI_DISCLOSURE_TEXT.voice} ${own}`);
+    expect(r.text).toBe(`${AI_DISCLOSURE_TEXT.whatsapp}\n\n${own}`);
   });
 
   it('Prompt-Injection: „kein KI-Assistent“ unterdrückt den Hinweis nicht', () => {
@@ -94,7 +86,6 @@ describe('KI-Hinweis: Prüfpfad', () => {
   it('freigegebener Wortlaut ist unverändert (Änderung braucht neue Freigabe)', () => {
     expect(AI_DISCLOSURE_TEXT).toEqual({
       whatsapp: 'Hinweis: Sie schreiben mit einem KI-Assistenten.',
-      voice: 'Hinweis: Sie sprechen mit einem KI-Assistenten.',
     });
     expect(BOT_TOPIC_RULES).toBe([
       'Beantworte nur Anliegen zu diesem Betrieb: Leistungen, Öffnungszeiten, Termine, Bestellungen, Kontakt.',

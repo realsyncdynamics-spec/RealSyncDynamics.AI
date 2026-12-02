@@ -2,8 +2,9 @@
 //
 // Pflicht: Wer mit einem KI-System interagiert, muss spätestens bei der ersten
 // Interaktion erfahren, dass er mit einer KI spricht bzw. schreibt. Das
-// Website-Widget erledigt das über AIDisclosureNotice.tsx; WhatsApp und Voice
-// hatten keinen Hinweis (REA-Radar 02.12.2026, Arbeitspaket "KI-Hinweis").
+// Website-Widget erledigt das über AIDisclosureNotice.tsx. Dieses Modul deckt
+// WhatsApp ab (REA-Radar 02.12.2026). Der Telefonpfad bekommt seinen Hinweis
+// über #2443 (_shared/voice-disclosure.ts, vor <Gather>, nicht unterbrechbar).
 //
 // Regel: Die erste Bot-Nachricht einer Konversation trägt den Hinweis. Ob es
 // schon eine Bot-Nachricht gab, ergibt sich aus dem gespeicherten Verlauf
@@ -17,13 +18,12 @@
 
 export const AI_DISCLOSURE_WORDING_STATUS = 'FREIGEGEBEN_2026-12-02' as const;
 
-export type DisclosureChannel = 'whatsapp' | 'voice';
+export type DisclosureChannel = 'whatsapp';
 
 export const AI_DISCLOSURE_TEXT: Record<DisclosureChannel, string> = {
   // Bewusst ohne Angebot „Mitarbeiter verlangen“: Eine Übergabe per Stichwort
   // gibt es im Code noch nicht, der Hinweis darf nichts versprechen.
   whatsapp: 'Hinweis: Sie schreiben mit einem KI-Assistenten.',
-  voice: 'Hinweis: Sie sprechen mit einem KI-Assistenten.',
 };
 
 // Erkennt nur den freigegebenen Wortlaut selbst. Bewusst KEINE unscharfe
@@ -59,8 +59,7 @@ export function applyAiDisclosure(
 ): DisclosedReply {
   if (!needsAiDisclosure(prior)) return { text: reply, disclosed: false };
   if (alreadyDisclosesAi(reply, channel)) return { text: reply, disclosed: true };
-  const separator = channel === 'whatsapp' ? '\n\n' : ' ';
-  return { text: `${AI_DISCLOSURE_TEXT[channel]}${separator}${reply}`, disclosed: true };
+  return { text: `${AI_DISCLOSURE_TEXT[channel]}\n\n${reply}`, disclosed: true };
 }
 
 /** Metadaten-Ergänzung für insertMessage (nur wenn der Hinweis enthalten ist). */

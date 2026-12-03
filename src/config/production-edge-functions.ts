@@ -10,6 +10,15 @@
  *
  * ## Stand der Messung
  *
+ * GEPLANT (PR chore/edge-functions-aufraeumen-v2, ersetzt #2333), noch KEINE Messung:
+ * zehn Functions ohne Aufrufer aus Repo und Liste genommen — seed-integrations,
+ * governance-audit-report-gen, governance-evidence-handler, governance-gap-analyzer,
+ * governance-workflow-intake, nis2-deadline-calculator, notify-terminal-event,
+ * report-generator, tenant-branding-get, evidence-r2. Erwarteter Stand 189 = 199 − 10.
+ * Am 2026-12-02T08:21Z waren alle zehn noch ACTIVE. Erst in Produktion löschen,
+ * dann mergen; der Drift-Guard auf diesem PR ist die Messung. `MEASURED_AT` beim
+ * grünen Lauf nachziehen.
+ *
  * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
  * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
  * Die Function liegt weiter im Repo; kein Aufrufer in `src/` (siehe docs/EDGE_FUNCTIONS_INVENTORY.md).
@@ -106,7 +115,7 @@ export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
 
 /** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 199;
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 189;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -176,7 +185,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'enterprise-ai-os-founding-access',
   'evidence-anchor',
   'evidence-export',
-  'evidence-r2',
   'evidence-vault',
   'evidence-vault-export',
   'export-audit',
@@ -192,15 +200,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-analytics-aggregator',
   'governance-analytics-export',
   'governance-approvals',
-  'governance-audit-report-gen',
   'governance-connectors',
   'governance-deadline-monitor',
   'governance-decide',
   'governance-dpias',
   'governance-dsr',
   'governance-erasure-sweeper',
-  'governance-evidence-handler',
-  'governance-gap-analyzer',
   'governance-incidents',
   'governance-ingest',
   'governance-keys',
@@ -214,7 +219,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-score-calculator',
   'governance-vendors',
   'governance-webhooks',
-  'governance-workflow-intake',
   'health',
   'hostinger-agent-brief',
   'integration-credentials',
@@ -243,8 +247,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'microsoft365-connect',
   'newsletter-confirm',
   'newsletter-subscribe',
-  'nis2-deadline-calculator',
-  'notify-terminal-event',
   'oauth2-apps',
   'oauth2-token',
   'onboarding-orchestrator',
@@ -261,14 +263,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'rebuild-website',
   'remediation-agent',
   'remediation-workflow',
-  'report-generator',
   'sales-lead',
   'save-company-profile',
   'schedule-data-syncs',
   'scheduler',
   'scheduler-dispatch',
   'security-signal-ingest',
-  'seed-integrations',
   'seo-dashboard-data',
   'share-dashboard',
   'shopify-callback',
@@ -294,7 +294,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'telegram-webhook',
   'telemetry-ai-event',
   'tenant-audit',
-  'tenant-branding-get',
   'tenant-branding-update',
   'tenant-invite',
   'tenant-members',

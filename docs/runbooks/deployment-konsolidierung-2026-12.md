@@ -98,12 +98,13 @@ beim Merge. Seit R1 (18.11.2026) braucht `deploy.yml` die Freigabe in
 | Voraussetzung | keine | Cloudflare-API-Token (Pages: Edit) als Repo-Secret, danach Git-Integration abschalten — **in dieser Reihenfolge** |
 | Aufräumen | `deploy`-/`smoke-test`-Job entfernen oder Smoke-Test separat nach Pages-Deploy | Git-Integration im Dashboard trennen |
 
-Empfehlung: **Option B**, weil sie der Zielarchitektur (Gateway mit Approval,
-Monitoring mit Smoke-Test) entspricht. Beide Optionen erfordern Handlungen im
-Cloudflare-Dashboard bzw. an Secrets, die nur Dominik ausführen kann.
+**Entschieden 2026-12-04: Option B** (Dominik). Option A gilt nur noch als
+Übergang bis zur Umschaltung. Vorbereitung im Workflow und Runbook:
+#2528 (`cloudflare-actions-deploy-cutover.md`). Die Git-Integration wird für
+Produktion erst nach grünem Canary und grüner Rollback-Probe abgeschaltet;
+Previews bleiben.
 
-Unabhängig von A/B: VPS-Frontend-Workflows (B4) stilllegen — eigener PR mit
-Workflow-Freigabe.
+VPS-Frontend-Workflows (B4): fail-closed gesperrt in #2527.
 
 ## 5. Rollback (Entwurf, **ungetestet**)
 

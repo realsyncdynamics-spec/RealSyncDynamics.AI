@@ -11,7 +11,6 @@ import {
   recordAiCallEvidence,
 } from '../_shared/aiGateway/callEvidence.ts';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
-import { recordUsage } from '../_shared/usage.ts';
 
 Deno.serve(async (req) => {
   const preflight = handleOptions(req);
@@ -55,24 +54,11 @@ Deno.serve(async (req) => {
       metadata: body.metadata ?? {},
     });
 
-    // Record token usage for metering
-    // Total tokens = input + output (cached tokens don't count toward billing)
+    // W7.9: Keine eigene Verbrauchsbuchung hier. runAiTool bucht
+    // limit.ai_calls_monthly, limit.ai_tokens_monthly und
+    // limit.ai_cost_monthly_cents bereits selbst (_shared/ai.ts). Eine zweite
+    // Buchung hat die Token doppelt in usage_events gezählt.
     const totalTokens = r.inputTokens + r.outputTokens;
-    if (totalTokens > 0) {
-      try {
-        await recordUsage(admin, body.tenant_id, 'limit.ai_tokens_monthly', totalTokens, {
-          run_id: r.runId,
-          tool_key: body.tool_key,
-          input_tokens: r.inputTokens,
-          output_tokens: r.outputTokens,
-          cached_tokens: r.cachedTokens,
-          cost_usd: r.costUsd,
-        });
-      } catch (usageErr) {
-        // Log but don't fail the request — token tracking is best-effort
-        console.warn('Failed to record token usage:', usageErr);
-      }
-    }
 
     // WP9 (M3): Evidence-Nachweis für jeden angemeldeten KI-Aufruf (fail-open + Alarm-Log).
     try {

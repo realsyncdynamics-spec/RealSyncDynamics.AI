@@ -15,10 +15,19 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
+import {
+  bearerToken,
+  tenantGatewayClient,
+  type TenantGatewayAccess,
+} from '../_shared/aiGateway/tenantGateway.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')!;
+
+// Kennung im Service-Pfad des ai-gateway (Cron-Lauf ohne Nutzer). Muss in
+// KNOWN_INTERNAL_CALLERS (_shared/aiGateway/access.ts) stehen, sonst lehnt
+// der Gateway die Tenant-Bestätigung ab.
+const GATEWAY_CALLER = 'website-maintenance-agent';
 
 const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
 
@@ -159,7 +168,11 @@ Deno.serve(async (req) => {
         if (!body.project_id) {
           return jsonError(400, 'INVALID_INPUT', 'project_id required');
         }
-        result = await generateAISuggestions(body.project_id);
+        // Nutzerkontext: JWT an den ai-gateway durchreichen (M1 CP-03).
+        result = await generateAISuggestions(body.project_id, {
+          kind: 'user',
+          authToken: bearerToken(req.headers),
+        });
         break;
 
       default:
@@ -409,7 +422,8 @@ async function scanSecurity(
 }
 
 async function generateAISuggestions(
-  projectId: string
+  projectId: string,
+  access: TenantGatewayAccess,
 ): Promise<{ success: boolean; data?: unknown; error?: string; code?: string }> {
   try {
     // Get recent scan results
@@ -440,30 +454,31 @@ Based on typical issues for ${project.industry} businesses, suggest:
 
 Format as JSON array with: { title, description, effort (low|medium|high), estimated_impact }`;
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 1024,
-        messages: [{ role: 'user', content: prompt }],
-      }),
-    });
-
-    if (!response.ok) {
-      return {
-        success: false,
-        error: 'Claude API error',
-        code: 'CLAUDE_ERROR',
-      };
+    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic: PDP,
+    // Evidence, Kontingentsperre und Buchung auf project.tenant_id.
+    const gw = tenantGatewayClient(access, (name) => Deno.env.get(name));
+    if (!gw.ok) {
+      return { success: false, error: `ai-gateway not available (${gw.missing.join(', ')})`, code: gw.code };
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    const content = (data.content as Array<Record<string, unknown>>)?.[0]?.text as string;
+    let content = '';
+    try {
+      const resp = await gw.client.generate({
+        tenant_id: project.tenant_id,
+        feature: 'website_maintenance_suggestions',
+        task_type: 'draft',
+        model_profile: 'quality-local',
+        max_tokens: 1024,
+        input: prompt,
+        metadata: { project_id: projectId },
+      });
+      content = typeof resp.output === 'string' ? resp.output : '';
+    } catch (err) {
+      const code = err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+        ? (err as { code: string }).code
+        : 'AI_GATEWAY_ERROR';
+      return { success: false, error: err instanceof Error ? err.message : 'ai-gateway error', code };
+    }
 
     // Parse JSON from response
     const jsonMatch = content.match(/\[[\s\S]*\]/);
@@ -547,7 +562,10 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
       });
 
       // Generate suggestions
-      await generateAISuggestions(project.id);
+      // Cron ohne Nutzer: Service-Pfad mit signierter Tenant-Bestätigung.
+      // Fehlen die Gateway-Secrets, scheitert nur dieser Schritt (kein
+      // Direktaufruf beim Provider als Rückfall).
+      await generateAISuggestions(project.id, { kind: 'service', caller: GATEWAY_CALLER });
     }
 
     return {

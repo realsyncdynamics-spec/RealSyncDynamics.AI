@@ -1,5 +1,5 @@
 // website-operations-agent — AI-powered website creation orchestrator
-// Generates professional websites from industry + company info using Claude AI
+// Generates professional websites from industry + company info via ai-gateway (EU-lokaler Provider, M1 CP-03)
 //
 // POST /functions/v1/website-operations-agent
 // Body: { tenant_id, industry, company_name, description?, services?, images?, style_preferences?, existing_html? }
@@ -16,10 +16,11 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { withErrorHandling, generateRequestId, logOperation } from '../_shared/middleware.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
+import { AiGatewayEdgeError, type AiGatewayEdgeClient } from '../_shared/aiGateway/edgeClient.ts';
+import { bearerToken, tenantGatewayClient } from '../_shared/aiGateway/tenantGateway.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')!;
 
 const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
 
@@ -87,6 +88,19 @@ Deno.serve(async (req) => {
     if (auth instanceof Response) return auth;
     const tenantId = auth.tenantId;
 
+    // KI nur über den ai-gateway (M1 CP-03): Nutzer-JWT durchreichen, der
+    // Gateway prüft Mitgliedschaft, PDP, Kontingent und schreibt Evidence.
+    // Vor dem Projekt-Insert prüfen, damit ohne Gateway kein Entwurf entsteht.
+    const gw = tenantGatewayClient(
+      { kind: 'user', authToken: bearerToken(req.headers) },
+      (name) => Deno.env.get(name),
+      { timeoutMs: 90_000 },
+    );
+    if (!gw.ok) {
+      console.error('[website-operations-agent] ai-gateway not available', gw.code, gw.missing);
+      return jsonError(503, gw.code, 'ai-gateway not available');
+    }
+
     // 2. Create website project entry
     const { data: project, error: projectErr } = await admin
       .from('website_projects')
@@ -117,7 +131,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. Generate website using AI
-    const website = await generateWebsiteWithAI(body, project.id);
+    const website = await generateWebsiteWithAI(body, project.id, tenantId, gw.client);
 
     if (website.success === false) {
       // Fail closed. Vorher lief der Ablauf hier weiter, und zwar bis zum Ende:
@@ -138,7 +152,10 @@ Deno.serve(async (req) => {
         triggered_by: 'automation',
       });
 
-      return jsonError(502, 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
+      // Ablehnungen des Gateways (402 Kontingent, 403 Policy, 503 kein
+      // Provider/Prüfpfad) behalten ihren Status; sonst wie bisher 502.
+      const status = website.gatewayStatus ?? 502;
+      return jsonError(status, website.gatewayCode ?? 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
     }
 
     // 4. Run compliance checks
@@ -233,7 +250,7 @@ Deno.serve(async (req) => {
 });
 
 // ============================================================================
-// AI Website Generation using Claude
+// AI Website Generation via ai-gateway
 // ============================================================================
 
 // Erfolg ist ein Literal: html/css existieren nur im Erfolgszweig, error nur
@@ -254,11 +271,16 @@ type AIGenerationResult =
       seo: Record<string, unknown>;
       aiDisclosures: string[];
       error: string;
+      /** Status/Code einer Gateway-Ablehnung (4xx/5xx), sonst undefined. */
+      gatewayStatus?: number;
+      gatewayCode?: string;
     };
 
 async function generateWebsiteWithAI(
   req: WebsiteGenerationRequest,
-  projectId: string
+  projectId: string,
+  tenantId: string,
+  ai: AiGatewayEdgeClient,
 ): Promise<AIGenerationResult> {
   const industryTemplates: Record<string, string> = {
     'tattoo-studio': 'professional portfolio with gallery, artist profiles, and booking CTA',
@@ -308,38 +330,19 @@ Requirements:
 Return ONLY the JSON object, nothing else.`;
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 4096,
-        messages: [
-          {
-            role: 'user',
-            content: prompt,
-          },
-        ],
-      }),
+    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic. Hinweis:
+    // Der Nutzerpfad begrenzt max_tokens serverseitig (USER_MAX_TOKENS_CAP).
+    const resp = await ai.generate({
+      tenant_id: tenantId,
+      feature: 'website_generation',
+      task_type: 'draft',
+      model_profile: 'quality-local',
+      max_tokens: 4096,
+      timeout_ms: 90_000,
+      input: prompt,
+      metadata: { project_id: projectId },
     });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      return {
-        success: false,
-        sections: [],
-        seo: {},
-        aiDisclosures: [],
-        error: `Claude API error: ${response.status} - ${errorBody}`,
-      };
-    }
-
-    const data = await response.json() as Record<string, unknown>;
-    const content = (data.content as Array<Record<string, unknown>>)?.[0]?.text as string;
+    const content = typeof resp.output === 'string' ? resp.output : '';
 
     if (!content) {
       return {
@@ -347,7 +350,7 @@ Return ONLY the JSON object, nothing else.`;
         sections: [],
         seo: {},
         aiDisclosures: [],
-        error: 'No content from Claude',
+        error: 'No content from ai-gateway',
       };
     }
 
@@ -376,6 +379,9 @@ Return ONLY the JSON object, nothing else.`;
       seo: {},
       aiDisclosures: [],
       error: err instanceof Error ? err.message : 'Unknown error',
+      ...(err instanceof AiGatewayEdgeError && err.status >= 400 && err.status < 600
+        ? { gatewayStatus: err.status, gatewayCode: err.code }
+        : {}),
     };
   }
 }

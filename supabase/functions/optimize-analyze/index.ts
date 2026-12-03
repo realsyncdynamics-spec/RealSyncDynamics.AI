@@ -1,6 +1,7 @@
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
-import { Anthropic } from "https://esm.sh/@anthropic-ai/sdk@0.20.6";
 import { requireAuthAndTenant } from "../_shared/auth.ts";
+import { AiGatewayEdgeError, type AiGatewayEdgeClient } from "../_shared/aiGateway/edgeClient.ts";
+import { bearerToken, tenantGatewayClient } from "../_shared/aiGateway/tenantGateway.ts";
 
 interface RequestBody {
   tenantId: string;
@@ -26,6 +27,7 @@ interface RecommendationInput {
 async function analyzeComplianceTrends(
   supabase: SupabaseClient,
   tenantId: string,
+  ai: AiGatewayEdgeClient,
 ): Promise<RecommendationInput[]> {
   // Fetch compliance history for the tenant
   const { data: scores } = await supabase
@@ -42,21 +44,20 @@ async function analyzeComplianceTrends(
     .order("recorded_at", { ascending: false })
     .limit(12);
 
-  // Use Claude to analyze trends and generate recommendations
-  const anthropic = new Anthropic({
-    apiKey: Deno.env.get("ANTHROPIC_API_KEY"),
-  });
-
+  // KI-Aufruf über den ai-gateway (M1 CP-03) statt direkt bei Anthropic:
+  // PDP, Evidence, Kontingentsperre und Buchung gelten damit auch hier. Der
+  // Gateway prüft den durchgereichten Nutzer-JWT und die Mitgliedschaft in
+  // tenant_id selbst noch einmal.
   const scoresText = scores?.map((s) => `${s.recorded_at}: Overall=${s.score_overall}, GDPR=${s.score_gdpr || "N/A"}`).join("\n") || "No data";
   const risksText = risks?.map((r) => `${r.recorded_at}: Critical=${r.critical_risks_count}, High=${r.high_risks_count}`).join("\n") || "No data";
 
-  const message = await anthropic.messages.create({
-    model: "claude-opus-4-1-20250805",
+  const resp = await ai.generate({
+    tenant_id: tenantId,
+    feature: "optimize_analyze",
+    task_type: "governance_reasoning",
+    model_profile: "quality-local",
     max_tokens: 2000,
-    messages: [
-      {
-        role: "user",
-        content: `Analyze these compliance trends and suggest 2-3 specific optimizations:
+    input: `Analyze these compliance trends and suggest 2-3 specific optimizations:
 
 Compliance Score History (last 24 months):
 ${scoresText}
@@ -67,21 +68,17 @@ ${risksText}
 For each recommendation, provide JSON with: category (policy_tightening|risk_mitigation|audit_optimization|vendor_management|framework_alignment), title, description, impactScore (0-100), implementationEffort (1-5), estimatedSavingsMonthly (optional).
 
 Return ONLY a JSON array of recommendations, no other text.`,
-      },
-    ],
   });
 
   try {
-    const content = message.content[0];
-    if (content.type === "text") {
-      // Parse JSON from response
-      const jsonMatch = content.text.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
+    const text = typeof resp.output === "string" ? resp.output : "";
+    // Parse JSON from response
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
     }
   } catch (error) {
-    console.error("Failed to parse Claude response:", error);
+    console.error("Failed to parse model response:", error);
   }
 
   return [];
@@ -143,8 +140,17 @@ async function handleRequest(req: Request): Promise<Response> {
   const tenantId = auth.tenantId;
   const supabase = auth.admin;
 
+  const gw = tenantGatewayClient(
+    { kind: "user", authToken: bearerToken(req.headers) },
+    (name) => Deno.env.get(name),
+  );
+  if (!gw.ok) {
+    console.error("Optimization analysis: ai-gateway not available", gw.code, gw.missing);
+    return new Response(JSON.stringify({ error: gw.code }), { status: 503 });
+  }
+
   try {
-    const recommendations = await analyzeComplianceTrends(supabase, tenantId);
+    const recommendations = await analyzeComplianceTrends(supabase, tenantId, gw.client);
 
     if (recommendations.length === 0) {
       return new Response(
@@ -169,6 +175,14 @@ async function handleRequest(req: Request): Promise<Response> {
     );
   } catch (error) {
     console.error("Optimization analysis error:", error);
+    // Ablehnungen des Gateways (z. B. 402 Kontingent, 403 Policy, 503 kein
+    // Provider/Prüfpfad) mit ihrem Status weitergeben, statt sie als 500 zu
+    // verschleiern.
+    if (error instanceof AiGatewayEdgeError && error.status >= 400 && error.status < 600) {
+      return new Response(JSON.stringify({ error: error.code, message: error.message }), {
+        status: error.status,
+      });
+    }
     return new Response(JSON.stringify({ error: "Analysis failed" }), {
       status: 500,
     });

@@ -10,7 +10,9 @@
 //             Nutzer Mitglied dieses Mandanten ist; erst der gepruefte
 //             Wert (auth.tenantId) wird fuer Reads, Writes und Metering
 //             verwendet. Ohne JWT: 401. Fremder Mandant: 403.
-//   actor?: string (defaults to 'system')
+//   actor?: string — wird IGNORIERT. Der Akteur im Prüfpfad ist immer die
+//            verifizierte Nutzer-ID aus dem JWT (auth.user.id), nie ein
+//            Wert aus dem Request-Body (AGENTS.md, M1 CP-04).
 //   payload?: Record<string, unknown>
 // }
 //
@@ -40,11 +42,13 @@ const AGENT_RUNS_ENTITLEMENT = 'limit.agent_runs_monthly';
 interface AgentRunRequest {
   agentId: string;
   tenantId?: string;
-  actor?: string;
   payload?: Record<string, unknown>;
 }
 
-/** Was der Executor sieht: kein tenantId — der kommt geprueft als Parameter. */
+/**
+ * Was der Executor sieht: kein tenantId und kein actor aus dem Body — beide
+ * kommen geprueft als Parameter (actor = verifizierte Nutzer-ID aus dem JWT).
+ */
 type AgentRunInput = Omit<AgentRunRequest, 'tenantId'>;
 
 interface AgentRunResponse {
@@ -70,9 +74,10 @@ interface AgentRunResponse {
 async function executeAgent(
   input: AgentRunInput,
   tenantId: string,
+  actor: string,
   supabase: SupabaseClient,
 ): Promise<AgentRunResponse> {
-  const { agentId, actor = 'system', payload = {} } = input;
+  const { agentId, payload = {} } = input;
 
   // Validate agent ID
   const validAgentIds = [
@@ -535,10 +540,16 @@ Deno.serve(async (req) => {
     if (auth instanceof Response) return auth;
 
     const tenantId = auth.tenantId;
+    // Akteur ausschliesslich aus dem verifizierten JWT (requireUser in
+    // requireAuthAndTenant). Ein body.actor wird bewusst nicht gelesen —
+    // sonst koennte ein Mitglied Laeufe im Prüfpfad einem anderen Akteur
+    // (z. B. 'system') zuschreiben (M1 CP-04).
+    const actor = auth.user.id;
 
     const result = await executeAgent(
-      { agentId: String(body.agentId ?? ''), actor: body.actor, payload: body.payload },
+      { agentId: String(body.agentId ?? ''), payload: body.payload },
       tenantId,
+      actor,
       auth.admin,
     );
     return jsonResponse(result, 200, corsHeaders);

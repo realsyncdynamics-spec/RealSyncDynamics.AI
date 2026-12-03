@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      # Mitgebaut bzw. mitausgeliefert: shared/ wird aus src importiert,
+      # functions/ (_middleware.ts) laedt Pages mit hoch (DEPUTY-Auflage 1).
+      - 'shared/**'
+      - 'functions/**'
       - 'platform/**'
       - 'public/**'
       - 'scripts/**'
@@ -20,6 +24,10 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      # Mitgebaut bzw. mitausgeliefert: shared/ wird aus src importiert,
+      # functions/ (_middleware.ts) laedt Pages mit hoch (DEPUTY-Auflage 1).
+      - 'shared/**'
+      - 'functions/**'
       - 'platform/**'
       - 'public/**'
       - 'scripts/**'

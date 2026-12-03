@@ -27,6 +27,12 @@ deployt und durch das Trennen auch die PR-Previews abgeschaltet.
 | Dispatch `target=production` | `true` | wie Push, nach Freigabe |
 | Dispatch mit `ref=<sha>` | – | baut diesen Commit; `ref` muss in der Historie von `main` liegen, sonst Abbruch |
 
+Hinweis: Auch Canary-Läufe erscheinen in der Deployment-Historie der
+Environment `production` (nur dort liegen die Zugangsdaten); die Zuordnung
+steht in der Job-Zusammenfassung (`target`). Solange die Git-Integration
+denselben Stand baut, belegt die Bundle-Prüfung den Build-Inhalt, nicht den
+Weg — den Weg belegen Schritt 6 und das Dashboard.
+
 Der Smoke-Test prüft zuerst die **Herkunft**: Das Einstiegs-Bundle der Zielseite
 muss das Bundle dieses Laufs sein (bis zu 2 Minuten Wartezeit für das CDN).
 Danach folgen die bisherigen Inhaltsprüfungen (prerenderte Routen, SPA-Shell,
@@ -85,6 +91,13 @@ das Rollback-Verfahren getestet, ohne die Produktion zu berühren.
 ### Schritt 5 — Umschalten (Produktionswirkung)
 
 Nur wenn 3 und 4 grün sind, ohne laufende Merges dazwischen:
+
+0. **Branch-Policy der Environment belegen:** *Settings → Environments →
+   `production` → Deployment branches and tags* muss auf **nur `main`** stehen
+   (plus Pflicht-Reviewer). Die `main`-Prüfung im Workflow steht in der
+   Workflow-Datei des gestarteten Branches und ließe sich dort entfernen;
+   wirksam schützt erst diese Einstellung (DEPUTY-Auflage 2). Screenshot oder
+   API-Auszug als Nachweis ablegen.
 
 1. Cloudflare-Dashboard → *Workers & Pages → `realsyncdynamics-ai` → Settings →
    Build → Branch control* → **„Enable automatic production branch deployments“

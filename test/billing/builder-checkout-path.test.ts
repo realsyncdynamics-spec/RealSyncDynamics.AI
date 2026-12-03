@@ -17,12 +17,17 @@
  *   3. Kette 1 → 2: gespeicherte Abo-Zeile → Rechte → Gate.
  *   4. Quellvertrag: Reihenfolge Signaturprüfung/Idempotenz im Webhook,
  *      Mandanten-Metadaten im Checkout, Gate vor der Bewertung.
+ *   5. Ist-Stand Builder-Checkout (L3, nicht umgestellt): Der Builder-Kauf
+ *      läuft als Einmalkauf Governance Launch und gewährt KEIN
+ *      `siteos.publish`. Der Test hält diesen Stand fest, damit eine
+ *      Umstellung bewusst erfolgt (Entscheidungsvorlage im PR #2522).
  *
  * Was hier NICHT geprüft wird (Lücken, siehe PR):
  *
- *   * Die Stripe-Signaturprüfung selbst (`constructEventAsync` im Stripe-SDK
- *     innerhalb von `Deno.serve`) — ohne Extraktion des Handlers nicht
- *     importierbar; hier nur als Quellvertrag.
+ *   * Die Stripe-Signaturprüfung: Ablauf mit nach Stripe-Verfahren signierter
+ *     Nutzlast in `stripe-webhook-handler.test.ts` (Handler aus
+ *     `stripe-webhook/handler.ts`). Das SDK (`npm:stripe`) selbst läuft in
+ *     CI nicht — kein Deno-Job, kein Node-Paket.
  *   * Der SQL-Auflöser `tenant_entitlements()` (Abo → Produkt →
  *     `product_entitlements`). Der Stand-in unten bildet nur die Plan-Rechte
  *     aus `PLAN_ENTITLEMENTS` (SSoT) und die Status-Regel aus
@@ -433,30 +438,38 @@ describe('Kette: Starter-Abo-Event → subscriptions → Rechte → Publish-Gate
 const read = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
 
 describe('Quellvertrag: stripe-webhook', () => {
-  const src = read('supabase/functions/stripe-webhook/index.ts');
+  // Ablauf (Signatur → Idempotenz → Fachlogik → Rollback) liegt seit L1 in
+  // handler.ts und wird in stripe-webhook-handler.test.ts AUSGEFÜHRT. Hier nur
+  // die Reihenfolge im Quelltext als zweite Sicherung.
+  const handler = read('supabase/functions/stripe-webhook/handler.ts');
+  const index = read('supabase/functions/stripe-webhook/index.ts');
 
   it('prüft die Signatur, bevor irgendetwas geschrieben wird', () => {
-    const missingSig = src.indexOf("if (!sig) return new Response('missing signature', { status: 400 })");
-    const verify = src.indexOf('stripe.webhooks.constructEventAsync(raw, sig, WEBHOOK_SECRET)');
-    const firstWrite = src.indexOf(".from('webhook_events')");
-    const dispatch = src.indexOf('switch (event.type)');
+    const missingSig = handler.indexOf("if (!sig) return new Response('missing signature', { status: 400 })");
+    const verify = handler.indexOf('await deps.constructEvent(stripe, raw, sig, WEBHOOK_SECRET)');
+    const admin = handler.indexOf('deps.createAdmin()');
+    const firstWrite = handler.indexOf(".from('webhook_events')");
+    const dispatch = handler.indexOf('await deps.dispatch(');
     expect(missingSig).toBeGreaterThan(0);
     expect(verify).toBeGreaterThan(missingSig);
-    expect(firstWrite).toBeGreaterThan(verify);
+    expect(admin).toBeGreaterThan(verify);
+    expect(firstWrite).toBeGreaterThan(admin);
     expect(dispatch).toBeGreaterThan(firstWrite);
     // Ungültige Signatur → 400, nicht 200.
-    expect(src).toMatch(/signature verify failed[^\n]*status: 400/);
+    expect(handler).toMatch(/signature verify failed[^\n]*status: 400/);
+    // In Produktion prüft das Stripe-SDK.
+    expect(index).toContain('stripe.webhooks.constructEventAsync(raw, sig, webhookSecret)');
   });
 
   it('leitet customer.subscription.created über syncSubscriptionFromStripe', () => {
-    expect(src).toContain("case 'customer.subscription.created':");
-    expect(src).toContain('return syncSubscriptionFromStripe(admin, sub, new Set(addonPrices.keys()));');
+    expect(index).toContain("case 'customer.subscription.created':");
+    expect(index).toContain('return syncSubscriptionFromStripe(admin, sub, new Set(addonPrices.keys()));');
   });
 
   it('Handler-Fehler rollt den Idempotenz-Eintrag zurück und antwortet 500 (Stripe wiederholt)', () => {
-    const catchIdx = src.indexOf("await admin.from('webhook_events').delete().eq('id', event.id);");
-    expect(catchIdx).toBeGreaterThan(src.indexOf('switch (event.type)'));
-    expect(src).toMatch(/handler failed[^\n]*status: 500/);
+    const catchIdx = handler.indexOf("await admin.from('webhook_events').delete().eq('id', event.id);");
+    expect(catchIdx).toBeGreaterThan(handler.indexOf('await deps.dispatch('));
+    expect(handler).toMatch(/handler failed[^\n]*status: 500/);
   });
 });
 
@@ -496,5 +509,57 @@ describe('Quellvertrag: siteos/publish-gate', () => {
       const nextFn = src.indexOf('export async function', start + fn.length);
       if (nextFn > 0) expect(gate, fn).toBeLessThan(nextFn);
     }
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// L3 — Ist-Stand des Builder-Checkouts (NICHT umgestellt, siehe PR #2522).
+//
+// Der Builder-Kauf ist ein Einmalkauf Governance Launch (Stripe-Modus
+// `payment`). Starter ist ein Abo. Eine Umstellung änderte das Kaufmodell und
+// den Leistungsumfang — das ist eine Entscheidung für Dominik, kein
+// Code-Detail. Diese Tests halten den Stand fest: Wer umstellt, muss sie
+// bewusst anpassen.
+describe('L3 Ist-Stand: Builder-Checkout gewährt kein siteos.publish', () => {
+  it('Frontend-Builder-Kauf läuft über checkout-website-rebuild, Tarif governance_launch', () => {
+    const src = read('src/features/billing/checkout.ts');
+    const fn = src.slice(src.indexOf('export async function createSiteOsCheckoutSession'));
+    expect(fn).toContain("functions.invoke('checkout-website-rebuild'");
+    expect(fn.slice(0, fn.indexOf('\n}\n'))).toContain("tier: 'governance_launch'");
+  });
+
+  it('checkout-siteos-project verkauft ebenfalls governance_launch als Einmalkauf', () => {
+    const src = read('supabase/functions/checkout-siteos-project/index.ts');
+    expect(src).toContain("const PLAN_KEY = 'governance_launch';");
+    expect(src).toContain("mode: 'payment',");
+    expect(src).toContain("if (price.recurring) return jsonError(400, 'INVALID_PRODUCT_MODE'");
+  });
+
+  it('Kaufmodell: governance_launch Einmalkauf, Starter Abo — ein Wechsel änderte das Modell', () => {
+    expect(planById('governance_launch').purchaseMode).toBe('one_time');
+    expect(starter.purchaseMode).toBe('checkout');
+    expect(starter.price.oneTimeEur).toBeNull();
+  });
+
+  it('governance_launch: siteos.builder ja, siteos.publish nein', () => {
+    expect(planGrants('governance_launch', 'siteos.builder')).toBe(true);
+    expect(planGrants('governance_launch', 'siteos.publish')).toBe(false);
+  });
+
+  it('Starter deckt den Governance-Launch-Umfang nicht vollständig ab (u. a. reports.export)', () => {
+    const gl = PLAN_ENTITLEMENTS.governance_launch ?? {};
+    const st = PLAN_ENTITLEMENTS.starter ?? {};
+    const verlust = Object.entries(gl)
+      .filter(([key, v]) => {
+        const s = (st as Record<string, number>)[key];
+        if (v === undefined || v === 0) return false;
+        if (s === undefined) return true;
+        if (s === -1) return false;
+        return v === -1 || s < v;
+      })
+      .map(([key]) => key)
+      .sort();
+    expect(verlust.length).toBeGreaterThan(0);
+    expect(verlust).toContain('reports.export');
   });
 });

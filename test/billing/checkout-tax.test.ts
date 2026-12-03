@@ -22,6 +22,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 import {
   TAX_CHECKED_MARKETS,
   checkoutSubmitNotice,

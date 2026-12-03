@@ -31,6 +31,18 @@ on:
       - 'wrangler.toml'
       - '.github/workflows/deploy-cloudflare-pages.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Ziel: canary (Pages-Preview-Branch actions-canary, ohne Prod-Wirkung) oder production (nur mit Repo-Variable CLOUDFLARE_ACTIONS_DEPLOY=true und Freigabe in production)'
+        type: choice
+        default: canary
+        options:
+          - canary
+          - production
+      ref:
+        description: 'Optional: Commit-SHA aus der Historie von main (Rollback bzw. Rollback-Probe). Leer = aktueller main-Stand.'
+        type: string
+        default: ''
 
 concurrency:
   # Je Referenz statt global. Zuvor lag jeder Lauf des Repositories in
@@ -58,8 +70,62 @@ jobs:
     timeout-minutes: 25
     outputs:
       cf_ready: ${{ steps.cfcheck.outputs.ready }}
+      target: ${{ steps.target.outputs.target }}
+      sha: ${{ steps.target.outputs.sha }}
+      bundle: ${{ steps.bundle.outputs.bundle }}
     steps:
+      - name: Resolve deploy target and commit (fail closed)
+        # SYNC-INFRA-CICD-001, Option B. Genau ein Produktionsweg:
+        # - production nur, wenn die Repo-Variable CLOUDFLARE_ACTIONS_DEPLOY=true
+        #   gesetzt ist. Bis dahin liefert die Cloudflare-Git-Integration aus;
+        #   ein zusaetzlicher Actions-Prod-Deploy waere ein Doppel-Deploy.
+        # - canary laedt auf den Pages-Preview-Branch `actions-canary` und hat
+        #   keine Produktionswirkung. Damit wird der neue Pfad nachgewiesen,
+        #   bevor die Git-Integration fuer Produktion abgeschaltet wird.
+        # - ref (Rollback) muss in der Historie von main liegen.
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_REF: ${{ github.ref }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_REF: ${{ inputs.ref }}
+          ACTIONS_CANONICAL: ${{ vars.CLOUDFLARE_ACTIONS_DEPLOY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target=none
+          sha="$GITHUB_SHA"
+          if [ "$EVENT" = "push" ] && [ "$GH_REF" = "refs/heads/main" ] && [ "$ACTIONS_CANONICAL" = "true" ]; then
+            target=production
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$GH_REF" != "refs/heads/main" ]; then
+              echo "::error::workflow_dispatch nur von main."
+              exit 1
+            fi
+            if [ "$INPUT_TARGET" = "production" ] && [ "$ACTIONS_CANONICAL" != "true" ]; then
+              echo "::error::target=production erst nach Umstellung (Repo-Variable CLOUDFLARE_ACTIONS_DEPLOY=true). Vorher liefert die Git-Integration aus — ein Actions-Prod-Deploy waere doppelt."
+              exit 1
+            fi
+            target="$INPUT_TARGET"
+            if [ -n "$INPUT_REF" ]; then
+              if ! printf '%s' "$INPUT_REF" | grep -qE '^[0-9a-f]{7,40}$'; then
+                echo "::error::ref muss eine Commit-SHA sein."
+                exit 1
+              fi
+              status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${INPUT_REF}...${GITHUB_SHA}" --jq .status)
+              case "$status" in
+                ahead|identical) ;;
+                *) echo "::error::ref ${INPUT_REF} liegt nicht in der Historie von main (compare: ${status})."; exit 1 ;;
+              esac
+              sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${INPUT_REF}" --jq .sha)
+            fi
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploy-Ziel: \`$target\` · Commit: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ steps.target.outputs.sha }}
       - name: Detect Cloudflare credentials
         id: cfcheck
         env:
@@ -193,6 +259,15 @@ jobs:
             ls -la dist/ | head -20
             exit 1
           fi
+      - name: Record entry bundle (Herkunftsnachweis)
+        # Der Smoke-Test vergleicht diesen Namen mit der ausgelieferten Seite.
+        # So belegt er, dass genau DIESER Build live ist — nicht irgendeiner.
+        id: bundle
+        run: |
+          b=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
+          if [ -z "$b" ]; then echo "::error::Einstiegs-Bundle in dist/index.html nicht gefunden."; exit 1; fi
+          echo "bundle=$b" >> "$GITHUB_OUTPUT"
+          echo "Einstiegs-Bundle: \`$b\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload build artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -202,30 +277,83 @@ jobs:
 
   deploy:
     name: Deploy to Cloudflare Pages
-    # Upload nach Cloudflare Pages. Ohne diese Grenze gilt der GitHub-Standard von 360 Minuten —
+    # Upload nach Cloudflare Pages (Produktion). Ohne diese Grenze gilt der GitHub-Standard von 360 Minuten —
     # ein haengender Schritt blockiert dann sechs Stunden lang die
     # Warteschlange, statt schnell und lesbar zu scheitern.
     timeout-minutes: 15
     needs: build
-    # Pull requests may build/validate, but must never deploy to the production Pages branch.
-    # R1: auch workflow_dispatch nur von main, denn der Upload geht fest nach --branch=main.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.cf_ready == 'true'
+    # Nur target=production (siehe "Resolve deploy target"): nie aus Pull Requests,
+    # nie vor der Umstellung (CLOUDFLARE_ACTIONS_DEPLOY=true), nur von main.
+    if: needs.build.outputs.target == 'production' && needs.build.outputs.cf_ready == 'true'
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production
+    outputs:
+      url: ${{ steps.pages.outputs.deployment-url }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ needs.build.outputs.sha }}
       - name: Download build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: dist
           path: dist/
       - name: Deploy to Cloudflare Pages
+        id: pages
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=realsyncdynamics-ai --branch=main
+          command: pages deploy dist --project-name=realsyncdynamics-ai --branch=main --commit-hash=${{ needs.build.outputs.sha }} --commit-dirty=false
+      - name: Release record
+        env:
+          URL: ${{ steps.pages.outputs.deployment-url }}
+          SHA: ${{ needs.build.outputs.sha }}
+          BUNDLE: ${{ needs.build.outputs.bundle }}
+        run: |
+          {
+            echo "## Produktions-Release"
+            echo ""
+            echo "| Feld | Wert |"
+            echo "|---|---|"
+            echo "| Commit | \`$SHA\` |"
+            echo "| Lauf | \`${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}\` |"
+            echo "| Pages-Deployment | $URL |"
+            echo "| Einstiegs-Bundle | \`$BUNDLE\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-canary:
+    name: Deploy canary (Pages preview)
+    # Nachweis des Actions-Pfads ohne Produktionswirkung: Upload auf den
+    # Preview-Branch `actions-canary`. Auch fuer Rollback-Proben mit `ref`.
+    timeout-minutes: 15
+    needs: build
+    if: needs.build.outputs.target == 'canary' && needs.build.outputs.cf_ready == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.pages.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dist
+          path: dist/
+      - name: Deploy to Cloudflare Pages (preview branch)
+        id: pages
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=realsyncdynamics-ai --branch=actions-canary --commit-hash=${{ needs.build.outputs.sha }} --commit-dirty=false
+      - name: Canary record
+        env:
+          URL: ${{ steps.pages.outputs.deployment-url }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: echo "Canary \`$SHA\` → $URL (keine Produktionswirkung)" >> "$GITHUB_STEP_SUMMARY"
 
   smoke-test:
     name: Smoke test live routes
@@ -233,10 +361,16 @@ jobs:
     # ein haengender Schritt blockiert dann sechs Stunden lang die
     # Warteschlange, statt schnell und lesbar zu scheitern.
     timeout-minutes: 10
-    needs: [build, deploy]
-    # Live-route smoke tests only make sense after an authorized non-PR deployment.
-    if: github.event_name != 'pull_request' && needs.build.outputs.cf_ready == 'true'
+    needs: [build, deploy, deploy-canary]
+    # Nach genau einem erfolgreichen Deploy (Produktion oder Canary).
+    if: >-
+      always() && needs.build.result == 'success' &&
+      (needs.deploy.result == 'success' || needs['deploy-canary'].result == 'success')
     runs-on: ubuntu-latest
+    env:
+      TARGET: ${{ needs.build.outputs.target }}
+      EXPECTED_BUNDLE: ${{ needs.build.outputs.bundle }}
+      CANARY_URL: ${{ needs['deploy-canary'].outputs.url }}
     steps:
       - name: Wait for CDN propagation
         run: sleep 15
@@ -261,7 +395,27 @@ jobs:
         #     unterscheiden. Ein "eigener Titel"-Test wuerde /app faelschlich
         #     rot machen.
         run: |
-          BASE="https://realsyncdynamicsai.de"
+          if [ "$TARGET" = "production" ]; then
+            BASE="https://realsyncdynamicsai.de"
+          else
+            BASE="${CANARY_URL%/}"
+          fi
+          if [ -z "$BASE" ]; then echo "::error::Keine Ziel-URL fuer den Smoke-Test."; exit 1; fi
+          echo "Ziel: ${BASE} (${TARGET}), erwartetes Bundle: ${EXPECTED_BUNDLE}"
+
+          # Herkunftsnachweis: Ist genau dieser Build live? Bis zu 2 Minuten
+          # Geduld fuer die CDN-Verteilung, dann hart rot.
+          LIVE_BUNDLE=""
+          for i in $(seq 1 12); do
+            LIVE_BUNDLE=$(curl -sS -L --max-time 15 "${BASE}/" 2>/dev/null | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true)
+            [ "$LIVE_BUNDLE" = "$EXPECTED_BUNDLE" ] && break
+            sleep 10
+          done
+          if [ "$LIVE_BUNDLE" != "$EXPECTED_BUNDLE" ]; then
+            echo "::error::Ausgeliefert wird '${LIVE_BUNDLE}', erwartet '${EXPECTED_BUNDLE}' — dieser Build ist nicht live."
+            exit 1
+          fi
+          echo "✓ Herkunft: ${BASE} liefert das Bundle dieses Laufs"
           PRERENDERED="/pricing /audit /governance-runtime"
           # /realsync-landing: hier ueberschattete bis 2026-09-28 die statische
           # Datei public/realsync-landing.html die SPA-Route. Ihr Inline-

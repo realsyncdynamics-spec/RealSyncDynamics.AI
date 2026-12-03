@@ -69,7 +69,6 @@ jobs:
     # Warteschlange, statt schnell und lesbar zu scheitern.
     timeout-minutes: 25
     outputs:
-      cf_ready: ${{ steps.cfcheck.outputs.ready }}
       target: ${{ steps.target.outputs.target }}
       sha: ${{ steps.target.outputs.sha }}
       bundle: ${{ steps.bundle.outputs.bundle }}
@@ -126,60 +125,31 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: ${{ steps.target.outputs.sha }}
-      - name: Detect Cloudflare credentials
-        id: cfcheck
+      # Dieser Job laeuft ohne Environment (auch auf pull_request) und liest
+      # deshalb KEINE Cloudflare-Secrets (Gate-Test: kein Job ausserhalb von
+      # `production` liest CLOUDFLARE_API_TOKEN). Die Zugangsdaten prueft erst
+      # der Deploy-Job in `production`, wo sie als Environment-Secrets liegen.
+      # Uebernommen aus #2481.
+      - name: Explain deploy path
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_ACTIONS_CANONICAL: ${{ vars.CLOUDFLARE_ACTIONS_DEPLOY }}
-        # Die Zusammenfassung ist hier kein Beiwerk, sondern der Punkt.
-        # Dieser Workflow heisst "Deploy to Cloudflare Pages" und meldet auf
-        # `main` regelmaessig `success`, waehrend die Jobs `deploy` und
-        # `smoke-test` uebersprungen werden — beide haengen an `cf_ready`.
-        # Das ist so gewollt (die Git-Integration liefert aus), liest sich am
-        # gruenen Haken aber wie ein erfolgter Deploy. Gemessen am 2026-09-06:
-        # Auf demselben Commit steht "Deploy to Cloudflare Pages"
-        # (uebersprungen, GitHub Actions) direkt neben "Cloudflare Pages"
-        # (erfolgreich, App "Cloudflare Workers and Pages") — wer den ersten
-        # liest, haelt den Deploy fuer ausgefallen.
-        #
-        # Der Workflow-Name bleibt bewusst unveraendert: Er kann als
-        # `required check` in einer Branch-Protection-Regel stehen, und ein
-        # umbenannter Check gilt dort als fehlend statt als bestanden. Die
-        # Klarstellung geht deshalb in die Zusammenfassung, nicht in den Namen.
+          TARGET: ${{ steps.target.outputs.target }}
+        # Die Zusammenfassung ist hier kein Beiwerk, sondern der Punkt: Ein
+        # gruener Haken an "Deploy to Cloudflare Pages" ist ohne Deploy-Job
+        # kein Deploy-Beleg (gemessen 2026-09-06, deployment-kette-messen.md).
         run: |
           summary() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
-          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            summary "## Deploy aus GitHub Actions"
+          if [ "$TARGET" = "production" ] || [ "$TARGET" = "canary" ]; then
+            summary "## Deploy aus GitHub Actions (\`$TARGET\`)"
             summary ""
-            summary "Cloudflare-Zugangsdaten vorhanden — dieser Lauf deployt und prueft danach die Live-Routen."
-          elif [ "$CF_ACTIONS_CANONICAL" = "true" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            summary "## Deploy fehlgeschlagen: Zugangsdaten fehlen"
-            summary ""
-            summary "\`CLOUDFLARE_ACTIONS_DEPLOY\` ist auf \`true\` gesetzt, also ist der Actions-Pfad verbindlich —"
-            summary "aber \`CLOUDFLARE_API_TOKEN\` und/oder \`CLOUDFLARE_ACCOUNT_ID\` fehlen."
-            echo "::error::Cloudflare Actions deploy is required but credentials are missing."
-            exit 1
+            summary "Der Deploy-Job wartet auf die Freigabe in \`production\`, prueft dort die Zugangsdaten und deployt; danach laeuft der Smoke-Test."
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
             summary "## Dieser Lauf hat NICHT deployt"
             summary ""
-            summary "Gebaut wurde, ausgeliefert nicht. Die Jobs \`Deploy to Cloudflare Pages\` und"
-            summary "\`Smoke test live routes\` sind uebersprungen, weil keine Cloudflare-Zugangsdaten"
-            summary "hinterlegt sind. **Ein gruener Haken an diesem Workflow ist kein Deploy-Beleg.**"
-            summary ""
-            summary "Ausgeliefert wird durch die **Cloudflare-Git-Integration** (im Dashboard konfiguriert)."
-            summary "Ihr Beleg ist ein eigener Check-Run auf demselben Commit:"
-            summary ""
-            summary "| Check-Run | App | Bedeutung |"
-            summary "|---|---|---|"
-            summary "| \`Cloudflare Pages\` | Cloudflare Workers and Pages | **der echte Deploy** |"
-            summary "| \`Deploy to Cloudflare Pages\` | GitHub Actions | dieser Job — hier uebersprungen |"
-            summary ""
-            summary "Der Name traegt nicht, die App entscheidet. Hergang und Messmethode:"
-            summary "\`docs/runbooks/deployment-kette-messen.md\`."
+            summary "Gebaut wurde, ausgeliefert nicht. **Ein gruener Haken an diesem Workflow ist kein Deploy-Beleg.**"
+            summary "Solange die Repo-Variable \`CLOUDFLARE_ACTIONS_DEPLOY\` nicht \`true\` ist, liefert die"
+            summary "**Cloudflare-Git-Integration** aus. Ihr Beleg ist der Check-Run \`Cloudflare Pages\`"
+            summary "(App „Cloudflare Workers and Pages“) auf demselben Commit."
+            summary "Umstellung: \`docs/runbooks/cloudflare-actions-deploy-cutover.md\`."
             echo "::notice::Kein Deploy aus diesem Lauf — die Cloudflare-Git-Integration liefert aus (Check-Run 'Cloudflare Pages')."
           fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -284,7 +254,7 @@ jobs:
     needs: build
     # Nur target=production (siehe "Resolve deploy target"): nie aus Pull Requests,
     # nie vor der Umstellung (CLOUDFLARE_ACTIONS_DEPLOY=true), nur von main.
-    if: needs.build.outputs.target == 'production' && needs.build.outputs.cf_ready == 'true'
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.target == 'production'
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production
@@ -294,6 +264,16 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: ${{ needs.build.outputs.sha }}
+      # Fail-closed: Zugangsdaten erst hier (Environment `production`) pruefen.
+      - name: Verify Cloudflare credentials
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN und/oder CLOUDFLARE_ACCOUNT_ID fehlen in der Environment production."
+            exit 1
+          fi
       - name: Download build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -329,14 +309,28 @@ jobs:
     # Preview-Branch `actions-canary`. Auch fuer Rollback-Proben mit `ref`.
     timeout-minutes: 15
     needs: build
-    if: needs.build.outputs.target == 'canary' && needs.build.outputs.cf_ready == 'true'
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.target == 'canary'
     runs-on: ubuntu-latest
+    # Auch der Canary laeuft in `production`: Nur dort liegen die Zugangsdaten
+    # (Environment-Secrets). Die Freigabe ist also auch hier noetig, der Upload
+    # geht aber auf den Preview-Branch `actions-canary`, nicht in Produktion.
+    environment: production
     outputs:
       url: ${{ steps.pages.outputs.deployment-url }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: ${{ needs.build.outputs.sha }}
+      # Fail-closed: Zugangsdaten erst hier (Environment `production`) pruefen.
+      - name: Verify Cloudflare credentials
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN und/oder CLOUDFLARE_ACCOUNT_ID fehlen in der Environment production."
+            exit 1
+          fi
       - name: Download build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

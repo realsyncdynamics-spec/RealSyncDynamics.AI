@@ -1,7 +1,8 @@
 # Runbook: Frontend-Produktion über GitHub Actions (Option B)
 
 Stand: 2026-12-04 · Auftrag SYNC-INFRA-CICD-001 (AP-02) · Entscheidung Dominik: **Option B**.
-Ersetzt die Fassung vom 2026-07-21. Die alte Reihenfolge („Secrets setzen, dann
+Ersetzt die Fassung vom 2026-07-21 und schließt den Ansatz aus #2481
+(Zugangsdaten nur als Environment-Secrets in `production`) ein. Die alte Reihenfolge („Secrets setzen, dann
 Git-Integration trennen“) hätte beim ersten `main`-Push doppelt in Produktion
 deployt und durch das Trennen auch die PR-Previews abgeschaltet.
 
@@ -35,31 +36,43 @@ Deployment-URL und Bundle in die Job-Zusammenfassung; Cloudflare erhält die SHA
 
 ## Einrichtung (Dominik, in dieser Reihenfolge)
 
-### Schritt 1 — API-Token mit minimalen Rechten
+### Schritt 1 — Token prüfen bzw. anlegen
 
-Cloudflare-Dashboard → *My Profile → API Tokens → Create Token → Custom token*:
+Die Zugangsdaten liegen als **Environment-Secrets nur in `production`**. Der
+Build-Job (läuft auch für PRs) liest keine Cloudflare-Secrets; das sichert
+`test/ci/production-environment-gate.test.ts` („Kein Job außerhalb von
+production liest CLOUDFLARE_API_TOKEN“).
 
-| Einstellung | Wert |
-|---|---|
-| Permissions | **Account → Cloudflare Pages → Edit** (sonst nichts) |
-| Account Resources | nur das Konto mit `realsyncdynamics-ai` |
-| TTL | optional; bei Ablauf schlägt der Deploy fail-closed fehl |
+Wahrscheinlich existiert das Token dort schon: Die Worker-Deploys
+(`deploy-backend-cloudflare.yml`, `deploy-govard-gateway.yml`,
+`deploy-siteos-preview.yml`) lesen dasselbe `CLOUDFLARE_API_TOKEN` in
+`production` und liefen erfolgreich, während der Pages-Build außerhalb von
+`production` es nie sah (Schluss aus der Laufhistorie, nicht direkt geprüft).
 
-### Schritt 2 — Repo-Secrets
-
-Repo → *Settings → Secrets and variables → Actions → Secrets*:
+Repo → *Settings → Environments → `production` → Environment secrets*:
 
 | Secret | Inhalt |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | Token aus Schritt 1 |
+| `CLOUDFLARE_API_TOKEN` | **ein** Token für alle Jobs in `production`: die bisherigen Worker-Rechte **plus Account → Cloudflare Pages → Edit**. Nur auf das Konto mit `realsyncdynamics-ai` beschränken. |
 | `CLOUDFLARE_ACCOUNT_ID` | Account-ID (Dashboard, rechte Seitenleiste) |
 
-Ab hier ändert sich an der Produktion **nichts**: Ohne die Variable aus Schritt 5
-deployt Actions nicht nach Produktion.
+Fehlt *Pages: Edit*, Token im Cloudflare-Dashboard bearbeiten (nicht neu
+anlegen, sonst brechen die Worker-Deploys).
+
+### Schritt 2 — gleichnamiges Repo-Secret entfernen
+
+Falls unter *Settings → Secrets and variables → Actions → Repository secrets*
+ebenfalls `CLOUDFLARE_API_TOKEN` steht: löschen. Das Environment-Secret
+überdeckt es nur in `production`-Jobs; als Repo-Secret wäre es für jeden Job
+lesbar.
+
+Bis hierhin ändert sich an der Produktion **nichts**.
 
 ### Schritt 3 — Canary-Nachweis
 
-Actions → „Deploy to Cloudflare Pages“ → *Run workflow* auf `main`, `target=canary`.
+Actions → „Deploy to Cloudflare Pages“ → *Run workflow* auf `main`, `target=canary`,
+danach Freigabe in `production` erteilen (der Canary braucht sie, weil nur dort
+die Zugangsdaten liegen; hochgeladen wird trotzdem nur auf `actions-canary`).
 Abnahme: `build`, `deploy-canary`, `smoke-test` grün; Zusammenfassung nennt Commit
 und Canary-URL; der Smoke-Test meldet „Herkunft … liefert das Bundle dieses Laufs“.
 

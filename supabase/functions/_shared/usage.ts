@@ -4,6 +4,7 @@
 //
 // 1. Read current month total:           getCurrentTotal(admin, tenantId, key)
 // 2. Check + record in one go:           consumeUsage(admin, tenantId, key, delta)
+// 3. Check only (book later):            assertWithinQuota(admin, tenantId, key, delta)
 //
 // `consumeUsage` is the canonical pattern: it loads the per-tenant entitlement
 // limit (from product_entitlements via tenant_entitlements), checks any global
@@ -22,6 +23,7 @@
 // quotas".
 
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { quotaViolation } from './quotaRule.ts';
 
 export class UsageError extends Error {
   code: 'QUOTA_EXCEEDED' | 'INTERNAL' | 'NOT_FOUND' = 'QUOTA_EXCEEDED';
@@ -110,6 +112,47 @@ export async function recordUsage(
   if (error) throw new UsageError(error.message, 'INTERNAL');
 }
 
+interface QuotaState {
+  current: number;
+  next: number;
+  planLimit: number | null;
+  cfg: ConfigRow | null;
+}
+
+/**
+ * Reine Kontingentprüfung ohne Buchung — dieselbe Regel wie consumeUsage
+ * (Plan-Limit aus tenant_entitlements, -1 = unbegrenzt, fehlender Eintrag =
+ * kein Kontingent; globale hard_limit aus usage_limits_config).
+ *
+ * Für Aufrufer, die den tatsächlichen Verbrauch erst NACH dem externen Aufruf
+ * kennen (ai-gateway: Tokens) und deshalb vorher sperren, danach mit
+ * recordUsage buchen. Wirft UsageError('QUOTA_EXCEEDED') bzw. ('INTERNAL').
+ */
+export async function assertWithinQuota(
+  admin: SupabaseClient,
+  tenantId: string,
+  entitlementKey: string,
+  delta = 1,
+): Promise<QuotaState> {
+  const [current, limits] = await Promise.all([
+    getCurrentTotal(admin, tenantId, entitlementKey),
+    loadLimits(admin, tenantId, entitlementKey),
+  ]);
+
+  const next = current + delta;
+  const planLimit = limits.planLimit;
+  const violation = quotaViolation({
+    entitlementKey,
+    current,
+    delta,
+    planLimit,
+    hardLimit: limits.cfg?.hard_limit ?? null,
+  });
+  if (violation) throw new UsageError(violation.message, 'QUOTA_EXCEEDED', violation.details);
+
+  return { current, next, planLimit, cfg: limits.cfg };
+}
+
 export async function consumeUsage(
   admin: SupabaseClient,
   tenantId: string,
@@ -117,32 +160,8 @@ export async function consumeUsage(
   delta = 1,
   metadata: Record<string, unknown> = {},
 ): Promise<UsageSnapshot> {
-  const [current, limits] = await Promise.all([
-    getCurrentTotal(admin, tenantId, entitlementKey),
-    loadLimits(admin, tenantId, entitlementKey),
-  ]);
-
-  const next = current + delta;
-
-  // Per-plan limit (from product_entitlements). -1 = unlimited, 0 / missing = no quota.
-  const planLimit = limits.planLimit;
-  if (planLimit !== null && planLimit !== -1 && delta > 0 && next > planLimit) {
-    throw new UsageError(
-      `quota ${entitlementKey} exceeded for plan (${next} / ${planLimit})`,
-      'QUOTA_EXCEEDED',
-      { entitlementKey, current, requested: delta, limit: planLimit, source: 'plan' },
-    );
-  }
-
-  // Global cap from usage_limits_config (orthogonal to plan).
-  const hard = limits.cfg?.hard_limit ?? null;
-  if (hard !== null && delta > 0 && next > hard) {
-    throw new UsageError(
-      `quota ${entitlementKey} exceeded global cap (${next} / ${hard})`,
-      'QUOTA_EXCEEDED',
-      { entitlementKey, current, requested: delta, limit: hard, source: 'global' },
-    );
-  }
+  const { next, planLimit, cfg } = await assertWithinQuota(admin, tenantId, entitlementKey, delta);
+  const hard = cfg?.hard_limit ?? null;
 
   // Insert event — trigger keeps usage_totals in sync.
   const { error: insertErr } = await admin.from('usage_events').insert({
@@ -153,12 +172,12 @@ export async function consumeUsage(
   });
   if (insertErr) throw new UsageError(insertErr.message, 'INTERNAL');
 
-  const soft = limits.cfg?.soft_limit ?? null;
+  const soft = cfg?.soft_limit ?? null;
   return {
     total: next,
     hardLimit: hard ?? planLimit ?? null,
     softLimit: soft,
-    billingMode: limits.cfg?.billing_mode ?? 'included',
+    billingMode: cfg?.billing_mode ?? 'included',
     warning: soft !== null && next >= soft,
   };
 }

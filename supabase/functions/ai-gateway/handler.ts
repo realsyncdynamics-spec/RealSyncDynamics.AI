@@ -13,6 +13,9 @@
 //   4. Politik: Profil-Allowlist, max_tokens-Clamp, system_prompt-Regeln
 //   5. Rate-Limit pro Principal (ohne feature) + optional Feature-Bucket
 //   6. PDP (PEP) mit Tenant, Provider, Modell und Region — fail-closed (MP-0)
+//   6b. Kontingent des Mandanten (M1 CP-01) — überschritten → 402
+//      QUOTA_EXCEEDED, Prüffehler → 503 QUOTA_CHECK_UNAVAILABLE; in beiden
+//      Fällen KEIN Provider-Aufruf, Evidence `blocked` an derselben Request-ID.
 //   7. Evidence-Reservierung `ai:call_started` — schlägt sie fehl, KEIN
 //      Provider-Aufruf (503 EVIDENCE_UNAVAILABLE) (MP-0)
 //   8. Provider, danach Abschluss `ai:call` / `ai:call_failed`. Scheitert der
@@ -138,6 +141,22 @@ export function usageTokens(usage: AiGatewayUsage | undefined | null): number {
   return total > 0 ? Math.floor(total) : 0;
 }
 
+/** Eingabe der Kontingentprüfung VOR dem Provider-Aufruf (M1 CP-01). */
+export interface QuotaCheck {
+  /** Aus dem Principal (requireAuthAndTenant bzw. signierte Bestätigung), nie aus dem Body. */
+  tenantId: string;
+  path: 'user' | 'service';
+  userId: string | null;
+  internalCaller: InternalCaller | null;
+  feature: string;
+  route: string;
+}
+
+/** Ergebnis: ok, oder Ablehnung (402 überschritten, 5xx Prüfung nicht möglich). */
+export type QuotaDecision =
+  | { ok: true }
+  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
+
 export interface PdpVerdict {
   decision: string;
   /**
@@ -204,6 +223,14 @@ export interface GatewayHandlerDeps {
    * Abhängigkeit, wird nicht gebucht.
    */
   recordUsage?: (booking: UsageBooking) => Promise<void>;
+  /**
+   * Kontingentsperre (M1 CP-01) VOR Evidence-Reservierung und Provider-Aufruf,
+   * nur für Aufrufe mit Mandant (wie die Buchung). index.ts verdrahtet sie
+   * immer (Vertragstest). Fail-closed: `ok:false` → Ablehnung mit dem
+   * gelieferten Status; wirft die Prüfung → 503 QUOTA_CHECK_UNAVAILABLE.
+   * Fehlt die Abhängigkeit (nur Test-Harnesses), wird nicht geprüft.
+   */
+  checkQuota?: (q: QuotaCheck) => Promise<QuotaDecision>;
   /**
    * Schreibt Evidence nach ai_evidence_events (MP-0, fail-closed):
    * `ai:call_started` VOR dem Provider — Fehler oder fehlende Abhängigkeit
@@ -369,6 +396,36 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     }
   }
 
+  // ── Kontingentsperre (M1 CP-01, fail-closed) ───────────────────────
+
+  /** null = weiter; Response = KEIN Provider-Aufruf. */
+  async function enforceQuota(p: Principal, route: string, feature: string, requestId: string): Promise<Response | null> {
+    if (!deps.checkQuota || !p.tenantId) return null;
+    let decision: QuotaDecision;
+    try {
+      decision = await deps.checkQuota({
+        tenantId: p.tenantId,
+        path: p.kind,
+        userId: p.kind === 'user' ? p.userId : null,
+        internalCaller: p.kind === 'service' ? p.caller : null,
+        feature,
+        route,
+      });
+    } catch (e) {
+      log({ scope: 'ai-gateway-quota', event: 'check_failed', severity: 'critical', tenant_id: p.tenantId, feature, route, request_id: requestId, error: String((e as Error)?.message ?? e).slice(0, 200) });
+      return jsonError(503, 'QUOTA_CHECK_UNAVAILABLE', 'Anfrage abgelehnt: Die Kontingentprüfung ist nicht verfügbar.', corsHeaders);
+    }
+    if (decision && decision.ok === true) return null;
+    if (!decision || typeof decision !== 'object') {
+      // Unklare Antwort der Prüfung gilt als Fehler — nie als Freigabe.
+      log({ scope: 'ai-gateway-quota', event: 'check_failed', severity: 'critical', tenant_id: p.tenantId, feature, route, request_id: requestId, error: 'invalid decision' });
+      return jsonError(503, 'QUOTA_CHECK_UNAVAILABLE', 'Anfrage abgelehnt: Die Kontingentprüfung ist nicht verfügbar.', corsHeaders);
+    }
+    log({ scope: 'ai-gateway-quota', event: 'denied', tenant_id: p.tenantId, feature, route, request_id: requestId, code: decision.code });
+    const status = Number.isInteger(decision.status) && decision.status >= 400 ? decision.status : 402;
+    return jsonError(status, decision.code || 'QUOTA_EXCEEDED', decision.message, corsHeaders, decision.details);
+  }
+
   // ── Evidence pro KI-Call (WP9 / M3, fail-closed seit MP-0) ─────────
 
   interface EvidenceOutcome {
@@ -530,6 +587,21 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
         latencyMs: Math.max(0, now() - startedAt),
       });
       return verdict;
+    }
+
+    // M1 CP-01: Kontingent VOR Evidence-Reservierung und Provider-Aufruf.
+    const quotaDenied = await enforceQuota(p, route, request.feature, requestId);
+    if (quotaDenied) {
+      const code = await errorCodeOf(quotaDenied);
+      await finalizeEvidence(p, route, op, request, target, {
+        stage: 'blocked',
+        verdict: 'block',
+        reasons: code ? [code] : [],
+        provider: target.provider,
+        requestId,
+        latencyMs: Math.max(0, now() - startedAt),
+      });
+      return quotaDenied;
     }
 
     const reserved = await reserveEvidence(p, route, op, request, target, {

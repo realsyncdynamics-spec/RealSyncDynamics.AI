@@ -60,9 +60,9 @@ RealSyncDynamics.AI is a complete EU-sovereign SaaS compliance platform for the 
 
 | Ziel | Was | Steuerung |
 |------|-----|-----------|
-| **Cloudflare Pages** | Frontend (Live-Site), Projekt `realsyncdynamics-ai` | Native Git-Integration von Cloudflare, ohne Repo-Secret (gemessen 03.12.2026). `deploy-cloudflare-pages.yml` ist Build-Validierung; `deploy`- und `smoke-test`-Job werden übersprungen, solange `CLOUDFLARE_API_TOKEN` und `CLOUDFLARE_ACCOUNT_ID` fehlen. Das Pages-Projekt `realsync-landing` ist **nicht** live. |
+| **Cloudflare Pages** | Frontend (Live-Site), Projekt `realsyncdynamics-ai` | Native Git-Integration von Cloudflare, ohne Repo-Secret (gemessen 03.12.2026). `deploy-cloudflare-pages.yml` ist heute Build-Validierung (Deploy-Jobs übersprungen). Zielbild Option B (#2528): Actions deployt nach Freigabe in `production`, gesteuert über die Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY`; Umschaltung nach `docs/runbooks/cloudflare-actions-deploy-cutover.md`. Das Pages-Projekt `realsync-landing` ist **nicht** live. |
 | **Supabase** | Datenbank, Edge Functions | `deploy.yml`, nur von `main` und nur nach Freigabe in der GitHub-Environment `production` (R1). Migrationen nur append-only. |
-| **VPS (Docker/Traefik)** | *derzeit nichts* | `docker-deploy.yml` und die VPS-Frontend-Workflows laufen seit 03.08.2026 nicht mehr erfolgreich; `deploy-agent-runtime-vps.yml` scheitert an fehlenden Secrets; `vps-backup.yml` ist pausiert. Zielbild Agent-Runtime: separater EU-VPS (offen). |
+| **VPS (Docker/Traefik)** | *derzeit nichts erfolgreich* | `docker-deploy.yml` und die VPS-Frontend-Workflows laufen seit 03.08.2026 nicht mehr erfolgreich (gesperrt mit #2527); `deploy-playwright-scanner.yml` deployt bei jedem Push auf `main` per SSH/rsync (Environment `production`) und scheitert seit 26.09.2026 — **nicht gesperrt, offener VPS-Weg**; `deploy-agent-runtime-vps.yml` scheitert an fehlenden Secrets; `vps-backup.yml` ist pausiert. Zielbild Agent-Runtime: separater EU-VPS (offen). |
 | **Vercel** | *nichts* | Siehe unten. |
 
 Inventar, Belege und offene Entscheidung zum einzigen Frontend-Weg:

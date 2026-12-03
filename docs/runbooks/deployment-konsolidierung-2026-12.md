@@ -31,12 +31,12 @@ Ziel existiert nicht mehr bzw. seit Monaten kein erfolgreicher Lauf.
 | Workflow | Trigger | Environment | Ziel | Letzter Lauf | Klasse |
 |----------|---------|-------------|------|--------------|--------|
 | `deploy.yml` | push `main` (supabase/**), dispatch | `production` | Supabase DB + Functions | 03.12. dispatch success | **aktiv** |
-| `deploy-cloudflare-pages.yml` | push/PR `main`, dispatch | `production` (nur deploy-Job) | Pages `realsyncdynamics-ai` | 03.12. success, deploy skipped | **Prüfung** |
+| `deploy-cloudflare-pages.yml` | push/PR `main`, dispatch | `production` (Deploy-Jobs; ab #2528 auch Canary) | Pages `realsyncdynamics-ai` | 03.12. success, deploy skipped | **Prüfung** |
 | `deploy-backend-cloudflare.yml` | push `main`, dispatch | `production` | Workers | 29.11. failure (abgelehnt), zuvor 28.09. success | aktiv (gated) |
 | `deploy-govard-gateway.yml` | push `main`, dispatch | `production` | Worker Govard | 29.11. failure (abgelehnt) | aktiv (gated) |
 | `deploy-siteos-preview.yml` | push `main`, dispatch | `production` | Pages SiteOS-Preview | 29.11. failure (abgelehnt) | aktiv (gated) |
 | `deploy-agent-runtime-vps.yml` | push `main`, dispatch | `production` | VPS | 29.11. failure | **blockiert** (Secrets fehlen) |
-| `deploy-playwright-scanner.yml` | push `main`, dispatch | `production` | VPS | 09.11. failure | **blockiert** |
+| `deploy-playwright-scanner.yml` | push `main`, dispatch | `production` | VPS (SSH/rsync) | 09.11. failure | **blockiert**, aber nicht gesperrt — offener VPS-Weg (DEPUTY) |
 | `deploy-frontend-production.yml` | dispatch | `production` | VPS/Cloudflare | 03.08. failure | **veraltet** |
 | `deploy-frontend-vps.yml` | dispatch | `production` | VPS | 03.08. failure | **veraltet** |
 | `deploy-frontend-vps-production.yml` | dispatch | `production` | VPS | nie gelaufen | **veraltet** |

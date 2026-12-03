@@ -1,103 +1,92 @@
-# Agent Runtime — VPS deploy path
+# Agent Runtime — VPS-Deploy-Pfad
 
-This directory is the smallest host-local production path for `apps/agent-runtime`.
-It does **not** select a VPS, configure DNS/reverse proxy, create telephony resources,
-seed voice configuration, or contain secret values.
+Kleinster produktiver Pfad für `apps/agent-runtime` auf einem eigenen Linux-Host
+mit Docker. Cloudflare (Frontend) und Supabase (Datenbank, Edge Functions) bleiben
+unverändert; der VPS betreibt nur diesen einen Container.
 
-The repository's current frontend deployment runbook documents `187.77.89.1` as
-the VPS target, but this deploy path deliberately has no remote SSH automation.
-Run it only after the target host has been independently verified.
+> **Stand 2026-12-03:** Es gibt **keinen** aktiven Ziel-Host. Der frühere VPS ist
+> ausgelaufen. Befund: `docs/runbooks/agent-runtime-vps-deploy-befund.md`.
+> Einrichtung eines neuen Hosts: `docs/runbooks/agent-runtime-vps-bootstrap.md`.
 
-## Hard boundary
+## Wie deployt wird
 
-This step provides only:
+Der Deploy läuft **automatisch per SSH** über
+`.github/workflows/deploy-agent-runtime-vps.yml`:
 
-- Docker build of `apps/agent-runtime/Dockerfile`
-- host-local bind on `127.0.0.1:8787`
-- `GET /health` container healthcheck
-- exactly the four Voice runtime values required for the governed session path:
-  `AGENT_RUNTIME_API_TOKEN`, `XAI_API_KEY`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY`
+| Punkt | Verhalten |
+|---|---|
+| Auslöser | `workflow_dispatch` sowie Push auf `main` mit Änderungen unter `apps/agent-runtime/**`, `deploy/agent-runtime-vps/**` oder an der Workflow-Datei |
+| Kein Auslöser | Pull Requests, Pushes auf andere Branches (z. B. `claude/**`) |
+| Gate | GitHub-Environment `production`: jeder Lauf wartet auf manuelle Freigabe |
+| Fail-closed | Abbruch, wenn ein Pflicht-Secret fehlt oder der SSH-Port nicht erreichbar ist |
+| Ziel auf dem Host | `/var/www/realsyncdynamicsai-frontend/{apps/agent-runtime,deploy/agent-runtime-vps}` per `rsync` |
+| `.env` | wird vom Workflow aus Secrets erzeugt (Modus `600`), nie committet |
+| Start | `docker compose --env-file .env up -d --build` (Image-Build auf dem Host) |
+| Prüfung | Container `healthy`, `GET /health`, `GET /agents` ohne Token = `401`, mit Token = ok |
+| Rollback | automatisch auf `realsync-agent-runtime:previous`, wenn eine Prüfung scheitert |
 
-It does **not** add Telnyx/Twilio/SIP, a Worker, public routing, DNS, migration,
-or rows in `voice_bot_configs` / `voice_number_bindings`.
+**Achtung:** Jeder Merge nach `main`, der Dateien in diesem Verzeichnis oder unter
+`apps/agent-runtime/**` ändert, startet einen Lauf, der am Gate `production` wartet.
+Solange kein Host und keine Secrets bereitstehen: **Freigabe ablehnen.**
 
-## Preflight on the verified VPS
+## Dateien
 
-From the repository root:
+| Datei | Zweck |
+|---|---|
+| `docker-compose.yml` | Ein Dienst `agent-runtime`, Bind `127.0.0.1:8787`, Healthcheck `GET /health` |
+| `.env.example` | Variablennamen (ohne Werte) für den manuellen Pfad |
+| `bootstrap-host.sh` | Einmaliges Host-Setup (Ubuntu LTS, Docker, Deploy-User, SSH nur Key, ufw 22+443, optional Caddy) |
+| `healthcheck.sh` | Prüfpfad auf dem Host (Health, Auth, Loopback-Bind, ufw, optional öffentliche Domain) |
+| `rollback.sh` | Manueller Rollback auf `:previous` oder ein anderes vorhandenes Image-Tag |
 
-```bash
-docker --version
-docker compose version
+## Grenzen
 
-# Do not destroy or replace an existing runtime blindly.
-docker ps -a --filter "name=^/realsync-agent-runtime$" \
-  --format '{{.Names}} {{.Status}} {{.Ports}}'
+Dieser Pfad liefert **nur**:
 
-# 8787 must either be free or belong to the runtime you intentionally replace.
-ss -ltnp | grep ':8787' || true
-```
+- Docker-Build von `apps/agent-runtime/Dockerfile`
+- Bind auf `127.0.0.1:8787` (Port nie öffentlich; Docker-Ports umgehen `ufw`)
+- Healthcheck `GET /health`
+- genau die vier Runtime-Werte `AGENT_RUNTIME_API_TOKEN`, `XAI_API_KEY`,
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 
-If an existing `realsync-agent-runtime` is present, inspect it first. This runbook
-contains no automatic `docker rm`, `docker compose down`, firewall change, or
-port takeover.
+Er richtet **keine** Telefonie (Telnyx/Twilio/SIP), keinen Worker, keine DNS-Einträge,
+keine Migration und keine Zeilen in `voice_bot_configs` / `voice_number_bindings` ein.
+Ein öffentlicher HTTPS-Endpunkt entsteht nur, wenn `bootstrap-host.sh` mit
+`--runtime-domain` läuft (Caddy auf 443 → `127.0.0.1:8787`) und der DNS-Eintrag
+separat gesetzt wurde.
 
-## Configure secrets on the host
+## Manueller Pfad (Notfall, ohne Workflow)
+
+Nur auf einem Host, der nach dem Bootstrap-Runbook eingerichtet und geprüft wurde.
+Als Deploy-User im Verzeichnis `/var/www/realsyncdynamicsai-frontend`:
 
 ```bash
 cd deploy/agent-runtime-vps
 cp .env.example .env
 chmod 600 .env
-$EDITOR .env
-```
-
-Fill the four required values in `.env`. Never commit that file and never put the
-service-role key in browser, frontend, GitHub Pages, Cloudflare Pages, or client code.
-
-Validate interpolation before starting:
-
-```bash
-docker compose --env-file .env config >/dev/null
-```
-
-A missing required value must make this command fail.
-
-## Start
-
-```bash
+$EDITOR .env                       # vier Pflichtwerte eintragen
+docker compose --env-file .env config >/dev/null   # fehlender Wert → Fehler
+docker image tag realsync-agent-runtime:latest realsync-agent-runtime:previous 2>/dev/null || true
 docker compose --env-file .env up -d --build
-docker compose --env-file .env ps
+bash healthcheck.sh
 ```
 
-## Verify locally on the VPS
+Bei Fehler: `bash rollback.sh`. Vorhandene Tags: `bash rollback.sh --list`.
+Ein fremder Container namens `realsync-agent-runtime` (anderes Compose-Projekt) wird
+vom Workflow nicht übernommen; vorher prüfen:
 
 ```bash
-curl -fsS http://127.0.0.1:8787/health
-
-# Auth must fail without the Bearer token.
-test "$(curl -sS -o /dev/null -w '%{http_code}' \
-  http://127.0.0.1:8787/agents)" = "401"
-
-# Authenticated route must answer. The token stays inside the container env.
-docker compose --env-file .env exec -T agent-runtime sh -c \
-  'wget -qO- --header="Authorization: Bearer $AGENT_RUNTIME_API_TOKEN" \
-  http://127.0.0.1:8787/agents >/dev/null'
+docker ps -a --filter "name=^/realsync-agent-runtime$" --format '{{.Names}} {{.Status}} {{.Ports}}'
+ss -ltnp | grep ':8787' || true
 ```
 
-Only after these checks pass is the host side ready for Voice configuration.
+## Voice-Daten-Gate
 
-## Voice data gate
+Ein echter Voice-Start braucht zusätzlich in Produktion:
 
-A real Voice start still requires both of these production rows:
+1. eine aktive Zeile in `voice_bot_configs` für einen echten Voice-Bot;
+2. eine aktive Zeile in `voice_number_bindings` für die echte E.164-Nummer/den Provider.
 
-1. one active `voice_bot_configs` row for a real Voice bot;
-2. one active `voice_number_bindings` row for the real E.164 number/provider.
-
-Do not reuse a disabled chat/test bot and do not invent a phone number or provider
-reference. Until both rows exist, `POST /voice-sessions` must remain fail-closed.
-
-## Public exposure
-
-None is configured here. `127.0.0.1:8787` is intentional. If a public or
-telephony-facing endpoint is later required, add the reverse proxy/DNS step
-separately after the local health/auth checks are proven.
+Keinen deaktivierten Chat-/Testbot wiederverwenden, keine Rufnummer oder
+Provider-Referenz erfinden. Bis beide Zeilen existieren, bleibt `POST /voice-sessions`
+fail-closed.

@@ -345,6 +345,12 @@ describe('Netto-Anzeige folgt dem Steuermodus (#2157)', () => {
       return (data['@graph'] ?? [data]).flatMap((node: { offers?: unknown[] }) => node.offers ?? []);
     });
     const enterprise = offers.find((offer: { name?: string }) => offer.name === 'Enterprise');
+    if (!PUBLIC_PRICING_VISIBLE) {
+      // Owner 03.12.2026: keine öffentlichen Preispakete, also auch kein Enterprise-Offer.
+      expect(offers).toEqual([]);
+      expect(html).not.toMatch(/netto|valueAddedTaxIncluded/);
+      return;
+    }
     expect(enterprise).toBeDefined();
     expect(JSON.stringify(enterprise)).not.toMatch(/netto|valueAddedTaxIncluded/);
   });

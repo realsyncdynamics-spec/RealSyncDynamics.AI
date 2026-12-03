@@ -7,6 +7,7 @@ import {
   faqs, planCards, pricingIntro, productNote, productStatus,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
+import { PUBLIC_PRICING_VISIBLE } from '../config/public-pricing';
 import '../styles/landing-v3.css';
 
 /**
@@ -21,6 +22,8 @@ import '../styles/landing-v3.css';
  *   - Browser-Agent (nicht auf main, kein Registry-Eintrag)
  *   - Badges zur Backend-Anbindung (keine Registry-Quelle)
  *   - fest eingetragene Preise und Checkout-Links
+ * Preispakete (Abschnitt #preise, Nav-Link, Preisfrage) hängen seit 03.12.2026
+ * an `PUBLIC_PRICING_VISIBLE` und sind derzeit ausgeblendet.
  * Status, Preise, Beta, Steuerhinweis und Firma kommen aus den Quellen in
  * landingV3Data.ts.
  *
@@ -70,7 +73,7 @@ export function LandingV3() {
     navigate(`/audit?domain=${encodeURIComponent(value)}&source=${SOURCE}`);
   };
 
-  const plans = planCards();
+  const plans = PUBLIC_PRICING_VISIBLE ? planCards() : [];
   const current = PRODUCTS[active]!;
 
   return (
@@ -88,7 +91,7 @@ export function LandingV3() {
         <nav className="lv3-nav" aria-label="Hauptnavigation">
           <Link to="/" className="lv3-brand">RealSync Dynamics &amp; AI</Link>
           <a href="#katalog">Produkte</a>
-          <a href="#preise">Preise</a>
+          {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
           <Link to="/contact-sales">Kontakt</Link>
           <Link to="/welcome">Anmelden</Link>
@@ -245,31 +248,33 @@ export function LandingV3() {
           </ol>
         </section>
 
-        <section id="preise" className="lv3-section" aria-labelledby="lv3-preise-h">
-          <span className="lv3-eyebrow">Pakete</span>
-          <h2 id="lv3-preise-h" className="lv3-h2">Klein anfangen. Mitwachsen.</h2>
-          <p className="lv3-text">{pricingIntro()}</p>
-          <div className="lv3-plans">
-            {plans.map((p) => (
-              <article key={p.id} className="lv3-plan" data-featured={p.featured} data-testid={`v3-plan-${p.id}`}>
-                {p.badge ? <StatusPill label={p.badge} /> : null}
-                <h3 className="lv3-h3">{p.name}</h3>
-                <p className="lv3-price">
-                  <strong>{p.price}</strong>
-                  {p.listPrice ? <s aria-label={`statt ${p.listPrice}`}>{p.listPrice}</s> : null}
-                  <span>{p.unit}</span>
-                </p>
-                <p className="lv3-plan-note">{p.note}</p>
-                <p className="lv3-plan-desc">{p.desc}</p>
-                <ul className="lv3-plan-list">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-                <Link to={p.href} className={p.featured ? 'lv3-btn lv3-btn--solid' : 'lv3-btn'}>{p.cta}</Link>
-              </article>
-            ))}
-          </div>
-          <p className="lv3-fine" data-testid="v3-tax-note">
-            {TAX_NOTE} Verbindlich sind Preise und Leistungen auf <Link to="/pricing">der Preisseite</Link>.
-          </p>
-        </section>
+        {PUBLIC_PRICING_VISIBLE ? (
+          <section id="preise" className="lv3-section" aria-labelledby="lv3-preise-h">
+            <span className="lv3-eyebrow">Pakete</span>
+            <h2 id="lv3-preise-h" className="lv3-h2">Klein anfangen. Mitwachsen.</h2>
+            <p className="lv3-text">{pricingIntro()}</p>
+            <div className="lv3-plans">
+              {plans.map((p) => (
+                <article key={p.id} className="lv3-plan" data-featured={p.featured} data-testid={`v3-plan-${p.id}`}>
+                  {p.badge ? <StatusPill label={p.badge} /> : null}
+                  <h3 className="lv3-h3">{p.name}</h3>
+                  <p className="lv3-price">
+                    <strong>{p.price}</strong>
+                    {p.listPrice ? <s aria-label={`statt ${p.listPrice}`}>{p.listPrice}</s> : null}
+                    <span>{p.unit}</span>
+                  </p>
+                  <p className="lv3-plan-note">{p.note}</p>
+                  <p className="lv3-plan-desc">{p.desc}</p>
+                  <ul className="lv3-plan-list">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+                  <Link to={p.href} className={p.featured ? 'lv3-btn lv3-btn--solid' : 'lv3-btn'}>{p.cta}</Link>
+                </article>
+              ))}
+            </div>
+            <p className="lv3-fine" data-testid="v3-tax-note">
+              {TAX_NOTE} Verbindlich sind Preise und Leistungen auf <Link to="/pricing">der Preisseite</Link>.
+            </p>
+          </section>
+        ) : null}
 
         <section id="start" className="lv3-section lv3-start" aria-labelledby="lv3-start-h">
           <h2 id="lv3-start-h" className="lv3-h2 lv3-h2--xl">Wo steht Ihre Website?</h2>

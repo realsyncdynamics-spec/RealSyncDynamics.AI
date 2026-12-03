@@ -42,8 +42,10 @@ const FILES = [
 describe('CP-03 Quelltext-Wächter: keine Direktaufrufe mehr', () => {
   it.each(FILES)('%s ruft keinen LLM-Provider direkt auf', (file: string) => {
     const code = stripComments(read(file));
-    expect(code).not.toMatch(/api\.anthropic\.com/);
-    expect(code).not.toMatch(/api\.openai\.com/);
+    // Hostnamen als Teilstring (kein Regex): Der Wächter sucht jede
+    // Erwähnung im Quelltext, nicht eine URL-Prüfung.
+    expect(code).not.toContain('api.anthropic.com');
+    expect(code).not.toContain('api.openai.com');
     expect(code).not.toMatch(/ANTHROPIC_API_KEY/);
     expect(code).not.toMatch(/OPENAI_API_KEY/);
     expect(code).not.toMatch(/@anthropic-ai\/sdk/);

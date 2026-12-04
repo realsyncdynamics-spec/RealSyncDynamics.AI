@@ -12,24 +12,21 @@ Hosting der Laufzeit: EU (Supabase, Region Frankfurt).
 
 - [Startseite](https://realsyncdynamicsai.de/): AI Compliance Operations OS for Europe
 - [Kostenloser Audit](https://realsyncdynamicsai.de/audit): DSGVO-Scan einer Website-URL, Ergebnis in etwa 60 Sekunden
-- [AI Governance OS](https://realsyncdynamicsai.de/ai-governance): Inventar, Risikoklassifizierung, Policies, Evidence
+- [AI Governance OS](https://realsyncdynamicsai.de/ai-act): Inventar, Risikoklassifizierung, Policies, Evidence
 - [Funktionen](https://realsyncdynamicsai.de/features): Website-Scan, AI-Act-Inventar, Audit-Trail
-- [Integrationen](https://realsyncdynamicsai.de/integrations): Shopify, WordPress, Matomo, n8n
+- [Integrationen](https://realsyncdynamicsai.de/integrationen): Shopify, WordPress, Matomo, n8n
 - [API-Dokumentation](https://realsyncdynamicsai.de/api-docs)
 
-## Preise
+## Preisstruktur
 
-- [Preisübersicht](https://realsyncdynamicsai.de/pricing)
-- Free Audit: 0 €.
-- Offene Beta bis 31.01.2027: Starter, Growth und Agency kostenlos testen, keine Kreditkarte, kein Abo. Danach gilt der Listenpreis: Starter: 79 €/Monat. Growth: 249 €/Monat. Agency: 699 €/Monat.
-- Enterprise: 1.498 €/Monat, ohne Testphase, derzeit auf Anfrage, nicht Teil der Beta.
-- Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. Angebot nur für Unternehmer. Monatlich kündbar. Verbindlich ist die Preisseite.
+- Die öffentlichen Preispakete werden überarbeitet. Aktuell sind keine neuen Paketpreise veröffentlicht.
+- Informationen: https://realsyncdynamicsai.de/contact-sales
 
 ## Rechtliches
 
 - [Impressum](https://realsyncdynamicsai.de/legal/impressum)
-- [Datenschutzerklärung](https://realsyncdynamicsai.de/legal/datenschutz)
-- [AGB](https://realsyncdynamicsai.de/agb)
+- [Datenschutzerklärung](https://realsyncdynamicsai.de/legal/privacy)
+- [AGB](https://realsyncdynamicsai.de/legal/terms)
 - [Auftragsverarbeitung (AVV)](https://realsyncdynamicsai.de/legal/avv)
 - [Unterauftragsverarbeiter](https://realsyncdynamicsai.de/legal/sub-processors)
 - [Methodik der Scans](https://realsyncdynamicsai.de/legal/methodology)

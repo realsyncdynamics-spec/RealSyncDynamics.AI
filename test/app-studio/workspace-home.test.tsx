@@ -47,6 +47,9 @@ vi.mock('../../src/features/supabase/SupabaseAuthContext', () => ({
   useSupabaseAuth: () => ({ user: { id: 'user-session' } }),
 }));
 
+vi.mock('../../src/components/governance-os/BetaAppBanner', () => ({ BetaAppBanner: ({ light }: { light?: boolean }) => <div data-testid="beta-banner" data-light={String(light)} /> }));
+vi.mock('../../src/components/governance-os/PaymentGraceBanner', () => ({ PaymentGraceBanner: ({ light }: { light?: boolean }) => <div data-testid="payment-banner" data-light={String(light)} /> }));
+
 import WorkspaceHome from '../../src/features/app-studio/workspace/WorkspaceHome';
 
 const APP_TSX = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
@@ -114,6 +117,11 @@ describe('Workspace-Register', () => {
 });
 
 describe('Dashboard-Wechsel', () => {
+  it('erhält Beta-Enrollment und Zahlungshinweis in heller Darstellung', () => {
+    renderWorkspace();
+    expect(screen.getByTestId('beta-banner').getAttribute('data-light')).toBe('true');
+    expect(screen.getByTestId('payment-banner').getAttribute('data-light')).toBe('true');
+  });
   it('öffnet die neue Startfläche auf beiden geschützten Routen', () => {
     for (const route of ['/app/dashboard', '/app/workspace']) {
       const line = APP_TSX.split('\n').find((text) => text.includes(`path="${route}"`));

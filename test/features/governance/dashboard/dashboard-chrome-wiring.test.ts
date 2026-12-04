@@ -63,7 +63,9 @@ describe('dashboard chrome wiring — no dead TopBar actions', () => {
 describe('governance module tabs — live/beta routes exist', () => {
   it('Übersicht points at the canonical Command Center', () => {
     const overview = GOVERNANCE_MODULES.find((m) => m.id === 'overview');
-    expect(overview?.route).toBe('/app/dashboard');
+    expect(overview?.route).toBe('/governance/dashboard');
+    expect(APP.split('\n').find((line) => line.includes('path="/governance/dashboard"'))).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
+    expect(APP.split('\n').find((line) => line.includes('path="/app/dashboard"'))).toContain('<AppGate><WorkspaceHome /></AppGate>');
     expect(overview?.status).toBe('live');
   });
 

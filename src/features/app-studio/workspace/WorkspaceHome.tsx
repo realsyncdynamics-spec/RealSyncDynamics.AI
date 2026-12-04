@@ -25,6 +25,8 @@ import { useTenant } from '../../../core/access/TenantProvider';
 import { studioTenantFromSession } from '../contract';
 import { useSupabaseAuth } from '../../supabase/SupabaseAuthContext';
 import { createBuildHandoff } from './buildHandoff';
+import { BetaAppBanner } from '../../../components/governance-os/BetaAppBanner';
+import { PaymentGraceBanner } from '../../../components/governance-os/PaymentGraceBanner';
 import {
   WORKSPACE_APPS,
   WORKSPACE_GROUPS,
@@ -90,6 +92,9 @@ export default function WorkspaceHome() {
           <Link to="/app/activation" className="text-xs font-medium text-slate-700 underline underline-offset-4">Einrichtung</Link>
           <Link to="/logout" className="text-xs font-medium text-slate-700 underline underline-offset-4">Abmelden</Link>
         </div>
+
+        <PaymentGraceBanner light />
+        <BetaAppBanner light />
 
         <div className="flex flex-1 flex-col items-center gap-7 px-6 pb-12 pt-16">
           <h1 className="text-center text-3xl font-semibold tracking-tight text-slate-900">

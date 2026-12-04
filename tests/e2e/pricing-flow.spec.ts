@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 // `shared/pricing.ts` ist bewusst ohne Importe und Laufzeitabhängigkeiten
 // (Kopfkommentar dort) und lässt sich daher direkt im Test-Runner laden.
 import { PRICING_TAX_MODE, PRICING_TAX_NOTE_EXEMPT } from '../../shared/pricing';
+// Ebenfalls ohne Importe: Schalter für die öffentliche Preisdarstellung.
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
+
+const PRICING_HIDDEN = 'Preispakete sind nicht öffentlich (PUBLIC_PRICING_VISIBLE = false, Owner 03.12.2026)';
 
 const BASE_URL = process.env.TEST_BASE_URL || process.env.BASE_URL || 'http://localhost:3000';
 
@@ -49,8 +53,29 @@ const UNWIRED_YEARLY_REDIRECTS: Array<[string, string]> = [
 ];
 
 test.describe('Pricing Flow', () => {
+  test.describe('Preispakete ausgeblendet', () => {
+    test('/pricing zeigt den Hinweis statt Paketkarten und Beträgen', async ({ page }) => {
+      test.skip(PUBLIC_PRICING_VISIBLE, 'Preispakete sind öffentlich');
+      await page.goto(`${BASE_URL}/pricing`, { waitUntil: 'domcontentloaded' });
+
+      await expect(page.getByRole('heading', { name: /Neue Preisstruktur in Vorbereitung/i })).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('[data-testid^="pricing-card-"]')).toHaveCount(0);
+      await expect(page.locator('main')).not.toContainText(/\d\s*€/);
+    });
+
+    test('Detail- und Unterseiten leiten auf /pricing', async ({ page }) => {
+      test.skip(PUBLIC_PRICING_VISIBLE, 'Preispakete sind öffentlich');
+      for (const path of ['/pricing/growth', '/pricing/whatsapp', '/optimizer/pricing']) {
+        await page.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' });
+        await expect(page, path).toHaveURL(/\/pricing\/?$/, { timeout: 10000 });
+        await expect(page.getByRole('heading', { name: /Neue Preisstruktur in Vorbereitung/i })).toBeVisible();
+      }
+    });
+  });
+
   test.describe('Pricing Overview (/pricing)', () => {
     test('should load pricing page and display pricing packages', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing`, { waitUntil: 'domcontentloaded' });
 
       const pricingCards = page.locator('[data-testid^="pricing-card-"]');
@@ -60,6 +85,7 @@ test.describe('Pricing Flow', () => {
     });
 
     test('should display all expected plan cards', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing`, { waitUntil: 'domcontentloaded' });
 
       for (const id of CARD_IDS) {
@@ -69,6 +95,7 @@ test.describe('Pricing Flow', () => {
     });
 
     test('Growth plan should be marked as recommended', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing`);
       await page.waitForLoadState('domcontentloaded');
 
@@ -77,6 +104,7 @@ test.describe('Pricing Flow', () => {
     });
 
     test('Steuerhinweis folgt PRICING_TAX_MODE', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       // Issue #2155 / PR #2157: Im Kleinunternehmer-Modus (EXEMPT) steht der
       // §-19-Hinweis, und kein Preis trägt einen USt- oder Netto-Zusatz.
       // Wechselt der Modus in shared/pricing.ts, zieht der Test mit.
@@ -98,6 +126,7 @@ test.describe('Pricing Flow', () => {
 
   test.describe('Plan Detail Pages', () => {
     test('all plan detail pages should be accessible', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       for (const slug of DETAIL_SLUGS) {
         await page.goto(`${BASE_URL}/pricing/${slug}`);
         await page.waitForLoadState('domcontentloaded');
@@ -109,6 +138,7 @@ test.describe('Pricing Flow', () => {
     });
 
     test('free card info link should resolve to free-audit detail page', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing/free`);
       await page.waitForLoadState('domcontentloaded');
 
@@ -116,6 +146,7 @@ test.describe('Pricing Flow', () => {
     });
 
     test('yearly plan pricing should be accessible', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing/growth_yearly`);
       await page.waitForLoadState('domcontentloaded');
 
@@ -125,6 +156,7 @@ test.describe('Pricing Flow', () => {
 
   test.describe('Checkout Flow', () => {
     test('Growth-CTA auf /pricing führt in Checkout oder Beta-Anmeldung', async ({ page }) => {
+      test.skip(!PUBLIC_PRICING_VISIBLE, PRICING_HIDDEN);
       await page.goto(`${BASE_URL}/pricing`);
       await page.waitForLoadState('domcontentloaded');
 

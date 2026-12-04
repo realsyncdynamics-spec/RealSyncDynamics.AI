@@ -3,3 +3,11 @@
 # Siehe docs/MERGE_CONFLICT_CONCEPT.md
 package-lock.json merge=binary
 **/package-lock.json merge=binary
+
+# Zeilenenden: LF im Repo und im Arbeitsbaum, auch unter Windows (core.autocrlf).
+# Ohne diese Regel checkt Git unter Windows CRLF aus; daran scheitern Shebang-Skripte
+# (scripts/*.mjs) und Tests, die Quelltext per Regex lesen.
+* text=auto eol=lf
+*.mjs text eol=lf
+*.ts  text eol=lf
+*.tsx text eol=lf

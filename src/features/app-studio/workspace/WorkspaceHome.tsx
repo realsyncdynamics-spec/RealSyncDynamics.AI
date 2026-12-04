@@ -8,7 +8,7 @@
  * Eigene Fläche ohne `GovernanceBrowserShell`: Die Shell bringt eine zweite
  * Seitenleiste und den globalen Chat mit — hier gibt es genau eine
  * App-Navigation und keinen zweiten Assistenten (ADR 0012, Frage F2).
- * Die bisherige Übersicht bleibt unter `/app/dashboard` erreichbar.
+ * Die bisherige Governance-Übersicht bleibt unter `/governance/dashboard` erreichbar.
  *
  * Ehrlichkeit (AGENTS.md):
  *   - Status je App nur aus `implementation-status.ts`.
@@ -34,7 +34,7 @@ import {
   type WorkspaceMode,
 } from './workspaceApps';
 
-const GOLD = '#e4cfa2';
+const ACCENT = '#2563eb';
 
 export default function WorkspaceHome() {
   const tenant = useTenant();
@@ -60,28 +60,30 @@ export default function WorkspaceHome() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-obsidian-950 text-titanium-200 md:flex-row" data-testid="workspace-home">
+    <div className="flex min-h-screen flex-col bg-white text-slate-800 md:flex-row" data-testid="workspace-home">
       <WorkspaceNav workspaceName={workspaceName} />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-3 border-b border-titanium-900 px-5 py-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-titanium-500">
-            Workspace / Übersicht
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-5 py-3">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
+            Sync & AI / Übersicht
           </span>
           <span className="flex-1" />
-          <span className="font-mono text-[11px] text-titanium-500" data-testid="workspace-tenant">
+          <span className="font-mono text-[11px] text-slate-9000" data-testid="workspace-tenant">
             {tenant.loading ? 'Workspace wird geladen …' : workspaceName ?? 'Kein Workspace aktiv'}
           </span>
+          <Link to="/app/activation" className="text-xs font-medium text-slate-700 underline underline-offset-4">Einrichtung</Link>
+          <Link to="/logout" className="text-xs font-medium text-slate-700 underline underline-offset-4">Abmelden</Link>
         </div>
 
         <div className="flex flex-1 flex-col items-center gap-7 px-6 pb-12 pt-16">
-          <h1 className="text-center text-3xl font-semibold tracking-tight text-titanium-50">
+          <h1 className="text-center text-3xl font-semibold tracking-tight text-slate-900">
             Was möchtest du heute erledigen?
           </h1>
 
           <form
             onSubmit={submit}
-            className="flex w-full max-w-3xl flex-col gap-3 border border-titanium-800 bg-obsidian-900 px-4 py-4"
+            className="flex w-full max-w-3xl flex-col gap-3 border border-slate-200 bg-slate-50 px-4 py-4"
             data-testid="workspace-ask"
           >
             <label htmlFor="workspace-task" className="sr-only">
@@ -95,7 +97,7 @@ export default function WorkspaceHome() {
                 setNotice(null);
               }}
               placeholder="Beschreibe deine Aufgabe oder wähle links eine App"
-              className="bg-transparent px-1 py-1.5 text-base text-titanium-50 placeholder:text-titanium-500 focus:outline-none"
+              className="bg-transparent px-1 py-1.5 text-base text-slate-900 placeholder:text-slate-9000 focus:outline-none"
             />
             <div className="flex flex-wrap items-center gap-2">
               {WORKSPACE_MODES.map((m) => (
@@ -109,8 +111,8 @@ export default function WorkspaceHome() {
                   aria-pressed={mode === m.id}
                   className={`h-9 border px-3.5 text-[13px] ${
                     mode === m.id
-                      ? 'border-[#e4cfa2] bg-[#e4cfa2]/10 text-titanium-50'
-                      : 'border-titanium-800 text-titanium-400 hover:border-titanium-600'
+                      ? 'border-[#2563eb] bg-[#2563eb]/10 text-slate-900'
+                      : 'border-slate-200 text-slate-600 hover:border-slate-400'
                   }`}
                 >
                   {m.label}
@@ -120,7 +122,7 @@ export default function WorkspaceHome() {
               <button
                 type="submit"
                 aria-label="Aufgabe senden"
-                className="flex h-10 w-10 items-center justify-center bg-[#e4cfa2] text-obsidian-950 disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center bg-[#2563eb] text-white disabled:opacity-40"
                 disabled={draft.trim() === ''}
               >
                 <ArrowUp size={18} />
@@ -131,7 +133,7 @@ export default function WorkspaceHome() {
           {notice && (
             <p
               role="status"
-              className="-mt-3 w-full max-w-3xl border border-dashed border-titanium-700 px-3.5 py-2.5 text-[13px] text-titanium-400"
+              className="-mt-3 w-full max-w-3xl border border-dashed border-slate-300 px-3.5 py-2.5 text-[13px] text-slate-600"
               data-testid="workspace-notice"
             >
               {notice}
@@ -144,11 +146,11 @@ export default function WorkspaceHome() {
             ))}
           </div>
 
-          <p className="w-full max-w-5xl text-xs text-titanium-500">
+          <p className="w-full max-w-5xl text-xs text-slate-9000">
             Status aus <code className="font-mono">implementation-status.ts</code>: PREVIEW = als Vorschau geführt ·
             COMING SOON = noch nicht gebaut oder angebunden · VORHANDEN = Ansicht im Code, ohne Statusnachweis.
             KI-Kosten stehen unter{' '}
-            <Link to="/app/costs" className="underline underline-offset-4 hover:text-titanium-200">
+            <Link to="/app/costs" className="underline underline-offset-4 hover:text-slate-800">
               Kosten
             </Link>
             .
@@ -163,18 +165,18 @@ function WorkspaceNav({ workspaceName }: { workspaceName: string | null }) {
   return (
     <nav
       aria-label="Apps"
-      className="flex w-full shrink-0 flex-col gap-3.5 border-b border-titanium-900 bg-obsidian-950 px-3 py-4 md:w-64 md:border-b-0 md:border-r"
+      className="flex w-full shrink-0 flex-col gap-3.5 border-b border-slate-200 bg-white px-3 py-4 md:w-64 md:border-b-0 md:border-r"
       data-testid="workspace-nav"
     >
       <div className="flex items-center gap-2.5 px-2 pb-2">
         <span
           aria-hidden="true"
           className="h-7 w-7 rounded-full"
-          style={{ background: `radial-gradient(circle, #fff 0, #f4eedf 35%, ${GOLD} 70%, transparent 100%)` }}
+          style={{ background: `radial-gradient(circle, #fff 0, #dbeafe 35%, ${ACCENT} 70%, transparent 100%)` }}
         />
         <div className="flex flex-col">
-          <span className="text-[17px] font-bold tracking-wide text-titanium-50">Sync.AI</span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-titanium-500">
+          <span className="text-[17px] font-bold tracking-wide text-slate-900">Sync &amp; AI</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
             {workspaceName ?? 'Workspace'}
           </span>
         </div>
@@ -182,14 +184,14 @@ function WorkspaceNav({ workspaceName }: { workspaceName: string | null }) {
 
       <Link
         to="/app/studio/landing-builder"
-        className="flex h-11 items-center gap-2.5 border border-titanium-800 bg-obsidian-900 px-3 text-sm font-semibold text-titanium-50 hover:border-titanium-600"
+        className="flex h-11 items-center gap-2.5 border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-900 hover:border-slate-400"
       >
         <Plus size={16} /> Neue Aufgabe
       </Link>
 
       {WORKSPACE_GROUPS.map((group) => (
         <div key={group.id} className="flex flex-col gap-0.5">
-          <div className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-titanium-500">
+          <div className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
             {group.label}
           </div>
           {group.apps.map((app) => (
@@ -200,7 +202,7 @@ function WorkspaceNav({ workspaceName }: { workspaceName: string | null }) {
 
       <Link
         to="/app/studio/landing-builder"
-        className="mt-auto flex items-center gap-2 px-2.5 py-2 text-xs text-titanium-400 hover:text-titanium-100"
+        className="mt-auto flex items-center gap-2 px-2.5 py-2 text-xs text-slate-600 hover:text-slate-900"
       >
         <LayoutGrid size={13} /> Apps nebeneinander im App Studio
       </Link>
@@ -212,16 +214,16 @@ function NavItem({ app }: { app: WorkspaceApp }) {
   const status = workspaceStatusLabel(app);
   const body = (
     <>
-      <span className="h-2 w-2 shrink-0" style={{ background: GOLD }} aria-hidden="true" />
+      <span className="h-2 w-2 shrink-0" style={{ background: ACCENT }} aria-hidden="true" />
       <span className="flex-1 truncate text-left">{app.name}</span>
-      <span className="font-mono text-[10px] tracking-wide text-titanium-500">{status}</span>
+      <span className="font-mono text-[10px] tracking-wide text-slate-9000">{status}</span>
     </>
   );
   if (!isWorkspaceAppOpenable(app)) {
     return (
       <span
         aria-disabled="true"
-        className="flex min-h-10 items-center gap-2.5 px-2.5 text-[13.5px] text-titanium-600"
+        className="flex min-h-10 items-center gap-2.5 px-2.5 text-[13.5px] text-slate-500"
         data-testid={`workspace-nav-${app.id}`}
       >
         {body}
@@ -232,7 +234,7 @@ function NavItem({ app }: { app: WorkspaceApp }) {
     <Link
       to={app.route}
       aria-label={`${app.name} öffnen, Status ${status}`}
-      className="flex min-h-10 items-center gap-2.5 px-2.5 text-[13.5px] text-titanium-300 hover:bg-obsidian-900 hover:text-titanium-50"
+      className="flex min-h-10 items-center gap-2.5 px-2.5 text-[13.5px] text-slate-700 hover:bg-slate-50 hover:text-slate-900"
       data-testid={`workspace-nav-${app.id}`}
     >
       {body}
@@ -244,9 +246,9 @@ function AppTile({ app }: { app: WorkspaceApp }) {
   const status = workspaceStatusLabel(app);
   const inner = (
     <>
-      <span className="text-sm font-semibold text-titanium-50">{app.name}</span>
-      <span className="text-[13px] leading-snug text-titanium-400">{app.description}</span>
-      <span className="mt-auto font-mono text-[11px] tracking-wide text-titanium-500">
+      <span className="text-sm font-semibold text-slate-900">{app.name}</span>
+      <span className="text-[13px] leading-snug text-slate-600">{app.description}</span>
+      <span className="mt-auto font-mono text-[11px] tracking-wide text-slate-9000">
         {status}
         {app.route ? ` · ${app.route}` : ''}
       </span>
@@ -255,7 +257,7 @@ function AppTile({ app }: { app: WorkspaceApp }) {
   const cls = 'flex min-h-28 flex-col gap-2 border p-4 text-left';
   if (!isWorkspaceAppOpenable(app)) {
     return (
-      <div className={`${cls} border-titanium-900 bg-obsidian-950 opacity-60`} aria-disabled="true" data-testid={`workspace-tile-${app.id}`}>
+      <div className={`${cls} border-slate-200 bg-white opacity-60`} aria-disabled="true" data-testid={`workspace-tile-${app.id}`}>
         {inner}
       </div>
     );
@@ -263,7 +265,7 @@ function AppTile({ app }: { app: WorkspaceApp }) {
   return (
     <Link
       to={app.route}
-      className={`${cls} border-titanium-800 bg-obsidian-900 hover:border-titanium-600`}
+      className={`${cls} border-slate-200 bg-slate-50 hover:border-slate-400`}
       data-testid={`workspace-tile-${app.id}`}
     >
       {inner}

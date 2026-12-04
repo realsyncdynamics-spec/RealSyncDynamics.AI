@@ -15,10 +15,11 @@ describe('DashboardRouter — Compliance-Status ist Default', () => {
     expect(router).not.toMatch(/return\s+<GovernanceAiWorkspace/);
   });
 
-  it('hält /app/dashboard hinter AppGate und DashboardRouter', () => {
-    const line = app.split('\n').find((text) => text.includes('path="/app/dashboard"'));
-    expect(line).toContain('<AppGate>');
-    expect(line).toContain('DashboardRouter');
+  it('hält die neue Startfläche und die bisherige Governance-Übersicht hinter AppGate', () => {
+    const home = app.split('\n').find((text) => text.includes('path="/app/dashboard"'));
+    const governance = app.split('\n').find((text) => text.includes('path="/governance/dashboard"'));
+    expect(home).toContain('<AppGate><WorkspaceHome /></AppGate>');
+    expect(governance).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
   });
 
   it('legt den Chat unter /app/assistant, nicht als Dashboard-Default', () => {

@@ -860,8 +860,8 @@ function RoutesWithTracking() {
       <Route path="/app/intelligence" element={<Navigate to="/app/dashboard" replace />} />
       {/* Liest tenant_users/monitored_domains — Tenant-Daten, daher auth-gegatet. */}
       <Route path="/app/risk" element={<AppGate><GovernanceBrowserShell><ProtectedRoute><RiskDashboard /></ProtectedRoute></GovernanceBrowserShell></AppGate>} />
-      {/* DashboardRouter rendert den live Compliance-Status (kein Chat-Default). */}
-      <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
+      {/* Sync & AI ist die kanonische, geschützte Startfläche. Die Governance-Übersicht bleibt als Modul erhalten. */}
+      <Route path="/app/dashboard" element={<AppGate><WorkspaceHome /></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
@@ -1202,7 +1202,7 @@ function RoutesWithTracking() {
       <Route path="/signout" element={<LogoutPage />} />
       {/* Canonical app dashboard aliases */}
       <Route path="/app/home" element={<Navigate to="/app/dashboard" replace />} />
-      <Route path="/governance/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/governance/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/domain-check" element={<Navigate to="/audit" replace />} />
       <Route path="/domain-checker" element={<Navigate to="/audit" replace />} />
       <Route path="/websites" element={<Navigate to="/welcome?next=/app/websites" replace />} />

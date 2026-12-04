@@ -54,7 +54,7 @@ export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
         id: 'app-builder',
         name: 'App Builder',
         description: 'Web-Apps aus einer Beschreibung bauen und als Vorschau starten.',
-        route: '/build',
+        route: '/build?kind=web_app',
         statusRef: 'web-builder',
       },
       {
@@ -121,7 +121,7 @@ export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
         id: 'governance-overview',
         name: 'Governance-Übersicht',
         description: 'Bisherige Übersicht mit Einrichtung, KI-Systemen und Risiken.',
-        route: '/app/dashboard',
+        route: '/governance/dashboard',
       },
       {
         id: 'compliance',

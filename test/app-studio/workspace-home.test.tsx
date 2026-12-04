@@ -99,6 +99,25 @@ describe('Workspace-Register', () => {
   });
 });
 
+describe('Dashboard-Wechsel', () => {
+  it('öffnet die neue Startfläche auf beiden geschützten Routen', () => {
+    for (const route of ['/app/dashboard', '/app/workspace']) {
+      const line = APP_TSX.split('\n').find((text) => text.includes(`path="${route}"`));
+      expect(line).toContain('<AppGate><WorkspaceHome /></AppGate>');
+    }
+  });
+  it('erhält das Governance-Modul und wählt Web-App statt Website', () => {
+    expect(WORKSPACE_APPS.find((a) => a.id === 'governance-overview')?.route).toBe('/governance/dashboard');
+    expect(WORKSPACE_APPS.find((a) => a.id === 'app-builder')?.route).toBe('/build?kind=web_app');
+  });
+  it('verwendet eine helle Startfläche und erhält die Kontozugänge', () => {
+    renderWorkspace();
+    expect(screen.getByTestId('workspace-home').className).toContain('bg-white');
+    expect(screen.getByRole('link', { name: 'Einrichtung' }).getAttribute('href')).toBe('/app/activation');
+    expect(screen.getByRole('link', { name: 'Abmelden' }).getAttribute('href')).toBe('/logout');
+  });
+});
+
 describe('Aufgaben-Eingabe', () => {
   it('Build öffnet den Landingpage Builder, andere Modi melden fehlende Anbindung', () => {
     expect(resolveWorkspaceTask('build', 'Seite für Bäckerei')).toEqual({

@@ -33,8 +33,8 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     id: 'overview',
     label: 'Übersicht',
     icon: 'Home',
-    // Canonical Command Center — /app alone only redirects; tab must land on the live surface.
-    route: '/app/dashboard',
+    // Governance remains a separate protected module alongside the new home.
+    route: '/governance/dashboard',
     status: 'live',
     gate: { kind: 'all' },
     description: 'Zentrale Governance-Übersicht (ComplianceStatusDashboard)',
@@ -47,7 +47,7 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     route: '/app/home',
     status: 'live',
     gate: { kind: 'all' },
-    description: 'Alias auf das Command Center (Auth erforderlich)',
+    description: 'Alias auf die Sync & AI Startfläche (Auth erforderlich)',
   },
   {
     id: 'modules',

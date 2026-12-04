@@ -14,8 +14,8 @@ const DIR = '.github/workflows';
 /** Befehle mit Prod-Schreibwirkung (Deploy, Migration, Löschen, Secrets, DNS/API-Schreiben, Upload, SSH). */
 const PROD_WRITE = new RegExp(
   [
-    String.raw`wrangler (deploy|pages deploy|secret put|d1 (migrations apply|execute|create)|r2 (bucket create|object put))`,
-    String.raw`command: *(deploy|pages deploy|d1 migrations apply|secret put)`,
+    String.raw`wrangler (deploy|pages deploy|versions (upload|deploy)|secret put|d1 (migrations apply|execute|create)|r2 (bucket create|object put))`,
+    String.raw`command: *(deploy|pages deploy|versions (upload|deploy)|d1 migrations apply|secret put)`,
     String.raw`supabase (db push|functions (deploy|delete)|migration repair|secrets set|config push)`,
     String.raw`docker[ -]compose (up|build)`,
     String.raw`rsync |\bscp |\bssh [^\n]*-i `,
@@ -113,7 +113,23 @@ describe('Production-Gate (R1)', () => {
     expect(mainOnly(job!.text)).toBe(true);
   });
 
-  it.each(['deploy-cloudflare-pages.yml:deploy', 'siteos-production-e2e.yml:publish'])(
+  // Der Cloudflare-Deploy-Token darf als Environment-Secret nur in `production`
+  // liegen. Das geht nur, wenn kein Job ausserhalb davon ihn liest (aus #2481).
+  it('Kein Job außerhalb von production liest CLOUDFLARE_API_TOKEN', () => {
+    const readers = allJobs.filter((j) => /secrets\.CLOUDFLARE_API_TOKEN\b/.test(withoutComments(j.text)));
+    expect(readers.map((j) => j.id)).toEqual(
+      expect.arrayContaining(['deploy-cloudflare-pages.yml:deploy', 'deploy-cloudflare-pages.yml:deploy-canary']),
+    );
+    for (const { id, text } of readers) {
+      expect(isGated(text), id).toBe(true);
+    }
+  });
+
+  it.each([
+    'deploy-cloudflare-pages.yml:deploy',
+    'deploy-cloudflare-pages.yml:deploy-canary',
+    'siteos-production-e2e.yml:publish',
+  ])(
     '%s läuft zusätzlich nur vom Stand main',
     (id) => {
       expect(mainOnly(prodJobs.find((j) => j.id === id)!.text)).toBe(true);

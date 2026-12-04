@@ -257,6 +257,9 @@ const SchedulerView = lazy(() => import('./features/scheduler/SchedulerView').th
 const EvidenceVaultAdvancedView = lazy(() => import('./features/evidence-vault/EvidenceVaultAdvancedView').then((m) => ({ default: m.EvidenceVaultAdvancedView })));
 const PolicyPacksView = lazy(() => import('./features/policy-packs/PolicyPacksView').then((m) => ({ default: m.PolicyPacksView })));
 const SiteOsDashboardView = lazy(() => import('./features/siteos/SiteOsDashboardView').then((m) => ({ default: m.SiteOsDashboardView })));
+const ImageGeneratorPreparationView = lazy(() => import('./features/apps/AppPreparationView').then((m) => ({ default: m.ImageGeneratorPreparationView })));
+const VideoGeneratorPreparationView = lazy(() => import('./features/apps/AppPreparationView').then((m) => ({ default: m.VideoGeneratorPreparationView })));
+const SoftwareFactoryPreparationView = lazy(() => import('./features/apps/AppPreparationView').then((m) => ({ default: m.SoftwareFactoryPreparationView })));
 // Der SiteOS-Builder (Prompt → Blueprint → Vorschau). Die Oberflaeche lag
 // seit ihrer Entstehung ohne Route im Repo — fertiger Code, den niemand
 // erreichen konnte (CLAUDE.md §14).
@@ -943,6 +946,12 @@ function RoutesWithTracking() {
       <Route path="/app/evidence-vault" element={<AppGate><GovernanceBrowserShell><EvidenceVaultAdvancedView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/policy-packs" element={<AppGate><GovernanceBrowserShell><EnforcementPanel /><PolicyPacksView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/siteos" element={<AppGate><GovernanceBrowserShell><SiteOsDashboardView /></GovernanceBrowserShell></AppGate>} />
+      {/* Apps-Gruppe der Seitenleiste (appsNav.ts): App Builder = vorhandenes Studio, Studio/Factory nur „In Vorbereitung". */}
+      <Route path="/app/app-builder" element={<Navigate to="/build" replace />} />
+      <Route path="/app/creative-studio" element={<Navigate to="/app/creative-studio/bild" replace />} />
+      <Route path="/app/creative-studio/bild" element={<AppGate><GovernanceBrowserShell><ImageGeneratorPreparationView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/creative-studio/video" element={<AppGate><GovernanceBrowserShell><VideoGeneratorPreparationView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/software-factory" element={<AppGate><GovernanceBrowserShell><SoftwareFactoryPreparationView /></GovernanceBrowserShell></AppGate>} />
       {/* Altes Builder-Ziel: Quell-Links → Transformation, sonst /build — Query bleibt (legacyBuilderRedirect.tsx). */}
       <Route path="/app/siteos/builder" element={<AppGate><LegacySiteOsBuilderRedirect /></AppGate>} />
       <Route path="/app/siteos/modernize" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />

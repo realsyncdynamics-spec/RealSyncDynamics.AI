@@ -14,6 +14,7 @@ import {
   SCAN_FUNNEL_MESSAGE,
 } from '../../src/components/governance-frontend/hero-content';
 import { PUBLIC_CTA, PUBLIC_NAV_GROUPS, PUBLIC_PRIMARY_NAV } from '../../src/config/public-nav';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 import { getImplementation } from '../../src/product/implementation-status';
 
 describe('scan funnel copy SSOT', () => {
@@ -50,15 +51,17 @@ describe('public nav ecosystem IA', () => {
       ]),
     );
     expect(PUBLIC_NAV_GROUPS.map((g) => g.id)).toEqual(
-      expect.arrayContaining(['produkt', 'loesungen', 'ressourcen', 'unternehmen', 'preise']),
+      expect.arrayContaining(['produkt', 'loesungen', 'ressourcen', 'unternehmen']),
     );
+    // Preis-Gruppe nur, solange Preispakete öffentlich sind (Owner 03.12.2026).
+    expect(PUBLIC_NAV_GROUPS.some((g) => g.id === 'preise')).toBe(PUBLIC_PRICING_VISIBLE);
   });
 
-  it('Europe-OS primary strip is Produkt | Evidence | Preise | Login', () => {
+  it('Europe-OS primary strip is Produkt | Evidence | (Preise) | Login', () => {
     expect(PUBLIC_PRIMARY_NAV.map((i) => i.label)).toEqual([
       'Produkt',
       'Evidence',
-      'Preise',
+      ...(PUBLIC_PRICING_VISIBLE ? ['Preise'] : []),
       'Login',
     ]);
   });

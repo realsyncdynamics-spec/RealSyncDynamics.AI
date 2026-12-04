@@ -56,6 +56,7 @@ export interface UserEntitlements {
 interface CacheEntry {
   entitlements: EntitlementValue[];
   planId: PlanId;
+  paymentState: PaymentState;
 }
 
 // Spiegelt die free_tier-Zeilen aus 20260707010000_phase2_free_tier_setup.sql.
@@ -116,18 +117,20 @@ function nextPlanAfter(current: PlanId): PlanId | null {
   return PLAN_ORDER[index + 1];
 }
 
+const EMPTY_PAYMENT_STATE: PaymentState = { status: null, pastDueSince: null, graceDaysRemaining: null };
+
 export function useEntitlements(): UserEntitlements {
   const { activeTenantId } = useTenant();
   const [entitlements, setEntitlements] = useState<EntitlementValue[]>([]);
-  const [paymentState, setPaymentState] = useState<PaymentState>({
-    status: null, pastDueSince: null, graceDaysRemaining: null,
-  });
+  const [paymentSnapshot, setPaymentSnapshot] = useState<{ tenantId: string; value: PaymentState } | null>(null);
+  const paymentState = paymentSnapshot?.tenantId === activeTenantId ? paymentSnapshot.value : EMPTY_PAYMENT_STATE;
   const [planId, setPlanId] = useState<PlanId>('free');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
 
-  const fetchEntitlements = useCallback(async () => {
+  const fetchEntitlements = useCallback(async (signal: AbortSignal) => {
     if (!activeTenantId || !isSupabaseConfigured()) {
+      setPaymentSnapshot(null);
       setLoading(false);
       return;
     }
@@ -136,12 +139,19 @@ export function useEntitlements(): UserEntitlements {
     if (cacheKey === activeTenantId && cacheData && now - cacheTimestamp < CACHE_TTL_MS) {
       setEntitlements(cacheData.entitlements);
       setPlanId(cacheData.planId);
+      const cachedPayment = cacheData.paymentState;
+      setPaymentSnapshot({ tenantId: activeTenantId, value: {
+        ...cachedPayment,
+        graceDaysRemaining: graceDaysRemaining(cachedPayment.status, cachedPayment.pastDueSince, new Date(now)),
+      } });
+      setError(undefined);
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setPaymentSnapshot(null);
       const supabase = getSupabase();
 
       // `subscriptions.plan_key` ist die maßgebliche Quelle; die Entitlements
@@ -160,6 +170,8 @@ export function useEntitlements(): UserEntitlements {
           .maybeSingle(),
       ]);
 
+      if (signal.aborted) return;
+
       // Altdaten mit `scale` werden über resolvePlan() auf `partner` abgebildet.
       const subscription = subscriptionResult.data;
       // Ein Abo im Zahlungsverzug traegt innerhalb der Grace Period weiterhin
@@ -175,7 +187,7 @@ export function useEntitlements(): UserEntitlements {
       };
       // Bewusst vor der Fehlerprüfung: Schlägt das Laden der Entitlements
       // fehl, soll der Kunde trotzdem sehen, dass eine Zahlung offen ist.
-      setPaymentState(zahlungszustand);
+      setPaymentSnapshot({ tenantId: activeTenantId, value: zahlungszustand });
       const active = subscriptionGrantsPaidAccess(
         subscription?.status, subscription?.past_due_since, new Date());
       const resolvedPlan = active ? resolvePlan(subscription?.plan_key) : null;
@@ -198,21 +210,24 @@ export function useEntitlements(): UserEntitlements {
       setEntitlements(ents);
       setPlanId(nextPlanId);
       cacheKey = activeTenantId;
-      cacheData = { entitlements: ents, planId: nextPlanId };
+      cacheData = { entitlements: ents, planId: nextPlanId, paymentState: zahlungszustand };
       cacheTimestamp = now;
       setError(undefined);
     } catch (e) {
+      if (signal.aborted) return;
       console.error('Error fetching entitlements:', e);
       setError(e instanceof Error ? e.message : 'Unknown error');
       setEntitlements([]);
       setPlanId('free');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [activeTenantId]);
 
   useEffect(() => {
-    fetchEntitlements();
+    const controller = new AbortController();
+    void fetchEntitlements(controller.signal);
+    return () => controller.abort();
   }, [fetchEntitlements]);
 
   // Memoisiert, nicht nur aus Stilgruenden: `hasFeature` und `getLimit` haengen

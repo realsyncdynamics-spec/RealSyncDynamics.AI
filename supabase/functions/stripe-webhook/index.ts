@@ -30,6 +30,7 @@ import {
   voicePlanKey,
   voiceProductSentinel,
 } from '../_shared/voice-agent-checkout.ts';
+import { handleStripeWebhook, type WebhookDispatchContext } from './handler.ts';
 
 // Re-export for unit tests that import pickPlanItem from this module.
 export { pickPlanItem };
@@ -80,164 +81,137 @@ async function getSecret(envVar: string, vaultName: string): Promise<string | nu
   return Deno.env.get(envVar) ?? null;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') {
-    return new Response('POST only', { status: 405 });
-  }
-  const sig = req.headers.get('stripe-signature');
-  if (!sig) return new Response('missing signature', { status: 400 });
-
-  const STRIPE_SECRET = await getSecret('STRIPE_SECRET_KEY', 'stripe_secret_key');
-  const WEBHOOK_SECRET = await getSecret('STRIPE_WEBHOOK_SECRET', 'stripe_webhook_secret');
-  if (!STRIPE_SECRET || !WEBHOOK_SECRET) {
-    return new Response('stripe secrets not configured (neither vault nor env)', { status: 500 });
-  }
-  const stripe = new Stripe(STRIPE_SECRET, { apiVersion: '2024-06-20' });
-
-  const raw = await req.text();
-  let event: Stripe.Event;
-  try {
-    // constructEventAsync because Deno's WebCrypto is async.
-    event = await stripe.webhooks.constructEventAsync(raw, sig, WEBHOOK_SECRET);
-  } catch (err) {
-    return new Response(`signature verify failed: ${(err as Error).message}`, { status: 400 });
-  }
-
-  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+function createAdmin() {
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false },
   });
+}
+type WebhookAdmin = ReturnType<typeof createAdmin>;
 
-  // 1. Idempotency check — insert with ON CONFLICT DO NOTHING and treat the
-  //    "already exists" branch as a no-op success.
-  const { error: insertErr, data: insertData } = await admin
-    .from('webhook_events')
-    .insert({ id: event.id, type: event.type, payload: event as unknown as object })
-    .select('id')
-    .maybeSingle();
+// Dünner Wrapper: Signaturprüfung → Idempotenz → Fachlogik liegt in
+// ./handler.ts (Abhängigkeiten injiziert, getestet in
+// test/billing/stripe-webhook-handler.test.ts). Hier nur die echten
+// Laufzeit-Abhängigkeiten.
+Deno.serve((req) =>
+  handleStripeWebhook<Stripe, WebhookAdmin, Stripe.Event>(req, {
+    loadSecrets: async () => {
+      const stripeSecret = await getSecret('STRIPE_SECRET_KEY', 'stripe_secret_key');
+      const webhookSecret = await getSecret('STRIPE_WEBHOOK_SECRET', 'stripe_webhook_secret');
+      return { stripeSecret, webhookSecret };
+    },
+    createStripe: (stripeSecret) => new Stripe(stripeSecret, { apiVersion: '2024-06-20' }),
+    // Stripe-SDK-Prüfung (HMAC-SHA256, Toleranz SDK-Standard 300 s).
+    constructEvent: (stripe, raw, sig, webhookSecret) =>
+      stripe.webhooks.constructEventAsync(raw, sig, webhookSecret),
+    createAdmin,
+    dispatch: dispatchStripeEvent,
+  }),
+);
 
-  if (insertErr && !/duplicate key/i.test(insertErr.message)) {
-    return new Response(`idempotency store failed: ${insertErr.message}`, { status: 500 });
-  }
-  if (!insertData) {
-    // Already processed (or insert raced) — acknowledge.
-    return new Response(JSON.stringify({ received: true, duplicate: true }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-  }
-
-  // 2. Business logic
-  try {
-    switch (event.type) {
-      case 'customer.subscription.created':
-      case 'customer.subscription.updated':
-      case 'customer.subscription.deleted': {
-        const sub = event.data.object as Stripe.Subscription;
-        // Eigenständiges Voice-Agent-Abo: NICHT durch den Plan-Sync. Der
-        // ersetzt die subscriptions-Zeile des Mandanten (Konflikt-Ziel
-        // tenant_id) und würde dessen Add-ons widerrufen.
-        if (isVoiceAgentSubscription(sub.metadata)) {
-          await syncVoiceAgentSubscription(admin as unknown as SupabaseClient, sub);
-          await enqueueVoiceAgent(admin, sub, event.id);
-          break;
-        }
-        const applied = await syncSubscription(admin, sub);
-        // Add-on-Positionen nur für das Abo, das tatsächlich gilt — ein
-        // verspätetes Ereignis einer abgelösten Subscription (siehe
-        // syncSubscription) darf auch die Add-ons nicht anfassen.
-        if (applied) await syncAddonItems(admin, sub);
-        // Nach Plan- und Add-on-Sync, damit tenant_entitlements() den neuen
-        // Stand sieht (bots.voice kommt aus Plan oder Add-on „Voice“).
-        if (applied) await enqueueVoiceAgent(admin, sub, event.id);
-        // Bot-Budget aus Tarifprofil (active/trialing) bzw. 0 (canceled,
-        // past_due, …). Idempotent je Stripe-Ereignis.
-        if (applied) await applyBotUsagePlan(admin as unknown as SupabaseClient, subscriptionTenantId(sub), event.id);
-        if (event.type === 'customer.subscription.created') {
-          await recordTrialEventIfApplicable(admin, event, 'trial_started');
-        }
-        if (event.type === 'customer.subscription.deleted') {
-          await recordTrialEventIfApplicable(admin, event, 'canceled');
-        }
+/** Fachlogik je Event-Typ. Wirft bei Fehlern; handler.ts rollt dann die Idempotenz-Zeile zurück. */
+async function dispatchStripeEvent(
+  { event, admin, stripe, req }: WebhookDispatchContext<Stripe, WebhookAdmin, Stripe.Event>,
+): Promise<void> {
+  switch (event.type) {
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const sub = event.data.object as Stripe.Subscription;
+      // Eigenständiges Voice-Agent-Abo: NICHT durch den Plan-Sync. Der
+      // ersetzt die subscriptions-Zeile des Mandanten (Konflikt-Ziel
+      // tenant_id) und würde dessen Add-ons widerrufen.
+      if (isVoiceAgentSubscription(sub.metadata)) {
+        await syncVoiceAgentSubscription(admin as unknown as SupabaseClient, sub);
+        await enqueueVoiceAgent(admin, sub, event.id);
         break;
       }
-      case 'customer.subscription.trial_will_end': {
-        const sub = event.data.object as Stripe.Subscription;
-        if (isVoiceAgentSubscription(sub.metadata)) break;
-        const applied = await syncSubscription(admin, sub);
-        if (applied) await syncAddonItems(admin, sub);
-        await recordTrialEventIfApplicable(admin, event, 'trial_will_end');
-        break;
+      const applied = await syncSubscription(admin, sub);
+      // Add-on-Positionen nur für das Abo, das tatsächlich gilt — ein
+      // verspätetes Ereignis einer abgelösten Subscription (siehe
+      // syncSubscription) darf auch die Add-ons nicht anfassen.
+      if (applied) await syncAddonItems(admin, sub);
+      // Nach Plan- und Add-on-Sync, damit tenant_entitlements() den neuen
+      // Stand sieht (bots.voice kommt aus Plan oder Add-on „Voice“).
+      if (applied) await enqueueVoiceAgent(admin, sub, event.id);
+      // Bot-Budget aus Tarifprofil (active/trialing) bzw. 0 (canceled,
+      // past_due, …). Idempotent je Stripe-Ereignis.
+      if (applied) await applyBotUsagePlan(admin as unknown as SupabaseClient, subscriptionTenantId(sub), event.id);
+      if (event.type === 'customer.subscription.created') {
+        await recordTrialEventIfApplicable(admin, event, 'trial_started');
       }
-      case 'invoice.paid':
-      case 'invoice.finalized':
-      case 'invoice.created':
-      case 'invoice.payment_failed':
-        await syncInvoice(admin, event.data.object as Stripe.Invoice);
-        if (event.type === 'invoice.finalized') {
-          await flagInvoiceTaxReview(admin, event.data.object as Stripe.Invoice);
-        }
-        if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
-          await recordPaymentEvent(admin, event);
-        }
-        if (event.type === 'invoice.paid') {
-          const inv = event.data.object as Stripe.Invoice;
-          const subId = invoiceSubscriptionId(inv as InvoiceSubscriptionShape);
-          if (subId) {
-            const { data: sub } = await admin
-              .from('subscriptions')
-              .select('tenant_id')
-              .eq('stripe_subscription_id', subId)
-              .maybeSingle();
-            if (sub?.tenant_id) {
-              await sendInvoiceEmail(inv.id, sub.tenant_id);
-            }
+      if (event.type === 'customer.subscription.deleted') {
+        await recordTrialEventIfApplicable(admin, event, 'canceled');
+      }
+      break;
+    }
+    case 'customer.subscription.trial_will_end': {
+      const sub = event.data.object as Stripe.Subscription;
+      if (isVoiceAgentSubscription(sub.metadata)) break;
+      const applied = await syncSubscription(admin, sub);
+      if (applied) await syncAddonItems(admin, sub);
+      await recordTrialEventIfApplicable(admin, event, 'trial_will_end');
+      break;
+    }
+    case 'invoice.paid':
+    case 'invoice.finalized':
+    case 'invoice.created':
+    case 'invoice.payment_failed':
+      await syncInvoice(admin, event.data.object as Stripe.Invoice);
+      if (event.type === 'invoice.finalized') {
+        await flagInvoiceTaxReview(admin, event.data.object as Stripe.Invoice);
+      }
+      if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+        await recordPaymentEvent(admin, event);
+      }
+      if (event.type === 'invoice.paid') {
+        const inv = event.data.object as Stripe.Invoice;
+        const subId = invoiceSubscriptionId(inv as InvoiceSubscriptionShape);
+        if (subId) {
+          const { data: sub } = await admin
+            .from('subscriptions')
+            .select('tenant_id')
+            .eq('stripe_subscription_id', subId)
+            .maybeSingle();
+          if (sub?.tenant_id) {
+            await sendInvoiceEmail(inv.id, sub.tenant_id);
           }
         }
-        break;
-      case 'charge.failed':
-      case 'charge.refunded':
-        await recordPaymentEvent(admin, event);
-        break;
-      case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session;
-        // Einmalkäufe (Modus `payment`) erzeugen KEINE Stripe-Subscription und
-        // damit auch kein `customer.subscription.created`. Ohne diesen Zweig
-        // hätte ein bezahlter Einmalkauf nirgends eine Spur und der Kunde
-        // bekäme keine Entitlements.
-        //
-        // Abos werden hier bewusst NICHT synchronisiert: das übernimmt
-        // `customer.subscription.created` mit dem echten Subscription-Objekt.
-        if (session.mode === 'payment') {
-          await recordOneTimePurchase(admin, stripe, session);
-        }
-        // Abo-Checkout: Profil anwenden, falls die Subscription-Zeile schon
-        // synchronisiert ist (sonst übernimmt customer.subscription.created).
-        if (session.mode === 'subscription' && !isVoiceAgentSubscription(session.metadata)) {
-          await applyBotUsagePlan(
-            admin as unknown as SupabaseClient,
-            session.metadata?.tenant_id ?? session.client_reference_id ?? null,
-            event.id,
-          );
-        }
-        await sendOnboardingWelcome(admin, session);
-        await triggerWebsiteRebuildIfApplicable(admin, session);
-        await reportPurchaseToAdPlatforms(session, req);
-        await flagCheckoutTaxReview(admin, session);
-        break;
       }
-      // Add more handlers as the billing surface grows; ignore unknown types.
+      break;
+    case 'charge.failed':
+    case 'charge.refunded':
+      await recordPaymentEvent(admin, event);
+      break;
+    case 'checkout.session.completed': {
+      const session = event.data.object as Stripe.Checkout.Session;
+      // Einmalkäufe (Modus `payment`) erzeugen KEINE Stripe-Subscription und
+      // damit auch kein `customer.subscription.created`. Ohne diesen Zweig
+      // hätte ein bezahlter Einmalkauf nirgends eine Spur und der Kunde
+      // bekäme keine Entitlements.
+      //
+      // Abos werden hier bewusst NICHT synchronisiert: das übernimmt
+      // `customer.subscription.created` mit dem echten Subscription-Objekt.
+      if (session.mode === 'payment') {
+        await recordOneTimePurchase(admin, stripe, session);
+      }
+      // Abo-Checkout: Profil anwenden, falls die Subscription-Zeile schon
+      // synchronisiert ist (sonst übernimmt customer.subscription.created).
+      if (session.mode === 'subscription' && !isVoiceAgentSubscription(session.metadata)) {
+        await applyBotUsagePlan(
+          admin as unknown as SupabaseClient,
+          session.metadata?.tenant_id ?? session.client_reference_id ?? null,
+          event.id,
+        );
+      }
+      await sendOnboardingWelcome(admin, session);
+      await triggerWebsiteRebuildIfApplicable(admin, session);
+      await reportPurchaseToAdPlatforms(session, req);
+      await flagCheckoutTaxReview(admin, session);
+      break;
     }
-  } catch (err) {
-    // Roll back the idempotency row so Stripe will retry.
-    await admin.from('webhook_events').delete().eq('id', event.id);
-    return new Response(`handler failed: ${(err as Error).message}`, { status: 500 });
+    // Add more handlers as the billing surface grows; ignore unknown types.
   }
-
-  return new Response(JSON.stringify({ received: true }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
-});
+}
 
 async function addonPriceMap(admin: SupabaseClient): Promise<Map<string, { addon_id: string; product_id: string | null }>> {
   const map = new Map<string, { addon_id: string; product_id: string | null }>();

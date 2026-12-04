@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, generatePath, useLocation, useParams } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PUBLIC_PRICING_VISIBLE } from './config/public-pricing';
 import { SEOHead } from './components/SEOHead';
 import { RequireAal2 } from './core/access/RequireAal2';
 import { SupabaseAuthProvider } from './features/supabase/SupabaseAuthContext';
@@ -32,6 +33,8 @@ const LandingV5 = lazy(() => import('./pages/LandingV5').then((m) => ({ default:
 const LandingV6 = lazy(() => import('./pages/LandingV6').then((m) => ({ default: m.LandingV6 })));
 const LandingV7 = lazy(() => import('./pages/LandingV7').then((m) => ({ default: m.LandingV7 })));
 // 17.11.2026: Startseite v3 (Claude Design) ist `/`. Three.js lädt nur hier und nur auf geeigneten Geräten.
+const TelefonassistentLanding = lazy(() => import('./pages/products/KiBotsLanding'));
+const ProductLanding = lazy(() => import('./pages/products/ProductLanding'));
 const LandingV3 = lazy(() => import('./pages/LandingV3').then((m) => ({ default: m.LandingV3 })));
 // 13.11.2026: Interaktive 3D-Landingpage (Template-Vorschau, fiktives Unternehmen). Three.js lädt nur auf dieser Route.
 const Demo3DLandingPage = lazy(() => import('./pages/Demo3DLandingPage'));
@@ -84,7 +87,6 @@ const ContinuousCompliance = lazy(() => import('./pages/seo/ContinuousCompliance
 const AiActReadiness = lazy(() => import('./pages/seo/AiActReadiness').then((m) => ({ default: m.AiActReadiness })));
 const MatomoDsgvoKonfiguration = lazy(() => import('./pages/seo/MatomoDsgvoKonfiguration').then((m) => ({ default: m.MatomoDsgvoKonfiguration })));
 const CookieConsentSdk = lazy(() => import('./pages/CookieConsentSdk').then((m) => ({ default: m.CookieConsentSdk })));
-const AuditPro = lazy(() => import('./pages/AuditPro').then((m) => ({ default: m.AuditPro })));
 const DsgvoToolVergleich = lazy(() => import('./pages/DsgvoToolVergleich').then((m) => ({ default: m.DsgvoToolVergleich })));
 const ContactSales = lazy(() => import('./pages/ContactSales').then((m) => ({ default: m.ContactSales })));
 const FrontendBuilderLanding = lazy(() => import('./pages/frontend-builder/FrontendBuilderLanding').then((m) => ({ default: m.FrontendBuilderLanding })));
@@ -362,6 +364,7 @@ const OperationsItemsView       = lazy(() => import('./features/operations/Inven
 const BotsView                  = lazy(() => import('./features/bots/BotsView').then((m) => ({ default: m.BotsView })));
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
+const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
 const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
 const OperationsSuppliersView   = lazy(() => import('./features/operations/SuppliersView').then((m) => ({ default: m.SuppliersView })));
@@ -548,6 +551,11 @@ function RoutesWithTracking() {
           Startseite. Landing v6 bleibt unverändert als Rückfall unter /design/landing-v6;
           die frühere Vorschau /design/startseite-v3 leitet auf `/`. */}
       <Route path="/" element={<LandingV3 />} />
+      <Route path="/telefonassistent" element={<TelefonassistentLanding />} />
+      <Route path="/ki-bots" element={<TelefonassistentLanding />} />
+      <Route path="/landingpage-builder" element={<ProductLanding key="landingpage-builder" product="landingpage-builder" />} />
+      <Route path="/app-builder" element={<ProductLanding key="app-builder" product="app-builder" />} />
+      <Route path="/governance-os" element={<ProductLanding key="governance-os" product="governance-os" />} />
       <Route path="/design/landing-v7" element={<LandingV7 />} />
       <Route path="/design/startseite-v3" element={<Navigate to="/" replace />} />
       <Route path="/demo/3d-landingpage" element={<Demo3DLandingPage builderHref="/build" backHref="/#websites" />} />
@@ -617,7 +625,7 @@ function RoutesWithTracking() {
       <Route path="/optimizer/results" element={<OptimizerResults />} />
       <Route path="/optimizer/auth" element={<OptimizerAuth />} />
       <Route path="/optimizer/auth/verify" element={<OptimizerVerify />} />
-      <Route path="/optimizer/pricing" element={<OptimizerPricing />} />
+      <Route path="/optimizer/pricing" element={PUBLIC_PRICING_VISIBLE ? <OptimizerPricing /> : <Navigate to="/pricing" replace />} />
       <Route path="/optimizer/dashboard" element={<OptimizerDashboard />} />
       <Route path="/optimizer/checkout" element={<OptimizerCheckout />} />
       <Route path="/optimizer/optimizing" element={<OptimizerOptimizing />} />
@@ -671,7 +679,10 @@ function RoutesWithTracking() {
       <Route path="/ai-act-readiness" element={<AiActReadiness />} />
       <Route path="/resources/matomo-dsgvo-konfiguration" element={<MatomoDsgvoKonfiguration />} />
       <Route path="/cookie-consent-sdk" element={<CookieConsentSdk />} />
-      <Route path="/audit-pro" element={<AuditPro />} />
+      {/* 21.11.2026: Audit Pro (499-€-Einmalkauf) nicht kaufbar — der Button führte ins
+          Growth-Abo, Preis und Geld-zurück-Garantie standen in keiner Quelle. Serverseitig
+          301 via public/_redirects; die Seite kommt erst mit echtem Einmal-Checkout zurück. */}
+      <Route path="/audit-pro" element={<Navigate to="/audit" replace />} />
       <Route path="/dsgvo-tool-vergleich" element={<DsgvoToolVergleich />} />
       <Route path="/contact-sales" element={<ContactSales />} />
       <Route path="/frontend-builder" element={<FrontendBuilderLanding />} />
@@ -938,6 +949,7 @@ function RoutesWithTracking() {
       <Route path="/app/siteos/modernize/:projectId" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />
       {/* Claim: AppGate + View-eigener Resume nach /welcome?next=. */}
       <Route path="/app/siteos/claim" element={<AppGate><GovernanceBrowserShell><SiteOsClaimView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/whatsapp" element={<AppGate><GovernanceBrowserShell><WhatsAppChannelsView /></GovernanceBrowserShell></AppGate>} />
@@ -1038,10 +1050,10 @@ function RoutesWithTracking() {
       <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
       <Route path="/kodee/connections" element={<ConnectionsView />} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/pricing/whatsapp" element={<WhatsAppPricingPage />} />
+      <Route path="/pricing" element={PUBLIC_PRICING_VISIBLE ? <PricingPage /> : <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center"><h1 className="text-3xl font-semibold">Neue Preisstruktur in Vorbereitung</h1><p>Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.</p><a href="/contact-sales">Kontakt aufnehmen</a><a href="/">Zur Startseite</a></main>} />
+      <Route path="/pricing/whatsapp" element={PUBLIC_PRICING_VISIBLE ? <WhatsAppPricingPage /> : <Navigate to="/pricing" replace />} />
       {/* Pricing Detail Routes */}
-      <Route path="/pricing/:slug" element={<PricingDetailPageWrapper />} />
+      <Route path="/pricing/:slug" element={PUBLIC_PRICING_VISIBLE ? <PricingDetailPageWrapper /> : <Navigate to="/pricing" replace />} />
       {/* Uebersicht zu den bereits vorhandenen /features/:slug-Detailseiten. */}
       <Route path="/features" element={<Features />} />
       <Route path="/features/:slug" element={<FeatureDetailPageWrapper />} />

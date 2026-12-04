@@ -11,6 +11,7 @@
  * regelt der Entitlement-Pfad (Arbeitspaket WP-3 im Claude-Code-Plan) —
  * bis dahin verspricht die UI ausdrücklich nur „kostenlos testen“.
  */
+import { PUBLIC_PRICING_VISIBLE } from './public-pricing';
 import { safeInternalPath } from '../lib/safeInternalPath';
 import { planById, PRICING_TRUST_NOTE } from '@/shared/pricing';
 
@@ -134,6 +135,6 @@ export const BETA_MILESTONES: readonly BetaMilestone[] = [
   },
   {
     date: 'Ab Februar 2027',
-    label: 'Reguläre Preise: Starter 79 €, Growth 249 €, Agency 699 € / Monat.',
+    label: PUBLIC_PRICING_VISIBLE ? 'Reguläre Preise: Starter 79 €, Growth 249 €, Agency 699 € / Monat.' : 'Neue Preisstruktur in Vorbereitung.',
   },
 ] as const;

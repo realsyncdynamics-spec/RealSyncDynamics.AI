@@ -93,11 +93,17 @@ describe('implementation-status registry', () => {
     expect(v3).toContain('<span>Ihre Ideen.</span>');
     expect(v3).toContain('<span className="lv3-h1-2">In Bewegung.</span>');
     expect(v3).toContain('>Kostenlosen Check starten<');
-    expect(v3).toContain('navigate(`/audit?domain=${encodeURIComponent(value)}&source=${SOURCE}`)');
+    // #start: Scan läuft inline (gleicher Helfer wie /audit); /audit bleibt Rückfall.
+    const inlineScan = readFileSync(resolve('src/components/landing/v3/LandingInlineScan.tsx'), 'utf8');
+    expect(v3).toContain('<LandingInlineScan />');
+    expect(v3).not.toContain('navigate(`/audit?domain=');
+    expect(inlineScan).toContain('requestFreeAudit<FreeAuditReport>(');
+    expect(inlineScan).toContain('const auditHref = `/audit?${fallbackDomain ? `domain=${encodeURIComponent(fallbackDomain)}&` : \'\'}source=${SOURCE}`;');
     expect(v3Data).toContain("export const SOURCE = 'landing-v3';");
     expect(landing.description).toContain('Ihre Ideen. In Bewegung.');
     expect(landing.description).toContain('Kostenlosen Check starten');
     expect(landing.description).toContain('/audit?domain=…&source=landing-v3');
+    expect(landing.description).toContain('Governance Scan inline auf der Startseite');
 
     // Landing v6 bleibt als Rückfall unter /design/landing-v6 unverändert.
     const view = readFileSync(resolve('src/components/landing/v6/LandingV6View.tsx'), 'utf8');

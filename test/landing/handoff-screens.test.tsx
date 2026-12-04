@@ -184,7 +184,11 @@ describe('/audit stepper', () => {
 
   it('AuditLanding still calls gdpr-audit and keeps the ?domain= prefill', () => {
     const src = readFileSync(resolve('src/pages/AuditLanding.tsx'), 'utf8');
-    expect(src).toContain("postEdgeFunction<Report>('gdpr-audit'");
+    // Der gdpr-audit-Aufruf liegt im gemeinsamen Helfer (auch Startseite).
+    expect(src).toContain('requestFreeAudit<Report>(');
+    const helper = readFileSync(resolve('src/features/audit/freeAudit.ts'), 'utf8');
+    expect(helper).toContain("postEdgeFunction<T>('gdpr-audit'");
+    expect(helper).toContain('{ requireAuth: false }');
     // Vorbelegung läuft über den gemeinsamen Helper (liest `domain` zuerst).
     expect(src).toContain('readAuditPrefill(window.location.search)');
     expect(src).not.toMatch(/92\s*-\s*/);

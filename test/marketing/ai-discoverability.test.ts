@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { PLANS } from '../../shared/pricing';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 
 const ROOT = resolve(__dirname, '../..');
 const llms = readFileSync(resolve(ROOT, 'public/llms.txt'), 'utf8');
@@ -49,13 +50,20 @@ describe('public/llms.txt', () => {
     expect(verlinktePfade(llms).length).toBeGreaterThan(9);
   });
 
-  it('nennt Preise nur so, wie shared/pricing.ts sie fuehrt', () => {
+  it.skipIf(PUBLIC_PRICING_VISIBLE)('nennt keine Paketpreise, solange Preispakete nicht oeffentlich sind', () => {
+    // Owner 03.12.2026: Preisstruktur wird neu festgelegt.
+    expect(llms).not.toMatch(/\d[\d.]*\s?€/);
+    expect(llms).not.toMatch(/\b(Starter|Growth|Agency|Enterprise)\b/);
+    expect(llms).not.toContain('/pricing');
+  });
+
+  it.skipIf(!PUBLIC_PRICING_VISIBLE)('nennt Preise nur so, wie shared/pricing.ts sie fuehrt', () => {
     const byId = new Map(PLANS.map((p) => [p.id, p]));
     for (const [id, label] of [
       ['starter', 'Starter'],
       ['growth', 'Growth'],
       ['agency', 'Agency'],
-      // Enterprise seit 2026-10-24 per Checkout buchbar (kein priceOnRequest mehr).
+      // Enterprise: Festpreis seit 2026-10-24 (kein priceOnRequest), seit 2026-11-21 vorläufig auf Anfrage.
       ['enterprise', 'Enterprise'],
     ] as const) {
       const plan = byId.get(id);

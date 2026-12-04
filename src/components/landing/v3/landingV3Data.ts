@@ -12,6 +12,7 @@
  */
 import { BETA, betaSignupHref, isBetaPlan } from '../../../config/beta';
 import { COMPANY } from '../../../config/company';
+import { PUBLIC_PRICING_VISIBLE } from '../../../config/public-pricing';
 import { tierById, type PricingTier } from '../../../config/pricing';
 import { CTA } from '../../../content/runtimeVocab';
 import { IMPLEMENTATION_ITEMS, type ImplementationStatus } from '../../../product/implementation-status';
@@ -209,10 +210,10 @@ export function faqs(): Array<{ q: string; a: string }> {
       q: 'Brauche ich für den Website-Scan ein Konto?',
       a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und erhalten das Ergebnis direkt.',
     },
-    {
-      q: 'Was kostet der Einstieg?',
-      a: `${pricingIntro()} ${TAX_NOTE}`,
-    },
+    // Preisfrage nur, solange Preispakete öffentlich gezeigt werden (Owner 03.12.2026).
+    ...(PUBLIC_PRICING_VISIBLE
+      ? [{ q: 'Was kostet der Einstieg?', a: `${pricingIntro()} ${TAX_NOTE}` }]
+      : []),
     {
       q: 'Handelt die KI auf eigene Faust?',
       a: 'Freigaben laufen über das Governance OS und bleiben dort nachvollziehbar. Die automatische Policy-Prüfung arbeitet derzeit im Beobachtungsmodus.',

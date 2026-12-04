@@ -14,6 +14,10 @@ env:
 
 jobs:
   build-and-test:
+    # SYNC-INFRA-CICD-001 (B4, 04.12.2026): gesperrt. Einziger Frontend-Produktionsweg
+    # ist Cloudflare Pages; ein VPS-Frontend waere ein zweiter Prod-Pfad.
+    # Reaktivieren nur per Einzel-Freigabe: diese `if:`-Zeile entfernen.
+    if: false
     name: Build and Test
     runs-on: ubuntu-latest
     steps:

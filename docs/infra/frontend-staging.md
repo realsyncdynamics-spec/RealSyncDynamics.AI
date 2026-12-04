@@ -10,8 +10,9 @@ nicht eingeführt.
 
 | Oberfläche | Pages-Projekt | Branch | Rolle |
 |---|---|---|---|
-| Apex `realsyncdynamicsai.de` und `www` | `realsync-landing` | `landing-live` | statische Landing, eigene Git-Historie |
+| Apex `realsyncdynamicsai.de` und `www` | `realsyncdynamics-ai` | `main` | Startseite und App (gemessen 2026-12-04: Apex und `realsyncdynamics-ai.pages.dev` liefern dasselbe Einstiegs-Bundle) |
 | Vite/React-SPA | `realsyncdynamics-ai` | `main` → `realsyncdynamics-ai.pages.dev` | App |
+| *(nicht live)* | `realsync-landing` | `landing-live` | veraltet: `realsync-landing.pages.dev` zeigt ein früheres Produkt, der Apex zeigt nicht darauf |
 | Staging der SPA | dasselbe Projekt | Preview je PR/Branch | `https://<branch>.realsyncdynamics-ai.pages.dev` |
 
 `www` leitet auf den Apex (gemessen 2026-11-13: `https://www.realsyncdynamicsai.de/pricing` → `301` auf `https://realsyncdynamicsai.de/pricing`).

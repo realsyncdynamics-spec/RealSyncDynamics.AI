@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+// Ohne Importe und Laufzeitabhängigkeiten, daher direkt im Test-Runner ladbar.
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 
 const STRIPE_TEST_MODE = process.env.STRIPE_TEST_MODE === 'true';
 const BETA_ACTIVE = !['off', 'false', '0'].includes((process.env.VITE_BETA_PHASE ?? 'on').toLowerCase());
@@ -21,8 +23,14 @@ test.describe('[CO] Checkout', () => {
 
   test('[CO-002] Preislogik konsistent — Starter 79 € auf /pricing, Planname im Checkout', async ({ page }) => {
     await page.goto('/pricing', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Starter', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/79\s*€/).first()).toBeVisible();
+    if (PUBLIC_PRICING_VISIBLE) {
+      await expect(page.getByText('Starter', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText(/79\s*€/).first()).toBeVisible();
+    } else {
+      // Owner 03.12.2026: Preispakete vorerst nicht öffentlich.
+      await expect(page.getByRole('heading', { name: /Neue Preisstruktur in Vorbereitung/i })).toBeVisible();
+      await expect(page.locator('body')).not.toContainText(/79\s*€/);
+    }
 
     await page.goto(STARTER_CHECKOUT, { waitUntil: 'domcontentloaded' });
     await expect(

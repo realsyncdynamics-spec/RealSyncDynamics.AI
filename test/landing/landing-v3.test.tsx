@@ -8,10 +8,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 import { requestFreeAudit, sendFreeAuditReportEmail } from '../../src/features/audit/freeAudit';
 
 // Inline-Scan: kein Netz im Test — derselbe Helfer wie auf /audit wird gemockt.
@@ -49,14 +50,26 @@ describe('Startseite v3 — `/`', () => {
     }
   });
 
-  it('Preise und Steuerhinweis aus der SSoT', () => {
+  it('Preispakete folgen dem Schalter PUBLIC_PRICING_VISIBLE; sichtbar nur aus der SSoT', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+    if (!PUBLIC_PRICING_VISIBLE) {
+      // Owner 03.12.2026: Preispakete vorerst komplett von der Startseite.
+      for (const card of planCards()) expect(screen.queryByTestId(`v3-plan-${card.id}`)).toBeNull();
+      expect(screen.queryByTestId('v3-tax-note')).toBeNull();
+      expect(document.getElementById('preise')).toBeNull();
+      expect(within(nav).queryByRole('link', { name: 'Preise' })).toBeNull();
+      expect(faqs().map((f) => f.q)).not.toContain('Was kostet der Einstieg?');
+      expect(screen.queryByText('Was kostet der Einstieg?')).toBeNull();
+      return;
+    }
     for (const card of planCards()) {
       const el = screen.getByTestId(`v3-plan-${card.id}`);
       // Intl setzt ein geschütztes Leerzeichen („0\u00a0€“); Testing Library normalisiert nur den DOM-Text.
       expect(within(el).getByText(card.price.replace(/\s+/g, ' '))).toBeInTheDocument();
     }
     expect(screen.getByTestId('v3-tax-note')).toHaveTextContent(pricingTaxNote(COMPANY.taxMode));
+    expect(within(nav).getByRole('link', { name: 'Preise' })).toHaveAttribute('href', '#preise');
   });
 
   it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {

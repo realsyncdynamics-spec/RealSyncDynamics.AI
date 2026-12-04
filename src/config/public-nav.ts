@@ -8,6 +8,8 @@
  * Spec: docs/product/scan-funnel.md
  */
 
+import { PUBLIC_PRICING_VISIBLE } from './public-pricing';
+
 export type NavBadge = 'live' | 'preview' | 'coming-soon';
 
 export interface PublicNavLeaf {
@@ -38,7 +40,7 @@ export interface PublicNavGroup {
 }
 
 /** Primary header groups — Produkt / Lösungen / Ressourcen / Unternehmen / Preise. */
-export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
+const ALL_PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
   {
     id: 'produkt',
     label: 'Produkt',
@@ -365,6 +367,8 @@ export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
   },
 ];
 
+export const PUBLIC_NAV_GROUPS = ALL_PUBLIC_NAV_GROUPS.filter(group => PUBLIC_PRICING_VISIBLE || group.id !== 'preise');
+
 /** Compact footer legal/company links for the Dark landing. */
 export const PUBLIC_FOOTER_LINKS: PublicNavLeaf[] = [
   { label: 'Impressum', to: '/impressum' },
@@ -389,7 +393,7 @@ export const PUBLIC_CTA = {
 export const PUBLIC_PRIMARY_NAV: readonly PublicNavLeaf[] = [
   { label: 'Produkt', to: '/#product' },
   { label: 'Evidence', to: '/#evidence' },
-  { label: 'Preise', to: '/#pricing' },
+  ...(PUBLIC_PRICING_VISIBLE ? [{ label: 'Preise', to: '/#pricing' }] : []),
   { label: 'Login', to: '/welcome' },
 ] as const;
 
@@ -410,6 +414,6 @@ export const GOVERNANCE_PRIMARY_NAV: readonly PublicNavLeaf[] = [
   { label: 'Produkt', to: '/#product' },
   { label: 'Compliance', to: '/ai-act-governance' },
   { label: 'Evidence', to: '/#evidence' },
-  { label: 'Preise', to: '/#pricing' },
+  ...(PUBLIC_PRICING_VISIBLE ? [{ label: 'Preise', to: '/#pricing' }] : []),
   { label: 'Login', to: '/welcome' },
 ];

@@ -9,10 +9,12 @@
  *   - Mandant nur aus der Sitzung, kein „Guthaben“
  */
 import { readFileSync } from 'node:fs';
+import { useState } from 'react';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { consumeBuildHandoff } from '../../src/features/app-studio/workspace/buildHandoff';
 import { getImplementation, STATUS_LABEL } from '../../src/product/implementation-status';
 import { GOVERNANCE_MODULES } from '../../src/components/governance-os/governanceModules';
 import {
@@ -40,16 +42,28 @@ vi.mock('../../src/core/access/TenantProvider', () => ({
   }),
 }));
 
+
+vi.mock('../../src/features/supabase/SupabaseAuthContext', () => ({
+  useSupabaseAuth: () => ({ user: { id: 'user-session' } }),
+}));
+
 import WorkspaceHome from '../../src/features/app-studio/workspace/WorkspaceHome';
 
 const APP_TSX = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+
+function StudioTarget() {
+  const { state, search } = useLocation();
+  const token = state?.workspaceBuildHandoff;
+  const [text] = useState(() => typeof token === 'string' ? consumeBuildHandoff(token, 'tenant-session', 'user-session') : null);
+  return <div data-testid="studio-target">{text}{search}</div>;
+}
 
 function renderWorkspace() {
   return render(
     <MemoryRouter initialEntries={[WORKSPACE_ROUTE]}>
       <Routes>
         <Route path={WORKSPACE_ROUTE} element={<WorkspaceHome />} />
-        <Route path="/app/studio/:appId" element={<div data-testid="studio-target" />} />
+        <Route path="/app/studio/:appId" element={<StudioTarget />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -157,7 +171,7 @@ describe('WorkspaceHome', () => {
     renderWorkspace();
     fireEvent.change(screen.getByLabelText('Aufgabe beschreiben'), { target: { value: 'Landingpage für Friseur' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aufgabe senden' }));
-    expect(screen.getByTestId('studio-target')).toBeTruthy();
+    expect(screen.getByTestId('studio-target').textContent).toBe('Landingpage für Friseur');
   });
 
   it('ohne aktiven Workspace keine fremde Mandanten-Anzeige', () => {

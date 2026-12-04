@@ -27,6 +27,7 @@ import {
   type BuildStep,
 } from '../../siteos/buildSession';
 import { AppStudioLayout } from '../AppStudioLayout';
+import { consumeBuildHandoff } from '../workspace/buildHandoff';
 
 const QUICK_ACTIONS: readonly string[] = [
   'Mach den Hero größer.',
@@ -37,9 +38,10 @@ const QUICK_ACTIONS: readonly string[] = [
 export interface LandingBuilderStudioProps {
   header: ReactNode;
   compact?: boolean;
+  handoff?: { token: string; tenantId: string; userId: string };
 }
 
-export function LandingBuilderStudio({ header, compact = false }: LandingBuilderStudioProps) {
+export function LandingBuilderStudio({ header, compact = false, handoff }: LandingBuilderStudioProps) {
   const [state, setState] = useState<BuildState | null>(null);
   const [log, setLog] = useState<BuildStep[]>([]);
   const [draft, setDraft] = useState('');
@@ -69,11 +71,19 @@ export function LandingBuilderStudio({ header, compact = false }: LandingBuilder
   useEffect(() => {
     if (resumedRef.current) return;
     resumedRef.current = true;
+    if (handoff) {
+      const text = consumeBuildHandoff(handoff.token, handoff.tenantId, handoff.userId);
+      if (text === null) setError('Die Aufgabenübergabe ist abgelaufen oder gehört nicht zu diesem Workspace. Bitte beschreiben Sie die neue Aufgabe erneut.');
+      else setDraft(text);
+      // New task: never resume an unrelated browser-global build session.
+      // Execution still requires the explicit Website erzeugen action.
+      return;
+    }
     void run(async () => {
       const resumed = await resumeBuild();
       if (resumed) adopt(resumed);
     }, 'Der letzte Entwurf konnte nicht geladen werden.');
-  }, [adopt, run]);
+  }, [adopt, run, handoff]);
 
   const html = useMemo(() => {
     if (!state) return '';

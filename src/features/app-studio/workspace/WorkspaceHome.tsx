@@ -23,6 +23,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUp, LayoutGrid, Plus } from 'lucide-react';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { studioTenantFromSession } from '../contract';
+import { useSupabaseAuth } from '../../supabase/SupabaseAuthContext';
+import { createBuildHandoff } from './buildHandoff';
 import {
   WORKSPACE_APPS,
   WORKSPACE_GROUPS,
@@ -39,10 +41,14 @@ const ACCENT = '#2563eb';
 export default function WorkspaceHome() {
   const tenant = useTenant();
   const tenantId = studioTenantFromSession(tenant);
+  const { user } = useSupabaseAuth();
+  const userId = user?.id ?? '';
+  const draftScope = JSON.stringify([userId, tenantId]);
   const workspaceName = tenant.tenants.find((t) => t.tenantId === tenantId)?.name ?? null;
   const navigate = useNavigate();
   const [mode, setMode] = useState<WorkspaceMode>('build');
-  const [draft, setDraft] = useState('');
+  const [draftState, setDraftState] = useState({ scope: draftScope, text: '' });
+  const draft = draftState.scope === draftScope ? draftState.text : '';
   const [notice, setNotice] = useState<string | null>(null);
 
   const submit = (event: FormEvent) => {
@@ -50,7 +56,16 @@ export default function WorkspaceHome() {
     const result = resolveWorkspaceTask(mode, draft);
     if (result.kind === 'empty') return;
     if (result.kind === 'navigate') {
-      navigate(result.to);
+      if (tenant.loading || !tenantId || !userId) {
+        setNotice('Kein aktiver Workspace. Bitte melden Sie sich an und wählen Sie einen Workspace.');
+        return;
+      }
+      const token = createBuildHandoff(draft, tenantId, userId);
+      if (!token) {
+        setNotice('Die Aufgabe konnte nicht sicher übergeben werden. Bitte versuchen Sie es erneut.');
+        return;
+      }
+      navigate(result.to, { state: { workspaceBuildHandoff: token } });
       return;
     }
     const label = WORKSPACE_MODES.find((m) => m.id === mode)?.label ?? mode;
@@ -93,7 +108,7 @@ export default function WorkspaceHome() {
               id="workspace-task"
               value={draft}
               onChange={(e) => {
-                setDraft(e.target.value);
+                setDraftState({ scope: draftScope, text: e.target.value });
                 setNotice(null);
               }}
               placeholder="Beschreibe deine Aufgabe oder wähle links eine App"

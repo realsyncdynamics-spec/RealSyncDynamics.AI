@@ -13,7 +13,8 @@
  * (ADR 0012, Frage F2).
  */
 import type { ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useSupabaseAuth } from '../supabase/SupabaseAuthContext';
 import { useTenant } from '../../core/access/TenantProvider';
 import { LockedFeature } from '../../core/access/RouteEntitlementGate';
 import { decideAccess } from '../../core/access/featureAccess';
@@ -30,6 +31,11 @@ import { LandingBuilderStudio } from './apps/LandingBuilderStudio';
 export default function AppStudioPage() {
   const { appId = DEFAULT_STUDIO_APP_ID } = useParams<{ appId: string }>();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const { user } = useSupabaseAuth();
+  const userId = user?.id ?? '';
+  const handoffToken = typeof location.state?.workspaceBuildHandoff === 'string'
+    ? location.state.workspaceBuildHandoff as string : undefined;
   const tenant = useTenant();
   const tenantId = studioTenantFromSession(tenant);
 
@@ -81,12 +87,14 @@ export default function AppStudioPage() {
           if (!app) return null;
           return (
             <StudioColumn
-              key={`${tenantId}:${id}`}
+              key={`${userId}:${tenantId}:${id}:${id === appId ? handoffToken ?? '' : ''}`}
               app={app}
               tenantId={tenantId}
               workspaceName={workspaceName}
               compact={compact}
               hasFeature={tenant.hasFeature}
+              userId={userId}
+              handoffToken={id === appId ? handoffToken : undefined}
             />
           );
         })}
@@ -101,12 +109,16 @@ function StudioColumn({
   workspaceName,
   compact,
   hasFeature,
+  userId,
+  handoffToken,
 }: {
   app: StudioAppManifest;
   tenantId: string;
   workspaceName: string | null;
   compact: boolean;
   hasFeature: (key: string) => boolean;
+  userId: string;
+  handoffToken?: string;
 }) {
   const requirement = { route: studioHref(app.id), label: app.name, allOf: app.entitlements };
   // Ohne bekannte Berechtigungen wird oben keine Studio-App eingehängt.
@@ -123,7 +135,7 @@ function StudioColumn({
   const header = <StudioHeader app={app} tenantId={tenantId} workspaceName={workspaceName} />;
   switch (app.id) {
     case 'landing-builder':
-      return <LandingBuilderStudio header={header} compact={compact} />;
+      return <LandingBuilderStudio header={header} compact={compact} handoff={handoffToken === undefined ? undefined : { token: handoffToken, tenantId, userId }} />;
     default:
       return <Notice testId={`studio-planned-${app.id}`}>{app.name}: im Studio geplant.</Notice>;
   }

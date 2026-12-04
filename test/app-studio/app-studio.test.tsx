@@ -59,11 +59,18 @@ vi.mock('../../src/components/preview/SandboxedPreviewFrame', () => ({
   SandboxedPreviewFrame: () => null,
 }));
 
+
+vi.mock('../../src/features/supabase/SupabaseAuthContext', () => ({
+  useSupabaseAuth: () => ({ user: { id: 'user-session' } }),
+}));
+
+import { createBuildHandoff } from '../../src/features/app-studio/workspace/buildHandoff';
+import { resumeBuild, startBuild } from '../../src/features/siteos/buildSession';
 import AppStudioPage from '../../src/features/app-studio/AppStudioPage';
 
-function studioRoute(url: string) {
+function studioRoute(url: string, token?: string) {
   return (
-    <MemoryRouter initialEntries={[url]}>
+    <MemoryRouter initialEntries={[token === undefined ? url : { pathname: url, state: { workspaceBuildHandoff: token } }]}>
       <Routes>
         <Route path="/app/studio/:appId" element={<AppStudioPage />} />
       </Routes>
@@ -82,6 +89,8 @@ beforeEach(() => {
   tenantState.entitlements = {};
   tenantState.features = new Set(['siteos.builder']);
   usageCalls.length = 0;
+  vi.mocked(resumeBuild).mockClear();
+  vi.mocked(startBuild).mockClear();
 });
 
 // ── Vertrag ─────────────────────────────────────────────────────────────
@@ -146,6 +155,24 @@ describe('STUDIO_APPS', () => {
 
 // ── Seite ───────────────────────────────────────────────────────────────
 describe('AppStudioPage', () => {
+  it('übernimmt eine neue Dashboard-Aufgabe ohne alten Entwurf oder automatische Ausführung', async () => {
+    const task = 'Website für eine Bäckerei erstellen';
+    const token = createBuildHandoff(task, 'tenant-session', 'user-session');
+    expect(token).toBeTruthy();
+    render(studioRoute('/app/studio/landing-builder', token!));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Beschreibung der Website' })).toHaveValue(task));
+    expect(resumeBuild).not.toHaveBeenCalled();
+    expect(startBuild).not.toHaveBeenCalled();
+  });
+  it('verwirft eine fremde Aufgabenübergabe ohne alten Entwurf zu laden', async () => {
+    const token = createBuildHandoff('Fremder Entwurf', 'tenant-other', 'user-session');
+    expect(token).toBeTruthy();
+    render(studioRoute('/app/studio/landing-builder', token!));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('gehört nicht zu diesem Workspace'));
+    expect(screen.getByRole('textbox', { name: 'Beschreibung der Website' })).toHaveValue('');
+    expect(resumeBuild).not.toHaveBeenCalled();
+    expect(startBuild).not.toHaveBeenCalled();
+  });
   it('rendert Kopfzeile, Assistent und Vorschau der App', async () => {
     renderAt('/app/studio/landing-builder');
     expect(screen.getByTestId('studio-app-landing-builder')).toBeInTheDocument();

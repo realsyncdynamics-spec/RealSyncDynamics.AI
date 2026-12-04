@@ -6,6 +6,7 @@ import { ProductModal } from '../components/landing/company/ProductModal';
 import { CompanyContactForm, type CompanyContactPrefill } from '../components/landing/company/CompanyContactForm';
 import { COMPANY_LINKS, COMPANY_PRODUCTS, companyProduct } from '../components/landing/company/companyProducts';
 import { loadBusinessIdentity } from '../config/business-identity';
+import { COMPANY } from '../config/company';
 import '../components/landing/company/company-landing-v5.css';
 
 /**
@@ -506,7 +507,7 @@ export function CompanyLanding() {
             <div className="imp">
               <div>
                 <b>Anbieter · § 5 DDG</b>
-                <strong>RealSync Dynamics</strong>
+                <strong>{COMPANY.companyName}</strong>
                 <br />
                 Schwarzburger Str. 31
                 <br />

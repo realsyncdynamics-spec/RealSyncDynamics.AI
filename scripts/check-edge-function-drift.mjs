@@ -191,8 +191,9 @@ if (deployed === null) {
     const { missingFromList, notDeployed } = compareAgainstConfigList(deployedSlugs, configSlugs);
     if (missingFromList.length) {
       errors.push(`STALE_PROD_LIST: deployt, fehlt aber in PRODUCTION_EDGE_FUNCTIONS: ` +
-        `${missingFromList.join(', ')}. Liste ergaenzen, EDGE_FUNCTIONS_OBSERVED_MAX ` +
-        `und PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT mitziehen.`);
+        `${missingFromList.join(', ')}. Liste und PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT ` +
+        `sowie PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT mitziehen; ` +
+        `EDGE_FUNCTIONS_OBSERVED_MAX nur bei einem hoeheren Messwert erhoehen.`);
     }
     if (notDeployed.length) {
       errors.push(`OVERSTATED_PROD_LIST: in PRODUCTION_EDGE_FUNCTIONS, aber nicht deployt: ` +

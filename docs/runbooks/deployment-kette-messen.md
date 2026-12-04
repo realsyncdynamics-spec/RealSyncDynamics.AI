@@ -150,7 +150,12 @@ Der einzige automatische Frontend-Deploy ist die **Cloudflare-Git-Integration**
 
 Beide hängen an `if: needs.build.outputs.cf_ready == 'true'`, und `cf_ready` ist
 `false`, weil `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` nicht gesetzt
-sind. Das ist so **gewollt** — der Workflow tritt bewusst hinter die
+sind.
+
+> **Stand 2026-12-04 (Option B, #2528):** `cf_ready` gibt es nicht mehr. Ob
+> Actions deployt, entscheidet die Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY`
+> (bzw. der Dispatch-Input `target`); die Zugangsdaten prüft erst der Deploy-Job
+> in `production`. Der Messweg oben gilt unverändert. Das ist so **gewollt** — der Workflow tritt bewusst hinter die
 Git-Integration zurück (siehe `wrangler.toml` und
 `docs/runbooks/cloudflare-actions-deploy-cutover.md`).
 
@@ -217,7 +222,7 @@ durch eine nicht existierende ersetzt):
 Zweite Gegenprobe gegen einen fremden Origin: alle fünf Routen fallen auf,
 Shell-Routen mit `(kein-root-div)(kein-bundle)`.
 
-> **Zur Reichweite**: Der Job hängt weiter an `cf_ready` und läuft heute nicht.
+> **Zur Reichweite**: Der Job hängt am Actions-Pfad (Ziel `production`/`canary`, Repo-Variable `CLOUDFLARE_ACTIONS_DEPLOY`; vorher `cf_ready`) und läuft heute nicht.
 > Der Fix wirkt also erst, wenn der Actions-Pfad übernimmt
 > (`docs/runbooks/cloudflare-actions-deploy-cutover.md`). Ein Test, der nie
 > läuft, ist trotzdem besser richtig als falsch — sonst erbt der Cutover ein

@@ -22,6 +22,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 import {
   TAX_CHECKED_MARKETS,
   checkoutSubmitNotice,
@@ -345,6 +346,12 @@ describe('Netto-Anzeige folgt dem Steuermodus (#2157)', () => {
       return (data['@graph'] ?? [data]).flatMap((node: { offers?: unknown[] }) => node.offers ?? []);
     });
     const enterprise = offers.find((offer: { name?: string }) => offer.name === 'Enterprise');
+    if (!PUBLIC_PRICING_VISIBLE) {
+      // Owner 03.12.2026: keine öffentlichen Preispakete, also auch kein Enterprise-Offer.
+      expect(offers).toEqual([]);
+      expect(html).not.toMatch(/netto|valueAddedTaxIncluded/);
+      return;
+    }
     expect(enterprise).toBeDefined();
     expect(JSON.stringify(enterprise)).not.toMatch(/netto|valueAddedTaxIncluded/);
   });

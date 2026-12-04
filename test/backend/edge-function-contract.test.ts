@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EDGE_FUNCTIONS_OBSERVED_MAX,
   PRODUCTION_EDGE_FUNCTIONS,
+  PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT,
   UNBACKED_CALLERS,
   isEdgeFunctionInProduction,
 } from '../../src/config/production-edge-functions';
@@ -113,14 +114,14 @@ describe('Edge-Function-Vertrag: Oberfläche gegen Produktion', () => {
     expect(CALLED_SLUGS.length).toBeGreaterThan(50);
   });
 
-  it('hält Liste und beobachteten Höchststand beieinander', () => {
-    // Früher stand hier `<= EDGE_FUNCTION_PLAN_LIMIT` (100) — eine Schranke,
-    // die am 2026-08-19 fiel: Function 101 (`siteos`) deployte ohne 402. Ein
-    // „kleiner-gleich" gegen eine erfundene Obergrenze prüft nichts; ein
-    // „gleich" gegen den zuletzt gemessenen Stand schon. Wer neu misst,
-    // zieht beide Zahlen mit — sonst beschreibt die Datei einen Stand, den
-    // es nicht mehr gibt.
-    expect(PRODUCTION_EDGE_FUNCTIONS.length).toBe(EDGE_FUNCTIONS_OBSERVED_MAX);
+  it('hält die aktuelle Liste bei der Messzahl und unter dem historischen Höchststand', () => {
+    // Die aktuelle Messung kann unter einem früheren Höchststand liegen.
+    // Exakte Gleichheit bleibt Pflicht — mit der aktuellen Messzahl, nicht
+    // mit einem Plan-Limit oder dem historischen Maximum.
+    expect(Number.isInteger(PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT)).toBe(true);
+    expect(PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT).toBeGreaterThan(0);
+    expect(PRODUCTION_EDGE_FUNCTIONS.length).toBe(PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT);
+    expect(EDGE_FUNCTIONS_OBSERVED_MAX).toBeGreaterThanOrEqual(PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT);
   });
 
   it('führt die Produktionsliste doppelfrei und sortiert', () => {

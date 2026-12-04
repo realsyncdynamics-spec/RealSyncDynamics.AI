@@ -13,10 +13,11 @@ name: Auto-merge
 #   Auto-Merge löst nach dem Merge keine Folge-Workflows aus, "Deploy" und
 #   "Deploy to Cloudflare Pages" liefen dann nicht an. Das App-Token hat nur
 #   contents + pull-requests write; der Workflow selbst bleibt contents: read.
-# - Migrations-Sperre: deploy.yml wendet Migrationen beim Merge automatisch
-#   auf Prod an. PRs, die supabase/migrations/** berühren, bekommen nie
-#   Auto-Merge (eine aktive Freigabe wird abgeschaltet) und werden von Hand
-#   gemergt.
+# - Migrations-Sperre: deploy.yml wendet neue append-only-Migrationen nach dem
+#   Merge auf Prod an, sobald die Freigabe in der GitHub-Environment
+#   `production` erteilt ist (R1, seit 18.11.2026). PRs, die
+#   supabase/migrations/** berühren, bekommen trotzdem nie Auto-Merge (eine
+#   aktive Freigabe wird abgeschaltet) und werden von Hand gemergt.
 #
 # Einmalige Einrichtung: Repo-Variable AUTOMERGE_APP_ID, Repo-Secret
 # AUTOMERGE_APP_PRIVATE_KEY, Label `automerge` (Details im einführenden PR).

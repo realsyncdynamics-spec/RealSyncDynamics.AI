@@ -25,6 +25,10 @@ concurrency:
 
 jobs:
   deploy-production:
+    # SYNC-INFRA-CICD-001 (B4, 04.12.2026): gesperrt. Einziger Frontend-Produktionsweg
+    # ist Cloudflare Pages; ein VPS-Frontend waere ein zweiter Prod-Pfad.
+    # Reaktivieren nur per Einzel-Freigabe: diese `if:`-Zeile entfernen.
+    if: false
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production
@@ -119,7 +123,7 @@ jobs:
   notify:
     needs: [deploy-production, verify-production]
     runs-on: ubuntu-latest
-    if: always()
+    if: false  # SYNC-INFRA-CICD-001 B4: mit deploy-production gesperrt (vorher always())
 
     steps:
       - name: Determine status

@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, generatePath, useLocation, useParams } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PUBLIC_PRICING_VISIBLE } from './config/public-pricing';
 import { SEOHead } from './components/SEOHead';
 import { RequireAal2 } from './core/access/RequireAal2';
 import { SupabaseAuthProvider } from './features/supabase/SupabaseAuthContext';
@@ -363,6 +364,7 @@ const OperationsItemsView       = lazy(() => import('./features/operations/Inven
 const BotsView                  = lazy(() => import('./features/bots/BotsView').then((m) => ({ default: m.BotsView })));
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
+const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
 const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
 const OperationsSuppliersView   = lazy(() => import('./features/operations/SuppliersView').then((m) => ({ default: m.SuppliersView })));
@@ -623,7 +625,7 @@ function RoutesWithTracking() {
       <Route path="/optimizer/results" element={<OptimizerResults />} />
       <Route path="/optimizer/auth" element={<OptimizerAuth />} />
       <Route path="/optimizer/auth/verify" element={<OptimizerVerify />} />
-      <Route path="/optimizer/pricing" element={<OptimizerPricing />} />
+      <Route path="/optimizer/pricing" element={PUBLIC_PRICING_VISIBLE ? <OptimizerPricing /> : <Navigate to="/pricing" replace />} />
       <Route path="/optimizer/dashboard" element={<OptimizerDashboard />} />
       <Route path="/optimizer/checkout" element={<OptimizerCheckout />} />
       <Route path="/optimizer/optimizing" element={<OptimizerOptimizing />} />
@@ -947,6 +949,7 @@ function RoutesWithTracking() {
       <Route path="/app/siteos/modernize/:projectId" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />
       {/* Claim: AppGate + View-eigener Resume nach /welcome?next=. */}
       <Route path="/app/siteos/claim" element={<AppGate><GovernanceBrowserShell><SiteOsClaimView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/whatsapp" element={<AppGate><GovernanceBrowserShell><WhatsAppChannelsView /></GovernanceBrowserShell></AppGate>} />
@@ -1047,10 +1050,10 @@ function RoutesWithTracking() {
       <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
       <Route path="/kodee/connections" element={<ConnectionsView />} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/pricing/whatsapp" element={<WhatsAppPricingPage />} />
+      <Route path="/pricing" element={PUBLIC_PRICING_VISIBLE ? <PricingPage /> : <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center"><h1 className="text-3xl font-semibold">Neue Preisstruktur in Vorbereitung</h1><p>Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.</p><a href="/contact-sales">Kontakt aufnehmen</a><a href="/">Zur Startseite</a></main>} />
+      <Route path="/pricing/whatsapp" element={PUBLIC_PRICING_VISIBLE ? <WhatsAppPricingPage /> : <Navigate to="/pricing" replace />} />
       {/* Pricing Detail Routes */}
-      <Route path="/pricing/:slug" element={<PricingDetailPageWrapper />} />
+      <Route path="/pricing/:slug" element={PUBLIC_PRICING_VISIBLE ? <PricingDetailPageWrapper /> : <Navigate to="/pricing" replace />} />
       {/* Uebersicht zu den bereits vorhandenen /features/:slug-Detailseiten. */}
       <Route path="/features" element={<Features />} />
       <Route path="/features/:slug" element={<FeatureDetailPageWrapper />} />

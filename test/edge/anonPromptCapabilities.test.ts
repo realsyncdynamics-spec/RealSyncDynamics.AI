@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { ANON_QUICK } from '../../src/features/governance/AgentWidget/ChatInput';
+import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 
 const root = resolve(__dirname, '../..');
 const fnSource = readFileSync(resolve(root, 'supabase/functions/governance-agent/index.ts'), 'utf8');
@@ -115,6 +116,12 @@ describe('Anon-Widget: Begrüßung und Einstiege', () => {
   it('begrüßt als digitaler KI-Mitarbeiter', () => {
     expect(chatSource).toContain('Ich bin SYNC, dein digitaler KI-Mitarbeiter von RealSync Dynamics & AI.');
     expect(chatSource).not.toContain('öffentliche Compliance-Assistent');
+  });
+
+  it.skipIf(PUBLIC_PRICING_VISIBLE)('verweist nicht auf Preispakete, solange sie nicht öffentlich sind (Owner 03.12.2026)', () => {
+    expect(ANON_QUICK.map((q) => q.label)).not.toContain('Pakete');
+    expect(anonPrompt()).not.toContain('/#preise');
+    expect(anonPrompt()).not.toContain('id:pricing-monthly');
   });
 
   it('bietet vier Einstiege nach Anliegen', () => {

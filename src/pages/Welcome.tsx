@@ -11,6 +11,7 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { claimPendingAudit } from '../core/onboarding/claimAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
+import { prepareDashboardPreviewCallback, consumeDashboardPreviewTarget } from '../lib/dashboardPreviewAuth';
 import { markTimeToFirstEvidenceStart } from '../lib/marketingAnalytics';
 
 /**
@@ -80,6 +81,7 @@ export function Welcome() {
     const sb = getSupabase();
     let cancelled = false;
 
+    let rememberedPreviewTarget: ReturnType<typeof consumeDashboardPreviewTarget> | undefined;
     const resumeAfterAuth = (userEmail: string | undefined) => {
       // Angemeldet gilt die Konto-Adresse, nicht die Vorbelegung aus dem Scan.
       setEmail((prev) => userEmail || prev || '');
@@ -91,8 +93,12 @@ export function Welcome() {
       const nextParam = safeInternalPath(
         new URLSearchParams(window.location.search).get('next'),
       );
-      if (nextParam) {
-        navigate(nextParam, { replace: true });
+      if (!sessionId && rememberedPreviewTarget === undefined) {
+        rememberedPreviewTarget = consumeDashboardPreviewTarget();
+      }
+      const target = nextParam ?? (!sessionId ? rememberedPreviewTarget : null);
+      if (target) {
+        navigate(target, { replace: true });
         return;
       }
 
@@ -163,7 +169,7 @@ export function Welcome() {
     setBusy(true);
     try {
       const sb = getSupabase();
-      const redirectTo = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+      const redirectTo = `${window.location.origin}${prepareDashboardPreviewCallback(`${window.location.pathname}${window.location.search}`)}`;
       const { error: otpErr } = await sb.auth.signInWithOtp({
         email,
         options: {

@@ -65,11 +65,11 @@ export default function WorkspaceHome() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-5 py-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">
             Sync & AI / Übersicht
           </span>
           <span className="flex-1" />
-          <span className="font-mono text-[11px] text-slate-9000" data-testid="workspace-tenant">
+          <span className="font-mono text-[11px] text-slate-600" data-testid="workspace-tenant">
             {tenant.loading ? 'Workspace wird geladen …' : workspaceName ?? 'Kein Workspace aktiv'}
           </span>
           <Link to="/app/activation" className="text-xs font-medium text-slate-700 underline underline-offset-4">Einrichtung</Link>
@@ -97,7 +97,7 @@ export default function WorkspaceHome() {
                 setNotice(null);
               }}
               placeholder="Beschreibe deine Aufgabe oder wähle links eine App"
-              className="bg-transparent px-1 py-1.5 text-base text-slate-900 placeholder:text-slate-9000 focus:outline-none"
+              className="bg-transparent px-1 py-1.5 text-base text-slate-900 placeholder:text-slate-600 focus:outline-none"
             />
             <div className="flex flex-wrap items-center gap-2">
               {WORKSPACE_MODES.map((m) => (
@@ -146,7 +146,7 @@ export default function WorkspaceHome() {
             ))}
           </div>
 
-          <p className="w-full max-w-5xl text-xs text-slate-9000">
+          <p className="w-full max-w-5xl text-xs text-slate-600">
             Status aus <code className="font-mono">implementation-status.ts</code>: PREVIEW = als Vorschau geführt ·
             COMING SOON = noch nicht gebaut oder angebunden · VORHANDEN = Ansicht im Code, ohne Statusnachweis.
             KI-Kosten stehen unter{' '}
@@ -176,7 +176,7 @@ function WorkspaceNav({ workspaceName }: { workspaceName: string | null }) {
         />
         <div className="flex flex-col">
           <span className="text-[17px] font-bold tracking-wide text-slate-900">Sync &amp; AI</span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">
             {workspaceName ?? 'Workspace'}
           </span>
         </div>
@@ -191,7 +191,7 @@ function WorkspaceNav({ workspaceName }: { workspaceName: string | null }) {
 
       {WORKSPACE_GROUPS.map((group) => (
         <div key={group.id} className="flex flex-col gap-0.5">
-          <div className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-9000">
+          <div className="px-2.5 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">
             {group.label}
           </div>
           {group.apps.map((app) => (
@@ -216,7 +216,7 @@ function NavItem({ app }: { app: WorkspaceApp }) {
     <>
       <span className="h-2 w-2 shrink-0" style={{ background: ACCENT }} aria-hidden="true" />
       <span className="flex-1 truncate text-left">{app.name}</span>
-      <span className="font-mono text-[10px] tracking-wide text-slate-9000">{status}</span>
+      <span className="font-mono text-[10px] tracking-wide text-slate-600">{status}</span>
     </>
   );
   if (!isWorkspaceAppOpenable(app)) {
@@ -248,7 +248,7 @@ function AppTile({ app }: { app: WorkspaceApp }) {
     <>
       <span className="text-sm font-semibold text-slate-900">{app.name}</span>
       <span className="text-[13px] leading-snug text-slate-600">{app.description}</span>
-      <span className="mt-auto font-mono text-[11px] tracking-wide text-slate-9000">
+      <span className="mt-auto font-mono text-[11px] tracking-wide text-slate-600">
         {status}
         {app.route ? ` · ${app.route}` : ''}
       </span>

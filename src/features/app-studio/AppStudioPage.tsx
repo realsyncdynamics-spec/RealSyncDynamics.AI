@@ -26,6 +26,7 @@ import {
 import { DEFAULT_STUDIO_APP_ID, STUDIO_APPS, getStudioApp, isStudioApp } from './registry';
 import { StudioHeader } from './StudioHeader';
 import { LandingBuilderStudio } from './apps/LandingBuilderStudio';
+import { AppBuilderStudio } from './apps/AppBuilderStudio';
 
 export default function AppStudioPage() {
   const { appId = DEFAULT_STUDIO_APP_ID } = useParams<{ appId: string }>();
@@ -124,6 +125,10 @@ function StudioColumn({
   switch (app.id) {
     case 'landing-builder':
       return <LandingBuilderStudio header={header} compact={compact} />;
+    case 'app-builder':
+      // Hier ist die Spalte freigegeben; die Engine prüft es trotzdem selbst
+      // (Governance-Gate), und das Gateway setzt `siteos.builder` serverseitig durch.
+      return <AppBuilderStudio header={header} tenantId={tenantId} entitled={decision.allowed} compact={compact} />;
     default:
       return <Notice testId={`studio-planned-${app.id}`}>{app.name}: im Studio geplant.</Notice>;
   }

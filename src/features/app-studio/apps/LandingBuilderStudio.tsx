@@ -110,7 +110,7 @@ export function LandingBuilderStudio({ header, compact = false }: LandingBuilder
   const assistant = (
     <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
       <div className="flex items-center gap-2 text-sm font-bold">
-        <Wand2 size={16} className="text-[#e4cfa2]" /> Assistent
+        <Wand2 size={16} className="text-carbon" /> Assistent
       </div>
       <p className="mt-1 text-xs leading-5 text-titanium-400">
         {state
@@ -158,7 +158,7 @@ export function LandingBuilderStudio({ header, compact = false }: LandingBuilder
           onChange={(event) => setDraft(event.target.value)}
           rows={3}
           placeholder={state ? 'z. B. Mach den Hero größer.' : 'z. B. Website für einen Elektrobetrieb in Kassel mit Referenzen.'}
-          className="w-full resize-none border border-titanium-700 bg-obsidian-800 p-3 text-xs text-titanium-50 placeholder-titanium-600 focus:border-[#e4cfa2]/60 focus:outline-none"
+          className="w-full resize-none border border-titanium-700 bg-obsidian-800 p-3 text-xs text-titanium-50 placeholder-titanium-600 focus:border-carbon focus:outline-none"
         />
         <button
           type="submit"
@@ -187,7 +187,7 @@ export function LandingBuilderStudio({ header, compact = false }: LandingBuilder
             aria-pressed={path === page.path}
             className={`border px-2.5 py-1 text-[11px] ${
               path === page.path
-                ? 'border-[#e4cfa2]/50 bg-[#e4cfa2]/10 text-titanium-50'
+                ? 'border-carbon bg-carbon/10 text-titanium-50'
                 : 'border-titanium-800 text-titanium-400 hover:border-titanium-600'
             }`}
           >

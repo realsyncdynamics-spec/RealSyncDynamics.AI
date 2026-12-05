@@ -143,7 +143,7 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
   const assistant = (
     <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
       <div className="flex items-center gap-2 text-sm font-bold">
-        <Wand2 size={16} className="text-[#e4cfa2]" /> Assistent
+        <Wand2 size={16} className="text-carbon" /> Assistent
       </div>
       <p className="mt-1 text-xs leading-5 text-titanium-400">
         Auftrag auf Deutsch. Jeder Auftrag läuft durch das Governance-Gate; Dateien entstehen nur nach Freigabe.
@@ -168,7 +168,7 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
           onChange={(event) => setDraft(event.target.value)}
           rows={3}
           placeholder="z. B. Einfache Terminanfrage-Seite mit Formular für einen Malerbetrieb."
-          className="w-full resize-none border border-titanium-700 bg-obsidian-800 p-3 text-xs text-titanium-50 placeholder-titanium-600 focus:border-[#e4cfa2]/60 focus:outline-none"
+          className="w-full resize-none border border-titanium-700 bg-obsidian-800 p-3 text-xs text-titanium-50 placeholder-titanium-600 focus:border-carbon focus:outline-none"
         />
         {busy ? (
           <button

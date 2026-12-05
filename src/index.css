@@ -426,6 +426,12 @@
   --font-rs-ui:    "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-rs-mono:  "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
+  /* Carbon — Schrift- und Akzentfarbe des hellen App Studios (ADR 0012,
+     Owner-Freigabe 2026-12-05: weißer Grund, Carbon-Schrift, nur Studio).
+     Gleicher Wert wie --carbon in landing-v7.css. Nutzung: `text-carbon`,
+     `border-carbon`, `bg-carbon/10`. */
+  --color-carbon:            #1a1d22;
+
   --color-rs-hero:           #02050B;
   --color-rs-bg-0:           #070B14;
   --color-rs-bg-1:           #0D1322;
@@ -874,6 +880,15 @@ html, body {
   /* Logo-Wordmark "RealSync" nutzt brass-100 (Champagne) für dunkle
      Hintergründe — auf hellem Grund sonst nicht lesbar. */
   --color-brass-100: #8a6526;
+}
+
+/* ── App Studio — Weiß/Carbon (Owner-Freigabe 2026-12-05, nur /app/studio) ──
+   Zusammen mit `.eos-light` verwendet: `.eos-light` kippt die Palette auf
+   weiße Flächen, `.studio-carbon` setzt die kräftigsten Schriftstufen auf
+   Carbon statt Schwarz. Gilt nur im Studio-Teilbaum. */
+.studio-carbon {
+  --color-titanium-50:  var(--color-carbon);
+  --color-titanium-100: var(--color-carbon);
 }
 
 /* -- MainLanding -- Light-Mode-Toggle (genehmigte Design-Lock-Erweiterung) --

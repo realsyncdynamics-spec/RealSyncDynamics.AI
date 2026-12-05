@@ -146,6 +146,13 @@ describe('STUDIO_APPS', () => {
 
 // ── Seite ───────────────────────────────────────────────────────────────
 describe('AppStudioPage', () => {
+  it('trägt das helle Weiß/Carbon-Thema nur im Studio-Teilbaum', () => {
+    renderAt('/app/studio/landing-builder');
+    const root = screen.getByTestId('app-studio');
+    expect(root).toHaveClass('eos-light');
+    expect(root).toHaveClass('studio-carbon');
+  });
+
   it('rendert Kopfzeile, Assistent und Vorschau der App', async () => {
     renderAt('/app/studio/landing-builder');
     expect(screen.getByTestId('studio-app-landing-builder')).toBeInTheDocument();

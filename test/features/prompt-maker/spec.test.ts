@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialState } from '@/src/features/prompt-maker/engine';
 import {
+  PROJECT_SPEC_MAX_CHARS,
   PROJECT_SPEC_SCHEMA,
   PROJECT_SPEC_VERSION,
   buildProjectSpec,
@@ -9,8 +10,8 @@ import {
 } from '@/src/features/prompt-maker/spec';
 import { buildPrompt } from '@/src/features/prompt-maker/builders';
 import { specFileName } from '@/src/features/prompt-maker/textExport';
-import type { PromptFormat } from '@/src/features/prompt-maker/types';
-import { complete, run } from './fixtures';
+import { SUGGEST, type PromptFormat } from '@/src/features/prompt-maker/types';
+import { ANSWERS, complete, run } from './fixtures';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const FORMATS: PromptFormat[] = ['video', 'image', 'landing', 'website'];
@@ -63,10 +64,40 @@ describe('Prompt Maker – Projektspezifikation (AP-10)', () => {
   });
 
   it('weist „Passender Vorschlag“ als Annahme aus', () => {
-    const spec = buildProjectSpec(complete('website'), NOW)!;
-    const palette = spec.steps.flatMap((s) => s.fields).find((f) => f.id === 'website.palette');
-    expect(palette).toBeDefined();
-    expect(['assumption', 'answered']).toContain(palette!.status);
+    const state = run(complete('video'), { type: 'setValue', fieldId: 'video.music', value: SUGGEST });
+    const music = buildProjectSpec(state, NOW)!.steps.flatMap((s) => s.fields).find((f) => f.id === 'video.music');
+    expect(music?.values).toEqual([SUGGEST]);
+    expect(music?.status).toBe('assumption');
+    const answered = buildProjectSpec(complete('video'), NOW)!.steps.flatMap((s) => s.fields).find((f) => f.id === 'video.music');
+    expect(answered?.status).toBe('answered');
+  });
+
+  it('übernimmt keine ausgeblendeten oder vorausgefüllten Mandantenangaben', () => {
+    // Firmenname und Markenfarben aus dem Workspace-Branding vorausgefüllt.
+    const base = run(initialState(), {
+      type: 'reset',
+      prefill: { brandName: 'Mandant Musterfirma GmbH', brandColors: '#123456' },
+    });
+    // Bild mit Motiv „Person“: das Feld Produktname/Marke ist ausgeblendet.
+    const state = run(
+      base,
+      { type: 'selectFormat', format: 'image' },
+      ...ANSWERS.image.filter((a) => !('fieldId' in a && a.fieldId === 'image.subject')),
+      { type: 'setValue', fieldId: 'image.subject', value: 'person' },
+    );
+    const spec = buildProjectSpec(state, NOW)!;
+    const json = serializeProjectSpec(spec);
+    expect(json).not.toContain('Mandant Musterfirma GmbH');
+    expect(json).not.toContain('#123456');
+    expect(spec.shared).not.toHaveProperty('brandName');
+    expect(spec.shared).not.toHaveProperty('brandColors');
+  });
+
+  it('übernimmt keine Angaben aus einem zuvor bearbeiteten anderen Format', () => {
+    const state = run(complete('video'), { type: 'selectFormat', format: 'image' }, ...ANSWERS.image);
+    const json = serializeProjectSpec(buildProjectSpec(state, NOW)!);
+    expect(json).not.toContain('muster-heiztechnik.de/termin');
+    expect(json).not.toContain('Wärmepumpe');
   });
 
   it('markiert offene Fakten und setzt complete=false', () => {
@@ -120,6 +151,40 @@ describe('Prompt Maker – Projektspezifikation (AP-10)', () => {
       const spec = valid();
       spec.prompt.text = '   ';
       expect(parseProjectSpec(spec).ok).toBe(false);
+    });
+
+    it('lehnt ein Medienziel für Builder-Formate und ein Builder-Ziel für Medienformate ab', () => {
+      expect(parseProjectSpec({ ...valid(), target: { kind: 'media' } }).ok).toBe(false);
+      const video = JSON.parse(serializeProjectSpec(buildProjectSpec(complete('video'), NOW)!));
+      expect(parseProjectSpec(video).ok).toBe(true);
+      expect(parseProjectSpec({ ...video, target: { kind: 'media', route: '/x' } }).ok).toBe(false);
+    });
+
+    it('lehnt falsche Typen ab statt sie durchzureichen', () => {
+      expect(parseProjectSpec({ ...valid(), complete: 'true' }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), version: '1' }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), openFacts: [{}] }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), assumptions: [1] }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), steps: [null] }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), shared: { tenant_id: 'x' } }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), contentPolicy: undefined }).ok).toBe(false);
+      expect(parseProjectSpec({ ...valid(), generatedAt: 'gestern' }).ok).toBe(false);
+      const noScenes = valid();
+      delete noScenes.prompt.scenes;
+      expect(parseProjectSpec(noScenes).ok).toBe(false);
+      const badField = valid();
+      badField.steps[0].fields[0].values = [{ evil: true }];
+      expect(parseProjectSpec(badField).ok).toBe(false);
+    });
+
+    it('wirft nie, auch nicht bei Objekten ohne Prototyp oder Riesendateien', () => {
+      const bare = Object.assign(Object.create(null), valid(), { version: Object.create(null) });
+      expect(() => parseProjectSpec(bare)).not.toThrow();
+      expect(parseProjectSpec(bare).ok).toBe(false);
+      expect(parseProjectSpec('x'.repeat(PROJECT_SPEC_MAX_CHARS + 1))).toEqual({
+        ok: false,
+        error: 'Spezifikation ist zu groß.',
+      });
     });
   });
 

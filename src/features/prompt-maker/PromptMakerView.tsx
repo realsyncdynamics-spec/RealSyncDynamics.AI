@@ -224,11 +224,26 @@ export function PromptMakerView() {
   // Prompt; eine KI-Überarbeitung oder Handbearbeitung bleibt bewusst außen vor,
   // damit die Spezifikation exakt zu den strukturierten Angaben passt.
   const onDownloadSpec = () => {
-    if (!format) return;
-    const spec = buildProjectSpec(state);
-    if (!spec) return;
-    const ok = downloadJson(specFileName(format), serializeProjectSpec(spec));
-    setStatus(ok ? 'Projektspezifikation (JSON) wird heruntergeladen.' : 'Download der Projektspezifikation nicht möglich.');
+    if (!result || !format) return;
+    if (stale) {
+      setStatus('Die Angaben wurden seit dem Erzeugen geändert. Bitte zuerst „Neu erzeugen“, dann die Spezifikation laden.');
+      return;
+    }
+    const now = new Date();
+    const spec = buildProjectSpec(state, now);
+    if (!spec) {
+      setStatus('Projektspezifikation konnte nicht erstellt werden.');
+      return;
+    }
+    const ok = downloadJson(specFileName(format, now), serializeProjectSpec(spec));
+    const differs = result.origin !== 'rules' || dirty;
+    setStatus(
+      !ok
+        ? 'Download der Projektspezifikation nicht möglich.'
+        : differs
+          ? 'Projektspezifikation (JSON) wird heruntergeladen. Sie enthält den regelbasierten Prompt, nicht die überarbeitete Fassung im Textfeld.'
+          : 'Projektspezifikation (JSON) wird heruntergeladen.',
+    );
   };
 
   const runAi = async (text: string) => {

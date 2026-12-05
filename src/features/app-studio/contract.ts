@@ -37,7 +37,9 @@ export type StudioAssistantEngine =
   | { kind: 'ai-gateway'; promptKey: string; defaultProfile: 'auto' | string }
   | { kind: 'bot-runtime' }
   /** Registrierte Governance-Agenten (`enterprise-ai-os-agents-run`). */
-  | { kind: 'agent-runtime' };
+  | { kind: 'agent-runtime' }
+  /** Regelbasierte Berichtserzeugung ohne KI-Modell. */
+  | { kind: 'report' };
 
 /** Datenklasse der App — maßgeblich ist die serverseitige Einstufung. */
 export type StudioDataClass = 'public' | 'internal' | 'personal';
@@ -50,6 +52,8 @@ export type StudioPreview =
   | { kind: 'bot-chat' }
   /** Ergebnis eines Agenten-Laufs. */
   | { kind: 'agent-result' }
+  /** Vorschau eines erzeugten Berichts vor dem Download. */
+  | { kind: 'report-preview' }
   | { kind: 'planned' };
 
 export interface StudioApproval {

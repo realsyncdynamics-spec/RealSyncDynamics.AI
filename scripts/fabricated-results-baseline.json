@@ -99,13 +99,6 @@
       "seit": "2026-09-14"
     },
     {
-      "datei": "src/features/governance/ComplianceReportView.tsx",
-      "fundstellen": 1,
-      "art": "ID",
-      "grund": "Handgebautes UUIDv4 fuer eine Report-Kennung.",
-      "seit": "2026-09-14"
-    },
-    {
       "datei": "src/features/governance/IntegrationsView.tsx",
       "fundstellen": 1,
       "art": "BEFUND",

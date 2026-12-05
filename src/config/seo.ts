@@ -292,14 +292,15 @@ const HOME_JSONLD: Record<string, unknown>[] = [
 
 export const SEO_CONFIG: Record<string, SEOConfig> = {
   // ─── Tier 1 — Hero / Top-Conversion ──────────────────────────────────────
-  // Titel und Beschreibung folgen der Startseite v3 (H1 „Ihre Ideen. In Bewegung.“,
+  // Titel und Beschreibung folgen der Startseite v3 (H1 „Prüfen. Bauen. Automatisieren.
+  // Und alles unter Kontrolle.“ seit 02.12.2026,
   // Websites, KI-Agenten und Automatisierungen mit mitlaufender Kontrollschicht).
   '/': {
     title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | RealSync Dynamics AI',
     description:
       'Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen. Berechtigungen, Regeln und Nachweise laufen mit. Einstieg mit dem kostenlosen Website-Check.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Ihre Ideen. In Bewegung. – RealSync Dynamics AI',
+    ogTitle: 'Prüfen. Bauen. Automatisieren. Und alles unter Kontrolle. – RealSync Dynamics AI',
     ogDescription:
       'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb – mit Kontrollschicht für Berechtigungen, Regeln und Nachweise. Betrieben in der EU.',
     jsonLd: HOME_JSONLD,
@@ -780,6 +781,18 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     description:
       'Für Bundes-, Landes- und Kommunalverwaltung: IT-Grundschutz, BSI C5, DSGVO + AI-Act-Hochrisiko-Klassifikation, Evidence Vault.',
     canonical: `${SITE_URL}/oeffentliche-verwaltung`,
+  },
+  '/gov': {
+    title: 'Gov OS — Verwaltungsbetriebssystem | RealSyncDynamics.AI',
+    description:
+      'RealSync Gov OS: Betriebssystem für die öffentliche Verwaltung. OZG, NIS2, DSGVO, EU AI Act, Aktenlauf und Haushalt — automatisiert, mit Human Gate und Prüfpfad.',
+    canonical: `${SITE_URL}/gov`,
+  },
+  '/verwaltung': {
+    title: 'Gov OS — Verwaltungsbetriebssystem | RealSyncDynamics.AI',
+    description:
+      'RealSync Gov OS: Betriebssystem für die öffentliche Verwaltung. OZG, NIS2, DSGVO, EU AI Act, Aktenlauf und Haushalt — automatisiert, mit Human Gate und Prüfpfad.',
+    canonical: `${SITE_URL}/gov`,
   },
   '/online-shops': {
     title: 'E-Commerce-Compliance — Cookie-Banner, AVV, Tracking | RealSync Dynamics AI',

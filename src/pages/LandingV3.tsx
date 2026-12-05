@@ -105,9 +105,11 @@ export function LandingV3() {
             <p className="lv3-eyebrow lv3-sync-intro" data-testid="v3-sync-intro">
               Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics &amp; AI.
             </p>
+            {/* H1 seit 02.12.2026 (Owner, Fragepflicht §10.3): beschreibt das ganze
+                System — Scan → Build → Automate → Govern. Vorher „Ihre Ideen. In Bewegung." */}
             <h1 className="lv3-h1" data-testid="v3-hero-heading">
-              <span>Ihre Ideen.</span>
-              <span className="lv3-h1-2">In Bewegung.</span>
+              <span>Prüfen. Bauen. Automatisieren.</span>
+              <span className="lv3-h1-2">Und alles unter Kontrolle.</span>
             </h1>
             <p className="lv3-lead">
               Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen.
@@ -311,6 +313,7 @@ export function LandingV3() {
               <details key={f.q}>
                 <summary>{f.q}<span aria-hidden="true">+</span></summary>
                 <p>{f.a}</p>
+                {f.link ? <p><Link to={f.link.to}>{f.link.label} →</Link></p> : null}
               </details>
             ))}
           </div>

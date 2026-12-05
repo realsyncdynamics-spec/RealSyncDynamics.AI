@@ -216,6 +216,7 @@ export default function KiBotsLanding() {
                 <details key={f.q}>
                   <summary>{f.q}<span aria-hidden="true">+</span></summary>
                   <p>{f.a}</p>
+                  {f.link ? <p><Link to={f.link.to}>{f.link.label} →</Link></p> : null}
                 </details>
               ))}
           </div>

@@ -440,6 +440,24 @@ const EnterpriseCheckoutPageWrapper = lazy(() => import('./enterprise-os/pages/C
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const EnterpriseWelcomeWizardPage = lazy(() => import('./enterprise-os/pages/WelcomeWizardPage').then((m) => ({ default: m.WelcomeWizardPage })));
 
+// ── Gov OS — Verwaltungsbetriebssystem mit Automatisierung (/gov, /gov/os/*)
+const GovLandingPage = lazy(() => import('./gov-os/pages/GovLandingPage').then((m) => ({ default: m.GovLandingPage })));
+const GovOsShell = lazy(() => import('./gov-os/layout/GovOsShell').then((m) => ({ default: m.GovOsShell })));
+const GovLagebildPage = lazy(() => import('./gov-os/pages/LagebildPage').then((m) => ({ default: m.LagebildPage })));
+const GovAutomatisierungPage = lazy(() => import('./gov-os/pages/AutomatisierungPage').then((m) => ({ default: m.AutomatisierungPage })));
+const GovVorgaengePage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.VorgaengePage })));
+const GovBuergerdienstePage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.BuergerdienstePage })));
+const GovCompliancePage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.CompliancePage })));
+const GovPruefpfadPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.PruefpfadPage })));
+const GovKiRegisterPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.KiRegisterPage })));
+const GovKrisenstabPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.KrisenstabPage })));
+const GovBeschaffungPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.BeschaffungPage })));
+const GovHaushaltPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.HaushaltPage })));
+const GovIdentitaetPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.IdentitaetPage })));
+const GovInteropPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.InteropPage })));
+const GovAgentenPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.AgentenPage })));
+const GovDokumentePage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.DokumentePage })));
+const GovEinstellungenPage = lazy(() => import('./gov-os/pages/MinistryPages').then((m) => ({ default: m.EinstellungenPage })));
 
 const AutomationAgentPage = lazy(() => import('./features/agents/AutomationAgentPage').then((m) => ({ default: m.AutomationAgentPage })));
 const SupportAgentPage = lazy(() => import('./features/agents/SupportAgentPage').then((m) => ({ default: m.SupportAgentPage })));
@@ -1226,6 +1244,28 @@ function RoutesWithTracking() {
       {LEGACY_OS_APP_ROUTES.map(([legacyPath, canonicalPath]) => (
         <Route key={legacyPath} path={legacyPath} element={<Navigate to={canonicalPath} replace />} />
       ))}
+
+      {/* Gov OS — Verwaltungsbetriebssystem. Demo-Mandant, keine echten Bürgerdaten. */}
+      <Route path="/gov" element={<GovLandingPage />} />
+      <Route path="/verwaltung" element={<GovLandingPage />} />
+      <Route path="/gov-os" element={<Navigate to="/gov" replace />} />
+      <Route path="/gov/os" element={<GovOsShell />}>
+        <Route index element={<GovLagebildPage />} />
+        <Route path="automatisierung" element={<GovAutomatisierungPage />} />
+        <Route path="vorgaenge" element={<GovVorgaengePage />} />
+        <Route path="buergerdienste" element={<GovBuergerdienstePage />} />
+        <Route path="compliance" element={<GovCompliancePage />} />
+        <Route path="pruefpfad" element={<GovPruefpfadPage />} />
+        <Route path="ki-register" element={<GovKiRegisterPage />} />
+        <Route path="krisenstab" element={<GovKrisenstabPage />} />
+        <Route path="beschaffung" element={<GovBeschaffungPage />} />
+        <Route path="haushalt" element={<GovHaushaltPage />} />
+        <Route path="identitaet" element={<GovIdentitaetPage />} />
+        <Route path="interop" element={<GovInteropPage />} />
+        <Route path="agenten" element={<GovAgentenPage />} />
+        <Route path="dokumente" element={<GovDokumentePage />} />
+        <Route path="einstellungen" element={<GovEinstellungenPage />} />
+      </Route>
 
       {/* Unified Entry.
           Der Einstieg ist seit dem Umbau auf die Build-Reihenfolge das Studio:

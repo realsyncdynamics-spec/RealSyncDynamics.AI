@@ -46,6 +46,19 @@ export interface PersistVersionInput {
   /** Prüfpfad-Eintrag des Aufrufers; `payload` wird um Version und Hash ergänzt. */
   auditAction: string;
   auditPayload: Record<string, unknown>;
+  /**
+   * Optional: Stand, auf dem der Aufrufer aufsetzt. Weicht die jüngste Version
+   * beim Schreiben davon ab, wird nichts geschrieben (`conflict`). Schließt das
+   * Fenster zwischen Vorprüfung und Insert (Lost Update). Ohne Angabe bleibt das
+   * bisherige Verhalten für `builder` und `edit` unverändert.
+   */
+  expectedPrevSha256?: string;
+}
+
+/** Fehler; `conflict` = Stand hat sich geändert oder Versionsnummer wurde parallel vergeben. */
+export interface PersistVersionError {
+  error: string;
+  conflict?: boolean;
 }
 
 export type PersistVersionResult =
@@ -59,7 +72,7 @@ export type PersistVersionResult =
       provenanceLinked: boolean;
     };
 
-export async function persistBlueprintVersion(input: PersistVersionInput): Promise<PersistVersionResult | { error: string }> {
+export async function persistBlueprintVersion(input: PersistVersionInput): Promise<PersistVersionResult | PersistVersionError> {
   const { admin, tenantId, blueprint, blueprintSha256, findings, scores, nowIso } = input;
 
   // ── Version + Verkettung ─────────────────────────────────────────────
@@ -73,6 +86,10 @@ export async function persistBlueprintVersion(input: PersistVersionInput): Promi
 
   const version = (previous?.version ?? 0) + 1;
   const prevHash: string | null = previous?.content_sha256 ?? null;
+
+  if (input.expectedPrevSha256 !== undefined && prevHash !== input.expectedPrevSha256) {
+    return { error: 'blueprint changed concurrently', conflict: true };
+  }
 
   // Unveränderter Blueprint ⇒ keine neue Version. Sonst füllt jeder
   // Klick auf „Neu generieren" (oder „Speichern" ohne Änderung) die Kette
@@ -103,7 +120,9 @@ export async function persistBlueprintVersion(input: PersistVersionInput): Promi
 
   if (insertErr || !inserted) {
     console.error(JSON.stringify({ level: 'error', scope: 'siteos_blueprint_insert_failed', error: insertErr?.message }));
-    return { error: 'could not persist blueprint' };
+    // 23505 = Unique-Verletzung (`siteos_blueprints_version_unique`): Eine
+    // parallele Anfrage hat dieselbe Versionsnummer zuerst vergeben.
+    return { error: 'could not persist blueprint', ...(insertErr?.code === '23505' ? { conflict: true } : {}) };
   }
   const blueprintId = inserted.id as string;
 

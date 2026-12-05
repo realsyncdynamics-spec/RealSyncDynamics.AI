@@ -3,6 +3,7 @@
 //   POST /functions/v1/siteos/discover      Ausgangsseite lesen
 //   POST /functions/v1/siteos/builder       Prompt → geprüfter Blueprint
 //   POST /functions/v1/siteos/edit          Redaktion → neue Version (Block-Editor)
+//   POST /functions/v1/siteos/restore       ältere Version k → neue Entwurfsversion n+1
 //   POST /functions/v1/siteos/runtime-scan  die acht Laufzeit-Analysen
 //   POST /functions/v1/siteos/agents        die sieben asynchronen Agenten
 //   POST /functions/v1/siteos/project-bind    aktuelle Site → website_projects (idempotent)
@@ -48,6 +49,7 @@ import { handle as agents } from './handlers/agents.ts';
 import { handle as builder } from './handlers/builder.ts';
 import { handle as discover } from './handlers/discover.ts';
 import { handle as edit } from './handlers/edit.ts';
+import { handle as restore } from './handlers/restore.ts';
 import { handle as runtimeScan } from './handlers/runtime-scan.ts';
 import { handle as projectBind } from './handlers/project-bind.ts';
 import { handle as publishGate, handleApprove as publishApprove, handleExport as publishExport } from './handlers/publish-gate.ts';
@@ -63,6 +65,9 @@ const routes: Record<string, (req: Request) => Response | Promise<Response>> = {
   // Block-Editor: Reihenfolge und redaktionelle Felder, Merkmale leitet der
   // Server ab (siteos-core/blueprint/edit.ts). Persistenz wie beim Builder.
   'edit': edit,
+  // Versionsverlauf: alte Entwurfsversion als neue Version, append-only.
+  // Inhalt kommt aus der DB, nie aus dem Request (siehe restore-flow.ts).
+  'restore': restore,
   'runtime-scan': runtimeScan,
   'project-bind': projectBind,
   // Publish Gate (Zielarchitektur §7). Zwei Pfade, ein Slot — dieselbe

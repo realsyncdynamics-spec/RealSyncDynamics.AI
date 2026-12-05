@@ -238,6 +238,36 @@ export async function editSite(args: {
   return { kind: 'ok', data: data as EditResponse };
 }
 
+export interface RestoreResponse {
+  ok: true;
+  unchanged: boolean;
+  blueprint_id?: string;
+  slug: string;
+  version: number;
+  content_sha256: string;
+  prev_hash?: string | null;
+  blueprint: SiteBlueprint;
+  restored_from_version: number;
+  provenance_linked?: boolean;
+}
+
+/**
+ * Ältere Entwurfsversion als neue Version wiederherstellen (append-only).
+ * Geschickt wird nur die Versionsnummer — den Inhalt lädt der Server aus der
+ * Datenbank und prüft seinen Hash. Die Live-Veröffentlichung bleibt unberührt.
+ */
+export async function restoreSiteVersion(args: {
+  tenant_id: string;
+  slug: string;
+  base_sha256: string;
+  restore_version: number;
+}): Promise<SiteOsResult<RestoreResponse>> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('siteos/restore', { body: args });
+  if (error) return mapErrorDetailed(error);
+  return { kind: 'ok', data: data as RestoreResponse };
+}
+
 export async function runScan(args: {
   tenant_id: string;
   url: string;

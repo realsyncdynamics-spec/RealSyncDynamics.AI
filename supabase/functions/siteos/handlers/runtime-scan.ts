@@ -22,6 +22,8 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { handleOptions, jsonResponse, jsonError, methodNotAllowed } from '../../_shared/gateway.ts';
 import { audit } from '../../_shared/auditLog.ts';
+import { validateScanTarget } from '../../_shared/public-scan/target.ts';
+import { fetchGuarded, TargetRefusedError } from '../../_shared/public-scan/observe.ts';
 import {
   analyzeBlueprint,
   analyzeObservation,
@@ -58,7 +60,9 @@ export async function handle(req: Request): Promise<Response> {
   if (!tenantId) return jsonError(400, 'BAD_REQUEST', 'tenant_id required');
   if (!rawUrl) return jsonError(400, 'BAD_REQUEST', 'url required');
 
-  const urlCheck = validateTargetUrl(rawUrl);
+  // SSRF-Schranke, Eingang: nur http/https, Ports 80/443, keine Zugangsdaten,
+  // keine internen Namen, keine privaten Adressliterale (IPv4 und IPv6).
+  const urlCheck = validateScanTarget(rawUrl);
   if (!urlCheck.ok) return jsonError(400, 'BAD_REQUEST', urlCheck.reason);
   const target = urlCheck.url;
 
@@ -115,6 +119,11 @@ export async function handle(req: Request): Promise<Response> {
       observed_at: observedAt,
     }).select('id').single();
 
+    if (e instanceof TargetRefusedError) {
+      return jsonError(400, 'TARGET_REFUSED', 'Die Adresse oder eine ihrer Weiterleitungen zeigt auf ein Ziel, das nicht geprüft werden darf.', undefined, {
+        scan_id: failed?.id ?? null,
+      });
+    }
     return jsonError(502, 'TARGET_UNREACHABLE', `target could not be fetched: ${message}`, undefined, {
       scan_id: failed?.id ?? null,
     });
@@ -243,106 +252,55 @@ export async function handle(req: Request): Promise<Response> {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Zielprüfung — SSRF-Schutz
-// ─────────────────────────────────────────────────────────────────────
-
-/**
- * Diese Function ruft eine vom Aufrufer bestimmte URL ab. Ohne Schranke
- * wäre sie ein Werkzeug, um aus dem Supabase-Netz heraus interne Dienste
- * anzusprechen. Erlaubt sind daher nur http/https auf öffentliche Hosts;
- * Adressliterale aus privaten Bereichen und Nicht-Standard-Ports werden
- * abgelehnt.
- *
- * Hinweis: Das schließt DNS-Rebinding nicht aus — dafür müsste der Host
- * vor dem Abruf aufgelöst und die Verbindung an die geprüfte IP gebunden
- * werden. Der Filter senkt die Angriffsfläche, ersetzt aber keine
- * Netzsegmentierung.
- */
-function validateTargetUrl(raw: string): { ok: true; url: URL } | { ok: false; reason: string } {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return { ok: false, reason: 'url is not parseable' };
-  }
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return { ok: false, reason: 'only http and https targets are allowed' };
-  }
-
-  if (url.port !== '' && url.port !== '80' && url.port !== '443') {
-    return { ok: false, reason: 'only default ports are allowed' };
-  }
-
-  const host = url.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) {
-    return { ok: false, reason: 'internal hostnames are not allowed' };
-  }
-  if (isPrivateAddressLiteral(host)) {
-    return { ok: false, reason: 'private address literals are not allowed' };
-  }
-
-  return { ok: true, url };
-}
-
-function isPrivateAddressLiteral(host: string): boolean {
-  // IPv6-Literale kommen in URL.hostname in eckigen Klammern an.
-  if (host.startsWith('[')) {
-    const inner = host.slice(1, -1);
-    return inner === '::1' || inner.startsWith('fc') || inner.startsWith('fd') || inner.startsWith('fe80');
-  }
-
-  const parts = host.split('.');
-  if (parts.length !== 4) return false;
-  const octets = parts.map((p) => Number(p));
-  if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return false;
-
-  const [a, b] = octets;
-  if (a === 10 || a === 127 || a === 0) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 169 && b === 254) return true; // Link-local, u. a. Cloud-Metadaten
-  return false;
-}
-
-// ─────────────────────────────────────────────────────────────────────
 // Beobachtung
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Diese Function ruft eine vom Aufrufer bestimmte URL ab. Ohne Schranke wäre
+ * sie ein Werkzeug, um aus dem Supabase-Netz heraus interne Dienste
+ * anzusprechen. Der Abruf läuft deshalb über `fetchGuarded`
+ * (`_shared/public-scan/observe.ts`, wie gdpr-audit, cookie-scan und
+ * siteos/discover): Weiterleitungen werden selbst verfolgt und jedes Ziel
+ * erneut mit `validateScanTarget` geprüft; vor jedem Abruf muss der Host
+ * auflösen und jede A/AAAA-Adresse öffentlich sein. Die Zeitgrenze gilt bis
+ * einschließlich Body-Read.
+ *
+ * Restrisiko: aktives DNS-Rebinding (TTL 0) zwischen Prüfung und `fetch`,
+ * siehe `assertPublicResolution`. Ersetzt keine Netzsegmentierung.
+ *
+ * Die Auswertung (Cookies, Fremd-Hosts) bleibt bewusst die eigene dieses
+ * Handlers: Nur Sub-Ressourcen zählen als Fremd-Host, nicht jeder Link.
+ */
 async function observe(url: URL): Promise<SiteObservation> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   const startedAt = performance.now();
+  const response = await fetchGuarded(url.toString(), {
+    timeoutMs: FETCH_TIMEOUT_MS,
+    headers: { 'user-agent': 'RealSyncSiteOS-Scanner/1.0 (+https://realsyncdynamics.ai)' },
+  });
+  const ttfbMs = performance.now() - startedAt;
 
-  try {
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: { 'user-agent': 'RealSyncSiteOS-Scanner/1.0 (+https://realsyncdynamics.ai)' },
-    });
-    const ttfbMs = performance.now() - startedAt;
+  // Die tatsächlich gelesene Adresse (nach Weiterleitungen). Sonst würde eine
+  // Seite, die http auf https umleitet, als unverschlüsselt bewertet.
+  const finalUrl = response.url || url.toString();
+  const finalHost = new URL(finalUrl).hostname;
 
-    const headers: Record<string, string> = {};
-    for (const [key, value] of response.headers) headers[key.toLowerCase()] = value;
+  const headers: Record<string, string> = {};
+  for (const [key, value] of response.headers) headers[key.toLowerCase()] = value;
 
-    const raw = await response.text();
-    const html = raw.length > MAX_HTML_BYTES ? raw.slice(0, MAX_HTML_BYTES) : raw;
+  const raw = await response.text();
+  const html = raw.length > MAX_HTML_BYTES ? raw.slice(0, MAX_HTML_BYTES) : raw;
 
-    return {
-      url: url.toString(),
-      observedAt: new Date().toISOString(),
-      statusCode: response.status,
-      headers,
-      html,
-      cookiesBeforeConsent: parseSetCookies(response.headers, url.hostname),
-      thirdPartyHosts: extractThirdPartyHosts(html, url.hostname),
-      ttfbMs,
-      transferBytes: new TextEncoder().encode(raw).length,
-    };
-  } finally {
-    clearTimeout(timeout);
-  }
+  return {
+    url: finalUrl,
+    observedAt: new Date().toISOString(),
+    statusCode: response.status,
+    headers,
+    html,
+    cookiesBeforeConsent: parseSetCookies(response.headers, finalHost),
+    thirdPartyHosts: extractThirdPartyHosts(html, finalHost),
+    ttfbMs,
+    transferBytes: new TextEncoder().encode(raw).length,
+  };
 }
 
 /**

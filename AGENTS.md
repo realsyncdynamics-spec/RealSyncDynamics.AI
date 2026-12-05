@@ -3,10 +3,11 @@
 Gilt für jeden Agenten (Claude Code, Codex, Copilot, Subagenten); `CLAUDE.md` importiert sie.
 Profile und Policies dürfen verschärfen, nie lockern.
 
-**Produkt (K6, 25.11.2026, `docs/PRODUCT_PRIORITIZATION.md`):** P0 Governance OS als
-verpflichtende Kontrollschicht (keine eigene Vermarktungspriorität) · P1 Landingpage-Builder
-(erstes Verkaufsprodukt, Teil des App Builders) · P2 Voice Agent / AI Receptionist ·
-P3 App Builder, Automation OS, Software Factory · P4 Creative Studio. DSGVO/EU AI Act,
+**Produkt (K6 + K5, `docs/PRODUCT_PRIORITIZATION.md`):** P0 Governance OS als verpflichtende
+Kontrollschicht (keine eigene Vermarktungspriorität) · P1 Landingpage-Builder (erstes
+Verkaufsprodukt, Teil des App Builders) · P2 Voice Agent / AI Receptionist, branchenübergreifend
+über Branchenvorlagen (K5) · P3 App Builder, Automation OS, Software Factory · P4 Creative Studio.
+Positionierung K4: KI-Mitarbeiter mit eingebauter Governance für KMU. DSGVO/EU AI Act,
 Freigaben und Nachweise sind Infrastruktur, nicht Hero-Botschaft.
 
 ## Regelhierarchie

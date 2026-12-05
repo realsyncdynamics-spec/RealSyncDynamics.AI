@@ -203,7 +203,6 @@ export const WORKSPACE_PRODUCTS: readonly WorkspaceApp[] = [
     name: 'CreatorSeal',
     description: 'Inhaltsherkunft und Nachweisprüfung über die vorhandene Ansicht für Herkunftsnachweise.',
     route: '/app/provenance',
-    statusRef: 'provenance',
   },
   {
     id: 'compliance-product',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
-import type { AgentQuestionRow, DecisionRow, QuestionEventRow } from './decisionInbox';
+import type { AgentQuestionRow, DecisionRow, QuestionEventRow } from './decisionInboxModel';
 
 export interface DecisionInboxState {
   questions: AgentQuestionRow[];

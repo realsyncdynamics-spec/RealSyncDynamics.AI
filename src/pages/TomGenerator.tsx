@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { HumanVerificationGate } from '../components/HumanVerificationGate';
+import '../styles/light-v3.css';
 
 const CATEGORIES = [
   {
@@ -77,45 +78,45 @@ export function TomGenerator() {
   const progress = Math.round((selected.size / totalMeasures) * 100);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#e5e7eb', fontFamily: 'Inter, sans-serif', padding: '2rem' }}>
+    <div className="rs-tool" style={{ minHeight: '100vh', background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', fontFamily: 'var(--font-rs-ui, Inter, sans-serif)', padding: '2rem' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>DSGVO Art. 32</div>
+        <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>DSGVO Art. 32</div>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.25rem' }}>TOM-Generator</h1>
-        <p style={{ color: '#9ca3af', marginBottom: '1rem' }}>Technische und Organisatorische Maßnahmen dokumentieren — export-fertig nach Art. 32 DSGVO.</p>
+        <p style={{ color: 'var(--rt-fg-2)', marginBottom: '1rem' }}>Technische und Organisatorische Maßnahmen dokumentieren — export-fertig nach Art. 32 DSGVO.</p>
         <LegalDisclaimer context="document" />
 
         {!exported ? (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.7rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase' }}>Organisation</label>
+                <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase' }}>Organisation</label>
                 <input value={org.name} onChange={e => setOrg({ ...org, name: e.target.value })} placeholder="Kanzlei Müller GmbH"
-                  style={{ width: '100%', background: '#111827', border: '1px solid #374151', borderRadius: 4, padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' }} />
+                  style={{ width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem 0.75rem', color: 'var(--rt-fg-0)', fontSize: '0.875rem', boxSizing: 'border-box' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.7rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase' }}>Stand</label>
+                <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase' }}>Stand</label>
                 <input type="date" value={org.datum} onChange={e => setOrg({ ...org, datum: e.target.value })}
-                  style={{ width: '100%', background: '#111827', border: '1px solid #374151', borderRadius: 4, padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' }} />
+                  style={{ width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem 0.75rem', color: 'var(--rt-fg-0)', fontSize: '0.875rem', boxSizing: 'border-box' }} />
               </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ flex: 1, height: 8, background: '#374151', borderRadius: 4 }}>
+              <div style={{ flex: 1, height: 8, background: 'var(--rt-surface-2)', borderRadius: 4 }}>
                 <div style={{ height: '100%', background: progress > 70 ? '#16a34a' : progress > 40 ? '#eab308' : '#ef4444', borderRadius: 4, width: progress + '%', transition: 'width 0.3s' }} />
               </div>
-              <span style={{ fontSize: '0.875rem', color: '#9ca3af', whiteSpace: 'nowrap' }}>{selected.size}/{totalMeasures} Maßnahmen ({progress}%)</span>
-              <button onClick={selectAll} style={{ background: 'transparent', border: '1px solid #374151', borderRadius: 4, padding: '0.4rem 0.75rem', color: '#9ca3af', cursor: 'pointer', fontSize: '0.8rem' }}>Alle wählen</button>
+              <span style={{ fontSize: '0.875rem', color: 'var(--rt-fg-2)', whiteSpace: 'nowrap' }}>{selected.size}/{totalMeasures} Maßnahmen ({progress}%)</span>
+              <button onClick={selectAll} style={{ background: 'transparent', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.4rem 0.75rem', color: 'var(--rt-fg-2)', cursor: 'pointer', fontSize: '0.8rem' }}>Alle wählen</button>
             </div>
 
             {CATEGORIES.map(cat => (
-              <div key={cat.name} style={{ border: '1px solid #374151', borderRadius: 4, padding: '1.25rem', marginBottom: '1rem' }}>
-                <h3 style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.75rem', color: '#f3f4f6' }}>{cat.name}</h3>
+              <div key={cat.name} style={{ border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '1.25rem', marginBottom: '1rem' }}>
+                <h3 style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.75rem', color: 'var(--rt-fg-0)' }}>{cat.name}</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                   {cat.measures.map(m => {
                     const key = cat.name + ':' + m;
                     const isSelected = selected.has(key);
                     return (
-                      <label key={m} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer', fontSize: '0.8rem', padding: '0.4rem 0.6rem', border: `1px solid ${isSelected ? '#16a34a' : '#374151'}`, borderRadius: 4, background: isSelected ? '#052e16' : 'transparent' }}>
+                      <label key={m} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer', fontSize: '0.8rem', padding: '0.4rem 0.6rem', border: `1px solid ${isSelected ? '#16a34a' : 'var(--rt-line-strong)'}`, borderRadius: 4, background: isSelected ? 'var(--rt-ok-bg)' : 'transparent' }}>
                         <input type="checkbox" checked={isSelected} onChange={() => toggle(key)} style={{ marginTop: '0.1rem', flexShrink: 0 }} />
                         <span>{m}</span>
                       </label>
@@ -134,10 +135,10 @@ export function TomGenerator() {
           </div>
         ) : (
           <div>
-            <div style={{ background: '#052e16', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-              <span style={{ color: '#16a34a', fontSize: '1.5rem' }}>✓</span>
-              <div><div style={{ fontWeight: 700, color: '#16a34a' }}>TOM-Dokument erstellt — Art. 32 DSGVO</div>
-              <div style={{ fontSize: '0.8rem', color: '#86efac' }}>{selected.size} Maßnahmen dokumentiert · {new Date(org.datum).toLocaleDateString('de-DE')}</div></div>
+            <div style={{ background: 'var(--rt-ok-bg)', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+              <span style={{ color: 'var(--rt-ok-fg)', fontSize: '1.5rem' }}>✓</span>
+              <div><div style={{ fontWeight: 700, color: 'var(--rt-ok-fg)' }}>TOM-Dokument erstellt — Art. 32 DSGVO</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--rt-ok-fg)' }}>{selected.size} Maßnahmen dokumentiert · {new Date(org.datum).toLocaleDateString('de-DE')}</div></div>
             </div>
             
             <div id="tom-print" style={{ background: '#fff', color: '#111', padding: '3rem', borderRadius: 4, fontFamily: 'Georgia, serif', fontSize: '0.9rem', lineHeight: 1.8 }}>
@@ -169,8 +170,8 @@ export function TomGenerator() {
             />
 
             <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-              <button onClick={() => setExported(false)} style={{ background: 'transparent', color: '#9ca3af', border: '1px solid #374151', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>Bearbeiten</button>
-              <a href="/grenzen" style={{ background: 'transparent', color: '#9ca3af', border: '1px solid #374151', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Grenzen dieser Vorlage</a>
+              <button onClick={() => setExported(false)} style={{ background: 'transparent', color: 'var(--rt-fg-2)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>Bearbeiten</button>
+              <a href="/grenzen" style={{ background: 'transparent', color: 'var(--rt-fg-2)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Grenzen dieser Vorlage</a>
             </div>
           </div>
         )}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { HumanVerificationGate } from '../components/HumanVerificationGate';
 import { CTA } from '../content/runtimeVocab';
+import '../styles/light-v3.css';
 
 export function AvvGenerator() {
   const [step, setStep] = useState(1);
@@ -35,24 +36,24 @@ export function AvvGenerator() {
   }
 
   const S = (x: React.CSSProperties) => x;
-  const card = S({ border: '1px solid #374151', borderRadius: 4, padding: '1.5rem', marginBottom: '1rem' });
-  const input = S({ width: '100%', background: '#111827', border: '1px solid #374151', borderRadius: 4, padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' });
-  const btnPrimary = S({ background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' });
-  const btnSecondary = S({ background: 'transparent', color: '#9ca3af', border: '1px solid #374151', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' });
+  const card = S({ border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '1.5rem', marginBottom: '1rem' });
+  const input = S({ width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem 0.75rem', color: 'var(--rt-fg-0)', fontSize: '0.875rem', boxSizing: 'border-box' });
+  const btnPrimary = S({ background: 'var(--rt-accent)', color: '#fff', border: 'none', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' });
+  const btnSecondary = S({ background: 'transparent', color: 'var(--rt-fg-2)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' });
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#e5e7eb', fontFamily: 'Inter, sans-serif', padding: '2rem' }}>
+    <div className="rs-tool" style={{ minHeight: '100vh', background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', fontFamily: 'var(--font-rs-ui, Inter, sans-serif)', padding: '2rem' }}>
       <div style={{ maxWidth: 800, margin: '0 auto' }}>
-        <div style={{ marginBottom: '0.25rem', fontSize: '0.7rem', color: '#6b7280', letterSpacing: '0.1em', textTransform: 'uppercase' }}>DSGVO Art. 28</div>
+        <div style={{ marginBottom: '0.25rem', fontSize: '0.7rem', color: 'var(--rt-fg-3)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>DSGVO Art. 28</div>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.25rem' }}>AVV-Generator</h1>
-        <p style={{ color: '#9ca3af', marginBottom: '1rem' }}>Auftragsverarbeitungsvertrag nach Art. 28 DSGVO in 3 Schritten. Kostenlos, kein Account.</p>
+        <p style={{ color: 'var(--rt-fg-2)', marginBottom: '1rem' }}>Auftragsverarbeitungsvertrag nach Art. 28 DSGVO in 3 Schritten. Kostenlos, kein Account.</p>
         <LegalDisclaimer context="document" />
 
         {/* Progress Bar */}
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem' }}>
           {['Auftraggeber', 'Verarbeitung', 'AVV-Dokument'].map((s, i) => (
-            <div key={i} style={{ flex: 1, padding: '0.75rem', border: `1px solid ${step === i+1 ? '#3b82f6' : '#374151'}`, borderRadius: 4, background: step === i+1 ? '#172554' : 'transparent', opacity: step < i+1 ? 0.5 : 1 }}>
-              <div style={{ fontSize: '0.65rem', color: '#6b7280' }}>SCHRITT {i+1}</div>
+            <div key={i} style={{ flex: 1, padding: '0.75rem', border: `1px solid ${step === i+1 ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, borderRadius: 4, background: step === i+1 ? 'var(--rt-info-bg)' : 'transparent', opacity: step < i+1 ? 0.5 : 1 }}>
+              <div style={{ fontSize: '0.65rem', color: 'var(--rt-fg-3)' }}>SCHRITT {i+1}</div>
               <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{s}</div>
             </div>
           ))}
@@ -67,7 +68,7 @@ export function AvvGenerator() {
               { key: 'auftraggeber_email', label: 'Datenschutz-Kontakt E-Mail *', placeholder: 'dsb@kanzlei-mueller.de' },
             ].map(f => (
               <div key={f.key} style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{f.label}</label>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{f.label}</label>
                 <input style={input} value={(form as any)[f.key]} onChange={e => setForm({ ...form, [f.key]: e.target.value })} placeholder={f.placeholder} />
               </div>
             ))}
@@ -81,14 +82,14 @@ export function AvvGenerator() {
           <div style={card}>
             <h2 style={{ fontWeight: 700, marginBottom: '1.5rem' }}>Was wird verarbeitet?</h2>
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Verarbeitungszweck *</label>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Verarbeitungszweck *</label>
               <input style={input} value={form.verarbeitungszweck} onChange={e => setForm({ ...form, verarbeitungszweck: e.target.value })} placeholder="z.B. DSGVO-Compliance-Analyse mittels KI" />
             </div>
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Verarbeitete Datenarten *</label>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--rt-fg-2)', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Verarbeitete Datenarten *</label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                 {datenartenOptions.map(opt => (
-                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', padding: '0.5rem', border: `1px solid ${form.datenarten.includes(opt) ? '#3b82f6' : '#374151'}`, borderRadius: 4 }}>
+                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', padding: '0.5rem', border: `1px solid ${form.datenarten.includes(opt) ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, borderRadius: 4 }}>
                     <input type="checkbox" checked={form.datenarten.includes(opt)} onChange={() => setForm({ ...form, datenarten: toggle(form.datenarten, opt) })} />
                     {opt}
                   </label>
@@ -96,10 +97,10 @@ export function AvvGenerator() {
               </div>
             </div>
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Betroffenengruppen *</label>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--rt-fg-2)', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Betroffenengruppen *</label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                 {betroffeneOptions.map(opt => (
-                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', padding: '0.5rem', border: `1px solid ${form.betroffenengruppen.includes(opt) ? '#3b82f6' : '#374151'}`, borderRadius: 4 }}>
+                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', padding: '0.5rem', border: `1px solid ${form.betroffenengruppen.includes(opt) ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, borderRadius: 4 }}>
                     <input type="checkbox" checked={form.betroffenengruppen.includes(opt)} onChange={() => setForm({ ...form, betroffenengruppen: toggle(form.betroffenengruppen, opt) })} />
                     {opt}
                   </label>
@@ -117,10 +118,10 @@ export function AvvGenerator() {
 
         {step === 3 && generated && (
           <div>
-            <div style={{ background: '#052e16', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <span style={{ color: '#16a34a', fontSize: '1.5rem' }}>✓</span>
-              <div><div style={{ fontWeight: 700, color: '#16a34a' }}>AVV-Vorlage generiert — Standardklauseln nach DSGVO Art. 28</div>
-              <div style={{ fontSize: '0.8rem', color: '#86efac' }}>Stand Mai 2026 · Vorlage zur Anpassung · Anwaltliche Prüfung empfohlen</div></div>
+            <div style={{ background: 'var(--rt-ok-bg)', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <span style={{ color: 'var(--rt-ok-fg)', fontSize: '1.5rem' }}>✓</span>
+              <div><div style={{ fontWeight: 700, color: 'var(--rt-ok-fg)' }}>AVV-Vorlage generiert — Standardklauseln nach DSGVO Art. 28</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--rt-ok-fg)' }}>Stand Mai 2026 · Vorlage zur Anpassung · Anwaltliche Prüfung empfohlen</div></div>
             </div>
 
             <div id="avv-print" style={{ background: '#fff', color: '#111', padding: '3rem', borderRadius: 4, fontSize: '0.9rem', lineHeight: 1.8, fontFamily: 'Georgia, serif' }}>
@@ -173,9 +174,9 @@ export function AvvGenerator() {
           </div>
         )}
 
-        <div style={{ marginTop: '3rem', padding: '1rem', background: '#111827', borderRadius: 4, fontSize: '0.8rem', color: '#6b7280' }}>
-          <strong style={{ color: '#9ca3af' }}>Hinweis:</strong> Dieser AVV-Generator dient als Ausgangspunkt. Für Ihren konkreten Fall empfehlen wir rechtliche Prüfung.
-          Fragen? <a href="mailto:privacy@realsyncdynamicsai.de" style={{ color: '#3b82f6' }}>privacy@realsyncdynamicsai.de</a>
+        <div style={{ marginTop: '3rem', padding: '1rem', background: 'var(--rt-surface)', borderRadius: 4, fontSize: '0.8rem', color: 'var(--rt-fg-3)' }}>
+          <strong style={{ color: 'var(--rt-fg-2)' }}>Hinweis:</strong> Dieser AVV-Generator dient als Ausgangspunkt. Für Ihren konkreten Fall empfehlen wir rechtliche Prüfung.
+          Fragen? <a href="mailto:privacy@realsyncdynamicsai.de" style={{ color: 'var(--rt-accent)' }}>privacy@realsyncdynamicsai.de</a>
         </div>
       </div>
     </div>

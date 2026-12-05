@@ -31,7 +31,7 @@ const wrapperStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'flex-start',
   gap: 10,
-  background: '#3b2a00',
+  background: 'var(--rt-warn-bg, #3b2a00)',
   border: '1px solid #f59e0b',
   borderRadius: 8,
   padding: '12px 14px',
@@ -46,14 +46,14 @@ const iconStyle: React.CSSProperties = {
 };
 
 const textStyle: React.CSSProperties = {
-  color: '#fcd34d',
+  color: 'var(--rt-warn-fg, #fcd34d)',
   fontSize: 13,
   lineHeight: 1.5,
 };
 
 const titleStyle: React.CSSProperties = {
   display: 'block',
-  color: '#fef3c7',
+  color: 'var(--rt-warn-fg, #fef3c7)',
   fontWeight: 700,
   marginBottom: 4,
 };

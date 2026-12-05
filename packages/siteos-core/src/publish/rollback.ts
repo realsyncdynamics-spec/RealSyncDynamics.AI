@@ -20,10 +20,14 @@
 //
 // ## Was „vorherige Version" heißt
 //
-// Die ursprünglichen Deploys werden nach Zeitpunkt sortiert. Vorgänger der
-// aktuell live geschalteten Version ist der Deploy unmittelbar davor. Nach
-// einem Rollback von C auf B führt ein weiterer Rollback also auf A — nicht
-// zurück auf C. Wiederherstellen von C geht nur über einen neuen Publish.
+// Die ursprünglichen Deploys werden nach Zeitpunkt sortiert. Ziel ist der
+// jüngste Deploy **vor** der aktuell live geschalteten Version, der nie per
+// Rollback verlassen wurde. Nach einem Rollback von C auf B führt ein
+// weiterer Rollback also auf A — nicht zurück auf C. Und nach C→B und einem
+// neuen Publish D führt der Rollback von D auf B, nicht auf das zuvor
+// zurückgenommene C (DEPUTY-Befund 5). Wiederherstellen von C geht nur über
+// einen neuen Publish. Die Ausschlussliste stammt aus den Rollback-Zeilen
+// (`details.rolled_back_from`) — ohne Migration.
 //
 // ## Idempotenz
 //
@@ -128,14 +132,37 @@ export function selectRollbackTarget(
       message: 'Die aktuelle Production-Version ist im Deploy-Protokoll nicht belegt; kein Rollback ohne Herkunftsnachweis.',
     };
   }
-  if (index === 0) {
-    return {
-      ok: false,
-      code: 'NO_PREVIOUS_VERSION',
-      message: 'Es gibt keine vorherige veröffentlichte Version, auf die zurückgesetzt werden kann.',
-    };
+  const withdrawn = withdrawnDeployments(history);
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (!withdrawn.has(deploys[i].deploymentId)) {
+      return { ok: true, current: deploys[index], target: deploys[i] };
+    }
   }
-  return { ok: true, current: deploys[index], target: deploys[index - 1] };
+  return {
+    ok: false,
+    code: 'NO_PREVIOUS_VERSION',
+    message: 'Es gibt keine vorherige veröffentlichte Version, auf die zurückgesetzt werden kann.',
+  };
+}
+
+/**
+ * Versionen, die per protokolliertem Rollback verlassen wurden. Sie sind
+ * kein Rollback-Ziel mehr — sie wurden bewusst zurückgenommen.
+ */
+export function withdrawnDeployments(history: readonly ProductionHistoryEntry[]): Set<string> {
+  const out = new Set<string>();
+  for (const entry of history) {
+    if (entry.kind === 'rollback' && entry.rolledBackFrom) out.add(entry.rolledBackFrom);
+  }
+  return out;
+}
+
+/** Ursprünglicher Deploy-Eintrag einer Deployment-ID (Herkunftsnachweis). */
+export function findOriginalDeploy(
+  history: readonly ProductionHistoryEntry[],
+  deploymentId: string,
+): ProductionHistoryEntry | null {
+  return originalDeploys(history).find((d) => d.deploymentId === deploymentId) ?? null;
 }
 
 /**

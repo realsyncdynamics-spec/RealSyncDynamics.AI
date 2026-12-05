@@ -5,9 +5,11 @@
 // (getestet in test/siteos/publish-rollback.test.ts), die Zielauswahl in
 // `packages/siteos-core/src/publish/rollback.ts`.
 //
-// Schranken wie publish-production: Bearer-Token, Mitgliedschaft im
-// Mandanten, Rolle owner/admin, Entitlement `siteos.publish` (fail-closed),
-// Projekt nur über Blueprint + Mandant. Der Browser nennt weder Ziel-
+// Schranken: Bearer-Token, Mandant serverseitig aus dem Blueprint (ein
+// mitgeschicktes tenant_id ist nur Konsistenzprüfung), Mitgliedschaft im
+// abgeleiteten Mandanten, Rolle owner/admin, Entitlement `siteos.publish`
+// (fail-closed), Projekt nur über Blueprint + Mandant. Fehlertexte von
+// Cloudflare/DB gehen nur ins Server-Log. Der Browser nennt weder Ziel-
 // Deployment noch Cloudflare-Projekt noch Artefakt — nur die Version, die er
 // als live gesehen hat (`from_deployment_id`, Idempotenzschlüssel).
 //
@@ -19,6 +21,7 @@ import { handleOptions, jsonError, jsonResponse, methodNotAllowed } from '../../
 import {
   CloudflarePagesError,
   getPagesDeployment,
+  getPagesProductionDeploymentId,
   rollbackPagesProduction,
 } from '../cloudflare-pages.ts';
 import { gateSitePublish } from '../site-entitlements.ts';
@@ -67,6 +70,19 @@ export async function handle(req: Request): Promise<Response> {
       const { data, error } = await userClient.auth.getUser();
       if (error || !data.user) return null;
       return { userId: data.user.id, email: data.user.email ?? null };
+    },
+
+    async resolveBlueprintTenant(blueprintId) {
+      const { data, error } = await admin
+        .from('siteos_blueprints')
+        .select('tenant_id')
+        .eq('id', blueprintId)
+        .maybeSingle<{ tenant_id: string | null }>();
+      if (error) {
+        logServerError('siteos_rollback_blueprint_lookup_failed', error.message);
+        return { status: 500, code: 'INTERNAL', message: 'blueprint lookup failed' };
+      }
+      return data?.tenant_id ?? null;
     },
 
     async membershipRole(tenantId, userId) {
@@ -121,6 +137,7 @@ export async function handle(req: Request): Promise<Response> {
         id: project.id,
         cloudflareProjectName: readNonEmptyString(configuration.siteos_cloudflare_project_name),
         currentDeploymentId: readNonEmptyString(last.deployment_id),
+        rolledBackFrom: readNonEmptyString(last.rolled_back_from),
         configuration,
       };
     },
@@ -135,7 +152,10 @@ export async function handle(req: Request): Promise<Response> {
         .eq('status', 'success')
         .order('created_at', { ascending: false })
         .limit(HISTORY_LIMIT);
-      if (error) return { status: 500, code: 'INTERNAL', message: 'deployment history unavailable' };
+      if (error) {
+        logServerError('siteos_rollback_history_failed', error.message);
+        return { status: 500, code: 'INTERNAL', message: 'deployment history unavailable' };
+      }
       return data ?? [];
     },
 
@@ -149,7 +169,19 @@ export async function handle(req: Request): Promise<Response> {
         });
         return ref ? { id: ref.id, url: ref.url, environment: ref.environment } : null;
       } catch (error) {
-        return cloudflareFailure(error, 'Cloudflare rollback target verification failed');
+        return cloudflareFailure(error, 'siteos_rollback_target_verification_failed');
+      }
+    },
+
+    async getProductionDeploymentId(projectName) {
+      try {
+        return await getPagesProductionDeploymentId({
+          accountId: CLOUDFLARE_ACCOUNT_ID,
+          apiToken: CLOUDFLARE_API_TOKEN,
+          projectName,
+        });
+      } catch (error) {
+        return cloudflareFailure(error, 'siteos_rollback_production_state_failed');
       }
     },
 
@@ -163,12 +195,13 @@ export async function handle(req: Request): Promise<Response> {
         });
         return { id: ref.id, url: ref.url, environment: ref.environment };
       } catch (error) {
-        return cloudflareFailure(error, 'Cloudflare production rollback failed');
+        return cloudflareFailure(error, 'siteos_rollback_cloudflare_failed');
       }
     },
 
     async saveProductionState(tenantId, projectId, update) {
-      const { error } = await admin
+      // Compare-and-Set: nur schreiben, wenn noch die gesehene Version live ist.
+      const { data, error } = await admin
         .from('website_projects')
         .update({
           status: 'live',
@@ -177,8 +210,11 @@ export async function handle(req: Request): Promise<Response> {
           configuration: update.configuration,
         })
         .eq('id', projectId)
-        .eq('tenant_id', tenantId);
-      return error ? error.message : null;
+        .eq('tenant_id', tenantId)
+        .eq('configuration->siteos_last_production->>deployment_id', update.expectedDeploymentId)
+        .select('id');
+      if (error) return error.message;
+      return Array.isArray(data) && data.length === 1 ? null : 'state_conflict: production state changed concurrently';
     },
 
     async insertDeploymentLog(row) {
@@ -203,6 +239,10 @@ export async function handle(req: Request): Promise<Response> {
       return result.ok ? null : (result.error ?? 'audit failed');
     },
 
+    alarm(scope, detail) {
+      console.error(JSON.stringify({ level: 'alert', scope, ...detail }));
+    },
+
     now: () => new Date().toISOString(),
   };
 
@@ -221,13 +261,21 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-function cloudflareFailure(error: unknown, fallback: string): FlowFailure {
+/**
+ * Cloudflare-Fehler: Code an den Client, Text nur ins Server-Log. Immer 502 —
+ * ein 401/403 von Cloudflare (Token) ist kein Rechteproblem des Nutzers.
+ */
+function cloudflareFailure(error: unknown, scope: string): FlowFailure {
   const code = error instanceof CloudflarePagesError ? error.code : 'CLOUDFLARE_ROLLBACK_FAILED';
-  const message = error instanceof Error ? error.message : fallback;
-  const status = error instanceof CloudflarePagesError && error.status >= 400 && error.status < 500
-    ? error.status
-    : 502;
-  return { status, code, message };
+  logServerError(scope, error instanceof Error ? error.message : String(error), {
+    code,
+    upstream_status: error instanceof CloudflarePagesError ? error.status : null,
+  });
+  return { status: 502, code, message: 'Cloudflare request failed' };
+}
+
+function logServerError(scope: string, detail: string, extra: Record<string, unknown> = {}): void {
+  console.error(JSON.stringify({ level: 'error', scope, error: detail, ...extra }));
 }
 
 function readNonEmptyString(value: unknown): string | null {

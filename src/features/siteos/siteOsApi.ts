@@ -737,6 +737,8 @@ export interface PublishRollbackResponse {
   rollback: {
     /** true: derselbe Rollback lief bereits; nichts wurde erneut ausgelöst. */
     idempotent_replay: boolean;
+    /** true: Cloudflare war bereits umgestellt; nur der Protokollstand wurde nachgezogen. */
+    reconciled?: boolean;
     rolled_back_from: string;
     deployment_id: string;
     url?: string;
@@ -752,6 +754,10 @@ export interface PublishRollbackResponse {
  * Production auf die vorherige veröffentlichte Version zurücksetzen (M1 L6).
  * Der Browser nennt nur die Version, die er als live gesehen hat; Ziel,
  * Cloudflare-Projekt und Artefakt bestimmt der Server aus dem Deploy-Protokoll.
+ * Den Mandanten leitet der Server aus dem Blueprint ab; `tenant_id` dient nur
+ * als Konsistenzprüfung (abweichend → 403 TENANT_MISMATCH). Fehlercode
+ * `ROLLBACK_APPLIED_RECORDING_FAILED`: Production wurde zurückgesetzt, das
+ * Protokoll ist unvollständig — erneutes Auslösen zieht den Stand nach.
  */
 export async function rollbackPublishProduction(args: {
   tenant_id: string;

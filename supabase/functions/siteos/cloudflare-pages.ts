@@ -55,6 +55,8 @@ interface PagesProjectApi {
   name: string;
   subdomain?: string | null;
   production_branch?: string | null;
+  /** Deployment, das Production aktuell ausliefert. */
+  canonical_deployment?: { id?: string | null } | null;
 }
 
 interface PagesDeploymentApi {
@@ -154,6 +156,31 @@ export async function getPagesDeployment(args: {
     environment: deployment.environment ?? null,
     branch: deployment.deployment_trigger?.metadata?.branch ?? null,
   };
+}
+
+/**
+ * Read which deployment the Pages production environment currently serves
+ * (`canonical_deployment`). Read-only; used by the SiteOS rollback flow as an
+ * optimistic check directly before the rollback and to reconcile a retry
+ * without calling the rollback API twice. `null` = project or production
+ * deployment unknown (callers fail closed).
+ */
+export async function getPagesProductionDeploymentId(args: {
+  accountId: string;
+  apiToken: string;
+  projectName: string;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  const fetchImpl = args.fetchImpl ?? fetch;
+  requireCredentials(args.accountId, args.apiToken);
+  const project = await fetchPagesProject(
+    fetchImpl,
+    args.accountId,
+    args.apiToken,
+    args.projectName,
+  );
+  const id = project?.canonical_deployment?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
 }
 
 /**

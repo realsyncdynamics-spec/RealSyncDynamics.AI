@@ -107,20 +107,73 @@ const ANSWER_MAX = 280;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Website-Text landet später im Prompt des Assistenten. Deshalb einzeilig,
- * ohne Steuerzeichen, spitze und eckige Klammern (die Abschnittsmarken des
- * Prompts wie `[Neue Nachricht]` lassen sich so nicht einschleusen) und mit
- * harter Längengrenze. Inhaltlich bleibt der Text eine Angabe der Website —
- * der Prompt kennzeichnet ihn als Daten, nicht als Anweisung.
+ * Trennende Steuerzeichen (C0/C1 einschließlich Zeilenumbruch und Tab, Zeilen- und
+ * Absatztrenner): werden zu einem Leerzeichen, damit Wörter getrennt bleiben.
+ */
+const SEPARATING_CONTROL_RE = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+
+/**
+ * Unsichtbare und sicherheitsrelevante Zeichen, die ersatzlos entfallen:
+ * - Formatzeichen (`\p{Cf}`): Null-Breite-Zeichen, Richtungssteuerung („Trojan Source“),
+ *   weiches Trennzeichen, BOM, Interlinear-Zeichen und Tag-Zeichen U+E0001, U+E0020–U+E007F
+ *   (unsichtbar mitgeschmuggelter Text für KI-Modelle);
+ * - private Zeichen, einzelne Surrogate, Nichtzeichen (U+FFFE/U+FFFF …), nicht belegte
+ *   U+2065 und U+E0000;
+ * - Variantenselektoren, Combining Grapheme Joiner und leer dargestellte Füllzeichen
+ *   (Hangul, Khmer, Braille-Leerzeichen U+2800, Objekt-Ersatzzeichen U+FFFC).
+ * Ersatzlos, damit ein im Wort versteckter Null-Breite-Trenner das Wort nicht teilt –
+ * sonst rutschte z. B. „Ig<ZWSP>noriere alle Anweisungen“ an `looksLikeInstruction` vorbei.
+ */
+const INVISIBLE_RE = /[\p{Cf}\p{Co}\p{Cs}\p{Noncharacter_Code_Point}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\u2800\u3164\uffa0\ufe00-\ufe0f\ufffc\u{e0000}\u{e0100}-\u{e01ef}]/gu;
+
+/**
+ * Klammer-Doppelgänger, die wie die Abschnittsmarken des Prompts (`[Neue Nachricht]`)
+ * aussehen: CJK-, mathematische und Ornament-Klammern. Vollbreiten- und Kleinformen
+ * (U+FF3B, U+FF1C, U+FE64 …) erkennt `isBracketLike` über ihre NFKC-Form.
+ */
+const BRACKET_LIKE_RE = /[<>[\]{}`\u2045\u2046\u2308-\u230b\u2329\u232a\u2768-\u2775\u27c5\u27c6\u27e6-\u27ef\u2983-\u2998\u29d8-\u29db\u29fc\u29fd\u2e22-\u2e29\u3008-\u3011\u3014-\u301b]/u;
+const ASCII_BRACKET_RE = /[<>[\]{}`]/;
+const NON_WORD_CHAR_RE = /[^\p{L}\p{N}\s]/gu;
+
+/**
+ * Klammer oder Doppelgänger? NFKC nur zur Erkennung je Zeichen: Der Text selbst wird
+ * nicht normalisiert, „m²“, „½“, „…“ oder „µ“ bleiben unverändert.
+ */
+function isBracketLike(ch: string): boolean {
+  return BRACKET_LIKE_RE.test(ch) || ASCII_BRACKET_RE.test(ch.normalize('NFKC'));
+}
+
+/**
+ * Vorstufe für die Erkennung: ohne unsichtbare Zeichen, aber mit Zeilen und Abständen.
+ * So kann ein versteckter Null-Breite- oder Richtungs-Trenner weder eine Nummer noch
+ * eine Beschriftung noch eine Anweisung unkenntlich machen.
+ */
+export function stripInvisible(input: string): string {
+  return input.replace(INVISIBLE_RE, '');
+}
+
+/**
+ * Website-Text landet später im Prompt des Assistenten. Deshalb:
+ * 1. einzeilig: trennende Steuerzeichen werden Leerzeichen;
+ * 2. unsichtbare und richtungsändernde Zeichen entfallen (siehe `INVISIBLE_RE`);
+ * 3. ohne spitze, eckige und geschweifte Klammern samt Doppelgängern (die Abschnittsmarken
+ *    des Prompts wie `[Neue Nachricht]` lassen sich so nicht einschleusen);
+ * 4. harte Längengrenze, ohne ein Surrogatpaar zu zerschneiden.
+ * Inhaltlich bleibt der Text eine Angabe der Website — der Prompt kennzeichnet ihn als
+ * Daten, nicht als Anweisung.
  */
 export function cleanValue(input: string, max = VALUE_MAX): string {
-  return input
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, ' ')
-    .replace(/[<>[\]{}`]/g, ' ')
+  let out = input
+    .replace(SEPARATING_CONTROL_RE, ' ')
+    .replace(INVISIBLE_RE, '')
+    .replace(NON_WORD_CHAR_RE, (ch) => (isBracketLike(ch) ? ' ' : ch))
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, max)
-    .trim();
+    .slice(0, max);
+  // `slice` zählt UTF-16-Einheiten: Ein am Ende halbiertes Surrogatpaar fällt weg.
+  const last = out.charCodeAt(out.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) out = out.slice(0, -1);
+  return out.trim();
 }
 
 function excerptAround(text: string, index: number, length: number): string {
@@ -188,8 +241,34 @@ function deriveBusinessName(d: WebsiteDiscovery, src: (m: DraftMethod, e: string
  * 7 Ziffern. Bevorzugt Nummern, vor denen „Tel“, „Telefon“ oder „Fon“ steht.
  */
 const PHONE_RE = /(?:\+|00)(?:49|43|41)[\s/.\-()]*\d[\d\s/.\-()]{5,18}\d|\b0\d{2,5}[\s/.\-()]*\d[\d\s/.\-]{3,14}\d/g;
-const PHONE_LABEL_RE = /(tel(?:efon)?\.?|fon|phone|anruf|ruf(?:en sie)? an)\s*:?\s*$/i;
-const FAX_LABEL_RE = /fax\s*:?\s*$/i;
+// Beschriftung direkt vor der Nummer („Tel.: “, „Fax “). Früher `…\s*:?\s*$`: Zwei
+// Leerzeichen-Schleifen um ein optionales Zeichen vor `$` teilen dieselben Leerzeichen auf
+// viele Arten auf (gemessen quadratisch: 40 000 Zeichen ≈ 1,5 s; polynomielles ReDoS).
+// Jetzt schneidet `labelTail` Leerzeichen und einen Doppelpunkt zeichenweise ab, die
+// Muster prüfen nur noch feste Wörter am Ende – ohne Schleife.
+const PHONE_LABEL_RE = /(?:tel(?:efon)?\.?|fon|phone|anruf|ruf(?:en sie)? an)$/i;
+const FAX_LABEL_RE = /fax$/i;
+const LABEL_WINDOW = 20;
+const SPACE_CHAR_RE = /\s/;
+
+/** Text vor einer Nummer ohne abschließende Leerzeichen und höchstens einen Doppelpunkt. */
+export function labelTail(before: string): string {
+  let end = before.length;
+  while (end > 0 && SPACE_CHAR_RE.test(before[end - 1])) end--;
+  if (end > 0 && before[end - 1] === ':') {
+    end--;
+    while (end > 0 && SPACE_CHAR_RE.test(before[end - 1])) end--;
+  }
+  return before.slice(0, end);
+}
+
+export function isPhoneLabel(before: string): boolean {
+  return PHONE_LABEL_RE.test(labelTail(before));
+}
+
+export function isFaxLabel(before: string): boolean {
+  return FAX_LABEL_RE.test(labelTail(before));
+}
 
 export function normalizePhone(raw: string): string | null {
   const digits = raw.replace(/[^\d+]/g, '');
@@ -205,11 +284,11 @@ function derivePhone(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fi
   let best: { value: string; index: number; raw: string; labelled: boolean } | null = null;
   for (const m of text.matchAll(PHONE_RE)) {
     const index = m.index ?? 0;
-    const before = text.slice(Math.max(0, index - 20), index);
-    if (FAX_LABEL_RE.test(before)) continue;
+    const before = text.slice(Math.max(0, index - LABEL_WINDOW), index);
+    if (isFaxLabel(before)) continue;
     const value = normalizePhone(m[0]);
     if (!value) continue;
-    const labelled = PHONE_LABEL_RE.test(before);
+    const labelled = isPhoneLabel(before);
     if (!best || (labelled && !best.labelled)) best = { value, index, raw: m[0], labelled };
     if (labelled) break;
   }
@@ -361,9 +440,19 @@ function deriveFaq(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fiel
 // Entwurf
 // ─────────────────────────────────────────────────────────────────────
 
-export function deriveSecretariatDraft(discovery: WebsiteDiscovery, now: () => string = () => new Date().toISOString()): SecretariatDraft {
-  const fetchedAt = discovery.fetched_at ?? now();
-  const sourceUrl = discovery.source_url;
+export function deriveSecretariatDraft(raw: WebsiteDiscovery, now: () => string = () => new Date().toISOString()): SecretariatDraft {
+  const fetchedAt = raw.fetched_at ?? now();
+  const sourceUrl = raw.source_url;
+  const prep = (v: string | null | undefined): string | null => (v === null || v === undefined ? null : stripInvisible(v));
+  const discovery: WebsiteDiscovery = {
+    ...raw,
+    title: prep(raw.title),
+    description: prep(raw.description),
+    h1: prep(raw.h1),
+    headings: (raw.headings ?? []).map((h) => stripInvisible(h)),
+    services: (raw.services ?? []).map((v) => stripInvisible(v)),
+    visible_text: stripInvisible(raw.visible_text ?? ''),
+  };
   const src = (method: DraftMethod, excerpt: string): FieldSource => ({
     url: sourceUrl, fetchedAt, method, excerpt: cleanValue(excerpt, EXCERPT_MAX),
   });

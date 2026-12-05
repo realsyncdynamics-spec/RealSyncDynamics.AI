@@ -39,7 +39,12 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+// Projektwurzel plattformunabhängig: `.pathname` funktioniert auch, wenn
+// Vitest das Modul nicht unter `file:` lädt (`/@fs/...`); unter Windows
+// fällt der führende Schrägstrich vor dem Laufwerk weg ("/C:/..." → "C:/...").
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+  .replace(/^\/@fs(?=\/)/, '')
+  .replace(/^\/([A-Za-z]:)/, '$1');
 const BASELINE = join(ROOT, 'scripts/plan-name-gate-baseline.json');
 
 /** Die sechs Abo-Pläne aus `shared/pricing.ts`. „scale" ist untersagt. */
@@ -158,7 +163,8 @@ function findGates() {
   const found = [];
   for (const dir of SCAN_DIRS) {
     for (const file of walk(join(ROOT, dir))) {
-      const rel = relative(ROOT, file);
+      // Schlüssel immer mit '/' — die Grundlinie ist plattformunabhängig.
+      const rel = relative(ROOT, file).replaceAll('\\', '/');
       if (EXEMPT.has(rel)) continue;
       for (const g of gatesIn(readFileSync(file, 'utf8'))) found.push({ datei: rel, ...g });
     }

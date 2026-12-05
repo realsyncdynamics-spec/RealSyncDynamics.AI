@@ -21,9 +21,15 @@
 // follow-up; the v1 contract is "one increment per request, the trigger keeps
 // totals correct, brief over-shoot under contention is acceptable for soft
 // quotas".
+//
+// Wertesemantik (fehlender Schlüssel / -1 / 0 / n) und Fail-closed-Regeln
+// stehen in _shared/quotaRule.ts. Unbrauchbare Resolver- oder Konfig-Daten
+// → UsageError('INTERNAL'), nie „passt". Weder consumeUsage noch
+// assertWithinQuota sind eine harte Budgetgarantie (keine Reservierung,
+// keine Sperre, keine Idempotenz).
 
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
-import { quotaViolation } from './quotaRule.ts';
+import { hardLimitFromConfig, planLimitFromResolver, QuotaConfigError, quotaViolation } from './quotaRule.ts';
 
 export class UsageError extends Error {
   code: 'QUOTA_EXCEEDED' | 'INTERNAL' | 'NOT_FOUND' = 'QUOTA_EXCEEDED';
@@ -60,7 +66,6 @@ export async function getCurrentTotal(
   return data?.total ?? 0;
 }
 
-interface PlanLimitRow { value: number }
 interface ConfigRow { hard_limit: number | null; soft_limit: number | null; billing_mode: UsageSnapshot['billingMode'] }
 
 async function loadLimits(
@@ -78,13 +83,16 @@ async function loadLimits(
   if (planResp.error) throw new UsageError(planResp.error.message, 'INTERNAL');
   if (cfgResp.error)  throw new UsageError(cfgResp.error.message, 'INTERNAL');
 
-  const planRow = ((planResp.data ?? []) as Array<{ key: string; value: number }>)
-    .find((r) => r.key === entitlementKey) as PlanLimitRow | undefined;
-
-  return {
-    planLimit: planRow?.value ?? null,
-    cfg: cfgResp.data as ConfigRow | null,
-  };
+  // Fehlender Schlüssel → null (keine Planprüfung, siehe quotaRule.ts);
+  // unbrauchbare Antwort → INTERNAL (fail-closed).
+  try {
+    const planLimit = planLimitFromResolver(planResp.data, entitlementKey);
+    hardLimitFromConfig(cfgResp.data);
+    return { planLimit, cfg: cfgResp.data as ConfigRow | null };
+  } catch (e) {
+    if (e instanceof QuotaConfigError) throw new UsageError(e.message, 'INTERNAL');
+    throw e;
+  }
 }
 
 /**
@@ -120,13 +128,16 @@ interface QuotaState {
 }
 
 /**
- * Reine Kontingentprüfung ohne Buchung — dieselbe Regel wie consumeUsage
- * (Plan-Limit aus tenant_entitlements, -1 = unbegrenzt, fehlender Eintrag =
- * kein Kontingent; globale hard_limit aus usage_limits_config).
+ * Reine Vorab-Prüfung ohne Buchung — dieselbe Regel wie consumeUsage
+ * (quotaRule.ts): Plan-Limit aus tenant_entitlements (fehlender Schlüssel =
+ * keine Planprüfung, -1 = unbegrenzt, 0 = kein Kontingent, n = Obergrenze)
+ * und globale hard_limit aus usage_limits_config.
  *
  * Für Aufrufer, die den tatsächlichen Verbrauch erst NACH dem externen Aufruf
- * kennen (ai-gateway: Tokens) und deshalb vorher sperren, danach mit
- * recordUsage buchen. Wirft UsageError('QUOTA_EXCEEDED') bzw. ('INTERNAL').
+ * kennen (ai-gateway: Tokens) und deshalb vorher prüfen, danach mit
+ * recordUsage buchen. Reserviert nichts: parallele Aufrufe können das
+ * Kontingent überschreiten. Wirft UsageError('QUOTA_EXCEEDED') bzw.
+ * ('INTERNAL') bei DB-/Konfigurationsfehlern.
  */
 export async function assertWithinQuota(
   admin: SupabaseClient,
@@ -141,13 +152,19 @@ export async function assertWithinQuota(
 
   const next = current + delta;
   const planLimit = limits.planLimit;
-  const violation = quotaViolation({
-    entitlementKey,
-    current,
-    delta,
-    planLimit,
-    hardLimit: limits.cfg?.hard_limit ?? null,
-  });
+  let violation;
+  try {
+    violation = quotaViolation({
+      entitlementKey,
+      current,
+      delta,
+      planLimit,
+      hardLimit: hardLimitFromConfig(limits.cfg),
+    });
+  } catch (e) {
+    if (e instanceof QuotaConfigError) throw new UsageError(e.message, 'INTERNAL');
+    throw e;
+  }
   if (violation) throw new UsageError(violation.message, 'QUOTA_EXCEEDED', violation.details);
 
   return { current, next, planLimit, cfg: limits.cfg };

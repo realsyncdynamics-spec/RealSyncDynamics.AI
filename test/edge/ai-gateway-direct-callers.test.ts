@@ -26,8 +26,16 @@ import {
   type VerifiedAuth,
 } from '../../supabase/functions/ai-gateway/handler.ts';
 import { AiGatewayEdgeError } from '../../supabase/functions/_shared/aiGateway/edgeClient.ts';
-import { bearerToken, tenantGatewayClient } from '../../supabase/functions/_shared/aiGateway/tenantGateway.ts';
-import { KNOWN_INTERNAL_CALLERS } from '../../supabase/functions/_shared/aiGateway/access.ts';
+import {
+  bearerToken,
+  callGateway,
+  describeGatewayFailure,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+  tenantGatewayClient,
+} from '../../supabase/functions/_shared/aiGateway/tenantGateway.ts';
+import { KNOWN_INTERNAL_CALLERS, MAX_TIMEOUT_MS, USER_MAX_TOKENS_CAP } from '../../supabase/functions/_shared/aiGateway/access.ts';
 
 const ROOT = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(ROOT, p), 'utf8');
@@ -235,3 +243,163 @@ describe('tenantGatewayClient — Service-Pfad (Cron website-maintenance-agent)'
 function expect_check(tenantId: string, path: 'user' | 'service'): QuotaCheck {
   return { tenantId, path, userId: path === 'user' ? 'u1' : null, internalCaller: null, feature: 'optimize_analyze', route: '/' };
 }
+
+// ── DEPUTY-Blocker 7: Regressionen aus CP-03 ─────────────────────────────
+
+describe('Blocker 7a — LM Studio nicht erreichbar: klare 503, kein Rückfall', () => {
+  function unreachableHarness() {
+    let providerCalls = 0;
+    const gateway: GatewayLike = {
+      health: async () => ({ ok: true }),
+      generate: async () => { providerCalls += 1; throw new Error('connect ECONNREFUSED 10.0.0.5:1234'); },
+      extractJson: async () => ({ output: {} }),
+      embed: async () => ({ output: [] }),
+      async *generateStream() { yield { event: 'done' }; },
+    };
+    const handler = createAiGatewayHandler({
+      env,
+      requireAuthAndTenant: fakeAuth,
+      gateBuilder: async () => null,
+      buildGateway: async () => gateway,
+      pdpCheck: async () => null,
+      providerTarget: () => ({ provider: 'ollama', localRegion: 'eu' }),
+      anonAuditLog: async () => null,
+      log: () => {},
+      recordEvidence: async () => {},
+      recordUsage: async () => {},
+      checkQuota: async () => ({ ok: true }),
+    });
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      handler(new Request(String(input), init))) as typeof fetch;
+    return { fetchImpl, providerCalls: () => providerCalls };
+  }
+
+  it('Gateway → 503 LOCAL_PROVIDER_UNREACHABLE; Aufrufer bekommt Code + Nutzertext, genau ein Provider-Versuch', async () => {
+    const h = unreachableHarness();
+    const gw = tenantGatewayClient({ kind: 'user', authToken: USER_TOKEN }, env, { fetchImpl: h.fetchImpl });
+    if (!gw.ok) throw new Error('client expected');
+    let err: unknown;
+    try { await callGateway(() => gw.client.generate(request(T1))); } catch (e) { err = e; }
+    expect(err).toBeInstanceOf(GatewayCallFailed);
+    const f = (err as GatewayCallFailed).failure;
+    expect(f.status).toBe(503);
+    expect(f.code).toBe('LOCAL_PROVIDER_UNREACHABLE');
+    expect(f.message).toMatch(/nicht erreichbar/);
+    expect(f.message).toMatch(/keinen Ausweich-Anbieter/);
+    // Keine internen Details (Host/Port) im Nutzertext.
+    expect(f.message).not.toMatch(/ECONNREFUSED|10\.0\.0\.5/);
+    expect(h.providerCalls()).toBe(1);
+  });
+
+  it('describeGatewayFailure: Codes, Timeout, Netzfehler, Unbekanntes', () => {
+    expect(describeGatewayFailure(new AiGatewayEdgeError(402, 'QUOTA_EXCEEDED', 'x'))).toMatchObject({ status: 402, code: 'QUOTA_EXCEEDED' });
+    expect(describeGatewayFailure(new AiGatewayEdgeError(403, 'POLICY_BLOCKED', 'x'))).toMatchObject({ status: 403, code: 'POLICY_BLOCKED' });
+    expect(describeGatewayFailure(new AiGatewayEdgeError(418, 'SOMETHING', 'roh'))).toEqual({ status: 418, code: 'SOMETHING', message: 'roh' });
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    expect(describeGatewayFailure(abort)).toMatchObject({ status: 504, code: 'AI_GATEWAY_TIMEOUT' });
+    expect(describeGatewayFailure(new TypeError('fetch failed'))).toMatchObject({ status: 503, code: 'AI_GATEWAY_UNREACHABLE' });
+    expect(describeGatewayFailure(new Error('x'))).toMatchObject({ status: 502, code: 'AI_GATEWAY_ERROR' });
+  });
+
+  it('Quelltext: kein Provider-Rückfall in den drei Functions, Fehler über callGateway/GatewayCallFailed', () => {
+    for (const file of FILES) {
+      const code = stripComments(read(file));
+      expect(code).toMatch(/callGateway\(\(\) => /);
+      expect(code).toMatch(/GatewayCallFailed/);
+      expect(code).not.toMatch(/cloud-fallback/);
+    }
+  });
+});
+
+describe('Blocker 7b — website-operations-agent: max_tokens im Nutzerpfad', () => {
+  const code = stripComments(read(FILES[1]));
+
+  it('fordert nicht mehr 4096 an, sondern ehrlich USER_MAX_TOKENS_CAP (2048)', () => {
+    expect(USER_MAX_TOKENS_CAP).toBe(2048);
+    expect(code).not.toMatch(/max_tokens:\s*4096/);
+    expect(code).toMatch(/max_tokens:\s*USER_MAX_TOKENS_CAP/);
+  });
+
+  it('keine stille Lockerung: kein Builder-Feature, kein Service-Pfad für die Website-Generierung', () => {
+    expect(code).not.toMatch(/app_builder_code/);
+    expect(code).not.toMatch(/kind:\s*'service'/);
+    expect(code).toMatch(/feature:\s*'website_generation'/);
+  });
+
+  it('abgeschnittene/ungültige Ausgabe → 502 AI_OUTPUT_INCOMPLETE statt halber Website', () => {
+    expect(code).toMatch(/function parseGeneratedWebsite\(/);
+    expect(code).toMatch(/gatewayCode:\s*'AI_OUTPUT_INCOMPLETE'/);
+    expect(code).toMatch(/gatewayStatus:\s*502/);
+    // Kein ungeprüftes JSON.parse(content) mehr im Erfolgszweig.
+    expect(code).not.toMatch(/const generated = JSON\.parse\(content\)/);
+  });
+});
+
+describe('Blocker 7c — timeout_ms für optimize-analyze und website-maintenance-agent', () => {
+  it('Werte: Provider 90 s (= Gateway-Obergrenze), Client 100 s', () => {
+    expect(TENANT_GATEWAY_PROVIDER_TIMEOUT_MS).toBe(MAX_TIMEOUT_MS);
+    expect(TENANT_GATEWAY_PROVIDER_TIMEOUT_MS).toBe(90_000);
+    expect(TENANT_GATEWAY_CLIENT_TIMEOUT_MS).toBeGreaterThan(TENANT_GATEWAY_PROVIDER_TIMEOUT_MS);
+  });
+
+  it.each(FILES)('%s setzt timeout_ms und den Client-Timeout', (file: string) => {
+    const code = stripComments(read(file));
+    expect(code).toMatch(/timeout_ms:\s*TENANT_GATEWAY_PROVIDER_TIMEOUT_MS/);
+    expect(code).toMatch(/timeoutMs:\s*TENANT_GATEWAY_CLIENT_TIMEOUT_MS/);
+  });
+
+  it('timeout_ms kommt im Gateway beim Provider an (nicht der 8-s-Default)', async () => {
+    let seen: unknown;
+    const gateway: GatewayLike = {
+      health: async () => ({ ok: true }),
+      generate: async (req: { timeout_ms?: number }) => { seen = req.timeout_ms; return { provider: 'ollama', model: 'm', output: 'ok' }; },
+      extractJson: async () => ({ output: {} }),
+      embed: async () => ({ output: [] }),
+      async *generateStream() { yield { event: 'done' }; },
+    } as unknown as GatewayLike;
+    const handler = createAiGatewayHandler({
+      env, requireAuthAndTenant: fakeAuth, gateBuilder: async () => null, buildGateway: async () => gateway,
+      pdpCheck: async () => null, providerTarget: () => ({ provider: 'ollama', localRegion: 'eu' }),
+      anonAuditLog: async () => null, log: () => {}, recordEvidence: async () => {}, recordUsage: async () => {},
+      checkQuota: async () => ({ ok: true }),
+    });
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => handler(new Request(String(input), init))) as typeof fetch;
+    const gw = tenantGatewayClient({ kind: 'user', authToken: USER_TOKEN }, env, { fetchImpl, timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS });
+    if (!gw.ok) throw new Error('client expected');
+    await gw.client.generate({ ...request(T1), timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS });
+    expect(seen).toBe(90_000);
+  });
+});
+
+describe('Blocker 7d — Cron ohne AI_GATEWAY_INTERNAL_KEY: fail-closed mit klarer Meldung', () => {
+  const code = stripComments(read(FILES[2]));
+
+  it('Service-Pfad verlangt mit requireTenantAssertion auch den Signing-Key', () => {
+    const noSigning = (n: string) => (n === 'AI_GATEWAY_TENANT_SIGNING_KEY' ? undefined : ENV[n]);
+    expect(tenantGatewayClient({ kind: 'service', caller: 'website-maintenance-agent' }, noSigning, { requireTenantAssertion: true }))
+      .toEqual({ ok: false, code: 'AI_GATEWAY_NOT_CONFIGURED', missing: ['AI_GATEWAY_TENANT_SIGNING_KEY'] });
+    const none = (n: string) => (n.startsWith('AI_GATEWAY_') ? undefined : ENV[n]);
+    expect(tenantGatewayClient({ kind: 'service', caller: 'website-maintenance-agent' }, none, { requireTenantAssertion: true }))
+      .toEqual({ ok: false, code: 'AI_GATEWAY_NOT_CONFIGURED', missing: ['AI_GATEWAY_INTERNAL_KEY', 'AI_GATEWAY_TENANT_SIGNING_KEY'] });
+  });
+
+  it('Cron prüft die Konfiguration einmal vorab und überspringt den KI-Schritt für alle Projekte', () => {
+    const cron = code.slice(code.indexOf('async function runDailyMaintenance'));
+    const pre = cron.indexOf("maintenanceGateway({ kind: 'service', caller: GATEWAY_CALLER })");
+    const loop = cron.indexOf('for (const project of projects)');
+    expect(pre).toBeGreaterThan(-1);
+    expect(pre).toBeLessThan(loop);
+    expect(cron).toMatch(/if \(aiPreflight\.ok\) \{\s*const ai = await generateAISuggestions/);
+    expect(cron).toMatch(/status:\s*'skipped',\s*code:\s*aiPreflight\.code/);
+    expect(cron).toMatch(/console\.error\(/);
+  });
+
+  it('maintenanceGateway verlangt im Service-Pfad die Tenant-Bestätigung', () => {
+    expect(code).toMatch(/requireTenantAssertion:\s*access\.kind === 'service'/);
+  });
+
+  it('Gateway-Fehler behalten im Einzelaufruf ihren Status (nicht pauschal 500)', () => {
+    expect(code).toMatch(/status:\s*err\.failure\.status/);
+    expect(code).toMatch(/typeof result\.status === 'number' \? result\.status : 500/);
+  });
+});

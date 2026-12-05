@@ -1,7 +1,15 @@
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { requireAuthAndTenant } from "../_shared/auth.ts";
-import { AiGatewayEdgeError, type AiGatewayEdgeClient } from "../_shared/aiGateway/edgeClient.ts";
-import { bearerToken, tenantGatewayClient } from "../_shared/aiGateway/tenantGateway.ts";
+import { type AiGatewayEdgeClient } from "../_shared/aiGateway/edgeClient.ts";
+import {
+  AI_GATEWAY_NOT_CONFIGURED_MESSAGE,
+  bearerToken,
+  callGateway,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+  tenantGatewayClient,
+} from "../_shared/aiGateway/tenantGateway.ts";
 
 interface RequestBody {
   tenantId: string;
@@ -45,18 +53,23 @@ async function analyzeComplianceTrends(
     .limit(12);
 
   // KI-Aufruf über den ai-gateway (M1 CP-03) statt direkt bei Anthropic:
-  // PDP, Evidence, Kontingentsperre und Buchung gelten damit auch hier. Der
+  // PDP, Evidence, Vorab-Kontingentprüfung und Buchung gelten damit auch hier. Der
   // Gateway prüft den durchgereichten Nutzer-JWT und die Mitgliedschaft in
   // tenant_id selbst noch einmal.
   const scoresText = scores?.map((s) => `${s.recorded_at}: Overall=${s.score_overall}, GDPR=${s.score_gdpr || "N/A"}`).join("\n") || "No data";
   const risksText = risks?.map((r) => `${r.recorded_at}: Critical=${r.critical_risks_count}, High=${r.high_risks_count}`).join("\n") || "No data";
 
-  const resp = await ai.generate({
+  // Kein Rückfall auf einen anderen Provider, wenn der EU-lokale nicht
+  // erreichbar ist (MP-0): callGateway übersetzt das in 503
+  // LOCAL_PROVIDER_UNREACHABLE mit Nutzertext.
+  const resp = await callGateway(() => ai.generate({
     tenant_id: tenantId,
     feature: "optimize_analyze",
     task_type: "governance_reasoning",
     model_profile: "quality-local",
     max_tokens: 2000,
+    // Ohne Angabe greift der 8-s-Default des Adapters (Begründung am Wert).
+    timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
     input: `Analyze these compliance trends and suggest 2-3 specific optimizations:
 
 Compliance Score History (last 24 months):
@@ -68,7 +81,7 @@ ${risksText}
 For each recommendation, provide JSON with: category (policy_tightening|risk_mitigation|audit_optimization|vendor_management|framework_alignment), title, description, impactScore (0-100), implementationEffort (1-5), estimatedSavingsMonthly (optional).
 
 Return ONLY a JSON array of recommendations, no other text.`,
-  });
+  }));
 
   try {
     const text = typeof resp.output === "string" ? resp.output : "";
@@ -143,10 +156,14 @@ async function handleRequest(req: Request): Promise<Response> {
   const gw = tenantGatewayClient(
     { kind: "user", authToken: bearerToken(req.headers) },
     (name) => Deno.env.get(name),
+    { timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS },
   );
   if (!gw.ok) {
+    // Fehlende Secrets nur ins Log (Namen, keine Werte), nicht an den Nutzer.
     console.error("Optimization analysis: ai-gateway not available", gw.code, gw.missing);
-    return new Response(JSON.stringify({ error: gw.code }), { status: 503 });
+    return new Response(JSON.stringify({ error: gw.code, message: AI_GATEWAY_NOT_CONFIGURED_MESSAGE }), {
+      status: gw.code === "AI_GATEWAY_UNAUTHORIZED" ? 401 : 503,
+    });
   }
 
   try {
@@ -175,13 +192,12 @@ async function handleRequest(req: Request): Promise<Response> {
     );
   } catch (error) {
     console.error("Optimization analysis error:", error);
-    // Ablehnungen des Gateways (z. B. 402 Kontingent, 403 Policy, 503 kein
-    // Provider/Prüfpfad) mit ihrem Status weitergeben, statt sie als 500 zu
-    // verschleiern.
-    if (error instanceof AiGatewayEdgeError && error.status >= 400 && error.status < 600) {
-      return new Response(JSON.stringify({ error: error.code, message: error.message }), {
-        status: error.status,
-      });
+    // Fehler des Gateway-Aufrufs (z. B. 402 Kontingent, 403 Policy, 503
+    // LOCAL_PROVIDER_UNREACHABLE, 504 Timeout) mit Status, Code und
+    // Nutzertext weitergeben, statt sie als 500 zu verschleiern.
+    if (error instanceof GatewayCallFailed) {
+      const f = error.failure;
+      return new Response(JSON.stringify({ error: f.code, message: f.message }), { status: f.status });
     }
     return new Response(JSON.stringify({ error: "Analysis failed" }), {
       status: 500,

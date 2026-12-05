@@ -13,9 +13,11 @@
 //   4. Politik: Profil-Allowlist, max_tokens-Clamp, system_prompt-Regeln
 //   5. Rate-Limit pro Principal (ohne feature) + optional Feature-Bucket
 //   6. PDP (PEP) mit Tenant, Provider, Modell und Region — fail-closed (MP-0)
-//   6b. Kontingent des Mandanten (M1 CP-01) — überschritten → 402
-//      QUOTA_EXCEEDED, Prüffehler → 503 QUOTA_CHECK_UNAVAILABLE; in beiden
+//   6b. Vorab-Kontingentprüfung des Mandanten (M1 CP-01) — überschritten →
+//      402 QUOTA_EXCEEDED, Prüffehler → 503 QUOTA_CHECK_UNAVAILABLE; in beiden
 //      Fällen KEIN Provider-Aufruf, Evidence `blocked` an derselben Request-ID.
+//      Keine harte Budgetgarantie (keine Reservierung, nicht atomar mit der
+//      Buchung in Schritt 8) — siehe ai-gateway/quota.ts.
 //   7. Evidence-Reservierung `ai:call_started` — schlägt sie fehl, KEIN
 //      Provider-Aufruf (503 EVIDENCE_UNAVAILABLE) (MP-0)
 //   8. Provider, danach Abschluss `ai:call` / `ai:call_failed`. Scheitert der
@@ -224,7 +226,7 @@ export interface GatewayHandlerDeps {
    */
   recordUsage?: (booking: UsageBooking) => Promise<void>;
   /**
-   * Kontingentsperre (M1 CP-01) VOR Evidence-Reservierung und Provider-Aufruf,
+   * Vorab-Kontingentprüfung (M1 CP-01) VOR Evidence-Reservierung und Provider-Aufruf,
    * nur für Aufrufe mit Mandant (wie die Buchung). index.ts verdrahtet sie
    * immer (Vertragstest). Fail-closed: `ok:false` → Ablehnung mit dem
    * gelieferten Status; wirft die Prüfung → 503 QUOTA_CHECK_UNAVAILABLE.
@@ -396,7 +398,7 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     }
   }
 
-  // ── Kontingentsperre (M1 CP-01, fail-closed) ───────────────────────
+  // ── Vorab-Kontingentprüfung (M1 CP-01, fail-closed) ────────────────
 
   /** null = weiter; Response = KEIN Provider-Aufruf. */
   async function enforceQuota(p: Principal, route: string, feature: string, requestId: string): Promise<Response | null> {

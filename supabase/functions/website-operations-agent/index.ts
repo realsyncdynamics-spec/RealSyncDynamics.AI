@@ -16,8 +16,17 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { withErrorHandling, generateRequestId, logOperation } from '../_shared/middleware.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
-import { AiGatewayEdgeError, type AiGatewayEdgeClient } from '../_shared/aiGateway/edgeClient.ts';
-import { bearerToken, tenantGatewayClient } from '../_shared/aiGateway/tenantGateway.ts';
+import { type AiGatewayEdgeClient } from '../_shared/aiGateway/edgeClient.ts';
+import { USER_MAX_TOKENS_CAP } from '../_shared/aiGateway/access.ts';
+import {
+  AI_GATEWAY_NOT_CONFIGURED_MESSAGE,
+  bearerToken,
+  callGateway,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+  tenantGatewayClient,
+} from '../_shared/aiGateway/tenantGateway.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -94,11 +103,12 @@ Deno.serve(async (req) => {
     const gw = tenantGatewayClient(
       { kind: 'user', authToken: bearerToken(req.headers) },
       (name) => Deno.env.get(name),
-      { timeoutMs: 90_000 },
+      { timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS },
     );
     if (!gw.ok) {
+      // Fehlende Secrets nur ins Log (Namen, keine Werte).
       console.error('[website-operations-agent] ai-gateway not available', gw.code, gw.missing);
-      return jsonError(503, gw.code, 'ai-gateway not available');
+      return jsonError(503, gw.code, AI_GATEWAY_NOT_CONFIGURED_MESSAGE);
     }
 
     // 2. Create website project entry
@@ -152,8 +162,10 @@ Deno.serve(async (req) => {
         triggered_by: 'automation',
       });
 
-      // Ablehnungen des Gateways (402 Kontingent, 403 Policy, 503 kein
-      // Provider/Prüfpfad) behalten ihren Status; sonst wie bisher 502.
+      // Fehler des Gateway-Aufrufs (402 Kontingent, 403 Policy, 503
+      // LOCAL_PROVIDER_UNREACHABLE, 504 Timeout) behalten Status und Code;
+      // unvollständige/ungültige Ausgabe → 502 AI_OUTPUT_INCOMPLETE;
+      // sonst wie bisher 502.
       const status = website.gatewayStatus ?? 502;
       return jsonError(status, website.gatewayCode ?? 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
     }
@@ -330,18 +342,24 @@ Requirements:
 Return ONLY the JSON object, nothing else.`;
 
   try {
-    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic. Hinweis:
-    // Der Nutzerpfad begrenzt max_tokens serverseitig (USER_MAX_TOKENS_CAP).
-    const resp = await ai.generate({
+    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic.
+    // max_tokens: Der Nutzerpfad klemmt serverseitig auf USER_MAX_TOKENS_CAP
+    // (2048). Das höhere Limit (4096) gibt es nur für den App-Builder
+    // (Feature app_builder_code + Entitlement siteos.builder) und den
+    // Service-Pfad — beides wäre hier eine Umgehung. Deshalb fordern wir
+    // ehrlich 2048 an; eine abgeschnittene Antwort ist kein gültiges JSON und
+    // endet unten als 502 AI_OUTPUT_INCOMPLETE statt als halbe Website.
+    // Höheres Limit für website_generation: Entscheidung D3 (PR #2523).
+    const resp = await callGateway(() => ai.generate({
       tenant_id: tenantId,
       feature: 'website_generation',
       task_type: 'draft',
       model_profile: 'quality-local',
-      max_tokens: 4096,
-      timeout_ms: 90_000,
+      max_tokens: USER_MAX_TOKENS_CAP,
+      timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
       input: prompt,
       metadata: { project_id: projectId },
-    });
+    }));
     const content = typeof resp.output === 'string' ? resp.output : '';
 
     if (!content) {
@@ -354,21 +372,28 @@ Return ONLY the JSON object, nothing else.`;
       };
     }
 
-    // Parse JSON response
-    const generated = JSON.parse(content) as {
-      html: string;
-      css: string;
-      sections: string[];
-      seo: Record<string, unknown>;
-      ai_disclosure: string;
-    };
+    // Parse JSON response. Abgeschnittene Ausgabe (max_tokens erreicht) oder
+    // fehlendes html → klare Ablehnung statt einer kaputten Website.
+    const generated = parseGeneratedWebsite(content);
+    if (!generated) {
+      return {
+        success: false,
+        sections: [],
+        seo: {},
+        aiDisclosures: [],
+        error: 'Die KI-Antwort war unvollständig oder kein gültiges JSON (mögliche Ursache: Ausgabegrenze von '
+          + `${USER_MAX_TOKENS_CAP} Tokens erreicht). Es wurde keine Website erzeugt.`,
+        gatewayStatus: 502,
+        gatewayCode: 'AI_OUTPUT_INCOMPLETE',
+      };
+    }
 
     return {
       success: true,
       html: generated.html,
       css: generated.css,
-      sections: generated.sections || ['hero', 'services', 'contact'],
-      seo: generated.seo || {},
+      sections: generated.sections.length > 0 ? generated.sections : ['hero', 'services', 'contact'],
+      seo: generated.seo,
       aiDisclosures: [generated.ai_disclosure],
     };
   } catch (err) {
@@ -379,11 +404,39 @@ Return ONLY the JSON object, nothing else.`;
       seo: {},
       aiDisclosures: [],
       error: err instanceof Error ? err.message : 'Unknown error',
-      ...(err instanceof AiGatewayEdgeError && err.status >= 400 && err.status < 600
-        ? { gatewayStatus: err.status, gatewayCode: err.code }
+      ...(err instanceof GatewayCallFailed
+        ? { gatewayStatus: err.failure.status, gatewayCode: err.failure.code }
         : {}),
     };
   }
+}
+
+interface AiWebsiteJson {
+  html: string;
+  css: string;
+  sections: string[];
+  seo: Record<string, unknown>;
+  ai_disclosure: string;
+}
+
+/** null bei ungültigem/abgeschnittenem JSON oder fehlendem html. */
+function parseGeneratedWebsite(content: string): AiWebsiteJson | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const g = parsed as Partial<AiWebsiteJson>;
+  if (typeof g.html !== 'string' || g.html.trim() === '') return null;
+  return {
+    html: g.html,
+    css: typeof g.css === 'string' ? g.css : '',
+    sections: Array.isArray(g.sections) ? g.sections : [],
+    seo: g.seo && typeof g.seo === 'object' ? g.seo : {},
+    ai_disclosure: typeof g.ai_disclosure === 'string' ? g.ai_disclosure : '',
+  };
 }
 
 // ============================================================================

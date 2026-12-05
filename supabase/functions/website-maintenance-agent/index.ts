@@ -16,7 +16,12 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
 import {
+  AI_GATEWAY_NOT_CONFIGURED_MESSAGE,
   bearerToken,
+  callGateway,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
   tenantGatewayClient,
   type TenantGatewayAccess,
 } from '../_shared/aiGateway/tenantGateway.ts';
@@ -180,7 +185,10 @@ Deno.serve(async (req) => {
     }
 
     if (!result.success) {
-      return jsonError(500, result.code || 'MAINTENANCE_FAILED', result.error);
+      // Gateway-Fehler behalten ihren Status (z. B. 503
+      // LOCAL_PROVIDER_UNREACHABLE, 402 QUOTA_EXCEEDED); sonst wie bisher 500.
+      const status = 'status' in result && typeof result.status === 'number' ? result.status : 500;
+      return jsonError(status, result.code || 'MAINTENANCE_FAILED', result.error);
     }
 
     return jsonResponse({ success: true, data: result.data }, 200);
@@ -421,10 +429,21 @@ async function scanSecurity(
   };
 }
 
+type SuggestionResult = { success: boolean; data?: unknown; error?: string; code?: string; status?: number };
+
+/** Gateway-Zugang für diesen Agenten. Der Cron (Service-Pfad) ist immer
+ *  mandantengebunden und braucht deshalb auch den Signing-Key. */
+function maintenanceGateway(access: TenantGatewayAccess) {
+  return tenantGatewayClient(access, (name) => Deno.env.get(name), {
+    timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+    requireTenantAssertion: access.kind === 'service',
+  });
+}
+
 async function generateAISuggestions(
   projectId: string,
   access: TenantGatewayAccess,
-): Promise<{ success: boolean; data?: unknown; error?: string; code?: string }> {
+): Promise<SuggestionResult> {
   try {
     // Get recent scan results
     const { data: project } = await admin
@@ -455,29 +474,35 @@ Based on typical issues for ${project.industry} businesses, suggest:
 Format as JSON array with: { title, description, effort (low|medium|high), estimated_impact }`;
 
     // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic: PDP,
-    // Evidence, Kontingentsperre und Buchung auf project.tenant_id.
-    const gw = tenantGatewayClient(access, (name) => Deno.env.get(name));
+    // Evidence, Vorab-Kontingentprüfung und Buchung auf project.tenant_id.
+    const gw = maintenanceGateway(access);
     if (!gw.ok) {
-      return { success: false, error: `ai-gateway not available (${gw.missing.join(', ')})`, code: gw.code };
+      // Fail-closed: kein KI-Aufruf, kein Rückfall. Secret-Namen nur ins Log.
+      console.error('[website-maintenance-agent] ai-gateway not configured', gw.code, gw.missing);
+      return { success: false, error: AI_GATEWAY_NOT_CONFIGURED_MESSAGE, code: gw.code, status: 503 };
     }
 
     let content = '';
     try {
-      const resp = await gw.client.generate({
+      // Kein Rückfall auf einen anderen Provider (MP-0): LM Studio nicht
+      // erreichbar → 503 LOCAL_PROVIDER_UNREACHABLE mit Nutzertext.
+      const resp = await callGateway(() => gw.client.generate({
         tenant_id: project.tenant_id,
         feature: 'website_maintenance_suggestions',
         task_type: 'draft',
         model_profile: 'quality-local',
         max_tokens: 1024,
+        // Ohne Angabe greift der 8-s-Default des Adapters (Begründung am Wert).
+        timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
         input: prompt,
         metadata: { project_id: projectId },
-      });
+      }));
       content = typeof resp.output === 'string' ? resp.output : '';
     } catch (err) {
-      const code = err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
-        ? (err as { code: string }).code
-        : 'AI_GATEWAY_ERROR';
-      return { success: false, error: err instanceof Error ? err.message : 'ai-gateway error', code };
+      if (err instanceof GatewayCallFailed) {
+        return { success: false, error: err.failure.message, code: err.failure.code, status: err.failure.status };
+      }
+      throw err;
     }
 
     // Parse JSON from response
@@ -530,6 +555,21 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
 
     const results = [];
 
+    // KI-Vorschläge im Cron laufen über den Service-Pfad. Fehlen
+    // AI_GATEWAY_INTERNAL_KEY oder AI_GATEWAY_TENANT_SIGNING_KEY, wird der
+    // KI-Schritt für ALLE Projekte übersprungen (fail-closed, kein
+    // Direktaufruf) und das hier einmal klar gemeldet — statt je Projekt
+    // still zu scheitern. Die Scans laufen unabhängig davon weiter.
+    const aiPreflight = maintenanceGateway({ kind: 'service', caller: GATEWAY_CALLER });
+    if (!aiPreflight.ok) {
+      console.error(
+        '[website-maintenance-agent] KI-Vorschläge übersprungen: ai-gateway nicht konfiguriert, fehlende Secrets:',
+        aiPreflight.missing.join(', '),
+      );
+    }
+    const aiFailures: Array<{ project_id: string; code?: string }> = [];
+    let aiGenerated = 0;
+
     for (const project of projects) {
       // Get deployment URL
       const deploymentUrl = project.deployment_url || `https://${project.id}.realsyncdynamics.pages.dev`;
@@ -563,9 +603,11 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
 
       // Generate suggestions
       // Cron ohne Nutzer: Service-Pfad mit signierter Tenant-Bestätigung.
-      // Fehlen die Gateway-Secrets, scheitert nur dieser Schritt (kein
-      // Direktaufruf beim Provider als Rückfall).
-      await generateAISuggestions(project.id, { kind: 'service', caller: GATEWAY_CALLER });
+      if (aiPreflight.ok) {
+        const ai = await generateAISuggestions(project.id, { kind: 'service', caller: GATEWAY_CALLER });
+        if (ai.success) aiGenerated += 1;
+        else aiFailures.push({ project_id: project.id, code: ai.code });
+      }
     }
 
     return {
@@ -573,6 +615,9 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
       data: {
         scanned: projects.length,
         results,
+        ai_suggestions: aiPreflight.ok
+          ? { status: aiFailures.length === 0 ? 'ok' : 'partial', generated: aiGenerated, failed: aiFailures }
+          : { status: 'skipped', code: aiPreflight.code, message: AI_GATEWAY_NOT_CONFIGURED_MESSAGE, missing: aiPreflight.missing },
         completedAt: new Date().toISOString(),
       },
     };

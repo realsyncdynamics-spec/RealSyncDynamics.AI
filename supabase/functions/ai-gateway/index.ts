@@ -53,10 +53,9 @@ import {
   type GatewayLike,
   type PdpContext,
   type ProviderTarget,
-  type QuotaCheck,
-  type QuotaDecision,
   type UsageBooking,
 } from './handler.ts';
+import { createGatewayQuotaCheck } from './quota.ts';
 
 // Per-instance rate-limit windows (pro Edge-Isolate, verfallen beim
 // Cold-Start). Schlüssel seit der P0-Härtung: Nutzer/Tenant/interner
@@ -189,8 +188,8 @@ async function anonAuditLog(): Promise<AnonAuditLog | null> {
 }
 
 // Verbrauch je Mandant (#1646): dieselben Schlüssel wie _shared/ai.ts.
-// Buchung NACH dem Provider-Aufruf (Tokens erst dann bekannt); die Sperre
-// liegt davor in checkGatewayQuota (M1 CP-01).
+// Buchung NACH dem Provider-Aufruf (Tokens erst dann bekannt); die
+// Vorab-Prüfung liegt davor in checkGatewayQuota (M1 CP-01).
 async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   const admin = await getPdpAdmin();
   if (!admin) throw new Error('usage admin client not configured');
@@ -206,38 +205,21 @@ async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   if (b.tokens > 0) await recordUsage(admin, b.tenantId, 'limit.ai_tokens_monthly', b.tokens, meta);
 }
 
-// Kontingentsperre je Mandant (M1 CP-01) VOR dem Provider-Aufruf. Dieselbe
-// Regel wie consumeUsage (_shared/usage.ts, genutzt von bot-chat, whatsapp-
-// webhook, bulk-scan): Plan-Limit aus tenant_entitlements (-1 unbegrenzt,
-// fehlender Eintrag = kein Kontingent) und globale hard_limit aus
-// usage_limits_config. Geprüft wird:
-//   limit.ai_calls_monthly  — dieser Aufruf (+1) muss hineinpassen
-//   limit.ai_tokens_monthly — Kontingent darf nicht schon aufgebraucht sein
-//                             (+1; die echte Tokenzahl kennt erst der Provider)
-// Überschritten → 402 QUOTA_EXCEEDED. DB-/Client-Fehler → Exception → der
-// Handler lehnt mit 503 QUOTA_CHECK_UNAVAILABLE ab (fail-closed).
-// Grenze: Prüfen und Buchen sind nicht atomar — parallele Aufrufe können ein
-// Kontingent kurz überschreiten (gleiche Grenze wie consumeUsage).
-async function checkGatewayQuota(q: QuotaCheck): Promise<QuotaDecision> {
-  const admin = await getPdpAdmin();
-  if (!admin) throw new Error('quota admin client not configured');
-  try {
-    await assertWithinQuota(admin, q.tenantId, 'limit.ai_calls_monthly', 1);
-    await assertWithinQuota(admin, q.tenantId, 'limit.ai_tokens_monthly', 1);
-    return { ok: true };
-  } catch (e) {
-    if (e instanceof UsageError && e.code === 'QUOTA_EXCEEDED') {
-      return {
-        ok: false,
-        status: 402,
-        code: 'QUOTA_EXCEEDED',
-        message: 'Anfrage abgelehnt: Das KI-Kontingent des Arbeitsbereichs ist für diesen Monat aufgebraucht.',
-        details: e.details,
-      };
-    }
-    throw e;
-  }
-}
+// Vorab-Kontingentprüfung je Mandant (M1 CP-01) VOR dem Provider-Aufruf,
+// Logik in ./quota.ts (vitest-geprüft). Regel wie consumeUsage
+// (_shared/quotaRule.ts): fehlender Plan-Schlüssel = keine Planprüfung,
+// -1 unbegrenzt, 0 kein Kontingent, n Obergrenze; globale hard_limit aus
+// usage_limits_config. Überschritten → 402 QUOTA_EXCEEDED. DB-/Konfig-
+// Fehler oder fehlender Admin-Client → Exception → 503
+// QUOTA_CHECK_UNAVAILABLE (fail-closed).
+// KEINE harte Budgetgarantie: Prüfen und Buchen sind nicht atomar, keine
+// Reservierung, kein Idempotenzschlüssel — parallele Aufrufe können ein
+// Kontingent überschreiten (Entscheidung D2, PR #2523).
+const checkGatewayQuota = createGatewayQuotaCheck({
+  getAdmin: getPdpAdmin,
+  assertWithinQuota,
+  isQuotaExceeded: (e): e is UsageError => e instanceof UsageError && e.code === 'QUOTA_EXCEEDED',
+});
 
 // Evidence pro KI-Call (WP9 / M3, MP-0 fail-closed): append-only Einträge in
 // ai_evidence_events (DB-Hash-Kette). Ohne Admin-Client wirft die Funktion —

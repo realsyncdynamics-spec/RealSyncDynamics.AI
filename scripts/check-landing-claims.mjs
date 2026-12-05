@@ -99,7 +99,6 @@ for (const item of NON_LIVE) {
     const src = readFileSync(file, 'utf8');
     if (!src.includes(item.name)) continue;
     const rel = relative(root, file);
-    if (rel.includes('LandingRoadmapSection')) continue;
     const hasHonesty =
       /PREVIEW|COMING SOON|IN VORBEREITUNG|Coming Soon|status:\s*'preview'|status:\s*'coming-soon'|isImplementationLive|getImplementation/.test(
         src,

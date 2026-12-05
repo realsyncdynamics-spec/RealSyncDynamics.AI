@@ -68,7 +68,34 @@ export const WHATSAPP_BOT_APP: StudioAppManifest = {
   fullViewHref: '/app/bots/whatsapp',
 };
 
-export const STUDIO_APPS: readonly StudioAppManifest[] = [LANDING_BUILDER_APP, APP_BUILDER_APP, WHATSAPP_BOT_APP];
+export const AGENTS_APP: StudioAppManifest = {
+  id: 'agents',
+  name: 'Agenten',
+  summary: 'Governance-Agenten starten und ihre Befunde und Empfehlungen prüfen.',
+  statusRef: 'agent-governance',
+  assistant: {
+    engine: { kind: 'agent-runtime' },
+    modes: ['agent'],
+    // Eingaben beschreiben Systeme und Vorgänge des Betriebs.
+    dataClass: 'internal',
+  },
+  preview: { kind: 'agent-result' },
+  // Wie /app/agents: kein eigenes Freigabe-Gate; Läufe zählen zu
+  // limit.agent_runs_monthly und werden serverseitig gemessen.
+  entitlements: [],
+  approvals: [
+    { label: 'Agenten mit Freigabepflicht', by: 'owner_admin' },
+    { label: 'Regelverstöße (Status „blockiert“)', by: 'policy' },
+  ],
+  fullViewHref: '/app/agents',
+};
+
+export const STUDIO_APPS: readonly StudioAppManifest[] = [
+  LANDING_BUILDER_APP,
+  APP_BUILDER_APP,
+  WHATSAPP_BOT_APP,
+  AGENTS_APP,
+];
 
 export function getStudioApp(id: string): StudioAppManifest | undefined {
   return STUDIO_APPS.find((app) => app.id === id);

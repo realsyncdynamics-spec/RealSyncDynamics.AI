@@ -58,6 +58,8 @@ function engineLabel(engine: StudioAppManifest['assistant']['engine']): string {
       return `AI Gateway · Profil ${engine.defaultProfile}`;
     case 'bot-runtime':
       return 'Bot-Laufzeit · Regelprüfung vor jeder Antwort';
+    case 'agent-runtime':
+      return 'Agenten-Laufzeit · jeder Lauf im Prüfpfad';
   }
 }
 

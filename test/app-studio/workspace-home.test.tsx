@@ -19,6 +19,7 @@ import { getImplementation, STATUS_LABEL } from '../../src/product/implementatio
 import { GOVERNANCE_MODULES } from '../../src/components/governance-os/governanceModules';
 import {
   WORKSPACE_APPS,
+  WORKSPACE_PRODUCTS,
   WORKSPACE_ROUTE,
   isWorkspaceAppOpenable,
   resolveWorkspaceTask,
@@ -74,7 +75,7 @@ function renderWorkspace() {
 
 describe('Workspace-Register', () => {
   it('jede Route einer App existiert in App.tsx', () => {
-    for (const app of WORKSPACE_APPS) {
+    for (const app of [...WORKSPACE_APPS, ...WORKSPACE_PRODUCTS]) {
       if (!app.route) continue;
       const path = app.route.split('?')[0];
       const direct = APP_TSX.includes(`path="${path}"`);
@@ -84,14 +85,14 @@ describe('Workspace-Register', () => {
   });
 
   it('jeder statusRef zeigt auf einen Eintrag in implementation-status.ts', () => {
-    for (const app of WORKSPACE_APPS) {
+    for (const app of [...WORKSPACE_APPS, ...WORKSPACE_PRODUCTS]) {
       if (!app.statusRef) continue;
       expect(getImplementation(app.statusRef), `${app.id} → ${app.statusRef}`).toBeDefined();
     }
   });
 
   it('Status stammt aus der SSoT; ohne Eintrag nie „LIVE“', () => {
-    for (const app of WORKSPACE_APPS) {
+    for (const app of [...WORKSPACE_APPS, ...WORKSPACE_PRODUCTS]) {
       const label = workspaceStatusLabel(app);
       const item = app.statusRef ? getImplementation(app.statusRef) : undefined;
       if (item) expect(label).toBe(STATUS_LABEL[item.status]);
@@ -159,7 +160,10 @@ describe('WorkspaceHome', () => {
     for (const label of ['Erstellen', 'Bots', 'Automatisieren', 'Governance', 'Konto']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.getByTestId('workspace-tiles').children.length).toBe(WORKSPACE_APPS.length);
+    expect(screen.getByTestId('workspace-tiles').children.length).toBe(9);
+    for (const app of WORKSPACE_PRODUCTS) {
+      expect(screen.getByTestId(`workspace-tile-${app.id}`).textContent).toContain(app.name);
+    }
   });
 
   it('verspricht kein „Guthaben“ und keine „Credits“', () => {

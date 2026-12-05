@@ -60,6 +60,8 @@ function engineLabel(engine: StudioAppManifest['assistant']['engine']): string {
       return 'Bot-Laufzeit · Regelprüfung vor jeder Antwort';
     case 'agent-runtime':
       return 'Agenten-Laufzeit · jeder Lauf im Prüfpfad';
+    case 'report':
+      return 'Berichtserzeugung · kein KI-Modell';
   }
 }
 

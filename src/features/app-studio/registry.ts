@@ -90,11 +90,31 @@ export const AGENTS_APP: StudioAppManifest = {
   fullViewHref: '/app/agents',
 };
 
+export const COMPLIANCE_APP: StudioAppManifest = {
+  id: 'compliance',
+  name: 'Compliance',
+  summary: 'Hash-versiegelten Snapshot des Workspace erzeugen, prüfen und herunterladen.',
+  // Kein eigener Status-Eintrag für den Bericht; er ist ein Nachweis-Export.
+  statusRef: 'evidence-surfaces',
+  assistant: {
+    engine: { kind: 'report' },
+    modes: ['build'],
+    // Der Snapshot kann Ereignisse mit Personenbezug enthalten.
+    dataClass: 'personal',
+  },
+  preview: { kind: 'report-preview' },
+  // Wie der SubscriptionLimitGuard auf /app/compliance.
+  entitlements: ['reports.export'],
+  approvals: [{ label: 'Weitergabe an Auditoren (Übergabe-Protokoll)', by: 'owner_admin' }],
+  fullViewHref: '/app/compliance',
+};
+
 export const STUDIO_APPS: readonly StudioAppManifest[] = [
   LANDING_BUILDER_APP,
   APP_BUILDER_APP,
   WHATSAPP_BOT_APP,
   AGENTS_APP,
+  COMPLIANCE_APP,
 ];
 
 export function getStudioApp(id: string): StudioAppManifest | undefined {

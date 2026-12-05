@@ -6,27 +6,17 @@ import {
 import { useTenant } from '../../core/access/TenantProvider';
 import { SubscriptionLimitGuard } from '../../core/billing/SubscriptionLimitGuard';
 import { AuthGate } from '../kodee/connections/AuthGate';
-import {
-  fetchTenantEvents, fetchTenantAssets, fetchTenantPolicies,
-  fetchTenantEvidence, fetchFrameworkControls, fetchTenantMappings,
-  type DbGovernanceAsset, type DbGovernancePolicy, type DbGovernanceEvent,
-  type DbGovernanceEvidence, type DbFrameworkControl, type DbAssetControlMapping,
-} from './governanceApi';
-import { getSupabase } from '../../lib/supabase';
+import { buildComplianceReport, downloadJson, type ComplianceReport } from './complianceReport';
 import { withPerformanceMonitoring } from './withPerformanceMonitoring';
 
 /**
  * /governance/reports — point-in-time tenant snapshot.
  *
- * Pure client-side aggregation: fetches assets + policies + events
- * + evidence + mappings via tenant-RLS, sorts deterministically,
- * serializes to JSON, computes sha256 of the bytes, downloads a
- * file named with the hash prefix.
- *
- * The hash is the integrity anchor — two operators generating a
- * report against the same DB state get the exact same hash. For
- * sealed timestamping (signed receipt stored server-side), see
- * the deferred backlog in the PR description.
+ * Erzeugung in `./complianceReport.ts` (gemeinsam mit dem App Studio):
+ * Daten über tenant-RLS, deterministisch sortiert, als JSON serialisiert,
+ * SHA-256 der Bytes. Der Hash belegt die Unversehrtheit genau dieser Datei;
+ * Report-ID und Zeitstempel gehören dazu, jeder Export hat einen eigenen Hash.
+ * Sealed Timestamping (serverseitiger Beleg) ist eigene Roadmap-Story.
  */
 function _ComplianceReportView() {
   return <AuthGate>{() => <Inner />}</AuthGate>;
@@ -38,30 +28,6 @@ export const ComplianceReportView = withPerformanceMonitoring(
   { threshold: 2000, maxRenders: 8 }
 );
 
-interface ReportShape {
-  report_id: string;
-  tenant_id: string;
-  generated_at: string;
-  generator: string;
-  summary: {
-    assets_total: number;
-    policies_total: number;
-    events_total: number;
-    evidence_total: number;
-    mappings_total: number;
-    framework_controls_total: number;
-    events_by_risk: Record<string, number>;
-    events_by_action: Record<string, number>;
-    approvals_pending: number;
-  };
-  assets: DbGovernanceAsset[];
-  policies: DbGovernancePolicy[];
-  events: DbGovernanceEvent[];
-  evidence: DbGovernanceEvidence[];
-  mappings: DbAssetControlMapping[];
-  framework_controls: DbFrameworkControl[];
-}
-
 function Inner() {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
   const [busy, setBusy] = useState(false);
@@ -69,7 +35,7 @@ function Inner() {
   const [lastReport, setLastReport] = useState<{
     hash: string;
     filename: string;
-    summary: ReportShape['summary'];
+    summary: ComplianceReport['summary'];
     generated_at: string;
   } | null>(null);
 
@@ -77,70 +43,8 @@ function Inner() {
     if (!activeTenantId) return;
     setError(null); setBusy(true); setLastReport(null);
     try {
-      const sb = getSupabase();
-      const [
-        assets, policies, events, evidence, controls, mappings,
-        { count: pendingApprovalsCount },
-      ] = await Promise.all([
-        fetchTenantAssets(activeTenantId),
-        fetchTenantPolicies(activeTenantId),
-        fetchTenantEvents(activeTenantId, 5000),
-        fetchTenantEvidence(activeTenantId, 5000),
-        fetchFrameworkControls(),
-        fetchTenantMappings(activeTenantId),
-        sb.from('governance_approvals')
-          .select('id', { count: 'exact', head: true })
-          .eq('tenant_id', activeTenantId).eq('status', 'pending'),
-      ]);
-
-      // Deterministic ordering so identical state → identical bytes → identical hash.
-      const sortById = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
-      const assetsSorted    = [...assets].sort(sortById);
-      const policiesSorted  = [...policies].sort(sortById);
-      const eventsSorted    = [...events].sort(sortById);
-      const evidenceSorted  = [...evidence].sort(sortById);
-      const controlsSorted  = [...controls].sort(sortById);
-      const mappingsSorted  = [...mappings].sort(sortById);
-
-      const eventsByRisk: Record<string, number> = {};
-      const eventsByAction: Record<string, number> = {};
-      for (const e of eventsSorted) {
-        eventsByRisk[e.risk_level] = (eventsByRisk[e.risk_level] ?? 0) + 1;
-        if (e.policy_action) eventsByAction[e.policy_action] = (eventsByAction[e.policy_action] ?? 0) + 1;
-      }
-
-      const report: ReportShape = {
-        report_id: cryptoRandomUuid(),
-        tenant_id: activeTenantId,
-        generated_at: new Date().toISOString(),
-        generator: 'RealSyncDynamics.AI Governance Runtime',
-        summary: {
-          assets_total: assetsSorted.length,
-          policies_total: policiesSorted.length,
-          events_total: eventsSorted.length,
-          evidence_total: evidenceSorted.length,
-          mappings_total: mappingsSorted.length,
-          framework_controls_total: controlsSorted.length,
-          events_by_risk: eventsByRisk,
-          events_by_action: eventsByAction,
-          approvals_pending: pendingApprovalsCount ?? 0,
-        },
-        assets: assetsSorted,
-        policies: policiesSorted,
-        events: eventsSorted,
-        evidence: evidenceSorted,
-        mappings: mappingsSorted,
-        framework_controls: controlsSorted,
-      };
-
-      const jsonText = JSON.stringify(report, null, 2);
-      const hash = await sha256Hex(jsonText);
-      const date = report.generated_at.slice(0, 10);
-      const shortTenant = activeTenantId.slice(0, 8);
-      const filename = `rsd-governance-report-${shortTenant}-${date}-${hash.slice(0, 8)}.json`;
-
-      triggerDownload(filename, jsonText);
-
+      const { report, jsonText, hash, filename } = await buildComplianceReport(activeTenantId);
+      downloadJson(filename, jsonText);
       setLastReport({ hash, filename, summary: report.summary, generated_at: report.generated_at });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Report-Erzeugung fehlgeschlagen');
@@ -274,38 +178,4 @@ function Stat({ label, value }: { label: string; value: number }) {
       <div className="text-titanium-100 font-mono tabular-nums text-base mt-0.5">{value}</div>
     </div>
   );
-}
-
-/* ── Helpers ─────────────────────────────────────────────────── */
-
-async function sha256Hex(input: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  const bytes = new Uint8Array(buf);
-  let out = '';
-  for (const b of bytes) out += b.toString(16).padStart(2, '0');
-  return out;
-}
-
-function triggerDownload(filename: string, content: string) {
-  const blob = new Blob([content], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function cryptoRandomUuid(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  // Fallback for environments without crypto.randomUUID
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
 }

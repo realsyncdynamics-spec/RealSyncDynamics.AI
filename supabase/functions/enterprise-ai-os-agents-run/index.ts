@@ -32,6 +32,7 @@ import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
 import { recordUsage } from '../_shared/usage.ts';
+import { guardAgentRun } from '../_shared/agentKillSwitch.ts';
 
 // Metered entitlement for agent executions (see migration
 // 20260721000000_agent_runs_metering.sql). Every executed run (status !==
@@ -545,6 +546,18 @@ Deno.serve(async (req) => {
     // sonst koennte ein Mitglied Laeufe im Prüfpfad einem anderen Akteur
     // (z. B. 'system') zuschreiben (M1 CP-04).
     const actor = auth.user.id;
+
+    // Not-Aus je Mandant (M1 CP-02) VOR dem Agentenlauf: agent_configuration.
+    // enabled = false → 403 AGENT_DISABLED, Lesefehler → 503 (fail-closed).
+    // Frisch pro Aufruf; Audit `ai:call_blocked` mit Grund `kill_switch`.
+    const killed = await guardAgentRun({
+      admin: auth.admin,
+      tenantId,
+      actor,
+      agentId: String(body.agentId ?? ''),
+      corsHeaders,
+    });
+    if (killed) return killed;
 
     const result = await executeAgent(
       { agentId: String(body.agentId ?? ''), payload: body.payload },

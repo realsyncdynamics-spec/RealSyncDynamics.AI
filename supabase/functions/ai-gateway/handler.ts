@@ -12,6 +12,10 @@
 //   3. Builder: Entitlement siteos.builder (nur feature app_builder_code)
 //   4. Politik: Profil-Allowlist, max_tokens-Clamp, system_prompt-Regeln
 //   5. Rate-Limit pro Principal (ohne feature) + optional Feature-Bucket
+//   5b. Not-Aus je Mandant (M1 CP-02, agent_configuration.enabled) — false →
+//      403 AGENT_DISABLED, Lesefehler → 503 KILL_SWITCH_UNAVAILABLE; KEIN PDP,
+//      keine Kontingentprüfung, kein Provider; Evidence `ai:call_blocked` mit
+//      Grund `kill_switch`. Siehe _shared/agentKillSwitch.ts.
 //   6. PDP (PEP) mit Tenant, Provider, Modell und Region — fail-closed (MP-0)
 //   6b. Kontingent-Reservierung des Mandanten (M1 CP-01, D2) — atomar in der
 //      DB (ai_quota_reserve): Aufrufe +1, Tokens = geschätzte Eingabe +
@@ -88,6 +92,7 @@ import {
 import { serviceTenantFrom, verifyTenantAssertion } from '../_shared/aiGateway/serviceTenant.ts';
 import { sha256Hex } from '../_shared/hash.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { decideKillSwitch, KILL_SWITCH_REASON, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 export type { AiEvidenceEventInsert };
 export const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
@@ -289,6 +294,15 @@ export interface GatewayHandlerDeps {
   settleQuota?: (s: QuotaSettlement) => Promise<void>;
   /** Freigabe einer von checkQuota angelegten Reservierung bei Fehler/Abbruch (D2). */
   releaseQuota?: (r: QuotaRelease) => Promise<void>;
+  /**
+   * Not-Aus je Mandant (M1 CP-02) — als ERSTE Prüfung in govern(), vor PDP,
+   * Kontingent, Evidence-Reservierung und Provider. Liest
+   * agent_configuration.enabled frisch pro Aufruf (kein Cache). 'disabled' →
+   * 403 AGENT_DISABLED; wirft → 503 KILL_SWITCH_UNAVAILABLE (fail-closed).
+   * Nur für Aufrufe mit Mandant. index.ts verdrahtet sie immer (Vertragstest);
+   * fehlt die Abhängigkeit (nur Test-Harnesses), wird nicht geprüft.
+   */
+  checkKillSwitch?: (tenantId: string) => Promise<KillSwitchState>;
   /**
    * Schreibt Evidence nach ai_evidence_events (MP-0, fail-closed):
    * `ai:call_started` VOR dem Provider — Fehler oder fehlende Abhängigkeit
@@ -531,6 +545,23 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     await bookUsage(p, route, feature, usage);
   }
 
+  // ── Not-Aus je Mandant (M1 CP-02, fail-closed) ─────────────────────
+
+  /** null = weiter; Response = KEIN Provider-Aufruf. */
+  async function enforceKillSwitch(p: Principal, route: string, feature: string, requestId: string): Promise<Response | null> {
+    if (!deps.checkKillSwitch || !p.tenantId) return null;
+    const tenantId = p.tenantId;
+    const decision = await decideKillSwitch(() => deps.checkKillSwitch!(tenantId));
+    if (decision.ok) return null;
+    log({
+      scope: 'ai-gateway-kill-switch',
+      event: decision.status === 403 ? 'denied' : 'check_failed',
+      severity: decision.status === 403 ? 'warning' : 'critical',
+      tenant_id: tenantId, feature, route, request_id: requestId, code: decision.code,
+    });
+    return jsonError(decision.status, decision.code, decision.message, corsHeaders);
+  }
+
   // ── Evidence pro KI-Call (WP9 / M3, fail-closed seit MP-0) ─────────
 
   interface EvidenceOutcome {
@@ -672,6 +703,23 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     request.trace_id = requestId;
     const target = providerTarget(request.model_profile);
     const planned = resolveResidencyAndRegion(target.provider, undefined, undefined, target.localRegion);
+
+    // M1 CP-02: Not-Aus je Mandant als erste Sperre — vor PDP, Kontingent
+    // (inkl. Reservierung), Evidence-Reservierung und Provider.
+    const killed = await enforceKillSwitch(p, route, request.feature, requestId);
+    if (killed) {
+      const code = await errorCodeOf(killed);
+      await finalizeEvidence(p, route, op, request, target, {
+        stage: 'blocked',
+        verdict: 'block',
+        reasons: code ? [KILL_SWITCH_REASON, code] : [KILL_SWITCH_REASON],
+        errorCode: code,
+        provider: target.provider,
+        requestId,
+        latencyMs: Math.max(0, now() - startedAt),
+      });
+      return killed;
+    }
 
     const verdict = await deps.pdpCheck({
       tenantId: p.tenantId,

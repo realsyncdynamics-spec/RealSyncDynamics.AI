@@ -25,11 +25,18 @@
 // hard_limit (usage_limits_config) greift trotzdem; -1 unbegrenzt; 0 kein
 // Kontingent; ungültige Werte → DB-Exception → 503.
 //
+// Bewusst so entschieden (D1=A, 05.12.2026, PR #2523): keine neuen Limits
+// ableiten. Bekannte Grenze: Pläne ohne Schlüssel haben im Gateway damit
+// kein Plan-KI-Kontingent, nur die globale hard_limit.
+//
 // Grenzen: Die Token-Reservierung ist eine Schätzung (settle bucht den echten
 // Verbrauch, auch über der Reservierung). Meldet der Provider keine Tokens,
 // wird 0 gebucht (keine erfundene Zahl). Eine Reservierung, deren settle
 // scheitert, zählt bis zu ihrer Ablaufzeit weiter und wird danach ohne
 // Buchung als `expired` geführt.
+//
+// Der Not-Aus je Mandant (M1 CP-02, _shared/agentKillSwitch.ts) greift im
+// Handler VOR checkQuota — ein gesperrter Mandant legt keine Reservierung an.
 
 import type { QuotaCheck, QuotaDecision, QuotaRelease, QuotaSettlement } from './handler.ts';
 

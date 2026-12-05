@@ -444,12 +444,12 @@ describe('quotaViolation (_shared/quotaRule.ts)', () => {
     expect(quotaViolation({ entitlementKey: KEY, current: 1e9, delta: 1, planLimit: -1, hardLimit: null })).toBeNull();
   });
 
-  it('fehlender Schlüssel (null) = KEINE Planprüfung (Ist von consumeUsage, Entscheidung D1 offen)', () => {
+  it('fehlender Schlüssel (null) = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', () => {
     // Bewusst festgehalten: null heißt hier NICHT „kein Kontingent/gesperrt".
     expect(quotaViolation({ entitlementKey: KEY, current: 1e9, delta: 1, planLimit: null, hardLimit: null })).toBeNull();
   });
 
-  it('fehlender Schlüssel: eine globale hard_limit greift trotzdem', () => {
+  it('fehlender Schlüssel = keine Plan-Prüfung (D1=A), globale hard_limit greift trotzdem', () => {
     expect(quotaViolation({ entitlementKey: KEY, current: 10, delta: 1, planLimit: null, hardLimit: 10 }))
       .toMatchObject({ details: { source: 'global', limit: 10 } });
   });
@@ -521,7 +521,7 @@ describe('planLimitFromResolver / hardLimitFromConfig', () => {
     expect(planLimitFromResolver(rows, 'limit.bots')).toBe(0);
   });
 
-  it('fehlender Schlüssel → null (keine Planprüfung)', () => {
+  it('fehlender Schlüssel → null = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', () => {
     expect(planLimitFromResolver(rows, 'limit.api_calls_monthly')).toBeNull();
     expect(planLimitFromResolver([], 'limit.ai_calls_monthly')).toBeNull();
   });
@@ -638,7 +638,7 @@ describe('assertWithinQuota (usage.ts) — Semantik und Fail-closed', () => {
     await expect(assertWithinQuota(db.admin, T1, KEY, 1)).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   });
 
-  it('fehlender Schlüssel → keine Planprüfung (Ist, D1)', async () => {
+  it('fehlender Schlüssel = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', async () => {
     const { assertWithinQuota } = await usageMod();
     const db = fakeDb({ totals: { [KEY]: 1e6 }, entitlements: ENT(null, null) });
     await expect(assertWithinQuota(db.admin, T1, KEY, 1)).resolves.toBeTruthy();
@@ -783,10 +783,12 @@ describe('createGatewayQuotaReservation', () => {
 
 function serializedQuotaDb(o: { callsLimit: number; callsUsed: number; fail?: boolean }) {
   const rows = new Map<string, { status: string; calls: number }>();
+  const rpcCalls: string[] = [];
   let used = o.callsUsed;
   let chain: Promise<unknown> = Promise.resolve();
   const admin = {
     rpc: (fn: string, a: Record<string, unknown>) => {
+      rpcCalls.push(fn);
       const run = async () => {
         await new Promise((r) => setTimeout(r, 1));
         if (o.fail) return { data: null, error: { message: 'db down' } };
@@ -821,10 +823,10 @@ function serializedQuotaDb(o: { callsLimit: number; callsUsed: number; fail?: bo
       return p;
     },
   };
-  return { admin, rows, used: () => used };
+  return { admin, rows, rpcCalls, used: () => used };
 }
 
-function e2e(db: ReturnType<typeof serializedQuotaDb> | null) {
+function e2e(db: ReturnType<typeof serializedQuotaDb> | null, killSwitch?: () => Promise<'active' | 'disabled'>) {
   let providerCalls = 0;
   const evidence: string[] = [];
   const bookings: UsageBooking[] = [];
@@ -851,6 +853,7 @@ function e2e(db: ReturnType<typeof serializedQuotaDb> | null) {
     log: () => {},
     recordEvidence: async (e) => { evidence.push(e.event_type); },
     recordUsage: async (b) => { bookings.push(b); },
+    ...(killSwitch ? { checkKillSwitch: killSwitch } : {}),
     checkQuota: q.checkQuota,
     settleQuota: q.settleQuota,
     releaseQuota: q.releaseQuota,
@@ -882,6 +885,35 @@ describe('Ende-zu-Ende: keine Provider-Ausführung bei Ablehnung', () => {
     expect(res.status).toBe(402);
     expect(t.providerCalls()).toBe(0);
     expect(db.used()).toBe(10);
+  });
+
+  it('Not-Aus (CP-02) greift VOR ai_quota_reserve: gesperrt → 403 ohne Reservierung und Provider', async () => {
+    const db = serializedQuotaDb({ callsLimit: 10, callsUsed: 0 });
+    const t = e2e(db, async () => 'disabled');
+    const res = await t.handler(opReq(base, user));
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('AGENT_DISABLED');
+    expect(db.rpcCalls).toEqual([]);
+    expect(db.rows.size).toBe(0);
+    expect(t.providerCalls()).toBe(0);
+    expect(t.evidence).toEqual(['ai:call_blocked']);
+  });
+
+  it('Not-Aus nicht lesbar → 503 ohne Reservierung (fail-closed)', async () => {
+    const db = serializedQuotaDb({ callsLimit: 10, callsUsed: 0 });
+    const t = e2e(db, async () => { throw new Error('db down'); });
+    const res = await t.handler(opReq(base, user));
+    expect(res.status).toBe(503);
+    expect(db.rpcCalls).toEqual([]);
+    expect(t.providerCalls()).toBe(0);
+  });
+
+  it('Not-Aus aktiv → Reservierung und settle wie gehabt', async () => {
+    const db = serializedQuotaDb({ callsLimit: 10, callsUsed: 0 });
+    const t = e2e(db, async () => 'active');
+    const res = await t.handler(opReq(base, user));
+    expect(res.status).toBe(200);
+    expect(db.rpcCalls).toEqual(['ai_quota_reserve', 'ai_quota_settle']);
   });
 
   it('parallele Aufrufe bei Rest 1: genau einer läuft, die anderen 402 ohne Provider', async () => {

@@ -27,6 +27,7 @@ import {
   TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
   tenantGatewayClient,
 } from '../_shared/aiGateway/tenantGateway.ts';
+import { buildWebsitePrompt, parseGeneratedWebsite } from './prompt.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -294,52 +295,8 @@ async function generateWebsiteWithAI(
   tenantId: string,
   ai: AiGatewayEdgeClient,
 ): Promise<AIGenerationResult> {
-  const industryTemplates: Record<string, string> = {
-    'tattoo-studio': 'professional portfolio with gallery, artist profiles, and booking CTA',
-    'handwerker': 'service showcase with project gallery and contact form',
-    'dienstleister': 'service-focused with process explanation and testimonials',
-    'einzelunternehmer': 'personal brand site with about section and services list',
-  };
-
-  const template = industryTemplates[req.industry] || 'professional business website';
-
-  const prompt = `You are a professional web designer creating a website for a ${req.industry} business.
-
-Company Details:
-- Name: ${req.company_name}
-- Description: ${req.description || 'Not provided'}
-- Services: ${req.services?.join(', ') || 'Not specified'}
-- Contact: ${req.contact_email || 'Not provided'}
-
-Template Style: ${template}
-
-Generate a complete, modern, mobile-responsive website. Return ONLY valid JSON (no markdown, no code blocks) with this exact structure:
-
-{
-  "html": "<html>...</html>",
-  "css": "<style>...</style>",
-  "sections": ["hero", "services", "about", ...],
-  "seo": {
-    "title": "...",
-    "description": "...",
-    "keywords": ["keyword1", "keyword2"]
-  },
-  "ai_disclosure": "This website was generated with AI assistance by RealSyncDynamics.AI"
-}
-
-Requirements:
-1. HTML must be complete, valid, and self-contained
-2. Include proper DSGVO placeholders (Privacy Policy, Impressum)
-3. Add cookie consent banner code
-4. Use semantic HTML5
-5. Responsive design (mobile-first)
-6. Accessibility (WCAG 2.1 AA)
-7. CSS must be embedded in <style> tag
-8. No external dependencies except fonts
-9. Include JSON-LD schema for SEO
-10. Include OG meta tags
-
-Return ONLY the JSON object, nothing else.`;
+  // Kompakter Prompt-/Antwortvertrag (D3=C): siehe ./prompt.ts.
+  const prompt = buildWebsitePrompt(req);
 
   try {
     // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic.
@@ -349,7 +306,9 @@ Return ONLY the JSON object, nothing else.`;
     // Service-Pfad — beides wäre hier eine Umgehung. Deshalb fordern wir
     // ehrlich 2048 an; eine abgeschnittene Antwort ist kein gültiges JSON und
     // endet unten als 502 AI_OUTPUT_INCOMPLETE statt als halbe Website.
-    // Höheres Limit für website_generation: Entscheidung D3 (PR #2523).
+    // Entscheidung D3=C (PR #2523, 05.12.2026): bei 2048 bleiben, das
+    // Ausgabeformat ist so verschlankt, dass eine vollständige Antwort ins
+    // Budget passt (./prompt.ts, OUTPUT_TOKEN_BUDGET).
     const resp = await callGateway(() => ai.generate({
       tenant_id: tenantId,
       feature: 'website_generation',
@@ -394,7 +353,9 @@ Return ONLY the JSON object, nothing else.`;
       css: generated.css,
       sections: generated.sections.length > 0 ? generated.sections : ['hero', 'services', 'contact'],
       seo: generated.seo,
-      aiDisclosures: [generated.ai_disclosure],
+      // Leer, wenn der KI-Hinweis im html fehlt → Compliance-Befund statt
+      // einer still bestandenen Prüfung.
+      aiDisclosures: generated.ai_disclosure ? [generated.ai_disclosure] : [],
     };
   } catch (err) {
     console.error('AI generation error:', err);
@@ -409,34 +370,6 @@ Return ONLY the JSON object, nothing else.`;
         : {}),
     };
   }
-}
-
-interface AiWebsiteJson {
-  html: string;
-  css: string;
-  sections: string[];
-  seo: Record<string, unknown>;
-  ai_disclosure: string;
-}
-
-/** null bei ungültigem/abgeschnittenem JSON oder fehlendem html. */
-function parseGeneratedWebsite(content: string): AiWebsiteJson | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object') return null;
-  const g = parsed as Partial<AiWebsiteJson>;
-  if (typeof g.html !== 'string' || g.html.trim() === '') return null;
-  return {
-    html: g.html,
-    css: typeof g.css === 'string' ? g.css : '',
-    sections: Array.isArray(g.sections) ? g.sections : [],
-    seo: g.seo && typeof g.seo === 'object' ? g.seo : {},
-    ai_disclosure: typeof g.ai_disclosure === 'string' ? g.ai_disclosure : '',
-  };
 }
 
 // ============================================================================

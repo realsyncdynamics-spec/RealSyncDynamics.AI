@@ -163,3 +163,12 @@
 .rs-tool .bg-amber-500.text-obsidian-950 { background-color: var(--rt-accent); color: #ffffff; }
 .rs-tool .bg-amber-500.text-obsidian-950:hover { background-color: var(--rt-accent-strong); }
 .rs-tool .from-amber-500.to-amber-700 { background-image: none; background-color: var(--rt-accent); }
+
+/* Weiße Schrift in den Governance-Modulen: auf den jetzt hellen Flächen
+   wird sie dunkel. Sie bleibt weiß, wenn das Element selbst oder ein
+   Vorfahre eine farbige Fläche trägt (Buttons, Icon-Kacheln, Verlaufs-
+   karten). Neutrale Flächen (obsidian/titanium/rs-bg/white/transparent/
+   black-Overlay) zählen nicht als farbig. */
+.rs-light :is(.text-white, [class*='text-white/']):not([class*='bg-']:not([class*='bg-obsidian'], [class*='bg-titanium'], [class*='bg-rs-bg'], [class*='bg-white'], [class*='bg-transparent'], [class*='bg-black'])):not(:is([class*='bg-']:not([class*='bg-obsidian'], [class*='bg-titanium'], [class*='bg-rs-bg'], [class*='bg-white'], [class*='bg-transparent'], [class*='bg-black'])) *) {
+  color: var(--rt-fg-0);
+}

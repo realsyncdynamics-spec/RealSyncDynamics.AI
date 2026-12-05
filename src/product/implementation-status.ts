@@ -349,6 +349,18 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: false,
   },
   {
+    id: 'software-factory',
+    name: 'Software Factory',
+    status: 'coming-soon',
+    group: 'surface',
+    description:
+      'Geplant. In der App nur als Seite „In Vorbereitung“ unter /app/software-factory (nach Login), ohne Funktion. Nicht auf der Landingpage und nicht in der Roadmap.',
+    route: '/app/software-factory',
+    evidence: ['src/features/apps/AppPreparationView.tsx', 'src/components/governance-os/appsNav.ts'],
+    showOnPlatform: false,
+    showOnRoadmap: false,
+  },
+  {
     id: 'automation-n8n',
     name: 'Automations / n8n Runtime',
     status: 'preview',

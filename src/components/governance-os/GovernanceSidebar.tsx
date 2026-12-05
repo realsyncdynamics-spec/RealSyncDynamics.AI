@@ -7,7 +7,8 @@ import {
   ClipboardCheck, ClipboardList, LayoutDashboard, ShieldAlert, ShieldCheck,
   MessagesSquare, Zap, Server, Layers, CalendarClock, Archive, Library,
   Share2, Sparkles, Scale, Shield, BadgeCheck, FileSearch, GitBranch,
-  ListChecks, MessageSquare, Store, Terminal, Mic, ChevronDown,
+  ListChecks, MessageSquare, Store, Terminal, Mic, ChevronDown, LayoutTemplate,
+  Image as ImageIcon, Film,
   type LucideIcon,
 } from 'lucide-react';
 import { TAB_MODULES } from './governanceModules';
@@ -23,11 +24,16 @@ import { SHELL_NAV, SHELL_NAV_ROUTES, activeShellNav, type ShellNavId } from './
 import { useShellCounts, type ShellCounts } from './useShellCounts';
 import { groupShellNav, type ShellNavGroupId } from './shellNavGroups';
 import { tenantDisplayName } from '../../features/governance/dashboard/dashboardSignals';
+import { APPS_NAV, APPS_NAV_MODULE_IDS, appStatusBadge } from './appsNav';
 import { AGENT_REGISTER_COUNT, GovernanceAgentsNav, isAgentRegisterTarget } from './GovernanceAgentsNav';
 import '../../styles/governance-os-app.css';
 
 /**
  * Seitenleiste der App — Handoff v2 §5.
+ *
+ * Ganz oben steht die Gruppe „Apps" (appsNav.ts): Landingpage Builder,
+ * App Builder, Voice Agent, Bots, Bild-Generator, Video-Generator, Software Factory.
+ * Kennzeichen nur aus implementation-status.ts (Preview / Geplant).
  *
  * Hauptbereiche des Entwurfs (Übersicht, KI-Systeme, Klassifizierung,
  * Enforcement, Evidence, Voice, Berichte, Abrechnung) und alle übrigen Module
@@ -57,6 +63,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   ShieldAlert, ShieldCheck, MessagesSquare, Zap, Server, Layers,
   CalendarClock, Archive, Library, Share2, Sparkles, Scale, BadgeCheck,
   FileSearch, GitBranch, ListChecks, MessageSquare, Store, Terminal, Mic,
+  LayoutTemplate, Image: ImageIcon, Film,
 };
 
 const NAV_ICONS: Record<ShellNavId, LucideIcon> = {
@@ -121,7 +128,10 @@ export function GovernanceSidebar() {
   const active = activeShellNav(pathname);
   const rawTenantName = tenants.find((x) => x.tenantId === activeTenantId)?.name ?? null;
   const tenantName = rawTenantName === null ? null : tenantDisplayName(rawTenantName, lang);
-  const moreModules = TAB_MODULES.filter((m) => !SHELL_NAV_ROUTES.has(m.route));
+  const moreModules = TAB_MODULES.filter(
+    (m) => !SHELL_NAV_ROUTES.has(m.route) && !APPS_NAV_MODULE_IDS.has(m.id),
+  );
+  const appsActive = APPS_NAV.some((app) => isActiveRoute(app.route, pathname));
   const groups = groupShellNav(SHELL_NAV, moreModules);
   // Offen: „Start" und die Gruppe der aktuellen Seite. Wechselt die Seite in
   // eine zugeklappte Gruppe, klappt diese auf; andere bleiben, wie der Nutzer
@@ -138,6 +148,10 @@ export function GovernanceSidebar() {
   const [openGroups, setOpenGroups] = useState<ReadonlySet<ShellNavGroupId>>(
     () => new Set<ShellNavGroupId>(activeGroup ? ['start', activeGroup] : ['start']),
   );
+  const [appsOpen, setAppsOpen] = useState(true);
+  useEffect(() => {
+    if (appsActive) setAppsOpen(true);
+  }, [appsActive]);
   useEffect(() => {
     if (!activeGroup) return;
     setOpenGroups((prev) => (prev.has(activeGroup) ? prev : new Set(prev).add(activeGroup)));
@@ -161,6 +175,41 @@ export function GovernanceSidebar() {
           <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
         </span>
       </Link>
+
+      <div className="rs-side__section" data-testid="side-group-apps">
+        <button
+          type="button"
+          className="rs-side__head"
+          aria-expanded={appsOpen}
+          aria-controls="side-group-apps-list"
+          onClick={() => setAppsOpen((open) => !open)}
+        >
+          <span className="rs-side__head-text">Apps</span>
+          <span className="rs-side__head-count">{APPS_NAV.length}</span>
+          <ChevronDown className="rs-side__chev" aria-hidden="true" />
+        </button>
+        <div id="side-group-apps-list" className="rs-side__group" hidden={!appsOpen}>
+          {APPS_NAV.map((app) => {
+            const Icon: LucideIcon = ICON_MAP[app.icon] ?? Home;
+            const badge = appStatusBadge(app);
+            return (
+              <Link
+                key={app.id}
+                to={app.route}
+                aria-current={isActiveRoute(app.route, pathname) ? 'page' : undefined}
+                className="rs-side__item rs-side__item--small"
+                data-testid={`side-app-${app.id}`}
+              >
+                <Icon className="rs-side__icon" aria-hidden="true" />
+                <span className="rs-side__text">{app.label}</span>
+                {badge && (
+                  <span className="rs-side__badge" data-testid={`side-app-badge-${app.id}`}>{badge}</span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
 
       {groups.map(({ group, shell, modules }) => {
         const isOpen = openGroups.has(group.id);

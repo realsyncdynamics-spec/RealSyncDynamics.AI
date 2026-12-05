@@ -80,7 +80,7 @@ export const HUB_SECTIONS: HubSection[] = [
         id: 'whatsapp-bot',
         label: 'WhatsApp Bot',
         icon: 'MessageCircle',
-        route: '/app/bots',
+        route: '/app/bots/whatsapp',
         description: 'WhatsApp-Business-Kanal mit identischem Governance-Protokoll.',
         requires: ['bots.whatsapp'],
         openLabel: 'Öffnen',

@@ -30,6 +30,7 @@ import { AppBuilderStudio } from './apps/AppBuilderStudio';
 import { WhatsAppBotStudio } from './apps/WhatsAppBotStudio';
 import { AgentsStudio } from './apps/AgentsStudio';
 import { ComplianceStudio } from './apps/ComplianceStudio';
+import { EvidenceVaultStudio } from './apps/EvidenceVaultStudio';
 
 /**
  * Weiß/Carbon nur im Studio (Owner-Freigabe 2026-12-05): `.eos-light` legt
@@ -145,6 +146,8 @@ function StudioColumn({
       return <AgentsStudio header={header} tenantId={tenantId} compact={compact} />;
     case 'compliance':
       return <ComplianceStudio header={header} tenantId={tenantId} compact={compact} />;
+    case 'evidence-vault':
+      return <EvidenceVaultStudio header={header} tenantId={tenantId} compact={compact} />;
     default:
       return <Notice testId={`studio-planned-${app.id}`}>{app.name}: im Studio geplant.</Notice>;
   }

@@ -62,6 +62,8 @@ function engineLabel(engine: StudioAppManifest['assistant']['engine']): string {
       return 'Agenten-Laufzeit · jeder Lauf im Prüfpfad';
     case 'report':
       return 'Berichtserzeugung · kein KI-Modell';
+    case 'evidence-chain':
+      return 'Hash-Kette · Prüfung im Browser · kein KI-Modell';
   }
 }
 

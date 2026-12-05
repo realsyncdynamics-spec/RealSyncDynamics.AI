@@ -159,6 +159,75 @@ export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
   },
 ];
 
+/** Canonical nine-product view of the RealSync platform infrastructure.
+ * Statuses use the existing implementation registry; missing evidence stays
+ * visible as VORHANDEN or GEPLANT instead of being promoted to LIVE.
+ */
+export const WORKSPACE_PRODUCTS: readonly WorkspaceApp[] = [
+  {
+    id: 'sync-pages',
+    name: 'Sync Pages',
+    description: 'Website- und Landingpage-Erstellung mit Freigabe vor Veröffentlichung.',
+    route: '/app/studio/landing-builder',
+    statusRef: 'web-builder',
+  },
+  {
+    id: 'app-builder-product',
+    name: 'App Builder',
+    description: 'Web-Apps aus Beschreibungen erstellen und als Vorschau prüfen.',
+    route: '/build?kind=web_app',
+    statusRef: 'web-builder',
+  },
+  {
+    id: 'voice-product',
+    name: 'Voice',
+    description: 'Telefonagenten und Gesprächsübersicht; der Telefoniekanal ist noch nicht produktiv freigegeben.',
+    route: '/app/voice',
+    statusRef: 'voice-telephony',
+  },
+  {
+    id: 'ads',
+    name: 'Ads',
+    description: 'Kampagnenbilder und Videos; Generierung ist noch nicht bereitgestellt.',
+    route: null,
+    statusRef: 'creative-studio',
+  },
+  {
+    id: 'insights',
+    name: 'Insights',
+    description: 'Berichte und Auswertungen im vorhandenen Workspace. Ein eigener Produktstatus ist noch nicht belegt.',
+    route: '/app/reports',
+  },
+  {
+    id: 'creator-seal',
+    name: 'CreatorSeal',
+    description: 'Inhaltsherkunft und Nachweisprüfung über die vorhandene Provenance-Ansicht.',
+    route: '/app/provenance',
+    statusRef: 'provenance',
+  },
+  {
+    id: 'compliance-product',
+    name: 'Compliance',
+    description: 'Governance-Runtime, Richtlinien, Risiken und Compliance-Nachweise.',
+    route: '/governance/dashboard',
+    statusRef: 'governance-runtime-core',
+  },
+  {
+    id: 'workflow-product',
+    name: 'Workflow',
+    description: 'Automatisierungen mit Auslösern, Freigaben und Verlauf; Ausführung ist noch Preview.',
+    route: '/app/workflows',
+    statusRef: 'automation-n8n',
+  },
+  {
+    id: 'agent-os-api',
+    name: 'Agent OS API',
+    description: 'Governed API-Einstieg für Agenten und SDKs; als Plattformprodukt noch Preview.',
+    route: '/app/governance/router',
+    statusRef: 'agent-governance',
+  },
+];
+
 export const WORKSPACE_APPS: readonly WorkspaceApp[] = WORKSPACE_GROUPS.flatMap((g) => g.apps);
 
 /** Anzeige-Status: aus der Status-SSoT, sonst ehrlich „VORHANDEN“ bzw. „GEPLANT“. */

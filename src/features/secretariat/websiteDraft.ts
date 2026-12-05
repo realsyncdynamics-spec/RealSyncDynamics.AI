@@ -200,6 +200,15 @@ export function normalizePhone(raw: string): string | null {
   return cleanValue(raw, 40);
 }
 
+/**
+ * Bank-, Steuer- und Registerangaben passen auf das Telefonmuster: ein IBAN-Teil wie
+ * „0044 0532 0130 00“ oder eine Steuernummer wie „012/345/67890“. Steht eines dieser
+ * Stichworte kurz vor der Zahl und keine Telefon-Beschriftung, ist es keine Rufnummer.
+ * Übernommen aus #2437 (`receptionistDraft.ts`, `PHONE_SKIP_CONTEXT`).
+ */
+export const NON_PHONE_CONTEXT_RE = /\b(?:iban|bic|swift|blz|konto(?:nummer|nr)?|bankverbindung|ust|steuer(?:nummer|nr)?|st\.?\s?-?\s?nr|hrb|hra|handelsregister|registernummer|amtsgericht)\b/i;
+const NON_PHONE_CONTEXT_WINDOW = 40;
+
 function derivePhone(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => FieldSource): DraftField<string> {
   const text = d.visible_text ?? '';
   let best: { value: string; index: number; raw: string; labelled: boolean } | null = null;
@@ -207,6 +216,8 @@ function derivePhone(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fi
     const index = m.index ?? 0;
     const before = text.slice(Math.max(0, index - 20), index);
     if (FAX_LABEL_RE.test(before)) continue;
+    if (!PHONE_LABEL_RE.test(before)
+      && NON_PHONE_CONTEXT_RE.test(text.slice(Math.max(0, index - NON_PHONE_CONTEXT_WINDOW), index))) continue;
     const value = normalizePhone(m[0]);
     if (!value) continue;
     const labelled = PHONE_LABEL_RE.test(before);

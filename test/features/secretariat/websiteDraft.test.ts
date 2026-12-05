@@ -114,6 +114,36 @@ describe('normalizePhone', () => {
   });
 });
 
+describe('Bank-, Steuer- und Registerangaben sind keine Telefonnummer (aus #2437)', () => {
+  const phoneOf = (visible_text: string) => deriveSecretariatDraft(discovery({ visible_text })).fields.phone;
+
+  it('übernimmt keinen IBAN-Teil als Telefonnummer', () => {
+    expect(phoneOf('Bankverbindung: Sparkasse KölnBonn IBAN DE89 3704 0044 0532 0130 00 BIC COLSDE33'))
+      .toMatchObject({ status: 'unknown' });
+  });
+
+  it('übernimmt keine Steuernummer als Telefonnummer', () => {
+    expect(phoneOf('Steuernummer: 012/345/67890')).toMatchObject({ status: 'unknown' });
+    expect(phoneOf('St.-Nr. 012/345/67890')).toMatchObject({ status: 'unknown' });
+    expect(phoneOf('St. Nr. 012/345/67890')).toMatchObject({ status: 'unknown' });
+  });
+
+  it('nimmt die echte Nummer, auch wenn Bankdaten davor stehen', () => {
+    expect(phoneOf('IBAN DE89 3704 0044 0532 0130 00. Erreichbar unter 0221 123456-0'))
+      .toMatchObject({ status: 'known', value: '0221 123456-0', confidence: 'medium' });
+  });
+
+  it('eine Telefon-Beschriftung hat Vorrang vor dem Stichwort davor', () => {
+    expect(phoneOf('Amtsgericht Köln, Telefon: 0221 123456-0'))
+      .toMatchObject({ status: 'known', value: '0221 123456-0', confidence: 'high' });
+  });
+
+  it('Gegenprobe: Wörter, die das Stichwort nur enthalten, sperren nichts', () => {
+    expect(phoneOf('Ihr Kundenkonto und Steuerberatung: 0221 123456-0'))
+      .toMatchObject({ status: 'known', value: '0221 123456-0' });
+  });
+});
+
 describe('applyOwnerEdit', () => {
   const draft = deriveSecretariatDraft(discovery());
 

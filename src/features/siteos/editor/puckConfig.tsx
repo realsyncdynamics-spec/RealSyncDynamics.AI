@@ -26,6 +26,7 @@ import {
 } from '../../../../packages/siteos-core/src/index';
 import { blockToProps, propsToBlock, type BlockProps } from './blueprintPuckAdapter';
 import { BLOCK_WRAPPER_ATTR } from './editorCss';
+import { HeroImageField } from './HeroImageField';
 
 /** Was der Editor jedem Block beim Rendern mitgibt (Puck: `metadata`). */
 export interface CanvasMetadata {
@@ -55,6 +56,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   answer: 'Antwort',
   fields: 'Formularfelder',
   consentText: 'Einwilligungstext',
+  media: 'Bild',
 });
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -113,6 +115,15 @@ export function toPuckField(key: string, shape: FieldShape): Field {
         },
       };
     }
+    case 'hero-media':
+      // Eigenes Feld: Bild über ai-gateway erzeugen, Ergebnis gekennzeichnet.
+      return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, readOnly }) => (
+          <HeroImageField value={value} onChange={onChange} readOnly={readOnly} />
+        ),
+      };
     case 'form-fields':
       return {
         type: 'array',

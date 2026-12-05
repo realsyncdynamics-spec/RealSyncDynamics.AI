@@ -504,6 +504,17 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Token-Verbrauch des Mandanten',
   },
   {
+    // ADR 0012: gemeinsames Studio. Freischaltung je App im Studio selbst
+    // (Spalten-Sperre), deshalb hier kein Gate.
+    id: 'app-studio',
+    label: 'App Studio',
+    icon: 'Sparkles',
+    route: '/app/studio/landing-builder',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Apps bauen und bearbeiten: Assistent links, Vorschau rechts',
+  },
+  {
     id: 'evidence-integrity',
     label: 'Beweiskette',
     icon: 'FileCheck2',

@@ -189,6 +189,8 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/siteos/modernize",
   "/app/siteos/modernize/:projectId",
   "/app/start",
+  "/app/studio",
+  "/app/studio/:appId",
   "/app/team",
   "/app/terminal",
   "/app/vendor-exposure",

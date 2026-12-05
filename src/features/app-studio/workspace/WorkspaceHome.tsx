@@ -28,7 +28,7 @@ import { createBuildHandoff } from './buildHandoff';
 import { BetaAppBanner } from '../../../components/governance-os/BetaAppBanner';
 import { PaymentGraceBanner } from '../../../components/governance-os/PaymentGraceBanner';
 import {
-  WORKSPACE_APPS,
+  WORKSPACE_PRODUCTS,
   WORKSPACE_GROUPS,
   WORKSPACE_MODES,
   isWorkspaceAppOpenable,
@@ -160,11 +160,21 @@ export default function WorkspaceHome() {
             </p>
           )}
 
-          <div className="grid w-full max-w-5xl grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3" data-testid="workspace-tiles">
-            {WORKSPACE_APPS.map((app) => (
-              <AppTile key={app.id} app={app} />
-            ))}
-          </div>
+          <section aria-labelledby="workspace-products-title" className="w-full max-w-5xl">
+            <div className="mb-3">
+              <h2 id="workspace-products-title" className="text-lg font-semibold text-slate-900">
+                Plattformprodukte
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Neun Produktbereiche der Sync &amp; AI Infrastruktur. Der Status zeigt den belegten Implementierungsstand.
+              </p>
+            </div>
+            <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3" data-testid="workspace-tiles">
+              {WORKSPACE_PRODUCTS.map((app) => (
+                <AppTile key={app.id} app={app} />
+              ))}
+            </div>
+          </section>
 
           <p className="w-full max-w-5xl text-xs text-slate-600">
             Status aus <code className="font-mono">implementation-status.ts</code>: PREVIEW = als Vorschau geführt ·

@@ -61,6 +61,7 @@ import {
 import { persistBlueprintVersion } from '../persist.ts';
 import { gateSiteEdit } from '../site-entitlements.ts';
 import { canEditSite } from '../approval-policy.ts';
+import { evidenceLookup, verifyGeneratedImages } from '../generated-images.ts';
 
 const MAX_PAGES = 40;
 const MAX_BLOCKS_PER_PAGE = 60;
@@ -151,6 +152,17 @@ export async function handle(req: Request): Promise<Response> {
     if (row.content_sha256 !== baseSha) {
       return jsonError(409, 'STALE_BASE', `blueprint changed; current sha256 is ${row.content_sha256}`);
     }
+
+    // ── Generierte Bilder belegen (M6) ──────────────────────────────────
+    // Ein neues Hero-Bild wird nur übernommen, wenn der Prüfpfad des
+    // ai-gateway (`generate_image`) es für diesen Mandanten ausweist.
+    const images = await verifyGeneratedImages({
+      tenantId,
+      stored: row.blueprint,
+      edits,
+      lookup: evidenceLookup(admin),
+    });
+    if (!images.ok) return jsonError(images.status, images.code, images.message);
 
     // ── Redaktion, dann Seitenstruktur anwenden ─────────────────────────
     // Beide Wege nehmen nur Absichten entgegen. Der Browser liefert nie einen

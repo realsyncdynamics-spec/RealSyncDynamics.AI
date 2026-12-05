@@ -33,7 +33,8 @@
 // functions in `_shared/aiGateway/openaiCompat.ts`.
 // 2026-09-18: gezieltes Production-Redeploy (siteos + ai-gateway), nicht die Flotte.
 
-import { createServerGatewayFromEnv, parsePrimaryProvider, resolveLocalProvider } from '../_shared/aiGateway/serverFromEnv.ts';
+import { createImageProviderFromEnv, createServerGatewayFromEnv, parsePrimaryProvider, resolveLocalProvider } from '../_shared/aiGateway/serverFromEnv.ts';
+import { IMAGE_MODEL_PROFILE, type ImageProviderLike } from '../_shared/aiGateway/imageGeneration.ts';
 import { guardedDecide, parseEnforcementMode, parsePdpTimeoutMs } from '../_shared/aiGateway/pdpGuard.ts';
 import type { WindowState } from '../_shared/aiGateway/rateLimit.ts';
 import { jsonError } from '../_shared/gateway.ts';
@@ -146,7 +147,10 @@ async function pdpCheck(ctx: PdpContext): Promise<Response | DecisionResult | nu
 // unabhängig von AI_GATEWAY_LOCAL_REGION. Ohne den Schalter: unverändert.
 const PRIMARY_PROVIDER = parsePrimaryProvider(Deno.env.get('AI_GATEWAY_PROVIDER'));
 
-function providerTarget(): ProviderTarget {
+function providerTarget(modelProfile?: string): ProviderTarget {
+  // Bildgenerierung (M6) läuft immer über Nebius (externer Anbieter, cloud) —
+  // PDP und Prüfpfad sehen das vor dem Aufruf.
+  if (modelProfile === IMAGE_MODEL_PROFILE) return { provider: 'nebius', localRegion: null };
   return {
     provider: PRIMARY_PROVIDER ?? resolveLocalProvider(),
     localRegion: Deno.env.get('AI_GATEWAY_LOCAL_REGION') ?? null,
@@ -168,6 +172,12 @@ async function gateBuilder(admin: any, tenantId: string): Promise<Response | nul
     }
     throw e;
   }
+}
+
+async function buildImageProvider(): Promise<ImageProviderLike | Response> {
+  const built = await createImageProviderFromEnv();
+  if (!built.ok) return jsonError(built.status, built.code, built.message);
+  return built.provider;
 }
 
 async function buildGateway(): Promise<GatewayLike | Response> {
@@ -224,6 +234,7 @@ Deno.serve(createAiGatewayHandler({
   requireAuthAndTenant,
   gateBuilder,
   buildGateway,
+  buildImageProvider,
   pdpCheck,
   providerTarget,
   anonAuditLog,

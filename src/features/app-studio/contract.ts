@@ -29,10 +29,13 @@ export type StudioMode = 'chat' | 'research' | 'agent' | 'build';
  *    kein KI-Modell — die Oberfläche sagt das so.
  *  - `ai-gateway`: Modellaufruf über die Edge Function `ai-gateway`
  *    (PDP, Evidence, Verbrauchszähler). Profil statt Anbieter-Key.
+ *  - `bot-runtime`: echte Bot-Laufzeit (`bot-chat`): Regelprüfung vor jeder
+ *    Antwort, Monatskontingent, KI-Budget, Speicherung in der Bot-Inbox.
  */
 export type StudioAssistantEngine =
   | { kind: 'siteos-refine' }
-  | { kind: 'ai-gateway'; promptKey: string; defaultProfile: 'auto' | string };
+  | { kind: 'ai-gateway'; promptKey: string; defaultProfile: 'auto' | string }
+  | { kind: 'bot-runtime' };
 
 /** Datenklasse der App — maßgeblich ist die serverseitige Einstufung. */
 export type StudioDataClass = 'public' | 'internal' | 'personal';
@@ -41,6 +44,8 @@ export type StudioPreview =
   | { kind: 'site'; buildKind: BuildProjectKind }
   | { kind: 'code'; buildKind: BuildProjectKind }
   | { kind: 'external'; origin: string; mode: 'link' | 'api' }
+  /** Testchat gegen die Bot-Laufzeit. */
+  | { kind: 'bot-chat' }
   | { kind: 'planned' };
 
 export interface StudioApproval {

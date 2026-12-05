@@ -47,7 +47,28 @@ export const APP_BUILDER_APP: StudioAppManifest = {
   fullViewHref: '/build?kind=web_app',
 };
 
-export const STUDIO_APPS: readonly StudioAppManifest[] = [LANDING_BUILDER_APP, APP_BUILDER_APP];
+export const WHATSAPP_BOT_APP: StudioAppManifest = {
+  id: 'whatsapp-bot',
+  name: 'WhatsApp Bot',
+  summary: 'Bot einstellen und mit der echten Bot-Laufzeit testen, bevor Kunden schreiben.',
+  statusRef: 'channel-bots',
+  assistant: {
+    engine: { kind: 'bot-runtime' },
+    modes: ['chat'],
+    // Kundennachrichten können Personendaten enthalten (Name, Telefon, Anliegen).
+    dataClass: 'personal',
+  },
+  preview: { kind: 'bot-chat' },
+  // bots.enabled: Voraussetzung von bot-chat; bots.whatsapp: Kanal (wie /app/bots/whatsapp).
+  entitlements: ['bots.enabled', 'bots.whatsapp'],
+  approvals: [
+    { label: 'Antworten (Regelprüfung vor jeder Antwort)', by: 'policy' },
+    { label: 'Nummer verbinden (Meta-Konto)', by: 'owner_admin' },
+  ],
+  fullViewHref: '/app/bots/whatsapp',
+};
+
+export const STUDIO_APPS: readonly StudioAppManifest[] = [LANDING_BUILDER_APP, APP_BUILDER_APP, WHATSAPP_BOT_APP];
 
 export function getStudioApp(id: string): StudioAppManifest | undefined {
   return STUDIO_APPS.find((app) => app.id === id);

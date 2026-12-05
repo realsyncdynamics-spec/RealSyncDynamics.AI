@@ -168,6 +168,75 @@ und verkauft wird, folgen weitere Branchen und Assistenten.
   `marketing/icp-und-sales-navigator.md`, `.github/PR_TRIAGE_POLICY.md`) werden
   in eigenen PRs angeglichen.
 
+### K5 — Voice Agent branchenübergreifend, vorläufige Voice-Zielwerte  · ✅ ENTSCHIEDEN am 2026-11-25
+
+**Entscheidung (Owner):** Der Voice Agent (AI Receptionist) ist nicht auf das
+Handwerk beschränkt. Er wird über Branchenvorlagen angeboten, wie auf
+`voice.realsyncdynamicsai.de` (u. a. Handwerk, Gastronomie & Bäckerei,
+KFZ-Werkstatt, Metzgerei, Hausverwaltung, Arztpraxis, Kanzlei,
+Steuerberatung). Handwerk ist eine Vorlage, keine Zielgruppen-Einschränkung.
+
+**Ändert an K4:** nur den Satz „AI Receptionist für Handwerksbetriebe … erst
+danach weitere Branchen“. Positionierung, Produktebenen und Leitplanken von K4
+bleiben gültig.
+
+**Vorläufige Voice-Zielwerte (Owner, 25.11.2026, ersetzen 0,18 € für Starter):**
+
+| Paket | Monat | Inklusivminuten | Zusatzminute |
+|---|---|---|---|
+| Starter | 89 € | 500 | 0,19 € |
+| Professional | 199 € | 1.200 | 0,17 € |
+| Kanzlei / Praxis | 349 € | 2.500 | 0,16 € |
+
+Quelle im Code: `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS`.
+
+**Wirtschaftliche Freigabekriterien je Tarif:** mindestens 30 % Marge bei
+50 % Nutzung, mindestens 15 % bei 100 % Nutzung, mindestens 30 % je
+Zusatzminute und kein negativer Deckungsbeitrag im Stressszenario (variable
+Minutenkosten +20 % bei 100 % Nutzung, Fixkosten unverändert). Vollkosten
+umfassen Provider, LLM, Telefonie, Concurrency/Burst, Infrastruktur, Support
+und Zahlungsabwicklung. Die Kalkulation steht in
+`docs/pricing/voice-k5-kalkulation.md`.
+
+Kein Paket ist kaufbar freigegeben: Der Leistungsumfang (`bullets`) fehlt,
+`VOICE_CHECKOUT_ENABLED` bleibt aus, und Stripe bleibt unverändert.
+
+**Unverändert durch K5:** Telefonie bleibt `voice-telephony` (nicht live),
+Status nur aus `src/product/implementation-status.ts`.
+
+---
+
+## Produktstrategie — Founder-Entscheid vom 2026-11-25
+
+### K6 — Reihenfolge der Produkte  · ✅ ENTSCHIEDEN am 2026-11-25
+Ersetzt eine frühere Fassung vom selben Tag, in der Landingpage-Builder und
+Voice Agent beide P1 waren.
+
+| Priorität | Produkt | Rolle |
+|---|---|---|
+| P0 | Governance OS | Verpflichtende Kontrollschicht für alle Produkte; keine eigene Vermarktungspriorität |
+| P1 | Landingpage-Builder | Erstes Verkaufsprodukt, Teil des App Builders |
+| P2 | Voice Agent / AI Receptionist | Zweites Verkaufsprodukt |
+| P3 | App Builder, Automation OS, Software Factory | Danach |
+| P4 | Creative Studio | Danach |
+
+**Ändert an K4:** nur die Reihenfolge. Der AI Receptionist ist nicht mehr der
+erste Kundenablauf, sondern P2 nach dem Landingpage-Builder. Positionierung
+(„KI-Mitarbeiter mit eingebauter Governance“), Produktebenen und Leitplanken
+von K4 bleiben gültig.
+
+**Verhältnis zu K5** (gemerged mit #2441): K5 regelt Branchen und vorläufige
+Zielwerte des Voice Agents, K6 nur dessen Priorität. Beide widersprechen sich
+nicht.
+
+**Marke:** Das Gehirn-Logo ist die visuelle Identität von SYNC; das
+Firmenlogo bleibt unverändert.
+
+**Ausdrücklich unverändert durch K6:** Preise, Stripe-Produkte, Entitlements
+und Status in `src/product/implementation-status.ts`. Startseite,
+`ROADMAP.md`, `docs/PRODUCT_FOCUS.md` und Agentenprofile werden in eigenen PRs
+angeglichen.
+
 ---
 
 ## Bau-Aufgaben aus den Entscheidungen
@@ -192,4 +261,4 @@ und verkauft wird, folgen weitere Branchen und Assistenten.
 
 ---
 
-*Erstellt: 2026-06-20 · Gabelungen entschieden: 2026-06-20 · Neupositionierung (K4): 2026-10-27 · ergänzt `ROADMAP.md` + `docs/PRODUCT_FOCUS.md`*
+*Erstellt: 2026-06-20 · Gabelungen entschieden: 2026-06-20 · Neupositionierung (K4): 2026-10-27 · Produktreihenfolge (K6): 2026-11-25 · ergänzt `ROADMAP.md` + `docs/PRODUCT_FOCUS.md`*

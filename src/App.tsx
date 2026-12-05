@@ -347,6 +347,10 @@ const GovernanceConnectorsView = lazy(() => import('./features/governance/Connec
 const GovernanceVendorInventoryView = lazy(() => import('./features/governance/VendorInventoryView').then((m) => ({ default: m.VendorInventoryView })));
 const VendorExposureView = lazy(() => import('./features/governance/VendorExposureView').then((m) => ({ default: m.VendorExposureView })));
 const GovernanceCostTrackingView = lazy(() => import('./features/governance/CostTrackingView').then((m) => ({ default: m.CostTrackingView })));
+// App Studio (ADR 0012): Assistent links, Vorschau rechts, bis zu drei Apps nebeneinander.
+const AppStudioPage = lazy(() => import('./features/app-studio/AppStudioPage'));
+// Sync.AI Workspace — Startfläche nach Design (Folge zu ADR 0012).
+const WorkspaceHome = lazy(() => import('./features/app-studio/workspace/WorkspaceHome'));
 const GovernanceAuditorConsoleView = lazy(() => import('./features/governance/AuditorConsoleView').then((m) => ({ default: m.AuditorConsoleView })));
 const DashboardAnalyticsView = lazy(() => import('./features/governance/analytics/DashboardAnalyticsView').then((m) => ({ default: m.DashboardAnalyticsView })));
 const EvidenceVaultView = lazy(() => import('./features/governance/evidence/EvidenceVaultView').then((m) => ({ default: m.EvidenceVaultView })));
@@ -857,8 +861,8 @@ function RoutesWithTracking() {
       <Route path="/app/intelligence" element={<Navigate to="/app/dashboard" replace />} />
       {/* Liest tenant_users/monitored_domains — Tenant-Daten, daher auth-gegatet. */}
       <Route path="/app/risk" element={<AppGate><GovernanceBrowserShell><ProtectedRoute><RiskDashboard /></ProtectedRoute></GovernanceBrowserShell></AppGate>} />
-      {/* DashboardRouter rendert den live Compliance-Status (kein Chat-Default). */}
-      <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
+      {/* Sync & AI ist die kanonische, geschützte Startfläche. Die Governance-Übersicht bleibt als Modul erhalten. */}
+      <Route path="/app/dashboard" element={<AppGate><WorkspaceHome /></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
@@ -994,6 +998,10 @@ function RoutesWithTracking() {
       <Route path="/app/policies/templates" element={<AppGate><GovernanceBrowserShell><GovernancePolicyTemplatesView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/connectors" element={<AppGate><GovernanceBrowserShell><GovernanceConnectorsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/costs" element={<AppGate><GovernanceBrowserShell><GovernanceCostTrackingView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/studio" element={<Navigate to="/app/studio/landing-builder" replace />} />
+      <Route path="/app/studio/:appId" element={<AppGate><GovernanceBrowserShell><AppStudioPage /></GovernanceBrowserShell></AppGate>} />
+      {/* Sync.AI Workspace: eigene Fläche ohne Shell (keine zweite Seitenleiste, kein zweiter Chat). */}
+      <Route path="/app/workspace" element={<AppGate><WorkspaceHome /></AppGate>} />
       <Route path="/app/scans" element={<AppGate><GovernanceBrowserShell><GovernanceScansListView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/scans/:scanId" element={<AppGate><GovernanceBrowserShell><GovernanceScanDetailView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/risk-inventory" element={<AppGate><GovernanceBrowserShell><AiActRiskInventoryView /></GovernanceBrowserShell></AppGate>} />
@@ -1195,7 +1203,7 @@ function RoutesWithTracking() {
       <Route path="/signout" element={<LogoutPage />} />
       {/* Canonical app dashboard aliases */}
       <Route path="/app/home" element={<Navigate to="/app/dashboard" replace />} />
-      <Route path="/governance/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/governance/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/domain-check" element={<Navigate to="/audit" replace />} />
       <Route path="/domain-checker" element={<Navigate to="/audit" replace />} />
       <Route path="/websites" element={<Navigate to="/welcome?next=/app/websites" replace />} />

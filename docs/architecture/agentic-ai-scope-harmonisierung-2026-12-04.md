@@ -19,6 +19,8 @@ Auftrag: SYNC-AA-001 / AP-AA-00. Prüfgrundlage: `e8a67a715ac2db1e99daa4ba89d878
 | AA-D3 | Agent OS (Ausführung), Context Engineering (zulässige, auftragsbezogene Quellen) und ACP (Steuerung und Nachweise) bilden eine gemeinsame Zielarchitektur. App Studio und Workspace sind Oberflächen, keine zusätzlichen Runtimes. Interne Entwicklungsagenten bleiben getrennt von Kundenagenten. Vorhandene Identität, Policy, Ledger, Freigaben, Tenant-RLS und Evidence wiederverwenden; keine zweite Datenbank, kein zweites Billing, keine neuen Limits ohne Entscheidung. |
 | AA-D4 | PRODUCT_FOCUS.md ist in PR #2530 gezielt an K4 angeglichen. ROADMAP und übrige Doku separat auf Konsistenz prüfen. Neue Produktdomänen, Preise, Datenschutzprofile, Produktions-Claims und Änderungen an AGENTS.md benötigen ihre vorgesehenen Einzel-Freigaben. |
 
+**Klarstellung des Owners vom 05.12.2026:** K6 vom 25.11.2026 gilt für die Produktreihenfolge (P0 Governance OS als Kontrollschicht, P1 Landingpage-Builder, P2 Voice Agent / AI Receptionist, P3 App Builder, Automation OS, Software Factory, P4 Creative Studio). Soweit AA-D1, AA-D2 und AA-D4 den AI Receptionist für Handwerk als ersten kommerziellen Kundenablauf nennen, sind sie dadurch überholt: Der erste Kundenablauf ist der Landingpage-Builder, der AI Receptionist der zweite. Die Positionierung aus K4 sowie AA-D3 bleiben unverändert. `PRODUCT_FOCUS.md` folgt K6.
+
 ## 3. Abgleich laufender Arbeit (keine parallelen Implementierungen)
 
 | Arbeit | Referenz | Konsequenz für AP-AA |

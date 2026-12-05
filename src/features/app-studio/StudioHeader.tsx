@@ -106,7 +106,7 @@ export function StudioHeader({
         </div>
         <div className="col-span-2 sm:col-span-1">
           <dt className="flex items-center gap-1 text-titanium-500">
-            <ShieldCheck size={11} className="text-[#e4cfa2]" /> Freigaben
+            <ShieldCheck size={11} className="text-carbon" /> Freigaben
           </dt>
           <dd>
             <ul className="text-titanium-300" data-testid="studio-approvals">

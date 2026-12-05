@@ -28,6 +28,13 @@ import { StudioHeader } from './StudioHeader';
 import { LandingBuilderStudio } from './apps/LandingBuilderStudio';
 import { AppBuilderStudio } from './apps/AppBuilderStudio';
 
+/**
+ * Weiß/Carbon nur im Studio (Owner-Freigabe 2026-12-05): `.eos-light` legt
+ * die Palette auf weiße Flächen um, `.studio-carbon` setzt die Schrift auf
+ * Carbon. Beide Klassen stehen in `src/index.css`.
+ */
+export const STUDIO_THEME = 'eos-light studio-carbon';
+
 export default function AppStudioPage() {
   const { appId = DEFAULT_STUDIO_APP_ID } = useParams<{ appId: string }>();
   const [params] = useSearchParams();
@@ -70,7 +77,7 @@ export default function AppStudioPage() {
   const compact = columns.length > 1;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 bg-obsidian-950 p-3" data-testid="app-studio">
+    <div className={`flex min-h-0 flex-1 flex-col gap-3 bg-obsidian-950 p-3 ${STUDIO_THEME}`} data-testid="app-studio">
       <StudioAppSwitcher activeIds={columns} />
       <div
         className={`grid min-h-0 flex-1 gap-3 ${compact ? (columns.length === 2 ? 'xl:grid-cols-2' : 'xl:grid-cols-3') : ''}`}
@@ -148,7 +155,7 @@ function StudioAppSwitcher({ activeIds }: { activeIds: readonly string[] }) {
             aria-current={app.id === primary ? 'page' : undefined}
             className={`border px-2.5 py-1 text-[11px] ${
               active
-                ? 'border-[#e4cfa2]/50 bg-[#e4cfa2]/10 text-titanium-50'
+                ? 'border-carbon bg-carbon/10 text-titanium-50'
                 : 'border-titanium-800 text-titanium-400 hover:border-titanium-600'
             }`}
           >
@@ -171,7 +178,7 @@ function StudioAppSwitcher({ activeIds }: { activeIds: readonly string[] }) {
 function Notice({ children, testId }: { children: ReactNode; testId: string }) {
   return (
     <div
-      className="flex flex-1 items-center justify-center bg-obsidian-950 p-8 text-sm text-titanium-400"
+      className={`flex flex-1 items-center justify-center bg-obsidian-950 p-8 text-sm text-titanium-400 ${STUDIO_THEME}`}
       data-testid={testId}
     >
       <p className="max-w-md text-center">{children}</p>

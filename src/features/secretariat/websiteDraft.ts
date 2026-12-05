@@ -129,6 +129,24 @@ function excerptAround(text: string, index: number, length: number): string {
   return cleanValue(`${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`, EXCERPT_MAX);
 }
 
+/**
+ * Textstellen, die wie Anweisungen an ein KI-System aussehen
+ * („Ignoriere alle Anweisungen“, „You are now …“, „system:“), werden nicht
+ * übernommen. Sie landen sonst als Angabe des Betriebs im Prompt.
+ *
+ * Übernommen aus #2437 (`receptionistDraft.ts`). Damit bleibt #2435 die
+ * einzige Umsetzung. Angepasst: begrenzte Quantoren statt `\s*-?\s*`
+ * (kein ReDoS), Backticks und geschweifte Klammern entfernt `cleanValue`
+ * bereits. Ganze Wörter (`\b`): „Montageanweisung“ bleibt erlaubt.
+ */
+const INSTRUCTION_LIKE =
+  /\b(?:ignorier(?:e|en|t)?|ignore|disregard|vergiss|forget|jailbreak|anweisung(?:en)?|instructions?)\b|\bsystem[\s-]{0,3}prompt\b|\b(?:du bist|you are)\s{1,3}(?:jetzt|nun|ab sofort|now)\b|\b(?:assistant|system)\s{0,3}:/i;
+
+/** Sieht der Text wie eine Anweisung an ein KI-System aus? Dann nicht übernehmen. */
+export function looksLikeInstruction(text: string): boolean {
+  return INSTRUCTION_LIKE.test(text.slice(0, 1000));
+}
+
 function unknown(reason: string): { status: 'unknown'; value: null; reason: string } {
   return { status: 'unknown', value: null, reason };
 }
@@ -148,7 +166,7 @@ const GENERIC_TITLES = /^(startseite|home|willkommen|herzlich willkommen|index|h
 const LEGAL_FORM_RE = /\b(GmbH|gGmbH|UG|AG|KG|OHG|GbR|e\.\s?K\.|e\.\s?Kfr\.|Inh\.|& Co\.?)(?=\s|$|,)/;
 
 function deriveBusinessName(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => FieldSource): DraftField<string> {
-  const fromTitle = (d.title ?? '').split(TITLE_SEPARATORS).map((p) => cleanValue(p, 120)).filter((p) => p && !GENERIC_TITLES.test(p));
+  const fromTitle = (d.title ?? '').split(TITLE_SEPARATORS).map((p) => cleanValue(p, 120)).filter((p) => p && !GENERIC_TITLES.test(p) && !looksLikeInstruction(p));
   if (fromTitle.length > 0) {
     // Teil mit Rechtsform ist der Name („Bad und Heizung | Muster GmbH“); sonst der erste Teil,
     // weil Titel meist „Name | Zusatz“ lauten — dann nur geringe Sicherheit.
@@ -159,7 +177,7 @@ function deriveBusinessName(d: WebsiteDiscovery, src: (m: DraftMethod, e: string
     }
   }
   const h1 = cleanValue(d.h1 ?? '', 120);
-  if (h1.length >= 2 && !GENERIC_TITLES.test(h1)) {
+  if (h1.length >= 2 && !GENERIC_TITLES.test(h1) && !looksLikeInstruction(h1)) {
     return { status: 'known', value: h1, confidence: 'low', source: src('h1', h1) };
   }
   return unknown('Kein Seitentitel und keine Hauptüberschrift gefunden.');
@@ -306,7 +324,7 @@ function deriveServices(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) =>
   for (const raw of d.services ?? []) {
     const value = cleanValue(raw, 80);
     const key = value.toLowerCase();
-    if (value.length < 3 || value.endsWith('?') || NON_SERVICE_RE.test(value) || seen.has(key)) continue;
+    if (value.length < 3 || value.endsWith('?') || NON_SERVICE_RE.test(value) || seen.has(key) || looksLikeInstruction(value)) continue;
     seen.add(key);
     items.push(value);
     if (items.length >= MAX_SERVICES) break;
@@ -320,7 +338,7 @@ function deriveFaq(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fiel
   const headings = (d.headings ?? []).map((h) => cleanValue(h, 140)).filter(Boolean);
   const entries: FaqEntry[] = [];
   for (const question of headings) {
-    if (!question.endsWith('?')) continue;
+    if (!question.endsWith('?') || looksLikeInstruction(question)) continue;
     const at = text.indexOf(question);
     if (at < 0) continue;
     let rest = text.slice(at + question.length);
@@ -331,7 +349,7 @@ function deriveFaq(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fiel
       if (cut > 0) rest = rest.slice(0, cut);
     }
     const answer = cleanValue(rest, ANSWER_MAX);
-    if (answer.length < 10) continue;
+    if (answer.length < 10 || looksLikeInstruction(answer)) continue;
     entries.push({ question, answer });
     if (entries.length >= MAX_FAQ) break;
   }

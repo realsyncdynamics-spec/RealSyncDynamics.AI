@@ -45,12 +45,12 @@
   },
   "permissions": {
     "ask": [
-      "Bash(npm install*)",
-      "Bash(npm ci*)",
-      "Bash(npm i *)",
       "Bash(git push*)"
     ],
     "deny": [
+      "Bash(npm install*)",
+      "Bash(npm ci*)",
+      "Bash(npm i *)",
       "Bash(gh pr merge*)",
       "Bash(supabase db push*)",
       "Bash(supabase db reset*)",

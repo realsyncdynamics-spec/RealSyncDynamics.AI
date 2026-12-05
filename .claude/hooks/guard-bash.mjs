@@ -49,6 +49,7 @@ function checkGit(args, raw, words) {
   if (opts.some((o) => /^(--force|--force-with-lease|--force-if-includes|--all|--mirror|--delete|--prune|-[a-zA-Z]*[fd])/.test(o)))
     block('Force-/Massen-/Lösch-Push', raw);
   if (refs.slice(1).some((r) => r.startsWith('+'))) block('Force-Push (+refspec)', raw);
+  if (refs.slice(1).some((r) => r.startsWith(':'))) block('Lösch-Push (:refspec)', raw);
   if (refs.slice(1).some(isMainRef)) block('Push auf main/master', raw);
   if (refs.length <= 1) {
     try {
@@ -142,6 +143,16 @@ const INLINE_PROCESS = /child_process|exec(Sync|File)?\s*\(|spawn(Sync)?\s*\(|su
 const BACKTICK_EXEC = new Set(['perl', 'ruby', 'php']);
 // Produktions-APIs, die nie per HTTP aus der Sitzung angesprochen werden.
 const PROD_API = /api\.github\.com\/\S*\/(pulls\/\d+\/merge|merges)\b|api\.supabase\.com|api\.cloudflare\.com|api\.stripe\.com/i;
+// GraphQL-Mutationen, die mergen oder Auto-Merge einschalten (gh api graphql, curl …/graphql).
+const GRAPHQL_MERGE = /\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b/;
+// gh api schreibt bei -X/--method ≠ GET oder bei Feldern (-f/-F/--field/--raw-field/--input → POST).
+function ghApiWrites(a) {
+  const i = a.findIndex((x) => x === '-X' || x === '--method');
+  const eq = a.find((x) => /^(-X|--method=)/.test(x) && x.length > 2);
+  const method = (i >= 0 ? a[i + 1] : eq?.replace(/^(-X|--method=)/, '')) ?? '';
+  if (method) return method.toUpperCase() !== 'GET';
+  return a.some((x) => /^(-f|-F|--field|--raw-field|--input)(=|$)/.test(x));
+}
 // Gefährliche Befehlsmuster in Skripttext (für bash datei.sh, source datei).
 const MAX_SCRIPT_BYTES = 256 * 1024;
 
@@ -202,6 +213,7 @@ function checkCmd(words, raw, depth, ctx) {
   }
   // HTTP direkt an Produktions-APIs (Merge, Supabase-/Cloudflare-/Stripe-Management).
   if (NET_TOOLS.has(base) && a.some((x) => PROD_API.test(x))) block('HTTP-Aufruf einer Produktions-API', raw);
+  if (NET_TOOLS.has(base) && a.some((x) => GRAPHQL_MERGE.test(x))) block('Merge/Auto-Merge über GraphQL', raw);
 
   const sensitive = ['gh', 'supabase', 'wrangler'].includes(base);
   if (sensitive && words.viaStdinArgs) block(`${base} mit Argumenten aus stdin (xargs)`, raw);
@@ -211,6 +223,8 @@ function checkCmd(words, raw, depth, ctx) {
   if (base === 'gh') {
     if (sub[0] === 'pr' && sub[1] === 'merge') block('PR-Merge', raw);
     if (sub[0] === 'api' && a.some((x) => /\/(merges?|pulls\/\d+\/merge)\b/.test(x))) block('Merge über API', raw);
+    if (sub[0] === 'api' && a.some((x) => GRAPHQL_MERGE.test(x))) block('Merge/Auto-Merge über GraphQL', raw);
+    if (sub[0] === 'api' && a.some((x) => /\/auto_merge\b/.test(x)) && ghApiWrites(a)) block('Auto-Merge über API', raw);
     if (sub[0] === 'release' && ['create', 'delete', 'edit'].includes(sub[1])) block('GitHub-Release', raw);
     if (sub[0] === 'workflow' && sub[1] === 'run') block('Workflow-Start', raw);
   }

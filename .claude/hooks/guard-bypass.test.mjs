@@ -47,6 +47,14 @@ const cases = [
   [`if true; then ${P} origin ${M}; fi`, 2, 'Push in if/then'],
   [`gh $SUB ${MERGE} 1`, 2, 'gh-Unterbefehl aus Variable'],
   [`supabase $DB push`, 2, 'supabase-Unterbefehl aus Variable'],
+  [`${P} origin :feature-x`, 2, 'Lösch-Push per :refspec'],
+  [`${P} origin HEAD:feature-x :alt`, 2, 'Lösch-Push als zweite refspec'],
+  [`gh api graphql -f query='mutation{${MERGE}PullRequest(input:{pullRequestId:"X"}){clientMutationId}}'`, 2, 'Merge über GraphQL'],
+  [`gh api graphql -f query='mutation{enablePullRequestAuto${MERGE.charAt(0).toUpperCase() + MERGE.slice(1)}(input:{pullRequestId:"X"}){clientMutationId}}'`, 2, 'Auto-Merge über GraphQL'],
+  [`curl -X POST https://api.github.com/graphql -d '{"query":"mutation{${MERGE}PullRequest(input:{}){clientMutationId}}"}'`, 2, 'Merge über GraphQL per curl'],
+  [`gh api -X PUT repos/o/r/pulls/1/ccr/auto_${MERGE}`, 2, 'Auto-Merge per PUT'],
+  [`gh api repos/o/r/pulls/1/ccr/auto_${MERGE} -f method=squash`, 2, 'Auto-Merge per Feld (POST)'],
+  [`gh api --method=PUT repos/o/r/pulls/1/ccr/auto_${MERGE}`, 2, 'Auto-Merge per --method='],
 
   // ── Alltagsbefehle: dürfen nicht blockiert werden ────────────────────────
   ['ls $(pwd)/src', 0, 'Substitution als Argument'],
@@ -65,6 +73,9 @@ const cases = [
   ['(cd apps && npm test)', 0, 'Subshell'],
   ['npm run lint 2>&1 | tail -5', 0, 'Pipe nach tail'],
   ['git config user.name', 0, 'git config ohne Alias'],
+  [`gh api repos/o/r/pulls/1/ccr/auto_${MERGE}`, 0, 'Auto-Merge-Status lesen (GET)'],
+  ['gh api graphql -f query=\'{viewer{login}}\'', 0, 'GraphQL-Abfrage ohne Merge'],
+  [`${P} -u origin claude/feature-x`, 0, 'Push mit -u auf Feature-Branch'],
 ];
 
 let fail = 0;

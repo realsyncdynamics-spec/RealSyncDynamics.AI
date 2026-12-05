@@ -327,7 +327,11 @@ describe('Blocker 7b — website-operations-agent: max_tokens im Nutzerpfad', ()
   });
 
   it('abgeschnittene/ungültige Ausgabe → 502 AI_OUTPUT_INCOMPLETE statt halber Website', () => {
-    expect(code).toMatch(/function parseGeneratedWebsite\(/);
+    // Parser liegt seit D3=C im reinen Modul ./prompt.ts (Verhalten:
+    // test/edge/website-operations-prompt.test.ts); index.ts muss ihn nutzen.
+    expect(code).toMatch(/import \{[^}]*\bparseGeneratedWebsite\b[^}]*\} from '\.\/prompt\.ts'/);
+    expect(code).toMatch(/const generated = parseGeneratedWebsite\(content\)/);
+    expect(code).toMatch(/if \(!generated\) \{/);
     expect(code).toMatch(/gatewayCode:\s*'AI_OUTPUT_INCOMPLETE'/);
     expect(code).toMatch(/gatewayStatus:\s*502/);
     // Kein ungeprüftes JSON.parse(content) mehr im Erfolgszweig.

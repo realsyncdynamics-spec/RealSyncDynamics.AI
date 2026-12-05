@@ -23,8 +23,10 @@
 // braucht eine Migration (Entscheidung D2 in PR #2523).
 //
 // Fehlender Schlüssel im Plan (z. B. starter, free_audit, governance_launch
-// in PLAN_ENTITLEMENTS): keine Planprüfung — siehe _shared/quotaRule.ts und
-// Entscheidung D1.
+// in PLAN_ENTITLEMENTS): keine Plan-Prüfung, nur eine globale hard_limit
+// greift. Bewusst so entschieden (D1=A, 05.12.2026, PR #2523): keine neuen
+// Limits ableiten. Bekannte Grenze: diese Pläne haben im Gateway damit kein
+// KI-Kontingent. Siehe _shared/quotaRule.ts.
 
 import type { QuotaCheck, QuotaDecision } from './handler.ts';
 

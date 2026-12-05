@@ -291,12 +291,12 @@ describe('quotaViolation (_shared/quotaRule.ts)', () => {
     expect(quotaViolation({ entitlementKey: KEY, current: 1e9, delta: 1, planLimit: -1, hardLimit: null })).toBeNull();
   });
 
-  it('fehlender Schlüssel (null) = KEINE Planprüfung (Ist von consumeUsage, Entscheidung D1 offen)', () => {
+  it('fehlender Schlüssel (null) = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', () => {
     // Bewusst festgehalten: null heißt hier NICHT „kein Kontingent/gesperrt".
     expect(quotaViolation({ entitlementKey: KEY, current: 1e9, delta: 1, planLimit: null, hardLimit: null })).toBeNull();
   });
 
-  it('fehlender Schlüssel: eine globale hard_limit greift trotzdem', () => {
+  it('fehlender Schlüssel = keine Plan-Prüfung (D1=A), globale hard_limit greift trotzdem', () => {
     expect(quotaViolation({ entitlementKey: KEY, current: 10, delta: 1, planLimit: null, hardLimit: 10 }))
       .toMatchObject({ details: { source: 'global', limit: 10 } });
   });
@@ -368,7 +368,7 @@ describe('planLimitFromResolver / hardLimitFromConfig', () => {
     expect(planLimitFromResolver(rows, 'limit.bots')).toBe(0);
   });
 
-  it('fehlender Schlüssel → null (keine Planprüfung)', () => {
+  it('fehlender Schlüssel → null = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', () => {
     expect(planLimitFromResolver(rows, 'limit.api_calls_monthly')).toBeNull();
     expect(planLimitFromResolver([], 'limit.ai_calls_monthly')).toBeNull();
   });
@@ -485,7 +485,7 @@ describe('assertWithinQuota (usage.ts) — Semantik und Fail-closed', () => {
     await expect(assertWithinQuota(db.admin, T1, KEY, 1)).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   });
 
-  it('fehlender Schlüssel → keine Planprüfung (Ist, D1)', async () => {
+  it('fehlender Schlüssel = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026)', async () => {
     const { assertWithinQuota } = await usageMod();
     const db = fakeDb({ totals: { [KEY]: 1e6 }, entitlements: ENT(null, null) });
     await expect(assertWithinQuota(db.admin, T1, KEY, 1)).resolves.toBeTruthy();
@@ -634,7 +634,7 @@ describe('Ende-zu-Ende: keine Provider-Ausführung bei Ablehnung', () => {
     expect(t.providerCalls()).toBe(0);
   });
 
-  it('fehlende Schlüssel (z. B. Plan starter) → Aufruf läuft (Ist, D1) und wird gebucht', async () => {
+  it('fehlender Schlüssel = keine Plan-Prüfung (bewusst, D1=A, 05.12.2026): Plan starter → Aufruf läuft und wird gebucht', async () => {
     const db = fakeDb({ entitlements: [] });
     const t = e2e(db);
     const res = await (await t.handlerP)(opReq(base, user));

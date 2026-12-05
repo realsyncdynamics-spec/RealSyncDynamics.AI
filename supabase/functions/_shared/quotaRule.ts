@@ -6,17 +6,22 @@
 //
 //   Plan-Limit = Wert des Schlüssels in tenant_entitlements(p_tenant_id)
 //
-//   Schlüssel fehlt   → `null` → KEINE Planprüfung. Der Plan begrenzt diesen
-//                       Schlüssel nicht; nur eine globale hard_limit greift.
+//   Schlüssel fehlt   → `null` → keine Plan-Prüfung (bewusst, D1=A,
+//                       05.12.2026). Der Plan begrenzt diesen Schlüssel
+//                       nicht; nur eine globale hard_limit greift.
 //                       ACHTUNG: Das ist NICHT „kein Kontingent = gesperrt".
 //                       Andere Verträge im Repo lesen einen fehlenden
 //                       Schlüssel als „nicht gewährt" (fail-closed):
 //                       _shared/entitlements.ts requireQuota(), bots_quota()
 //                       in 20260920130000_bots_quota_enforcement.sql,
-//                       planGrants() in shared/pricing.ts. Welche Lesart für
-//                       limit.ai_* kanonisch ist, ist eine offene
-//                       Produktentscheidung (PR #2523, Entscheidung D1) —
-//                       bis dahin bleibt das Ist-Verhalten bestehen.
+//                       planGrants() in shared/pricing.ts.
+//                       Entscheidung D1 (PR #2523, 05.12.2026): Variante A —
+//                       für limit.ai_* bleibt „fehlt = keine Plan-Prüfung".
+//                       Begründung: keine neuen Preise oder Limits ableiten;
+//                       „fehlt = gesperrt" würde Starter sofort sperren.
+//                       Bekannte Grenze: free_audit, starter und
+//                       governance_launch haben damit im Gateway kein
+//                       KI-Kontingent (nur globale hard_limit).
 //   -1                → unbegrenzt (keine Planprüfung)
 //   0                 → kein Kontingent: jede Buchung mit delta > 0 wird
 //                       abgelehnt
@@ -110,7 +115,8 @@ export function quotaViolation(args: {
 
   const next = current + delta;
 
-  // planLimit null (Schlüssel fehlt) und -1 (unbegrenzt): keine Planprüfung.
+  // planLimit null (Schlüssel fehlt, bewusst D1=A) und -1 (unbegrenzt):
+  // keine Plan-Prüfung.
   if (planLimit !== null && planLimit !== -1 && delta > 0 && next > planLimit) {
     return {
       message: `quota ${entitlementKey} exceeded for plan (${next} / ${planLimit})`,

@@ -1,7 +1,6 @@
 /**
- * Register der Studio-Apps. Phase 2 enthält bewusst nur den Landingpage
- * Builder — weitere Apps kommen je eigenem PR (ADR 0012, Phase 3), statt als
- * leere Kacheln, die nichts tun.
+ * Register der Studio-Apps. Jede App kommt in einem eigenen PR dazu
+ * (ADR 0012, Phase 3) — mit echter Engine, statt als leere Kachel.
  */
 
 import type { StudioAppManifest } from './contract';
@@ -26,7 +25,29 @@ export const LANDING_BUILDER_APP: StudioAppManifest = {
   fullViewHref: '/build?kind=website',
 };
 
-export const STUDIO_APPS: readonly StudioAppManifest[] = [LANDING_BUILDER_APP];
+export const APP_BUILDER_APP: StudioAppManifest = {
+  id: 'app-builder',
+  name: 'App Builder',
+  summary: 'Web-App per Auftrag erzeugen; jede Datei-Aktion läuft durch das Governance-Gate.',
+  statusRef: 'web-builder',
+  assistant: {
+    // System-Prompt liegt heute in `features/app-builder/bolt/system-prompt.ts`,
+    // nicht in der Prompt-Registry (Übernahme: ADR 0012 d). Gateway-Profil `local`.
+    engine: { kind: 'ai-gateway', promptKey: 'app-builder/system-prompt', defaultProfile: 'local' },
+    modes: ['build'],
+    // Aufträge beschreiben Betrieb und Inhalte; keine gezielte Personendaten-Verarbeitung.
+    dataClass: 'internal',
+  },
+  preview: { kind: 'code', buildKind: 'web_app' },
+  entitlements: ['siteos.builder'],
+  approvals: [
+    { label: 'Riskante Aufträge (Governance-Gate)', by: 'policy' },
+    { label: 'Speichern und Versionen (Vollansicht)', by: 'none' },
+  ],
+  fullViewHref: '/build?kind=web_app',
+};
+
+export const STUDIO_APPS: readonly StudioAppManifest[] = [LANDING_BUILDER_APP, APP_BUILDER_APP];
 
 export function getStudioApp(id: string): StudioAppManifest | undefined {
   return STUDIO_APPS.find((app) => app.id === id);

@@ -726,3 +726,47 @@ export async function getAnonSession(args: { session_id: string }): Promise<Site
   if (error) return await mapErrorDetailed(error);
   return { kind: 'ok', data: data as AnonSessionResponse };
 }
+
+// ── Rollback (M1 L6) ─────────────────────────────────────────────────
+//
+// Bewusst am Dateiende: Die Vertragstests für Preview und Production prüfen
+// Abschnitte zwischen festen Markern und sollen davon unberührt bleiben.
+
+export interface PublishRollbackResponse {
+  ok: true;
+  rollback: {
+    /** true: derselbe Rollback lief bereits; nichts wurde erneut ausgelöst. */
+    idempotent_replay: boolean;
+    /** true: Cloudflare war bereits umgestellt; nur der Protokollstand wurde nachgezogen. */
+    reconciled?: boolean;
+    rolled_back_from: string;
+    deployment_id: string;
+    url?: string;
+    artifact_sha256: string | null;
+    evaluation_id: string | null;
+    rolled_back_at: string;
+    recording_complete?: boolean;
+    recording_warnings?: string[];
+  };
+}
+
+/**
+ * Production auf die vorherige veröffentlichte Version zurücksetzen (M1 L6).
+ * Der Browser nennt nur die Version, die er als live gesehen hat; Ziel,
+ * Cloudflare-Projekt und Artefakt bestimmt der Server aus dem Deploy-Protokoll.
+ * Den Mandanten leitet der Server aus dem Blueprint ab; `tenant_id` dient nur
+ * als Konsistenzprüfung (abweichend → 403 TENANT_MISMATCH). Fehlercode
+ * `ROLLBACK_APPLIED_RECORDING_FAILED`: Production wurde zurückgesetzt, das
+ * Protokoll ist unvollständig — erneutes Auslösen zieht den Stand nach.
+ */
+export async function rollbackPublishProduction(args: {
+  tenant_id: string;
+  blueprint_id: string;
+  from_deployment_id: string;
+  confirm_rollback: true;
+}): Promise<SiteOsResult<PublishRollbackResponse>> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('siteos/publish-rollback', { body: args });
+  if (error) return await mapErrorDetailed(error);
+  return { kind: 'ok', data: data as PublishRollbackResponse };
+}

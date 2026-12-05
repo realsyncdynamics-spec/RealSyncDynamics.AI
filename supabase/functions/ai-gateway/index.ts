@@ -56,6 +56,7 @@ import {
   type UsageBooking,
 } from './handler.ts';
 import { createGatewayQuotaCheck } from './quota.ts';
+import { readAgentKillSwitch, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 // Per-instance rate-limit windows (pro Edge-Isolate, verfallen beim
 // Cold-Start). Schlüssel seit der P0-Härtung: Nutzer/Tenant/interner
@@ -221,6 +222,13 @@ const checkGatewayQuota = createGatewayQuotaCheck({
   isQuotaExceeded: (e): e is UsageError => e instanceof UsageError && e.code === 'QUOTA_EXCEEDED',
 });
 
+// Not-Aus je Mandant (M1 CP-02): agent_configuration.enabled = false sperrt
+// alle KI-Aufrufe des Mandanten. Frisch pro Aufruf gelesen (kein Cache);
+// fehlender Admin-Client oder Lesefehler → wirft → 503 (fail-closed).
+async function checkGatewayKillSwitch(tenantId: string): Promise<KillSwitchState> {
+  return await readAgentKillSwitch(await getPdpAdmin(), tenantId);
+}
+
 // Evidence pro KI-Call (WP9 / M3, MP-0 fail-closed): append-only Einträge in
 // ai_evidence_events (DB-Hash-Kette). Ohne Admin-Client wirft die Funktion —
 // der Handler bricht dann VOR dem Provider-Aufruf mit 503 ab.
@@ -239,6 +247,7 @@ Deno.serve(createAiGatewayHandler({
   providerTarget,
   anonAuditLog,
   recordUsage: recordGatewayUsage,
+  checkKillSwitch: checkGatewayKillSwitch,
   checkQuota: checkGatewayQuota,
   recordEvidence: recordGatewayEvidence,
   minuteWindows: MINUTE_WINDOWS,

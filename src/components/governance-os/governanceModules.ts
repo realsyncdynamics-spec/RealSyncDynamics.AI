@@ -294,6 +294,17 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Automationsläufe und Skills',
   },
   {
+    id: 'prompt-maker',
+    label: 'Prompt Maker',
+    icon: 'Sparkles',
+    route: '/app/prompt-maker',
+    status: 'beta',
+    // Regelbasierter Kern ohne KI-Kosten → für jeden Plan. Die optionale
+    // KI-Überarbeitung prüft Kontingent und Entitlements serverseitig (ai-gateway).
+    gate: { kind: 'all' },
+    description: 'Sieben Fragen zu einem Prompt für Video, Bild, Landingpage oder Webseite',
+  },
+  {
     id: 'governance-router',
     label: 'Router',
     icon: 'Share2',

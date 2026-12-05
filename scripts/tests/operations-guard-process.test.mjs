@@ -86,6 +86,46 @@ test('cron: failed function response remains a failure', () => {
 test('cron: empty job set prevents recovery', () => {
   assert.equal(run(cron, { replies: [ok([]), ok(responseRows)] }).code, 1);
 });
+// Management API ist der primaere Messweg (kein IPv6 noetig, SYNC-INFRA-CICD-001 B2).
+const repoVersions = () => readdirSync(resolve(root, 'supabase/migrations'))
+  .filter(f => f.endsWith('.sql')).map(f => f.split('_')[0].replace(/\.sql$/, ''));
+test('migration API measurement without drift stays green without CLI', () => {
+  const result = run(migrations, {
+    replies: [ok(repoVersions().map(version => ({ version })))],
+    env: { GUARD_TEST_CLI_FAILURE: '1' },
+  });
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /Quelle der Remote-History: Management API/);
+});
+test('migration API remote-only version is drift', () => {
+  const result = run(migrations, {
+    replies: [ok([...repoVersions(), '29990101000000'].map(version => ({ version })))],
+    env: { GUARD_TEST_CLI_FAILURE: '1' },
+  });
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /Richtung 1[\s\S]*29990101000000/);
+});
+test('migration API remote-only version stays advisory on PRs', () => {
+  const result = run(migrations, {
+    replies: [ok([...repoVersions(), '29990101000000'].map(version => ({ version })))],
+    env: { GUARD_TEST_CLI_FAILURE: '1', MIGRATION_DRIFT_MODE: 'advisory' },
+  });
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /::warning::Migrations-Drift erkannt/);
+});
+for (const reply of [{ status: 400 }, { throw: true }, ok([]), ok(null), { status: 200, invalidJson: true }]) {
+  test(`migration API unusable (${JSON.stringify(reply)}) and CLI failure prevent recovery`, () => {
+    assert.equal(run(migrations, { replies: [reply], env: { GUARD_TEST_CLI_FAILURE: '1' } }).code, 1);
+  });
+  test(`migration API unusable (${JSON.stringify(reply)}) falls back to CLI`, () => {
+    const result = run(migrations, {
+      replies: [reply],
+      env: { GUARD_TEST_CLI_OUTPUT: repoVersions().map(v => `${v} | ${v} | applied`).join('\n') },
+    });
+    assert.equal(result.code, 0, result.output);
+    assert.match(result.output, /Quelle der Remote-History: Supabase CLI/);
+  });
+}
 test('migration CLI failure prevents recovery', () => {
   assert.equal(run(migrations, { env: { GUARD_TEST_CLI_FAILURE: '1' } }).code, 1);
 });

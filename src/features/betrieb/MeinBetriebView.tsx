@@ -102,7 +102,9 @@ function MeinBetriebInner() {
         )}
 
         {activeTenantId && !bots.loading && !bots.error && (
-          <SecretariatCard tenantId={activeTenantId} bots={rawBots} onChanged={retry} />
+          // `key`: Wechselt der Arbeitsbereich, beginnt die Karte leer. Sonst könnte ein
+          // Website-Entwurf samt Prüfbestätigung von Betrieb A in Betrieb B gespeichert werden.
+          <SecretariatCard key={activeTenantId} tenantId={activeTenantId} bots={rawBots} onChanged={retry} />
         )}
 
         <InboxCard section={inbox} onRetry={retry} />

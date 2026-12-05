@@ -77,6 +77,11 @@ jobs:
       # Aktuell package.json: ^1.59.1 → nach npm ci prüfen und Tag ggf. anpassen.
       image: mcr.microsoft.com/playwright:v1.59.1-noble
       options: --user 1001 --init --ipc=host
+    # Im Container ist die Standard-Shell `sh` (dash): `set -o pipefail` und
+    # Prozess-Substitution `< <(...)` schlagen dort fehl. Deshalb explizit bash.
+    defaults:
+      run:
+        shell: bash
     # Build inklusive Prerender braucht regulaer rund fuenf Minuten. Ohne diese Grenze gilt der GitHub-Standard von 360 Minuten —
     # ein haengender Schritt blockiert dann sechs Stunden lang die
     # Warteschlange, statt schnell und lesbar zu scheitern.

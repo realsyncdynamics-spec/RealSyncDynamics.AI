@@ -5,8 +5,8 @@
 //  A) Twilio (application/x-www-form-urlencoded)
 //     Antwortet mit TwiML. Beim ersten Hit (kein SpeechResult) wird zuerst
 //     die KI-Offenlegung gesprochen (Pflicht, vor <Gather>, nicht
-//     unterbrechbar; Wortlaut aus voice_bot_configs, sonst Standardsatz —
-//     _shared/voice-disclosure.ts), danach der Greeting, und per
+//     unterbrechbar; fester Wortlaut aus _shared/voice-disclosure.ts),
+//     danach die individuelle Begrüßung, und per
 //     <Gather input="speech"> auf Spracheingabe
 //     gewartet; das action-Attribut zeigt zurück auf diesen Webhook. Bei
 //     Folge-Hits (SpeechResult vorhanden) wird die Bot-Antwort gesprochen und
@@ -77,7 +77,7 @@ import {
   closingTwimlBody, markCallbackRequested, voiceTurnDecision, type ClosingReason,
 } from '../_shared/voice-call-closing.ts';
 import {
-  firstTurnBody, gatherTurnBody, loadVoiceDisclosure, type DisclosureReader,
+  firstTurnBody, gatherTurnBody, VOICE_DISCLOSURE_TEXT,
 } from '../_shared/voice-disclosure.ts';
 import {
   resolveBot, upsertConversation, insertMessage, loadRecentHistory,
@@ -415,8 +415,7 @@ Deno.serve(async (req) => {
       // unterbrechbar), dann Begrüßung + erste Sammlung.
       if (!speech) {
         const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
-        const disclosure = await loadVoiceDisclosure(admin as unknown as DisclosureReader, tenantId, bot.id);
-        return twiml(firstTurnBody(actionUrl, disclosure, greeting));
+        return twiml(firstTurnBody(actionUrl, greeting));
       }
 
       // SpeechResult vorhanden → Antwort generieren + erneut sammeln.
@@ -473,10 +472,10 @@ Deno.serve(async (req) => {
     if (!message) {
       // Gleiche Reihenfolge wie im Telefonpfad: Offenlegung vor der Begrüßung.
       const greeting = bot.greeting?.trim() || `Hallo, hier ist ${bot.name}. Wie kann ich Ihnen helfen?`;
-      const disclosure = await loadVoiceDisclosure(admin as unknown as DisclosureReader, tenantId, bot.id);
       return jsonResponse({
         ok: true, conversation_id: conversationId,
-        reply: `${disclosure} ${greeting}`, disclosure, greeting: true,
+        reply: `${VOICE_DISCLOSURE_TEXT} ${greeting}`,
+        disclosure: VOICE_DISCLOSURE_TEXT, greeting: true,
       });
     }
 

@@ -89,12 +89,12 @@ commit;
 - Der Webhook prüft zusätzlich `resolveBot(tenant_id, bot_id)`: Ein Bot eines anderen Mandanten
   führt zu `<Reject>`.
 
-### 3.3 Optional: eigener Wortlaut der KI-Offenlegung
+### 3.3 Fester KI-Hinweis vor der individuellen Begrüßung
 
-Ohne Eintrag gilt der Standardsatz „Hinweis: Sie sprechen mit einem KI-Assistenten.“
-Ein eigener Text muss das Wort „KI“ oder „künstliche Intelligenz“ enthalten und darf höchstens
-300 Zeichen lang sein, sonst gilt der Standardsatz (`_shared/voice-disclosure.ts`). Gelesen wird
-`voice_bot_configs.disclosure_text` für genau diesen Mandanten und Bot.
+Der Twilio-Pfad und der JSON-Testkanal beginnen mit „Sie sprechen mit einem
+KI-Assistenten.“ Der Satz ist nicht konfigurierbar. Der eigene Begrüßungstext
+folgt danach; Einträge in `voice_bot_configs.disclosure_text` ändern diesen
+Twilio-Pfad nicht. Andere Voice-Pfade bleiben unverändert.
 
 ### 3.4 Bindung lösen (Rollback)
 
@@ -123,8 +123,8 @@ Prüfung nach 2 Minuten: `cron.job_run_details` für den Job ohne Fehler, Functi
 | # | Test | Kosten | Erwartung |
 |---|---|---|---|
 | A1 | `POST` ohne `X-Twilio-Signature` an `bot-voice-webhook` | keine | `403 forbidden` |
-| A2 | JSON-Testkanal mit Mitglieds-JWT, ohne `message` | keine Telefonie | `reply` beginnt mit der Offenlegung |
-| A3 | Anruf auf die gebundene Nummer (**Einzel-Freigabe**) | Twilio + KI | erster Satz = KI-Offenlegung, danach Begrüßung |
+| A2 | JSON-Testkanal mit Mitglieds-JWT, ohne `message` | keine Telefonie | `reply` beginnt mit dem festen KI-Hinweis |
+| A3 | Anruf auf die gebundene Nummer (**Einzel-Freigabe**) | Twilio + KI | erster Satz = fester KI-Hinweis, danach Begrüßung |
 | A4 | Nach dem Auflegen | — | genau eine `bot_usage_reservations`-Zeile `settled`, Kosten in `bot_voice_call_costs` |
 | A5 | Status-Callback doppelt zustellen | — | keine zweite Buchung (`duplicate`) |
 | A6 | Gespräch in `/app/bots/inbox` | — | Transkript sichtbar, nur im eigenen Mandanten |

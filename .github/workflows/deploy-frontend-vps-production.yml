@@ -8,12 +8,17 @@ on:
         required: true
         default: 'production'
         type: choice
+        # R1: nur `production`. Die frühere Option `staging` deployte auf
+        # denselben Prod-VPS-Pfad und umging so die Freigabe.
         options:
           - production
-          - staging
 
 jobs:
   deploy:
+    # SYNC-INFRA-CICD-001 (B4, 04.12.2026): gesperrt. Einziger Frontend-Produktionsweg
+    # ist Cloudflare Pages; ein VPS-Frontend waere ein zweiter Prod-Pfad.
+    # Reaktivieren nur per Einzel-Freigabe: diese `if:`-Zeile entfernen.
+    if: false
     name: Manual production deployment
     env:
       # Secret auf Job-Ebene heben: der secrets-Kontext ist in einem
@@ -21,7 +26,7 @@ jobs:
       SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_DEPLOY }}
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event.inputs.environment }}
+      name: production
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 

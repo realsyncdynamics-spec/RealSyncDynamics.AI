@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNC &amp; AI – interner Render-Test</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #101827; color: #f8fafc; font-family: sans-serif; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+.scene { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 160px; background: #101827; border-left: 32px solid #2563eb; }
+.kicker { font-size: 40px; letter-spacing: 8px; color: #93c5fd; }
+h1, h2 { font-size: 110px; line-height: 1.08; margin: 40px 0; }
+p { font-size: 54px; margin: 0; }
+</style>
+</head>
+<body>
+<div id="stage" data-composition-id="sync-offline-demo" data-start="0" data-width="1920" data-height="1080" data-duration="15">
+  <section id="scene-1" class="clip scene" data-start="0" data-duration="5" data-track-index="0">
+    <p class="kicker">INTERNER PROTOTYP · 01</p>
+    <h1>SYNC &amp; AI</h1>
+    <p>Ideen strukturieren.</p>
+  </section>
+  <section id="scene-2" class="clip scene" data-start="5" data-duration="5" data-track-index="0">
+    <p class="kicker">INTERNER PROTOTYP · 02</p>
+    <h2>Workflows gestalten.</h2>
+    <p>Vom Auftrag zum Entwurf.</p>
+  </section>
+  <section id="scene-3" class="clip scene" data-start="10" data-duration="5" data-track-index="0">
+    <p class="kicker">INTERNER PROTOTYP · 03</p>
+    <h2>Ergebnisse prüfen.</h2>
+    <p>Freigabe vor Veröffentlichung.</p>
+  </section>
+</div>
+</body>
+</html>

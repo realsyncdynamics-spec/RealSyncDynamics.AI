@@ -109,12 +109,32 @@ export const COMPLIANCE_APP: StudioAppManifest = {
   fullViewHref: '/app/compliance',
 };
 
+export const EVIDENCE_VAULT_APP: StudioAppManifest = {
+  id: 'evidence-vault',
+  name: 'Evidence Vault',
+  summary: 'Nachweise versioniert ablegen und die Hash-Ketten unabhängig prüfen.',
+  // Kein eigener Status-Eintrag für den Vault; er ist eine Nachweisfläche.
+  statusRef: 'evidence-surfaces',
+  assistant: {
+    engine: { kind: 'evidence-chain' },
+    modes: ['build'],
+    // Gespeichert wird nur der Hash; Gegenstand und Bezeichnung sind Freitext.
+    dataClass: 'internal',
+  },
+  preview: { kind: 'evidence-timeline' },
+  // Wie die Route /app/evidence-vault (featureAccess).
+  entitlements: ['evidence.advanced'],
+  approvals: [{ label: 'Legal Hold und Behörden-Export (Vollansicht)', by: 'owner_admin' }],
+  fullViewHref: '/app/evidence-vault',
+};
+
 export const STUDIO_APPS: readonly StudioAppManifest[] = [
   LANDING_BUILDER_APP,
   APP_BUILDER_APP,
   WHATSAPP_BOT_APP,
   AGENTS_APP,
   COMPLIANCE_APP,
+  EVIDENCE_VAULT_APP,
 ];
 
 export function getStudioApp(id: string): StudioAppManifest | undefined {

@@ -39,7 +39,9 @@ export type StudioAssistantEngine =
   /** Registrierte Governance-Agenten (`enterprise-ai-os-agents-run`). */
   | { kind: 'agent-runtime' }
   /** Regelbasierte Berichtserzeugung ohne KI-Modell. */
-  | { kind: 'report' };
+  | { kind: 'report' }
+  /** Nachweisablage mit lokal berechnetem Hash und Ketten-Prüfung. */
+  | { kind: 'evidence-chain' };
 
 /** Datenklasse der App — maßgeblich ist die serverseitige Einstufung. */
 export type StudioDataClass = 'public' | 'internal' | 'personal';
@@ -54,6 +56,8 @@ export type StudioPreview =
   | { kind: 'agent-result' }
   /** Vorschau eines erzeugten Berichts vor dem Download. */
   | { kind: 'report-preview' }
+  /** Zeitleiste und Ketten-Prüfung des Evidence Vault. */
+  | { kind: 'evidence-timeline' }
   | { kind: 'planned' };
 
 export interface StudioApproval {

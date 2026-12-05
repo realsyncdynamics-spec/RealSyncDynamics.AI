@@ -169,7 +169,12 @@ describe('tenantGatewayClient — Nutzerpfad', () => {
     expect(resp.output).toBe('[{"title":"x"}]');
     expect(h.providerCalls()).toBe(1);
     expect(h.evidence.map((e) => [e.event_type, e.tenant_id])).toEqual([['ai:call_started', T1], ['ai:call', T1]]);
-    expect(h.checks).toEqual([expect_check(T1, 'user')]);
+    expect(h.checks).toHaveLength(1);
+    expect(h.checks[0]).toMatchObject(expect_check(T1, 'user'));
+    // D2: die Reservierung trägt Request-ID, +1 Aufruf und eine Token-Schätzung.
+    expect(h.checks[0]!.calls).toBe(1);
+    expect(h.checks[0]!.tokens).toBeGreaterThan(0);
+    expect(typeof h.checks[0]!.requestId).toBe('string');
     expect(h.bookings[0]).toMatchObject({ tenantId: T1, path: 'user', userId: 'u1', feature: 'optimize_analyze' });
   });
 
@@ -240,7 +245,7 @@ describe('tenantGatewayClient — Service-Pfad (Cron website-maintenance-agent)'
   });
 });
 
-function expect_check(tenantId: string, path: 'user' | 'service'): QuotaCheck {
+function expect_check(tenantId: string, path: 'user' | 'service'): Partial<QuotaCheck> {
   return { tenantId, path, userId: path === 'user' ? 'u1' : null, internalCaller: null, feature: 'optimize_analyze', route: '/' };
 }
 

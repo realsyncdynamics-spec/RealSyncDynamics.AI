@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useSupabaseAuth } from '../../supabase/SupabaseAuthContext';
+import { resolveAuthGate, welcomeRedirectPath } from '../../supabase/authGate';
 import { SandboxedPreviewFrame } from '../../../components/preview/SandboxedPreviewFrame';
 import { createSiteOsCheckoutSession } from '../../billing/checkout';
 import { useEntitlements } from '../../../core/billing/useEntitlements';
@@ -72,7 +73,8 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   const navigate = useNavigate();
   const { slug = '' } = useParams<{ slug: string }>();
   const { activeTenantId, loading: tenantLoading } = useTenant();
-  const { isAuthenticated } = useSupabaseAuth();
+  const { isAuthenticated, isLoading: authLoading } = useSupabaseAuth();
+  const authGate = resolveAuthGate({ isLoading: authLoading, isAuthenticated });
   const entitlements = useEntitlements();
   const builderSnapshot = useMemo(
     () => resolveBuilderEntitlements(entitlements.tier, entitlements.features),
@@ -148,7 +150,10 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   }, [log]);
 
   useEffect(() => {
-    if (!isAuthenticated) { navigate(`/welcome?next=${encodeURIComponent(location.pathname + location.search)}`); return; }
+    // Erst nach geladener Session entscheiden — sonst landet ein angemeldeter
+    // Nutzer bei Deep-Link/Reload auf `/welcome` (Lade-Zustand bleibt sichtbar).
+    if (authGate === 'pending') return;
+    if (authGate === 'anonymous') { navigate(welcomeRedirectPath(location.pathname, location.search)); return; }
     if (!activeTenantId) {
       if (!tenantLoading) { setLoadState('error'); setLoadError('Kein aktiver Workspace gefunden. Bitte erneut anmelden oder das Onboarding abschließen.'); }
       return;
@@ -176,7 +181,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
       }
     })();
     return () => { cancelled = true; };
-  }, [activeTenantId, tenantLoading, isAuthenticated, entitlements.loading, entitled, navigate, slug, log, loadGovernance, location.pathname, location.search]);
+  }, [activeTenantId, tenantLoading, authGate, entitlements.loading, entitled, navigate, slug, log, loadGovernance, location.pathname, location.search]);
 
   // ── Lokale Fassung ───────────────────────────────────────────────────
   const edits = useMemo(() => Object.entries(pageData).map(([path, data]) => toPageEdit(path, data)), [pageData]);

@@ -43,7 +43,7 @@ import { BuilderUpgradePanel } from '../BuilderUpgradePanel';
 import { builderUpgradeHref, canOpenAppBuilder, canPublishSite, resolveBuilderEntitlements } from '../builderEntitlements';
 import {
   bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, errorMessage, evaluatePublish, listAgentRuns, listBlueprintChain, listCustodyEvents,
-  listEvaluations, loadLatestBlueprint,
+  listEvaluations, loadLatestBlueprint, restoreSiteVersion,
   type AgentRunRow, type CustodyEventRow, type EvaluationRow, type PublishPreviewResponse, type PublishProductionResponse, type StoredBlueprintRow,
 } from '../siteOsApi';
 import { toPageEdit, type PuckPageData } from '../editor/blueprintPuckAdapter';
@@ -118,6 +118,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   const [liveDeployment, setLiveDeployment] = useState<PublishProductionResponse['production'] | null>(null);
   const [console_, setConsole] = useState<ConsoleEntry[]>([]);
   const [chain, setChain] = useState<ChainRow[]>([]);
+  const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
   const [evaluations, setEvaluations] = useState<EvaluationRow[]>([]);
   const [custody, setCustody] = useState<CustodyEventRow[]>([]);
   const [agentRuns, setAgentRuns] = useState<AgentRunRow[]>([]);
@@ -223,7 +224,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   // Seitenoperationen werden zusammen mit offenen Puck-Änderungen in genau
   // einem siteos/edit-Request versioniert. Der Client schickt nur Absichten.
   const persist = async (ops: PageOperation[] = []) => {
-    if (!activeTenantId || !stored || saving) return;
+    if (!activeTenantId || !stored || saving || restoringVersion !== null) return;
     if (edits.length === 0 && ops.length === 0 && !templateOverride) return;
     setSaving(true); setSaveError('');
     try {
@@ -280,6 +281,63 @@ export default function AppBuilderWorkspacePage(): ReactElement {
     } finally { setSaving(false); }
   };
   const save = () => persist();
+
+  // ── Version wiederherstellen — neue Version mit älterem Inhalt ───────
+  // Append-only über siteos/restore: Der Server lädt Version k selbst und
+  // prüft ihren Hash. Ungespeicherte Änderungen blockieren (kein stilles
+  // Verwerfen); die Live-Veröffentlichung bleibt unberührt.
+  const restoreVersion = async (row: ChainRow) => {
+    if (!activeTenantId || !stored || dirty || saving || restoringVersion !== null) return;
+    if (!window.confirm(`Inhalt von Version ${row.version} als neue Version ${stored.version + 1} anlegen? Nichts wird gelöscht, die Live-Veröffentlichung bleibt unverändert.`)) return;
+    setRestoringVersion(row.version);
+    try {
+      const result = await restoreSiteVersion({
+        tenant_id: activeTenantId,
+        slug: stored.blueprint.slug,
+        base_sha256: stored.content_sha256,
+        restore_version: row.version,
+      });
+      if (result.kind === 'conflict') {
+        // Stand ist überholt (anderer Tab, parallele Bearbeitung): jüngste
+        // Version laden, damit der nächste Versuch auf dem richtigen Stand aufsetzt.
+        const latest = await loadLatestBlueprint(activeTenantId, stored.blueprint.slug);
+        if (latest) {
+          setStored(latest);
+          setPageData({});
+          setRevision((r) => r + 1);
+          void loadGovernance(activeTenantId, stored.blueprint.slug);
+        }
+        log('error', `Wiederherstellen abgebrochen: Der Entwurf wurde inzwischen geändert. Version ${latest?.version ?? '?'} ist jetzt geladen; bitte erneut wählen.`);
+        return;
+      }
+      if (result.kind !== 'ok') throw new Error(errorMessage(result));
+      const restored = result.data;
+      if (restored.unchanged) {
+        log('info', `Version ${row.version} entspricht dem aktuellen Stand — keine neue Version angelegt.`);
+        return;
+      }
+      setStored({
+        ...stored,
+        id: restored.blueprint_id ?? stored.id,
+        version: restored.version,
+        blueprint: restored.blueprint,
+        content_sha256: restored.content_sha256,
+        prev_hash: restored.prev_hash ?? stored.content_sha256,
+        status: 'draft',
+      });
+      setPageData({});
+      setTemplateOverride(null);
+      setRevision((r) => r + 1);
+      setGate(null);
+      setHostedPreview(null);
+      setLiveDeployment(null);
+      if (!restored.blueprint.pages.some((page) => page.path === pagePath)) setPagePath('/');
+      log('ok', `Version ${restored.restored_from_version} als Version ${restored.version} wiederhergestellt und geprüft.`);
+      void loadGovernance(activeTenantId, stored.blueprint.slug);
+    } catch (cause) {
+      log('error', `Wiederherstellen fehlgeschlagen: ${cause instanceof Error ? cause.message : String(cause)}`);
+    } finally { setRestoringVersion(null); }
+  };
 
   // ── Prüfen (Publish Gate) ────────────────────────────────────────────
   const check = async () => {
@@ -651,7 +709,15 @@ export default function AppBuilderWorkspacePage(): ReactElement {
       {bottomOpen && (
         <div className="max-h-72 overflow-auto border-t border-black/[.06] px-4 py-3">
           {bottomTab === 'console' && <ConsolePanel entries={console_} />}
-          {bottomTab === 'history' && <HistoryPanel chain={chain} currentId={stored.id} />}
+          {bottomTab === 'history' && (
+            <HistoryPanel
+              chain={chain}
+              currentId={stored.id}
+              onRestore={(row) => void restoreVersion(row)}
+              restoringVersion={restoringVersion}
+              restoreBlockedReason={dirty ? 'Erst speichern oder Änderungen verwerfen.' : saving ? 'Speichern läuft …' : null}
+            />
+          )}
         </div>
       )}
     </section>

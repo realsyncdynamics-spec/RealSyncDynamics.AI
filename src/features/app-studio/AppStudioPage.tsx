@@ -28,6 +28,7 @@ import { StudioHeader } from './StudioHeader';
 import { LandingBuilderStudio } from './apps/LandingBuilderStudio';
 import { AppBuilderStudio } from './apps/AppBuilderStudio';
 import { WhatsAppBotStudio } from './apps/WhatsAppBotStudio';
+import { AgentsStudio } from './apps/AgentsStudio';
 
 /**
  * Weiß/Carbon nur im Studio (Owner-Freigabe 2026-12-05): `.eos-light` legt
@@ -139,6 +140,8 @@ function StudioColumn({
       return <AppBuilderStudio header={header} tenantId={tenantId} entitled={decision.allowed} compact={compact} />;
     case 'whatsapp-bot':
       return <WhatsAppBotStudio header={header} tenantId={tenantId} compact={compact} />;
+    case 'agents':
+      return <AgentsStudio header={header} tenantId={tenantId} compact={compact} />;
     default:
       return <Notice testId={`studio-planned-${app.id}`}>{app.name}: im Studio geplant.</Notice>;
   }

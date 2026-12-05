@@ -35,7 +35,9 @@ export type StudioMode = 'chat' | 'research' | 'agent' | 'build';
 export type StudioAssistantEngine =
   | { kind: 'siteos-refine' }
   | { kind: 'ai-gateway'; promptKey: string; defaultProfile: 'auto' | string }
-  | { kind: 'bot-runtime' };
+  | { kind: 'bot-runtime' }
+  /** Registrierte Governance-Agenten (`enterprise-ai-os-agents-run`). */
+  | { kind: 'agent-runtime' };
 
 /** Datenklasse der App — maßgeblich ist die serverseitige Einstufung. */
 export type StudioDataClass = 'public' | 'internal' | 'personal';
@@ -46,6 +48,8 @@ export type StudioPreview =
   | { kind: 'external'; origin: string; mode: 'link' | 'api' }
   /** Testchat gegen die Bot-Laufzeit. */
   | { kind: 'bot-chat' }
+  /** Ergebnis eines Agenten-Laufs. */
+  | { kind: 'agent-result' }
   | { kind: 'planned' };
 
 export interface StudioApproval {

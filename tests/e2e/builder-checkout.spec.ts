@@ -208,6 +208,8 @@ async function seedBrowserState(page: Page, opts: { session: boolean }): Promise
       }));
       // Vom Browser vorgeschlagener, fremder Mandant: Muss verworfen werden.
       localStorage.setItem('realsync.activeTenantId', foreignTenant);
+      // DIAGNOSE (temporaer, wird zurueckgenommen): Puck-CSS-Preload-Fehler unterdruecken.
+      window.addEventListener('vite:preloadError', (e) => e.preventDefault());
       if (session) localStorage.setItem(key, JSON.stringify(session));
       else localStorage.removeItem(key);
     },

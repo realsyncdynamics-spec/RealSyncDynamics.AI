@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import type { DocMeta } from '../pdf';
+import '../styles/light-v3.css';
 
 /**
  * /dokumente-bundle — DSGVO-Doku-Generator (5 Templates).
@@ -145,7 +146,7 @@ export function DokumenteBundle() {
   }
 
   return (
-    <div className="bg-hero-only min-h-screen flex flex-col text-titanium-50">
+    <div className="rs-tool bg-hero-only min-h-screen flex flex-col text-titanium-50">
       {/* Top-Bar */}
       <div className="px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
         <Link to="/" className="inline-flex items-center gap-2 text-xs sm:text-sm text-silver-300 hover:text-titanium-50">

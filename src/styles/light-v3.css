@@ -1,0 +1,174 @@
+/*
+ * Helles v3-Design für die öffentlichen Tool-Seiten (/tools, /tools/*) und
+ * die Governance-OS-App (/app/*).
+ *
+ * Scope `.rs-tool` sitzt am Wurzelelement jeder Tool-Seite, `.rs-light`
+ * zusätzlich an `.os-chrome.rs-app` (GovernanceBrowserShell). Werte wie
+ * `.lv3` in landing-v3.css: weißer Grund, dunkle Schrift, Security-Blue
+ * als einziger Akzent. Statusfarben (ok/err/warn/info) sind getrennt
+ * vom Akzent.
+ *
+ * Zwei Wege, eine Palette:
+ * 1. Inline-Styles der Formular-Tools lesen `var(--rt-*)`.
+ * 2. Tailwind-Seiten (CookieScanner u. a.) nutzen die Leitern
+ *    `--color-obsidian-*` / `--color-titanium-*`; die werden hier im Scope
+ *    umgelegt (Flächen hell, Schrift dunkel), dazu Klassen für zu helle
+ *    Statusschrift und dunkle Tönungen.
+ *
+ * Gemeinsame Komponenten (LegalDisclaimer, HumanVerificationGate,
+ * ConfidenceScore) lesen `var(--rt-*, <alter Wert>)` — außerhalb dieses
+ * Scopes bleiben sie unverändert.
+ */
+
+.rs-tool,
+.os-chrome.rs-app.rs-light {
+  --rt-bg: #ffffff;
+  --rt-surface: #f7f9fc;
+  --rt-surface-2: #eef1f6;
+  --rt-line: #dfe4ed;
+  --rt-line-strong: #c7cfde;
+  --rt-fg-0: #0a1020;
+  --rt-fg-1: #1f2a44;
+  --rt-fg-2: #4a5878;
+  --rt-fg-3: #5d6a84;
+  --rt-accent: #1e5aff;
+  --rt-accent-strong: #1846cc;
+  --rt-ok-bg: #ecfdf3;
+  --rt-ok-fg: #067647;
+  --rt-ok-line: #abefc6;
+  --rt-err-bg: #fef3f2;
+  --rt-err-fg: #b42318;
+  --rt-err-line: #fecdca;
+  --rt-warn-bg: #fffaeb;
+  --rt-warn-fg: #93370d;
+  --rt-warn-line: #fedf89;
+  --rt-info-bg: #eff4ff;
+  --rt-info-fg: #1d3fb8;
+  --rt-info-line: #c7d7fe;
+  --rt-teal-bg: #f0fdfa;
+  --rt-teal-fg: #0f766e;
+
+  /* Tailwind-Leitern im Scope: Flächen hell … */
+  --color-obsidian-950: #ffffff;
+  --color-obsidian-900: #f7f9fc;
+  --color-obsidian-800: #eef1f6;
+  --color-obsidian-700: #e4e8f0;
+  --color-obsidian-600: #dfe4ed;
+  --color-obsidian-500: #c7cfde;
+  --color-obsidian: #ffffff;
+  /* … Schrift dunkel; 700–900 sind im Bestand Rahmen und bleiben hell. */
+  --color-titanium-50: #0a1020;
+  --color-titanium-100: #0a1020;
+  --color-titanium-200: #1f2a44;
+  --color-titanium-300: #1f2a44;
+  --color-titanium-400: #4a5878;
+  --color-titanium-500: #5d6a84;
+  --color-titanium-600: #6b7891;
+  --color-titanium-700: #c7cfde;
+  --color-titanium-800: #dfe4ed;
+  --color-titanium-900: #dfe4ed;
+  --color-titanium: #1f2a44;
+
+  background: var(--rt-bg);
+  color: var(--rt-fg-1);
+  color-scheme: light;
+}
+
+.rs-tool.bg-hero-only { background: var(--rt-bg); }
+:is(.rs-tool, .rs-light) :where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+:is(.rs-tool, .rs-light) :where(input, select, textarea) { color-scheme: light; }
+
+/* Schrift auf Akzentflächen bleibt lesbar, obwohl obsidian-950 jetzt weiß ist. */
+:is(.rs-tool, .rs-light) .text-obsidian-950:is(.bg-amber-500, .bg-gold-400, .bg-gold-500, [class*='from-amber']) { color: var(--rt-fg-0); }
+
+/* Statusschrift: die hellen 200–400er-Stufen sind auf Weiß zu schwach. */
+:is(.rs-tool, .rs-light) :is(.text-red-200, .text-red-300, .text-red-400) { color: var(--rt-err-fg); }
+:is(.rs-tool, .rs-light) :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-yellow-300, .text-gold-400) { color: var(--rt-warn-fg); }
+:is(.rs-tool, .rs-light) :is(.text-emerald-300, .text-emerald-400) { color: var(--rt-ok-fg); }
+:is(.rs-tool, .rs-light) .text-security-400 { color: var(--rt-accent); }
+:is(.rs-tool, .rs-light) .text-silver-300 { color: var(--rt-fg-1); }
+:is(.rs-tool, .rs-light) :is(.text-silver-400, .text-silver-500) { color: var(--rt-fg-2); }
+
+/* Dunkle Tönungen → helle Tönungen. */
+:is(.rs-tool, .rs-light) [class*='bg-red-950'] { background-color: var(--rt-err-bg); }
+:is(.rs-tool, .rs-light) :is([class*='bg-amber-950'], [class*='bg-yellow-950']) { background-color: var(--rt-warn-bg); }
+:is(.rs-tool, .rs-light) [class*='bg-emerald-950'] { background-color: var(--rt-ok-bg); }
+:is(.rs-tool, .rs-light) .hover\:bg-amber-950\/20:hover { background-color: var(--rt-warn-bg); }
+:is(.rs-tool, .rs-light) :is(.border-red-900, .border-red-800, .border-red-700) { border-color: var(--rt-err-line); }
+:is(.rs-tool, .rs-light) :is(.border-amber-900, .border-amber-700, .border-yellow-700) { border-color: var(--rt-warn-line); }
+:is(.rs-tool, .rs-light) :is(.border-emerald-900, .border-emerald-800, .border-emerald-700) { border-color: var(--rt-ok-line); }
+:is(.rs-tool, .rs-light) [class*='border-silver-700'] { border-color: var(--rt-line); }
+:is(.rs-tool, .rs-light) :is(.border-gold-400, .border-security-700) { border-color: var(--rt-accent); }
+
+/* Zusätzliche Klassen aus den Governance-Modulen. */
+:is(.rs-tool, .rs-light) :is(.text-emerald-200) { color: var(--rt-ok-fg); }
+:is(.rs-tool, .rs-light) :is(.text-cyan-300, .text-cyan-400) { color: #0e7490; }
+:is(.rs-tool, .rs-light) :is(.text-slate-400, .text-slate-500) { color: var(--rt-fg-2); }
+:is(.rs-tool, .rs-light) :is(.border-slate-800, .border-slate-700) { border-color: var(--rt-line); }
+:is(.rs-tool, .rs-light) [class*='border-amber-500'] { border-color: var(--rt-warn-line); }
+:is(.rs-tool, .rs-light) [class*='border-emerald-500'] { border-color: var(--rt-ok-line); }
+
+/* Governance OS: Handoff-Tokens (--color-rs-*) auf die helle v3-Palette.
+   Spezifität (0,3,0) schlägt `.os-chrome.rs-app` aus governance-os-app.css. */
+.os-chrome.rs-app.rs-light {
+  --color-rs-hero: #ffffff;
+  --color-rs-bg-0: #ffffff;
+  --color-rs-bg-1: #f7f9fc;
+  --color-rs-bg-2: #eef1f6;
+  --color-rs-bg-3: #e4e8f0;
+  --color-rs-fg-0: #0a1020;
+  --color-rs-fg-1: #1f2a44;
+  --color-rs-fg-2: #4a5878;
+  --color-rs-fg-3: #5d6a84;
+  --color-rs-border: #dfe4ed;
+  --color-rs-border-strong: #c7cfde;
+  --color-rs-primary: #1e5aff;
+  --color-rs-primary-hover: #1846cc;
+  --color-rs-primary-light: #1e5aff;
+  /* Cyan bleibt dem Live-Status vorbehalten, auf Weiß abgedunkelt. */
+  --color-rs-cyan: #0e7490;
+  --color-rs-cyan-light: #0e7490;
+  --color-rs-violet: #5b4bd6;
+  --color-rs-success: #067647;
+  --color-rs-warning: #b54708;
+  --color-rs-danger: #b42318;
+  --rs-on-primary: #ffffff;
+  --os-bg: #ffffff;
+  --os-panel: #f7f9fc;
+  --os-text: #0a1020;
+  --os-gold: #1e5aff;
+  --os-cream: #1e5aff;
+  --os-focus-ring: rgba(30, 90, 255, 0.4);
+  --context-accent: #1e5aff;
+  --context-bg: #ffffff;
+  --context-text: #0a1020;
+  --context-secondary: #4a5878;
+}
+
+/* Feste Hex-Klassen aus den Governance-Modulen (dunkles Brand v4). */
+.rs-light :is(.text-\[\#00B8D4\], .text-\[\#4FD4E8\]) { color: #0e7490; }
+.rs-light .border-\[\#00B8D4\] { border-color: #0e7490; }
+.rs-light :is(.text-\[\#F2C98A\], .text-\[\#FBE7BD\], .text-\[\#e4cfa2\], .text-\[\#d6ae52\]) { color: var(--rt-accent); }
+.rs-light .border-\[\#F2C98A\] { border-color: var(--rt-accent); }
+.rs-light :is(.bg-\[\#F2C98A\], .bg-\[\#e4cfa2\]) { background-color: var(--rt-accent); color: #ffffff; }
+.rs-light :is(.text-\[\#C9D1E0\], .text-\[\#f3ead8\]) { color: var(--rt-fg-1); }
+.rs-light .text-\[\#9a917f\] { color: var(--rt-fg-2); }
+.rs-light .bg-\[\#14171e\] { background-color: var(--rt-surface); }
+
+/* Primäraktionen der Tool-Seiten: Security-Blue wie die Startseite v3,
+   Amber bleibt Statusfarbe (Warnung). Nur im Tool-Scope. */
+.rs-tool .bg-amber-500.text-obsidian-950 { background-color: var(--rt-accent); color: #ffffff; }
+.rs-tool .bg-amber-500.text-obsidian-950:hover { background-color: var(--rt-accent-strong); }
+.rs-tool .from-amber-500.to-amber-700 { background-image: none; background-color: var(--rt-accent); }
+
+/* Weiße Schrift in den Governance-Modulen: auf den jetzt hellen Flächen
+   wird sie dunkel. Sie bleibt weiß, wenn das Element selbst oder ein
+   Vorfahre eine farbige Fläche trägt (Buttons, Icon-Kacheln, Verlaufs-
+   karten). Neutrale Flächen (obsidian/titanium/rs-bg/white/transparent/
+   black-Overlay) zählen nicht als farbig. */
+.rs-light :is(.text-white, [class*='text-white/']):not([class*='bg-']:not([class*='bg-obsidian'], [class*='bg-titanium'], [class*='bg-rs-bg'], [class*='bg-white'], [class*='bg-transparent'], [class*='bg-black'])):not(:is([class*='bg-']:not([class*='bg-obsidian'], [class*='bg-titanium'], [class*='bg-rs-bg'], [class*='bg-white'], [class*='bg-transparent'], [class*='bg-black'])) *) {
+  color: var(--rt-fg-0);
+}

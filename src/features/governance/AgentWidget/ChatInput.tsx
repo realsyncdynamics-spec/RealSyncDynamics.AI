@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { PUBLIC_PRICING_VISIBLE } from '../../../config/public-pricing';
 
 const TENANT_QUICK = [
   { label: 'Risiko-Übersicht', text: 'Gib mir die aktuelle Risiko-Übersicht über alle meine Assets.' },
@@ -13,7 +14,10 @@ export const ANON_QUICK = [
   { label: 'Kundenanfragen', text: 'Ich möchte Kundenanfragen per Chat oder Telefon mit KI beantworten. Was davon kann ich heute schon nutzen?' },
   { label: 'Website-Check', text: 'Wie prüfe ich meine Website auf Tracking, Cookies und Datenschutz-Risiken?' },
   { label: 'Website bauen', text: 'Ich brauche eine neue Website oder Landingpage. Welche Möglichkeiten habt ihr?' },
-  { label: 'Pakete', text: 'Welche Pakete gibt es und wo finde ich die Preise?' },
+  // Preispakete sind seit 03.12.2026 nicht öffentlich (src/config/public-pricing.ts).
+  PUBLIC_PRICING_VISIBLE
+    ? { label: 'Pakete', text: 'Welche Pakete gibt es und wo finde ich die Preise?' }
+    : { label: 'Kontakt', text: 'Wie kann ich euch erreichen, wenn ich eine Frage habe?' },
 ];
 
 export function ChatInput(props: {

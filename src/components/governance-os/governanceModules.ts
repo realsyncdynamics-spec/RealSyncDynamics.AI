@@ -33,8 +33,8 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     id: 'overview',
     label: 'Übersicht',
     icon: 'Home',
-    // Canonical Command Center — /app alone only redirects; tab must land on the live surface.
-    route: '/app/dashboard',
+    // Governance remains a separate protected module alongside the new home.
+    route: '/governance/dashboard',
     status: 'live',
     gate: { kind: 'all' },
     description: 'Zentrale Governance-Übersicht (ComplianceStatusDashboard)',
@@ -47,7 +47,7 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     route: '/app/home',
     status: 'live',
     gate: { kind: 'all' },
-    description: 'Alias auf das Command Center (Auth erforderlich)',
+    description: 'Alias auf die Sync & AI Startfläche (Auth erforderlich)',
   },
   {
     id: 'modules',
@@ -502,6 +502,28 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     status: 'beta',
     gate: { kind: 'all' },
     description: 'Token-Verbrauch des Mandanten',
+  },
+  {
+    // ADR 0012: gemeinsames Studio. Freischaltung je App im Studio selbst
+    // (Spalten-Sperre), deshalb hier kein Gate.
+    id: 'app-studio',
+    label: 'App Studio',
+    icon: 'Sparkles',
+    route: '/app/studio/landing-builder',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Apps bauen und bearbeiten: Assistent links, Vorschau rechts',
+  },
+  {
+    // Startfläche „Sync.AI Workspace“: alle Apps in Gruppen, Aufgaben-Eingabe.
+    // Status je App aus implementation-status.ts; Sperren in den Apps selbst.
+    id: 'workspace',
+    label: 'Workspace',
+    icon: 'Home',
+    route: '/app/workspace',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Alle Apps auf einen Blick, Aufgabe starten',
   },
   {
     id: 'evidence-integrity',

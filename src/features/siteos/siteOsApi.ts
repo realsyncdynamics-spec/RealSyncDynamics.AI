@@ -564,6 +564,39 @@ export async function deployPublishPreview(args: {
   return { kind: 'ok', data: data as PublishPreviewResponse };
 }
 
+export interface PublishRollbackResponse {
+  ok: true;
+  rollback: {
+    /** true: derselbe Rollback lief bereits; nichts wurde erneut ausgelöst. */
+    idempotent_replay: boolean;
+    rolled_back_from: string;
+    deployment_id: string;
+    url?: string;
+    artifact_sha256: string | null;
+    evaluation_id: string | null;
+    rolled_back_at: string;
+    recording_complete?: boolean;
+    recording_warnings?: string[];
+  };
+}
+
+/**
+ * Production auf die vorherige veröffentlichte Version zurücksetzen (M1 L6).
+ * Der Browser nennt nur die Version, die er als live gesehen hat; Ziel,
+ * Cloudflare-Projekt und Artefakt bestimmt der Server aus dem Deploy-Protokoll.
+ */
+export async function rollbackPublishProduction(args: {
+  tenant_id: string;
+  blueprint_id: string;
+  from_deployment_id: string;
+  confirm_rollback: true;
+}): Promise<SiteOsResult<PublishRollbackResponse>> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('siteos/publish-rollback', { body: args });
+  if (error) return await mapErrorDetailed(error);
+  return { kind: 'ok', data: data as PublishRollbackResponse };
+}
+
 export interface PublishProductionResponse {
   ok: true;
   production: {

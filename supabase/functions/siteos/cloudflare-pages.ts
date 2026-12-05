@@ -157,6 +157,42 @@ export async function getPagesDeployment(args: {
 }
 
 /**
+ * Point the Pages production environment back to an earlier, successful
+ * production deployment (Cloudflare Pages rollback API). No upload, no new
+ * artifact: Cloudflare re-serves bytes it already holds. The governance
+ * decision (which deployment, who may) stays in the SiteOS rollback flow.
+ */
+export async function rollbackPagesProduction(args: {
+  accountId: string;
+  apiToken: string;
+  projectName: string;
+  deploymentId: string;
+  fetchImpl?: typeof fetch;
+}): Promise<PagesDeploymentRef> {
+  const fetchImpl = args.fetchImpl ?? fetch;
+  requireCredentials(args.accountId, args.apiToken);
+  const deployment = await cfRequest<PagesDeploymentApi>(
+    fetchImpl,
+    `/accounts/${encodeURIComponent(args.accountId)}/pages/projects/${encodeURIComponent(args.projectName)}/deployments/${encodeURIComponent(args.deploymentId)}/rollback`,
+    args.apiToken,
+    { method: 'POST' },
+  );
+  if (!deployment?.id) {
+    throw new CloudflarePagesError(
+      502,
+      'CLOUDFLARE_BAD_RESPONSE',
+      'Cloudflare rollback response lacked a deployment',
+    );
+  }
+  return {
+    id: deployment.id,
+    url: deployment.url,
+    environment: deployment.environment ?? null,
+    branch: deployment.deployment_trigger?.metadata?.branch ?? null,
+  };
+}
+
+/**
  * Deploy a governed release to a preview branch only.
  * Can create the Direct Upload project when it does not exist yet.
  */

@@ -50,6 +50,17 @@ const APPROVER_LABEL: Record<StudioAppManifest['approvals'][number]['by'], strin
   none: 'keine Freigabe nötig',
 };
 
+function engineLabel(engine: StudioAppManifest['assistant']['engine']): string {
+  switch (engine.kind) {
+    case 'siteos-refine':
+      return 'regelbasiert (SiteOS) · kein KI-Modell';
+    case 'ai-gateway':
+      return `AI Gateway · Profil ${engine.defaultProfile}`;
+    case 'bot-runtime':
+      return 'Bot-Laufzeit · Regelprüfung vor jeder Antwort';
+  }
+}
+
 export function StudioHeader({
   app,
   tenantId,
@@ -61,10 +72,7 @@ export function StudioHeader({
 }) {
   const status = getImplementation(app.statusRef)?.status;
   const usage = useMonthlyAiCost(tenantId);
-  const engine =
-    app.assistant.engine.kind === 'siteos-refine'
-      ? 'regelbasiert (SiteOS) · kein KI-Modell'
-      : `AI Gateway · Profil ${app.assistant.engine.defaultProfile}`;
+  const engine = engineLabel(app.assistant.engine);
 
   return (
     <header

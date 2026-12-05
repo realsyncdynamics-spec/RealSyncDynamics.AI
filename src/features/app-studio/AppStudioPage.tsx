@@ -27,6 +27,7 @@ import { DEFAULT_STUDIO_APP_ID, STUDIO_APPS, getStudioApp, isStudioApp } from '.
 import { StudioHeader } from './StudioHeader';
 import { LandingBuilderStudio } from './apps/LandingBuilderStudio';
 import { AppBuilderStudio } from './apps/AppBuilderStudio';
+import { WhatsAppBotStudio } from './apps/WhatsAppBotStudio';
 
 /**
  * Weiß/Carbon nur im Studio (Owner-Freigabe 2026-12-05): `.eos-light` legt
@@ -136,6 +137,8 @@ function StudioColumn({
       // Hier ist die Spalte freigegeben; die Engine prüft es trotzdem selbst
       // (Governance-Gate), und das Gateway setzt `siteos.builder` serverseitig durch.
       return <AppBuilderStudio header={header} tenantId={tenantId} entitled={decision.allowed} compact={compact} />;
+    case 'whatsapp-bot':
+      return <WhatsAppBotStudio header={header} tenantId={tenantId} compact={compact} />;
     default:
       return <Notice testId={`studio-planned-${app.id}`}>{app.name}: im Studio geplant.</Notice>;
   }

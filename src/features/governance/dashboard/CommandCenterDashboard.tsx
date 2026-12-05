@@ -36,6 +36,7 @@ import { BrowserRuntimePanel } from './BrowserRuntimePanel';
 import { OsControlStrip } from './OsControlStrip';
 import { RuntimeEventsFeed } from './RuntimeEventsFeed';
 import { CustomerStartPanel } from './CustomerStartPanel';
+import { DashboardPlatformCatalog } from './DashboardPlatformCatalog';
 import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
 import './sample-workspace.css';
@@ -198,6 +199,9 @@ export function CommandCenterDashboard() {
           data={tenantData}
         />
       )}
+      {/* Additive platform catalog; the command center and its governance
+          controls remain rendered below without route or data-source changes. */}
+      <DashboardPlatformCatalog />
       {/* WP-4: Während der Einrichtung zeigt die Beispielansicht, wie das
           Dashboard mit Daten aussieht — ohne Beispieldaten im Mandanten.
           Erst bei einem nachweislich offenen Schritt, sonst blitzte der

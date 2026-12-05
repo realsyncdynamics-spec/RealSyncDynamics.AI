@@ -195,6 +195,27 @@
       "art": "ID",
       "grund": "Rueckfall-Kennung im UUID-Layout. Der Kommentar daneben stellt klar: 'KEIN echtes UUIDv4, KEIN Crypto-Anspruch'.",
       "seit": "2026-09-14"
+    },
+    {
+      "datei": "src/components/landing/company/spaceSceneV5.ts",
+      "fundstellen": 14,
+      "art": "ZUFALL",
+      "grund": "Sternenfeld (Position, Farbe, Groesse) und Sternschnuppen (Startpunkt, Takt) der Weltraumszene. Dekoration, keine Aussage.",
+      "seit": "2026-12-05"
+    },
+    {
+      "datei": "src/components/landing/v5/heroEuropeNetwork3D.ts",
+      "fundstellen": 3,
+      "art": "ZUFALL",
+      "grund": "Partikelpositionen der 3D-Netzszene (Radius, Theta, Phi). Dekoration; eine feste Liste saehe gleichfoermig aus.",
+      "seit": "2026-12-05"
+    },
+    {
+      "datei": "src/components/landing/v7/EuropeMapCanvas.tsx",
+      "fundstellen": 5,
+      "art": "ZUFALL",
+      "grund": "Animation der Verbindungsboegen auf der Europakarte (Tempo, Verzoegerung, naechstes Paar). Dekoration, keine Messung.",
+      "seit": "2026-12-05"
     }
   ]
 }

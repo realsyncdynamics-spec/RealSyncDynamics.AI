@@ -36,6 +36,7 @@ vi.mock('../../supabase/functions/_shared/cost-cap.ts', () => {
   return {
     reserveLlmBudget: (...a: unknown[]) => reserveLlmBudget(...a),
     settleLlmBudget: vi.fn(async () => ({ ledgerRowId: 1 })),
+    finalizeLlmReservation: vi.fn(async () => 'settled'),
     CostCapError,
   };
 });

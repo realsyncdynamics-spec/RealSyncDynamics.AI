@@ -155,3 +155,74 @@ export async function settleLlmBudget(
   }
   return { ledgerRowId: Number(data) };
 }
+
+// ---------------------------------------------------------------------------
+// S1 (runtime-security-plan-2026-12): eine Reservierung wird auf jedem Pfad
+// genau einmal abgeschlossen. Keine neue Budgetlogik, keine Migration: die
+// Freigabe ist ein Settle auf gemessen 0 über cost_writer_settle. Ein zweiter
+// Abschluss derselben Reservierung lehnt die RPC ab (keine Doppelgutschrift).
+// ---------------------------------------------------------------------------
+
+export type LlmReservationOutcome =
+  /** Anbieter hat geantwortet; Verbrauch gemessen (auch 0 Tokens). */
+  | { kind: 'measured'; usd: number; units: number }
+  /** Nachweislich nicht an den Anbieter gesendet → vollständig freigeben. */
+  | { kind: 'not_sent'; reason: string }
+  /**
+   * Verbrauch unbekannt (z. B. Timeout nach dem Senden). Nicht pauschal
+   * stornieren: die Reservierung läuft ab und wird durch
+   * cost_sweep_expired_reservations zum Schätzwert verbucht; ein späterer
+   * gemessener Settle korrigiert per Storno (corrects_id).
+   */
+  | { kind: 'unknown'; reason: string };
+
+export type LlmReservationFinalization = 'settled' | 'released' | 'left_for_sweep' | 'failed';
+
+export async function finalizeLlmReservation(
+  admin: AdminClient,
+  reservationId: string,
+  outcome: LlmReservationOutcome,
+  context: { toolKey?: string | null } = {},
+): Promise<LlmReservationFinalization> {
+  if (outcome.kind === 'unknown') {
+    console.warn(JSON.stringify({
+      level: 'warn', scope: 'cost_cap_reservation_left_for_sweep',
+      reservation_id: reservationId, tool_key: context.toolKey ?? null, reason: outcome.reason,
+    }));
+    return 'left_for_sweep';
+  }
+
+  let unitsActual = 0;
+  let unitPriceUsd = 0;
+  if (outcome.kind === 'measured') {
+    const usd = Number.isFinite(outcome.usd) && outcome.usd > 0 ? outcome.usd : 0;
+    const units = Number.isFinite(outcome.units) && outcome.units > 0 ? outcome.units : 0;
+    if (units > 0) {
+      unitsActual = units;
+      unitPriceUsd = usd / units;
+    } else if (usd > 0) {
+      unitsActual = 1;
+      unitPriceUsd = usd;
+    }
+  }
+
+  try {
+    await settleLlmBudget(admin, {
+      reservationId,
+      costKind: 'llm_input',
+      unitsActual,
+      unitPriceUsd,
+    });
+    return outcome.kind === 'measured' ? 'settled' : 'released';
+  } catch (e) {
+    // Nachvollziehbares Event ohne Prompt/Eingabe. Die Reservierung bleibt
+    // offen und wird vom Sweep zum Schätzwert verbucht (fail-closed: eher
+    // zu viel als zu wenig gezählt).
+    console.error(JSON.stringify({
+      level: 'error', scope: 'cost_cap_settle_failed',
+      reservation_id: reservationId, tool_key: context.toolKey ?? null,
+      outcome: outcome.kind, message: (e as Error)?.message ?? String(e),
+    }));
+    return 'failed';
+  }
+}

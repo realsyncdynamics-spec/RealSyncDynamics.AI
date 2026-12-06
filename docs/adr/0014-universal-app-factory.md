@@ -36,7 +36,7 @@ flowchart TD
   I[Interne REA / Software Factory] --> J[Separate BAMA / BAWA Pilot-Repos]
 ```
 
-Routing und Phasenkoordination getrennt halten: routeSkill selektiert deterministisch aus zugelassenen Profilen; der vorhandene Executor prüft Fähigkeiten, Mandant, Budget und Freigabe. Ein möglicher Phasenstatus ist nur Workflow-Daten, keine zweite Policy-Engine. App Studio nutzt bestehende UI-/API-Verträge; kein Client-Zugriff auf Build-Secrets. Web-Vorschau bleibt isoliert; niemals generierten Code in der privilegierten App-Origin ausführen. Supabase dient gegebenenfalls dem autorisierten Status/Artefakt-Metadatenzugriff, Cloudflare Pages der Web-Auslieferung, nicht nativen OS-Builds.
+Routing und Phasenkoordination getrennt halten: routeSkill selektiert deterministisch aus zugelassenen Profilen; der vorhandene Executor (`src/core/runtime/executor.ts`) prüft heute Registry, Handler, Eingabe, Capabilities und Approval-Gate. **Budget-Reservierung und Kill-Switch prüft er nicht**, und `tenant_id` kommt aus der `ExecutionInput` des Aufrufers (DEPUTY-Befund 06.12.2026). Für B2 sind daher Voraussetzung: serverseitige Budget-Prüfung vor Ausführung (Abhängigkeit von ADR 0013 Budget-Autorität bzw. `cost_check_and_reserve`), Kill-Switch fail-closed und Mandant ausschließlich serverseitig aus der Auth-Sitzung (AGENTS.md). Ein möglicher Phasenstatus ist nur Workflow-Daten, keine zweite Policy-Engine. App Studio nutzt bestehende UI-/API-Verträge; kein Client-Zugriff auf Build-Secrets. Web-Vorschau bleibt isoliert; niemals generierten Code in der privilegierten App-Origin ausführen. Supabase dient gegebenenfalls dem autorisierten Status/Artefakt-Metadatenzugriff, Cloudflare Pages der Web-Auslieferung, nicht nativen OS-Builds.
 
 ## Roadmap und Gates
 
@@ -45,18 +45,18 @@ Routing und Phasenkoordination getrennt halten: routeSkill selektiert determinis
 | A0 | Inventar, feste Upstream-Commit-SHAs, statischer Skript-/Dependency-Audit, Lizenzinventar | unabhängiger Review; keine ungeprüfte Ausführung |
 | A1 | optionaler Windows Duplicate Finder in separatem Repo, lokal in isolierter VM, ausschließlich synthetische Testdateien | separates GO; keine produktiven Secrets; identischer Inhalt per Hash plus Bytevergleich vor destruktiver Aktion, TOCTOU-Schutz; Hardlinks/Symlinks/Reparse Points prüfen; bestätigte Kopien in Papierkorb, Wiederherstellung testen |
 | A2 | optionaler macOS-Pilot, geeigneter Apple-Host | eigenes GO, native UI-/Funktionsprüfungen |
-| B0 | aktuelle App-Studio-PRs und bestehende Skill-/Runtime-Verträge abgleichen | Basisarchitektur akzeptiert, keine Doppelstruktur |
+| B0 | aktuelle App-Studio-PRs und bestehende Skill-/Runtime-Verträge abgleichen | Basisarchitektur akzeptiert, keine Doppelstruktur; Ablageort für Phasenstatus und Artefakt-Manifest festgelegt unter Wiederverwendung vorhandener Bausteine (`ExecutionTracer`/`runtime_events`, Evidence, Approvals), keine neue Parallelstruktur |
 | B1 | Discovery, Requirements, Architecture, Planning, Implementation, Design als separat aufrufbare Schritte | Workflow-Vertrag und negative Berechtigungstests |
-| B2 | Testing, Security, Packaging, Release, Maintenance für Web/PWA; Artefakt-Manifest, UI-Vorschau | Sandbox-/Mandantentests, reproduzierbarer Build, DEPUTY-Review und bestehende Release-Gates |
+| B2 | Testing, Security, Packaging, Release, Maintenance für Web/PWA; Artefakt-Manifest, UI-Vorschau | Budget-/Kill-Switch-Prüfung im Ausführungspfad nachgewiesen (siehe Zielarchitektur), Sandbox-/Mandantentests, reproduzierbarer Build, DEPUTY-Review und bestehende Release-Gates |
 | C | Windows/macOS, danach Android/iOS als mögliche App-Builder-Adapter | separate Produkt-, Architektur-, Datenschutz-, Kosten- und Distributionsfreigabe; kein automatisches GO |
 
 A und B sind unterschiedliche Pfade. A dient der internen Lernkurve; B darf K6 P0/P1/P2 nicht verzögern. C bleibt NO-GO bis zur Freigabe. Kein konkreter Liefertermin oder Leistungsclaim.
 
 ## Design
 
-AGENTS.md schreibt Hard-Edge vor. Rev. 1.1 wünscht eine helle Kundensicht. Vorschlag: helles Customer Workspace, bestehende Hard-Edge Governance/Security Console, individuell gestaltete generierte Apps. Kontrast, Tastaturnavigation, reduzierte Bewegung, Statusfarben und responsive Darstellung prüfen. Keine Regeländerung ohne separaten Founder-Entscheid. PR #2518 als Referenz prüfen, nicht als bereits geltenden Designstandard behaupten.
+AGENTS.md schreibt Hard-Edge-UI vor (90°-Kanten, Monospace für Metadaten, Palette Obsidian/Titanium/Security-Blue). Eine helle Kundensicht verträgt sich mit den Kanten, nicht aber mit der Palette; Rev. 1.1 wünscht eine helle Kundensicht. Vorschlag: helles Customer Workspace, bestehende Hard-Edge Governance/Security Console, individuell gestaltete generierte Apps. Kontrast, Tastaturnavigation, reduzierte Bewegung, Statusfarben und responsive Darstellung prüfen. Keine Regeländerung ohne separaten Founder-Entscheid. PR #2518 als Referenz prüfen, nicht als bereits geltenden Designstandard behaupten.
 
-[Draftly](https://www.draftly.space/) dient als funktionale Referenz: Designbibliothek, Branchenvorlagen, Prompt-to-Website, visueller Editor, Animationen, Medien, Responsive Preview, Export und Veröffentlichung. Eigene Vorlagen/Assets erstellen oder separat lizenzieren. Keine Kopie proprietärer Designs oder Quellen. Keine externe Medienintegration ohne Datenschutz-, Kosten- und Rechteprüfung.
+[Draftly](https://www.draftly.space/) dient nur intern als funktionale Referenz (keine öffentliche Aussage, kein Vergleichsclaim): Designbibliothek, Branchenvorlagen, Prompt-to-Website, visueller Editor, Animationen, Medien, Responsive Preview, Export und Veröffentlichung. Eigene Vorlagen/Assets erstellen oder separat lizenzieren. Keine Kopie proprietärer Designs oder Quellen. Keine externe Medienintegration ohne Datenschutz-, Kosten- und Rechteprüfung.
 
 ## Worker- und Kostenvergleich (Orientierung, USD, keine Buchung)
 
@@ -87,6 +87,12 @@ Quellen (abgerufen 06.12.2026):
 | Exfiltration/Secrets | minimaler Netzwerkzugriff, Egress-Allowlist, kurzlebige scoped Credentials; kein produktiver Token im Worker; Signieren getrennt vom untrusted Build |
 | Kosten/Abbruch | serverseitiges Budget und Quoten vor Ausführung, Laufzeitlimit, Kill-Switch fail-closed, Abbruch/cleanup |
 | Lieferkette | gepinnte SDK/Dependency-Versionen, SBOM, Lizenzinventar, Scan, SHA-256-Artefaktmanifest, Herkunftsnachweis |
+| Prompt-Injection über Kundenanforderungen | Anforderungen und Referenzinhalte als untrusted data; generierter Code nur in isolierter Sandbox; statische Prüfung und Review vor Build/Freigabe; keine Secrets im Generierungskontext |
+| Worker-Images | gepinnte, reproduzierbare Images mit Herkunftsnachweis; definierter Patchzyklus; kurzlebig pro Job |
+| Signierschlüssel | Verwahrung in HSM/KMS bzw. Cloud-Signing-Dienst; Signieren als getrennter, freigabepflichtiger Schritt (Vier-Augen); kein Schlüssel im Worker |
+| Aufbewahrung und Löschung | Fristen für Artefakte, Build-Logs und Kundeneingaben festlegen; Löschung nachweisbar (DSGVO); Logs ohne personenbezogene Rohdaten |
+| Preview-Origin | generierte Web-Apps nur auf separater Sandbox-Domain, nie auf der App-Origin; konkrete Domain vor B2 festlegen |
+| Lizenzen generierten Codes | Abhängigkeiten generierter Apps per SBOM und Lizenzscan prüfen; Herkunft von Vorlagen/Assets dokumentieren |
 | Native Distribution | Windows MSIX/Installer mit geeigneter Signatur, macOS Developer ID/Notarisierung je Kanal; iOS/Android separat prüfen; keine Signing-Keys im Repo |
 | Updates und Rücknahme | signierte Updates, Versions-/Rollback-Strategie, Freigabe vor Veröffentlichung, Sperrung kompromittierter Artefakte |
 | Dateioperationen | expliziter Scope, lokale Verarbeitung, keine irreversible automatische Löschung, Testdatensatz und Wiederherstellung |
@@ -111,10 +117,10 @@ Stand 06.12.2026, auf den oben gepinnten Commits. Nur gelesen (GitHub API), nich
 | Befund | Fundstelle | Risiko | Kontrolle für A1 |
 |---|---|---|---|
 | `allowed-tools` mit `Bash(git *)`, `Bash(dotnet *)`/`Bash(swift *)` erlaubt bei aktivem Skill u. a. `git push` oder `dotnet tool install` ohne Rückfrage | BAWA `skills/start/new-windows-app/SKILL.md:5` (gegengeprüft), `ship/build-and-verify/SKILL.md:4`, `design/app-icon/SKILL.md:4`; BAMA analog | mittel | Frontmatter im Fork entfernen oder einschränken; Agent ohne Push-Recht |
-| `link-skills.ps1` löscht gleichnamige Einträge in `~/.claude/skills` und `~/.agents/skills` (`(Get-Item $link).Delete()`) und legt Junctions an; generische Namen (`research`, `clone`, `performance`); BAMA/BAWA kollidieren | BAWA `scripts/link-skills.ps1:10-11` (gegengeprüft), BAMA `scripts/link-skills.sh:12` (`ln -sfn`) | mittel | nie ausführen; nur Plugin-Installation; BAMA und BAWA nicht gemeinsam verlinken |
+| `link-skills.ps1` entfernt gleichnamige Einträge (Junctions, Dateien, leere Ordner; gefüllte Verzeichnisse scheitern) in `~/.claude/skills` und `~/.agents/skills` (`(Get-Item $link).Delete()`) und legt Junctions an; generische Namen (`research`, `clone`, `performance`); BAMA/BAWA kollidieren | BAWA `scripts/link-skills.ps1:10-11` (gegengeprüft), BAMA `scripts/link-skills.sh:12` (`ln -sfn`) | mittel | nie ausführen; nur Plugin-Installation; BAMA und BAWA nicht gemeinsam verlinken |
 | `-ExecutionPolicy Bypass` pro Prozess | BAWA `plan/clone/SKILL.md:45`, `start/new-windows-app/SKILL.md:68-72` | niedrig | bei signaturpflichtiger Policy beachten |
 | App-spezifische Löschungen/Kopien außerhalb des Projekts (`rm -rf ~/Applications/<App>.app`, `robocopy /MIR` nach `%LOCALAPPDATA%\Programs\<App>`), `Stop-Process -Force` nach App-Name | BAMA `template/build.sh:42`; BAWA `template/build.ps1:31,46,50-56` | niedrig | nur in isolierter VM |
-| Installationen per `winget`/`dotnet tool install --global` werden empfohlen (mit „Ask before installing“) | BAWA `start/new-windows-app/SKILL.md:62`, `code/performance/SKILL.md:39-40` | niedrig | Einzelfreigabe je Installation |
+| Installationen werden empfohlen: `winget install Microsoft.DotNet.SDK.10` ohne Rückfrage-Hinweis; `dotnet tool install --global` mit „Ask before installing“; dauerhafte Änderung `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, ausdrücklich durch den Nutzer | BAWA `start/new-windows-app/SKILL.md:62`, `:69-72`; `code/performance/SKILL.md:39-40` | niedrig | Einzelfreigabe je Installation |
 | HIG-JSON-Download von developer.apple.com (nur geparst) | BAMA `design/mac-design/scripts/hig.sh:12,18` | niedrig | — |
 | NuGet-Pakete exakt gepinnt (u. a. Microsoft.WindowsAppSDK 2.6.4, Microsoft.Data.Sqlite 10.0.14, CommunityToolkit.Mvvm 8.4.2, Svg.Skia 5.2.3), aber ohne Lockfile; BAMA ohne externe Swift-Pakete | BAWA-Template `*.csproj`; BAMA `Package.swift` | niedrig | Lockfile und SBOM im Pilot-Repo |
 

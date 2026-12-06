@@ -3,6 +3,7 @@
 //
 // Pipeline:
 //   gateFeature(ai.tool.<key> | tool.required_entitlement_key)
+//   kill switch (S3) · PDP (S10, aiToolPep.ts)
 //   pre-check call/token quota
 //   callProvider
 //   ai_tool_runs INSERT (success or error)
@@ -15,11 +16,20 @@ import { callProvider, ProviderError } from './providers.ts';
 import { requireVerifiedAiResidency } from './residencyGuard.ts';
 import { reserveLlmBudget, finalizeLlmReservation, CostCapError } from './cost-cap.ts';
 import { checkAiExecutionAllowed, killSwitchErrorOf } from './ai-kill-switch.ts';
+import { checkAiToolPolicy } from './aiToolPep.ts';
+import { parseEnforcementMode, parsePdpTimeoutMs } from './aiGateway/pdpGuard.ts';
+import { decide } from './pdp/decide.ts';
 import { NO_USAGE, providerCostUsd, type TokenUsage } from './providerCost.ts';
 import {
   BotBudgetError, aiFailureWasNotSent, inputTokenUpperBound, type AiBudgetGuard,
 } from './bot-budget.ts';
 import type { ExecutionZone, RuntimeClass } from './pricing.generated.ts';
+
+// Deno.env in Edge Functions; in vitest fehlt Deno → undefined (= Standard).
+function readEnv(name: string): string | undefined {
+  // deno-lint-ignore no-explicit-any
+  return (globalThis as any).Deno?.env?.get?.(name) ?? undefined;
+}
 
 export interface RunAiToolOptions {
   /** Forwarded to ai_tool_runs.metadata. Shadow fields below override collisions. */
@@ -291,6 +301,44 @@ export async function runAiTool(
     effectiveModelId  = tool.ollama_model_id;
   }
 
+  // S10: PDP vor Budgetreservierung und Anbieteraufruf — derselbe
+  // Kontrollvertrag wie im ai-gateway (Schalter AI_GATEWAY_ENFORCEMENT,
+  // fail-closed bei Fehler, Timeout oder unklarer Antwort). Bewertet werden
+  // Werkzeug, Anbieter, Modell und Residenz, nie der Eingabetext.
+  const policy = await checkAiToolPolicy({
+    mode: parseEnforcementMode(readEnv('AI_GATEWAY_ENFORCEMENT')),
+    timeoutMs: parsePdpTimeoutMs(readEnv('AI_GATEWAY_PDP_TIMEOUT_MS')),
+    decide: (request) => decide(admin, request),
+  }, {
+    tenantId,
+    userId,
+    toolKey: tool.key,
+    provider: effectiveProvider,
+    modelId: effectiveModelId,
+    residency,
+  });
+  if (!policy.allowed) {
+    await insertErrorRun(admin, {
+      tenant_id: tenantId,
+      tool_id: tool.id,
+      tool_key: tool.key,
+      user_id: userId,
+      duration_ms: 0,
+      status: 'error',
+      error_code: policy.code,
+      error_message: 'policy check denied; provider not called',
+      metadata: {
+        ...(opts.metadata ?? {}),
+        residency,
+        provider: effectiveProvider,
+        model_id: effectiveModelId,
+        policy_decision: policy.decision?.decision ?? null,
+        policy_ids: policy.decision?.matched_policy_ids ?? [],
+      },
+    }, { tool_key: tool.key, provider: effectiveProvider, model_id: effectiveModelId });
+    throw new AiInvokeError(policy.message, policy.code, policy.status);
+  }
+
   // P4-impl-3 — reserve budget against the monthly USD-cap BEFORE the
   // provider call. Local inference is free at the per-call level and
   // sits outside the LLM-USD cap, so reservation is skipped for ollama.
@@ -458,6 +506,9 @@ export async function runAiTool(
         residency,
         provider: effectiveProvider,
         cost_source: effectiveProvider === 'ollama' ? 'local' : 'ssot',
+        policy_mode: policy.mode,
+        policy_decision: policy.decision?.decision ?? null,
+        policy_ids: policy.decision?.matched_policy_ids ?? [],
         ...shadowRating,
       },
     }).select('id').single();

@@ -16,6 +16,11 @@ import {
 } from '../../supabase/functions/ai-gateway/handler.ts';
 
 const callProvider = vi.fn();
+// S10: runAiTool fragt jetzt den PDP (aiToolPep.ts). Hier eine erlaubende
+// Entscheidung, damit diese Tests weiter nur ihr eigenes Thema prüfen.
+vi.mock('../../supabase/functions/_shared/pdp/decide.ts', () => ({
+  decide: async () => ({ decision: 'allow', reasons: [], matched_policy_ids: [], primary_policy_id: null, snapshot_version: 'test' }),
+}));
 vi.mock('../../supabase/functions/_shared/providers.ts', () => {
   class ProviderError extends Error {
     code: string;

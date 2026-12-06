@@ -185,7 +185,8 @@ describe('ein Entscheidungskern, zwei Aufrufer', () => {
     expect(helper).toMatch(/\} catch \(e\) \{/);
     expect(helper).toContain("scope: 'ai_tool_runs_insert_failed'");
     expect(helper).not.toMatch(/\bthrow\b/);
-    expect(ai.match(/await insertErrorRun\(admin, \{/g) ?? []).toHaveLength(3);
+    // S10: vierte Fehlerzeile für die PDP-Ablehnung vor dem Anbieteraufruf.
+    expect(ai.match(/await insertErrorRun\(admin, \{/g) ?? []).toHaveLength(4);
     // Helfer + Erfolgszeile — ein weiterer direkter Insert gehört hier entschieden.
     expect(ai.split(".from('ai_tool_runs').insert(").length - 1).toBe(2);
   });

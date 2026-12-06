@@ -155,6 +155,36 @@ describe('S1 — Ledger-Reservierung in runAiTool', () => {
     expect(warnSpy.mock.calls.some((c: unknown[]) => String(c[0]).includes('cost_cap_reservation_left_for_sweep'))).toBe(true);
   });
 
+  it.each(['PROVIDER_UNPAID_TIER_BLOCKED', 'PROVIDER_UNSUPPORTED'])(
+    'nicht gesendet (%s) → Reservierung freigegeben (Settle auf 0)',
+    async (code) => {
+      const m = makeAdmin();
+      callProvider.mockRejectedValue(await providerError('blocked before send', code));
+      await expect(runAiTool(m.admin as never, 't1', 'u1', 'vps_status', 'hi')).rejects.toMatchObject({ code });
+      expect(m.settles()).toHaveLength(1);
+      expect(m.settles()[0].args).toMatchObject({ p_units_actual: 0, p_unit_price_usd: 0 });
+    },
+  );
+
+  it('fremde Ausnahme (kein ProviderError, z. B. SDK/Netz) → Verbrauch unbekannt, keine Freigabe', async () => {
+    const m = makeAdmin();
+    callProvider.mockRejectedValue(new TypeError('fetch failed'));
+    await expect(runAiTool(m.admin as never, 't1', 'u1', 'vps_status', 'hi')).rejects.toBeTruthy();
+    expect(m.settles()).toHaveLength(0);
+    expect(warnSpy.mock.calls.some((c: unknown[]) => String(c[0]).includes('cost_cap_reservation_left_for_sweep'))).toBe(true);
+  });
+
+  it('Settle-Fehler im Fehlerpfad → Event, ursprünglicher Fehler bleibt, kein Prompt im Log', async () => {
+    const m = makeAdmin({ settleError: 'db unavailable' });
+    callProvider.mockRejectedValue(await providerError('no key', 'PROVIDER_NOT_CONFIGURED'));
+    await expect(runAiTool(m.admin as never, 't1', 'u1', 'vps_status', 'GEHEIM'))
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_CONFIGURED' });
+    expect(m.settles()).toHaveLength(1);
+    const ev = errSpy.mock.calls.map((c: unknown[]) => String(c[0])).find((l: string) => l.includes('cost_cap_settle_failed'));
+    expect(JSON.parse(ev as string)).toMatchObject({ reservation_id: 'res-1', outcome: 'not_sent' });
+    expect(JSON.stringify(errSpy.mock.calls)).not.toContain('GEHEIM');
+  });
+
   it('genau ein Abschluss: scheitert danach das Bot-Budget, wird nicht erneut settled', async () => {
     const m = makeAdmin();
     callProvider.mockResolvedValue(okProvider);
@@ -182,7 +212,7 @@ describe('S1 — Ledger-Reservierung in runAiTool', () => {
     expect(JSON.stringify(errSpy.mock.calls)).not.toContain('GEHEIM');
   });
 
-  it('parallele Aufrufe: zweite Reservierung abgelehnt → kein zweiter Anbieteraufruf', async () => {
+  it('parallele Aufrufe: zweite Reservierung abgelehnt → kein zweiter Anbieteraufruf (Ablehnung gemockt; Atomarität belegt der DB-Test cost-ledger-atomic-reserve)', async () => {
     const m = makeAdmin({ reserveDecisions: ['allow', 'throttle'] });
     callProvider.mockResolvedValue(okProvider);
     const results = await Promise.allSettled([

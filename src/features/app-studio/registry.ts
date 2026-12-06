@@ -42,7 +42,7 @@ export const APP_BUILDER_APP: StudioAppManifest = {
   entitlements: ['siteos.builder'],
   approvals: [
     { label: 'Riskante Aufträge (Governance-Gate)', by: 'policy' },
-    { label: 'Speichern und Versionen (Vollansicht)', by: 'none' },
+    { label: 'Speichern als Version (Workspace)', by: 'none' },
   ],
   fullViewHref: '/build?kind=web_app',
 };

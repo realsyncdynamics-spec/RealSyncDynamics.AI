@@ -27,6 +27,10 @@ vi.mock('../../supabase/functions/_shared/entitlements.ts', () => ({
   gateFeature: vi.fn(async () => undefined),
   EntitlementError: class extends Error { code = 'X'; },
 }));
+vi.mock('../../supabase/functions/_shared/providerCost.ts', () => ({
+  NO_USAGE: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  providerCostUsd: (_p: string, _m: string, u: { input: number; output: number }) => (u.input + u.output) / 1000,
+}));
 vi.mock('../../supabase/functions/_shared/residencyGuard.ts', () => ({
   requireVerifiedAiResidency: () => 'cloud',
 }));
@@ -59,6 +63,11 @@ describe('checkAiExecutionAllowed', () => {
     ['Timeout/Ausnahme', { rpc: vi.fn(async () => { throw new Error('timeout'); }) }],
   ])('fail-closed: %s → unavailable', async (_n, admin) => {
     await expect(checkAiExecutionAllowed(admin, 't1')).resolves.toMatchObject({ allowed: false, scope: 'unavailable' });
+  });
+  it('hängende Prüfung → nach Timeout unavailable (deny)', async () => {
+    const admin = { rpc: vi.fn(() => new Promise<never>(() => undefined)) };
+    await expect(checkAiExecutionAllowed(admin, 't1', { timeoutMs: 20 }))
+      .resolves.toEqual({ allowed: false, scope: 'unavailable', reason: 'timeout' });
   });
   it('HTTP-Abbildung', () => {
     expect(killSwitchErrorOf({ allowed: false, scope: 'tenant', reason: null })).toMatchObject({ status: 423, code: 'AI_PAUSED' });
@@ -171,6 +180,42 @@ describe('S3 — ai-gateway', () => {
     const res = await h.handler(req());
     expect(res.status).toBe(503);
     expect(h.seen.provider).toBe(0);
+  });
+
+  it('Prüfkomponente fehlt → 503, kein Provider', async () => {
+    const h = harness({ allowed: true });
+    const deps = { aiExecutionAllowed: undefined } as unknown as Partial<GatewayHandlerDeps>;
+    const seen = { provider: 0 };
+    const gw = {
+      health: async () => ({ ok: true }),
+      generate: async () => { seen.provider += 1; return { provider: 'mock', model: 'm', output: 'ok', usage: {} }; },
+    } as unknown as GatewayLike;
+    const handler = createAiGatewayHandler({
+      env: () => undefined, requireAuthAndTenant: fakeAuth, gateBuilder: async () => null,
+      buildGateway: async () => gw, pdpCheck: async () => null, anonAuditLog: async () => null,
+      recordEvidence: async () => undefined, log: () => undefined, ...deps,
+    } as GatewayHandlerDeps);
+    const res = await handler(req());
+    expect(res.status).toBe(503);
+    expect(seen.provider).toBe(0);
+    expect(h.seen.provider).toBe(0);
+  });
+
+  it('Prüfkomponente wirft → 503, kein Provider', async () => {
+    const seen = { provider: 0 };
+    const gw = {
+      health: async () => ({ ok: true }),
+      generate: async () => { seen.provider += 1; return { provider: 'mock', model: 'm', output: 'ok', usage: {} }; },
+    } as unknown as GatewayLike;
+    const handler = createAiGatewayHandler({
+      env: () => undefined, requireAuthAndTenant: fakeAuth, gateBuilder: async () => null,
+      buildGateway: async () => gw, pdpCheck: async () => null, anonAuditLog: async () => null,
+      recordEvidence: async () => undefined, log: () => undefined,
+      aiExecutionAllowed: async () => { throw new Error('boom'); },
+    });
+    const res = await handler(req());
+    expect(res.status).toBe(503);
+    expect(seen.provider).toBe(0);
   });
 
   it('erlaubt → Provider wird aufgerufen', async () => {

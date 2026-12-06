@@ -14,17 +14,27 @@ export type AiExecutionVerdict =
   | { allowed: false; scope: 'global' | 'tenant'; reason: string | null }
   | { allowed: false; scope: 'unavailable'; reason: string };
 
+/** Höchstdauer der Prüfung; danach gilt sie als nicht verfügbar (deny). */
+export const KILL_SWITCH_TIMEOUT_MS = 2_000;
+
 export async function checkAiExecutionAllowed(
   admin: RpcAdmin,
   tenantId: string | null,
+  opts: { timeoutMs?: number } = {},
 ): Promise<AiExecutionVerdict> {
+  const timeoutMs = opts.timeoutMs ?? KILL_SWITCH_TIMEOUT_MS;
   let data: unknown;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await admin.rpc('ai_execution_allowed', { p_tenant_id: tenantId });
+    const timeout = new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); });
+    const res = await Promise.race([admin.rpc('ai_execution_allowed', { p_tenant_id: tenantId }), timeout]);
+    if (res === 'timeout') return { allowed: false, scope: 'unavailable', reason: 'timeout' };
     if (res.error) return { allowed: false, scope: 'unavailable', reason: 'rpc_error' };
     data = res.data;
   } catch {
     return { allowed: false, scope: 'unavailable', reason: 'rpc_threw' };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || typeof row !== 'object') {

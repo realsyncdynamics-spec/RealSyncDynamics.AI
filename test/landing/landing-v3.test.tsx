@@ -88,6 +88,28 @@ describe('Startseite v3 — `/`', () => {
     expect(app).toContain('<Route path="/contact-sales"');
   });
 
+  it('Kontrollschicht verlinkt Governance OS auf dieselbe Produktseite wie der Katalog', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const govern = document.getElementById('govern');
+    expect(govern).not.toBeNull();
+    const link = within(govern as HTMLElement).getByRole('link', { name: 'Governance OS' });
+    expect(link.getAttribute('href')?.split('?')[0]).toBe('/governance-os');
+    const katalog = PRODUCTS.find((p) => p.key === 'governance');
+    expect(katalog?.href.split('?')[0]).toBe('/governance-os');
+  });
+
+  it('noscript-Fallback: keine unbelegte Konformitätsaussage, Rechtslinks auf echte Routen', () => {
+    const html = read('index.html');
+    const block = html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1] ?? '';
+    expect(block).not.toBe('');
+    expect(block).not.toMatch(/DSGVO-konform/i);
+    expect(block).toContain('RealSync Dynamics &amp; AI');
+    const app = read('src/App.tsx');
+    for (const href of [...block.matchAll(/href="([^"]+)"/g)].map((m) => m[1])) {
+      expect(app, href).toContain(`<Route path="${href}"`);
+    }
+  });
+
   it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');

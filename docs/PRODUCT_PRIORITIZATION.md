@@ -168,7 +168,12 @@ und verkauft wird, folgen weitere Branchen und Assistenten.
   `marketing/icp-und-sales-navigator.md`, `.github/PR_TRIAGE_POLICY.md`) werden
   in eigenen PRs angeglichen.
 
-### K4a — Portfolio-Priorität  · ✅ ENTSCHIEDEN am 2026-11-25
+### K4a — Portfolio-Priorität  · ⛔ ABGELÖST am 2026-11-25 durch K6
+> Frühere Fassung vom selben Tag, unverändert dokumentiert. Die Reihenfolge gilt
+> nicht mehr — verbindlich ist K6 weiter unten (P0 Governance OS, P1 Landingpage-Builder,
+> P2 Voice Agent / AI Receptionist). Die Abgrenzung „Produktbereich ≠ interner Agent“
+> bleibt gültig.
+
 K4 bleibt gültig. Der AI Receptionist ist der erste kommerzielle Kundenablauf,
 nicht das einzige langfristige Geschäftsmodell.
 

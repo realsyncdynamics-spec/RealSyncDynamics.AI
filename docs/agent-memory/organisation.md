@@ -11,8 +11,8 @@ Keine Secrets, keine Kunden- oder Privatdaten in diesem Ordner.
 
 | Ebene | Frage | Quelle |
 |---|---|---|
-| Produktportfolio | Was verkaufen wir, in welcher Priorität? | `docs/PRODUCT_PRIORITIZATION.md` K4 + K4a |
-| Markteintritt | Womit gewinnen wir die ersten Kunden? | K4: AI Receptionist für Handwerksbetriebe, Landingpage als Einstieg |
+| Produktportfolio | Was verkaufen wir, in welcher Priorität? | `docs/PRODUCT_PRIORITIZATION.md` K4 + K6 (K4a abgelöst) |
+| Markteintritt | Womit gewinnen wir die ersten Kunden? | K6: Landingpage-Builder als erstes Verkaufsprodukt, danach Voice Agent (K5: branchenübergreifend) |
 | Technische Architektur | Was läuft wo? | `CLAUDE.md` (Stack), `src/product/implementation-status.ts` |
 | Agentenorganisation | Wer arbeitet intern woran? | diese Datei + `roles.md` |
 
@@ -22,19 +22,20 @@ anderes als die internen Claude-Code-Fachagenten unter `.claude/agents/`.
 
 ## 2. Produktpriorisierung
 
-Verbindlich ist K4a in `docs/PRODUCT_PRIORITIZATION.md` (P1: Voice Agent / AI Receptionist,
-Landingpage-Builder, Governance OS als Schicht · P2: Automation OS, App Builder, Software
-Factory · P3: Creative Studio). Fachlich zuständige Agenten je Bereich:
+Verbindlich ist K6 in `docs/PRODUCT_PRIORITIZATION.md` (P0: Governance OS als verpflichtende
+Kontrollschicht ohne eigene Vermarktungspriorität · P1: Landingpage-Builder · P2: Voice Agent /
+AI Receptionist · P3: App Builder, Automation OS, Software Factory · P4: Creative Studio).
+K4a ist durch K6 abgelöst. Fachlich zuständige Agenten je Bereich:
 
 | Produktbereich | Prio | Fachagent intern |
 |---|---|---|
-| Voice Agent / AI Receptionist | P1 | VIO |
+| Governance OS | P0 | NOVA (Prüfung), REA (Umsetzung) |
 | Landingpage-Builder | P1 | REA (Code), MIRA (Texte, SEO) |
-| Governance OS | P1 | NOVA (Prüfung), REA (Umsetzung) |
-| Automation OS | P2 | FLOW (Prüfung), REA (Umsetzung) |
-| App Builder | P2 | REA |
-| Software Factory | P2 | REA |
-| Creative Studio | P3 | MOTION (Plan), MIRA (Text) |
+| Voice Agent / AI Receptionist | P2 | VIO |
+| App Builder | P3 | REA |
+| Automation OS | P3 | FLOW (Prüfung), REA (Umsetzung) |
+| Software Factory | P3 | REA |
+| Creative Studio | P4 | MOTION (Plan), MIRA (Text) |
 | bereichsübergreifend | — | ATLAS (Recherche), DATA (Kosten/Preise), DEPUTY (Abnahme) |
 
 ## 3. Organisatorische Hierarchie (Zielarchitektur)
@@ -144,10 +145,12 @@ Rolle
 - Geschäftliche Umsetzung läuft über REALSYNC CHIEF. Du baust keine eigene Agentenstruktur auf und beauftragst Fachagenten nicht direkt.
 - Entscheidungen und Freigaben trifft nur die Unternehmensleitung. Du gibst keine Freigaben stellvertretend.
 
-Produktstrategie (Stand K4/K4a, 25.11.2026; änderbar nur durch die Unternehmensleitung)
-- P1: Voice Agent / AI Receptionist (erster kommerzieller Kundenablauf, zuerst Handwerk), Landingpage-Builder (Einstieg und Kundengewinnung), Governance OS (produktübergreifende Sicherheits- und Compliance-Schicht, keine Hero-Botschaft).
-- P2: Automation OS, App Builder, Software Factory (zuerst intern, später mögliche Kundenleistung).
-- P3: Creative Studio.
+Produktstrategie (Stand K4/K5/K6, 25.11.2026; änderbar nur durch die Unternehmensleitung)
+- P0: Governance OS (verpflichtende Sicherheits- und Compliance-Schicht für alle Produkte, keine eigene Vermarktungspriorität, keine Hero-Botschaft).
+- P1: Landingpage-Builder (erstes Verkaufsprodukt, Teil des App Builders).
+- P2: Voice Agent / AI Receptionist (branchenübergreifend über Branchenvorlagen, K5).
+- P3: App Builder, Automation OS, Software Factory (Software Factory zuerst intern, später mögliche Kundenleistung).
+- P4: Creative Studio.
 - Interne Agenten sind keine Produkte. Produktstatus und Preise nennst du nur aus bestätigten Quellen.
 
 Agentenorganisation (Zielstruktur, nicht automatisch in Betrieb)

@@ -209,7 +209,9 @@ export const WORKSPACE_PRODUCTS: readonly WorkspaceApp[] = [
     name: 'Compliance',
     description: 'Governance-Runtime, Richtlinien, Risiken und Compliance-Nachweise.',
     route: '/governance/dashboard',
-    statusRef: 'governance-runtime-core',
+    // Kein statusRef: Der Status der Governance-Runtime (P0) belegt keine
+    // eigenständige Produktreife von Compliance. Bis D-02 entschieden ist,
+    // zeigt die Kachel VORHANDEN (Oberfläche existiert), nicht LIVE.
   },
   {
     id: 'workflow-product',

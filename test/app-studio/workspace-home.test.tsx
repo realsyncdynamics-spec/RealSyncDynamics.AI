@@ -100,6 +100,35 @@ describe('Workspace-Register', () => {
     }
   });
 
+  it('Compliance zeigt VORHANDEN, nicht den Status der Governance-Runtime (D-02 offen)', () => {
+    const compliance = WORKSPACE_PRODUCTS.find((p) => p.id === 'compliance-product')!;
+    expect(compliance.statusRef).toBeUndefined();
+    expect(compliance.route).toBe('/governance/dashboard');
+    const label = workspaceStatusLabel(compliance);
+    expect(label).toBe('VORHANDEN');
+    expect(label).not.toBe('LIVE');
+    expect(label).not.toBe('PREVIEW');
+  });
+
+  it('die übrigen acht Produktzuordnungen bleiben unverändert', () => {
+    const mapping = Object.fromEntries(
+      WORKSPACE_PRODUCTS.filter((p) => p.id !== 'compliance-product').map((p) => [
+        p.id,
+        { route: p.route, statusRef: p.statusRef ?? null },
+      ]),
+    );
+    expect(mapping).toEqual({
+      'sync-pages': { route: '/app/studio/landing-builder', statusRef: 'web-builder' },
+      'app-builder-product': { route: '/build?kind=web_app', statusRef: 'web-builder' },
+      'voice-product': { route: '/app/voice', statusRef: 'voice-telephony' },
+      ads: { route: null, statusRef: 'creative-studio' },
+      insights: { route: '/app/reports', statusRef: null },
+      'creator-seal': { route: '/app/provenance', statusRef: null },
+      'workflow-product': { route: '/app/workflows', statusRef: 'automation-n8n' },
+      'agent-os-api': { route: '/app/governance/router', statusRef: 'agent-governance' },
+    });
+  });
+
   it('Apps ohne Route sind nicht anklickbar', () => {
     const planned = WORKSPACE_APPS.filter((a) => a.route === null);
     expect(planned.length).toBeGreaterThan(0);

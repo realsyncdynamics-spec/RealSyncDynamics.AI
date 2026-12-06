@@ -95,7 +95,7 @@ describe('WorkspaceGuide – Frontend-Zustand, Persistenz und Tenant-Wechsel', (
       focus: 'voice',
       completed_steps: ['focus'],
     });
-    expect(screen.getByRole('link', { name: /Modul öffnen/i })).toHaveAttribute('href', '/app/voice');
+    expect(screen.getByRole('link', { name: /Modul öffnen/i })).toHaveAttribute('href', '/app/bots');
   });
 
   it('lädt den gespeicherten Fortschritt nach erneutem Mounten', async () => {

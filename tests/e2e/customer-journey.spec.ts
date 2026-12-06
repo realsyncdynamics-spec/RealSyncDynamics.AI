@@ -21,9 +21,9 @@ async function expectRealPage(page: Page, path: string) {
   await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' }), path).toHaveCount(0);
 }
 
-test.describe('Kundenreise: Startseite → vier Produkte → Einstieg', () => {
-  test('Startseite führt die vier Produkte in fester Reihenfolge', async ({ page }) => {
-    await page.goto('/');
+test.describe('[JRN] Kundenreise: Startseite → vier Produkte → Einstieg', () => {
+  test('[JRN-001] Startseite führt die vier Produkte in fester Reihenfolge', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     const links = page.getByRole('group', { name: 'Produkte' }).getByRole('link');
     const hrefs = (await links.evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? '')))
       .map((h) => h.split('?')[0]);
@@ -31,11 +31,11 @@ test.describe('Kundenreise: Startseite → vier Produkte → Einstieg', () => {
   });
 
   for (const productPath of PRODUCT_PATHS) {
-    test(`${productPath}: lädt fehlerfrei, alle internen Links sind echte Seiten`, async ({ page }) => {
+    test(`[JRN-002] ${productPath}: lädt fehlerfrei, alle internen Links sind echte Seiten`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
 
-      await page.goto(productPath);
+      await page.goto(productPath, { waitUntil: 'domcontentloaded' });
       await expectRealPage(page, productPath);
 
       const targets = await page.locator('main a[href^="/"], nav a[href^="/"]').evaluateAll((els) => [
@@ -44,14 +44,14 @@ test.describe('Kundenreise: Startseite → vier Produkte → Einstieg', () => {
       expect(targets.length, `${productPath} ohne interne Links`).toBeGreaterThan(0);
 
       for (const target of targets) {
-        await page.goto(target);
+        await page.goto(target, { waitUntil: 'domcontentloaded' });
         await expectRealPage(page, `${productPath} → ${target}`);
       }
       expect(errors, errors.join('\n')).toEqual([]);
     });
   }
 
-  test('Produktfunktion ohne Anmeldung führt zum Einstieg /welcome', async ({ page }) => {
+  test('[JRN-003] Produktfunktion ohne Anmeldung führt zum Einstieg /welcome', async ({ page }) => {
     await page.goto('/build?kind=web_app');
     await expect(page).toHaveURL(/\/welcome/);
     await expectRealPage(page, '/build → /welcome');

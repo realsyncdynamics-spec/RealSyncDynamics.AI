@@ -48,7 +48,7 @@
 --   * `runtime_executions` bleibt fuer Mitglieder per UPDATE aenderbar
 --     (Status-Umgehung des Gates). Eigene Folgestufe, nicht Teil von S2.
 --
--- Rueckfall: supabase/rollback/20261206120000_runtime_approval_gates_no_self_approval.sql
+-- Rueckfall: supabase/rollback/20261206130000_runtime_approval_gates_no_self_approval.sql
 --   (stellt die alte UPDATE-Policy wieder her und entfernt Funktion/Trigger;
 --   Spalte und Prueftabelle bleiben stehen, damit kein Nachweis verloren geht).
 --

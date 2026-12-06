@@ -1,4 +1,4 @@
--- Rueckfall S2 (20261206120000_runtime_approval_gates_no_self_approval.sql)
+-- Rueckfall S2 (20261206130000_runtime_approval_gates_no_self_approval.sql)
 -- Nur verwenden, wenn die Forward-Migration angewendet wurde und mit
 -- Owner-Einzel-Freigabe. Stellt den unsicheren Vorzustand wieder her
 -- (jedes Mitglied darf Gates per UPDATE entscheiden)!

@@ -1,4 +1,4 @@
-// S2 — Quelltext-Vertrag für die Migration 20261206120000.
+// S2 — Quelltext-Vertrag für die Migration 20261206130000.
 //
 // Grenze: Ohne TEST_DB_URL laufen die DB-Tests nicht. Dieser Test prüft
 // deshalb nur den Migrationstext auf die tragenden Zusagen; das Verhalten
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(__dirname, '../../../..');
-const NAME = '20261206120000_runtime_approval_gates_no_self_approval.sql';
+const NAME = '20261206130000_runtime_approval_gates_no_self_approval.sql';
 const migration = readFileSync(resolve(ROOT, 'supabase/migrations', NAME), 'utf8');
 const rollback = readFileSync(resolve(ROOT, 'supabase/rollback', NAME), 'utf8');
 

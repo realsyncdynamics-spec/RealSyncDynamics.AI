@@ -1,6 +1,6 @@
 /**
  * S2 — runtime_approval_gates ohne Selbstfreigabe. Echtes Postgres (TEST_DB_URL),
- * Migration 20261206120000_runtime_approval_gates_no_self_approval.sql.
+ * Migration 20261206130000_runtime_approval_gates_no_self_approval.sql.
  *
  * Geprüft: Antragsteller gibt nicht frei; Mitglied ohne Freigaberolle gibt nicht
  * frei; fremder Mandant sieht das Gate nicht; zweite Entscheidung scheitert;

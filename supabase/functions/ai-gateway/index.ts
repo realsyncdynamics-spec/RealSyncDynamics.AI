@@ -48,6 +48,7 @@ import {
   type AiEvidenceEventInsert,
 } from '../_shared/aiGateway/callEvidence.ts';
 import { recordUsage } from '../_shared/usage.ts';
+import { checkAiExecutionAllowed, type AiExecutionVerdict } from '../_shared/ai-kill-switch.ts';
 import {
   createAiGatewayHandler,
   type GatewayLike,
@@ -219,6 +220,13 @@ async function recordGatewayEvidence(entry: AiEvidenceEventInsert): Promise<void
   await recordAiCallEvidence(admin, entry);
 }
 
+// S3: fail-closed — ohne Admin-Client keine Ausführung.
+async function aiExecutionAllowed(tenantId: string | null): Promise<AiExecutionVerdict> {
+  const admin = await getPdpAdmin();
+  if (!admin) return { allowed: false, scope: 'unavailable', reason: 'admin_not_configured' };
+  return checkAiExecutionAllowed(admin, tenantId);
+}
+
 Deno.serve(createAiGatewayHandler({
   env: (name) => Deno.env.get(name),
   requireAuthAndTenant,
@@ -229,6 +237,7 @@ Deno.serve(createAiGatewayHandler({
   anonAuditLog,
   recordUsage: recordGatewayUsage,
   recordEvidence: recordGatewayEvidence,
+  aiExecutionAllowed,
   minuteWindows: MINUTE_WINDOWS,
   hourWindows: HOUR_WINDOWS,
 }));

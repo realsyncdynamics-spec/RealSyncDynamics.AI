@@ -55,6 +55,7 @@ function harness(opts: { failRecord?: boolean; withRecorder?: boolean } = {}) {
     requireAuthAndTenant: fakeAuth,
     gateBuilder: async () => null,
     buildGateway: async () => gateway,
+    aiExecutionAllowed: async () => ({ allowed: true }),
     pdpCheck: async () => null,
     anonAuditLog: async () => null,
     log: (l) => logs.push(l),

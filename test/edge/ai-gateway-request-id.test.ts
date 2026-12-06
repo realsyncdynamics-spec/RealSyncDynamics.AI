@@ -67,6 +67,7 @@ function harness() {
     requireAuthAndTenant: fakeAuth,
     gateBuilder: async () => null,
     buildGateway: async () => gateway,
+    aiExecutionAllowed: async () => ({ allowed: true }),
     pdpCheck: async () => null,
     providerTarget: () => ({ provider: 'ollama', localRegion: 'eu' }),
     anonAuditLog: async () => null,

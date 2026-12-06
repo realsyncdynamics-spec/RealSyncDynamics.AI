@@ -133,6 +133,7 @@ function makeEvidenceHarness(opts: EvidenceHarnessOpts = {}) {
     requireAuthAndTenant: fakeAuth,
     gateBuilder: async () => null,
     buildGateway: async () => gateway,
+    aiExecutionAllowed: async () => ({ allowed: true }),
     pdpCheck: async () => opts.pdpResult ?? null,
     anonAuditLog: async () => ({
       reserve: async () => {},

@@ -172,6 +172,7 @@ function makeHarness(opts: { env?: Record<string, string | undefined>; builderEn
       h.gatewayBuilds += 1;
       return gateway;
     },
+    aiExecutionAllowed: async () => ({ allowed: true }),
     pdpCheck: async () => null,
     anonAuditLog: async () => (anonMode === 'missing' ? null : {
       reserve: async (row) => {
@@ -866,6 +867,7 @@ describe('ai-gateway — anonymer Audit-Copilot (mode audit_anon)', () => {
         embed: async () => { throw new Error('x'); },
         async *generateStream() { throw new Error('x'); },
       }),
+      aiExecutionAllowed: async () => ({ allowed: true }),
       pdpCheck: async () => null,
       anonAuditLog: async () => ({
         reserve: async (row) => { h.anonReserves.push(row); },

@@ -14,6 +14,7 @@ import { recordUsage, getCurrentTotal, UsageError } from './usage.ts';
 import { callProvider, ProviderError } from './providers.ts';
 import { requireVerifiedAiResidency } from './residencyGuard.ts';
 import { reserveLlmBudget, finalizeLlmReservation, CostCapError } from './cost-cap.ts';
+import { checkAiExecutionAllowed, killSwitchErrorOf } from './ai-kill-switch.ts';
 import { NO_USAGE, providerCostUsd, type TokenUsage } from './providerCost.ts';
 import {
   BotBudgetError, aiFailureWasNotSent, inputTokenUpperBound, type AiBudgetGuard,
@@ -231,6 +232,18 @@ export async function runAiTool(
       throw new AiInvokeError(e.message, e.code, 403);
     }
     throw e;
+  }
+
+  // S3: Kill-Switch (global/Mandant) vor Kontingent, Budgetreservierung und
+  // Anbieteraufruf. Fail-closed: Prüfung nicht verfügbar → blockiert.
+  const killSwitch = await checkAiExecutionAllowed(admin, tenantId);
+  if (!killSwitch.allowed) {
+    const k = killSwitchErrorOf(killSwitch);
+    console.error(JSON.stringify({
+      level: 'warn', scope: 'ai_kill_switch_blocked', tool_key: tool.key,
+      switch_scope: killSwitch.scope, code: k.code,
+    }));
+    throw new AiInvokeError(k.message, k.code, k.status);
   }
 
   // Pre-check token + call quotas

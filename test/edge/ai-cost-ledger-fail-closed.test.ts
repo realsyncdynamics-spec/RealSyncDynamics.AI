@@ -70,6 +70,7 @@ function admin() {
     rpc: async (fn: string) => {
       if (fn === 'tenant_entitlements') return { data: [], error: null };
       if (fn === 'resolve_ai_residency') return { data: 'cloud', error: null };
+      if (fn === 'ai_execution_allowed') return { data: [{ allowed: true, scope: null, reason: null }], error: null };
       return { data: null, error: null };
     },
   };

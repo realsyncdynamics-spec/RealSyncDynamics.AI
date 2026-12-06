@@ -316,6 +316,79 @@ Cron nutzt, schon.
 
 ---
 
+## Ergänzung 06.12.2026 — Voice-Laufzeit, Mandantenquelle, Design
+
+Herkunft: paralleler ADR-Entwurf vom 02.12.2026 (Grundlage laut Entwurf
+`realsyncdynamics.ai@6fbe4d8`, `vertical-voice-agent@cb16f29`). Hier wird
+nur übernommen, was diese ADR noch nicht enthält. Ein zweites ADR zum selben
+Thema wird nicht angelegt.
+
+**Kennzeichen:** [B] im Hauptrepo nachgeprüft · [E] laut Entwurf, Fremdrepo,
+hier **nicht** nachgeprüft · [V] Vorschlag.
+
+### Bestand, der in (c) fehlt
+
+- [E] `vertical-voice-agent` ist ein Cloudflare Worker (`vva-sip-webhook`)
+  mit Durable Object, Sprach-Kern xAI Realtime (Grok) und **eigener
+  D1-Datenbank** mit den Tabellen `tenants`, `calls`, `tasks`, `templates`,
+  `transcripts` (`workers/vva-sip-webhook/migrations/0001_init.sql`). Drei
+  Werkzeuge: `lead_erfassen`, `terminwunsch_aufnehmen`,
+  `an_mensch_uebergeben`. Stand laut dessen `ARCHITECTURE.md`: „implementiert,
+  getestet, deployt (Test), nicht produktiv“, `TELEPHONY_ENABLED=false`,
+  Telnyx-Nummer nicht bestellt, xAI-ZDR vor Livegang Pflicht.
+- [E] `vva-onboarding-import`: Entwurf, nicht bereitgestellt (Domain →
+  Entwurf von Betriebsdaten).
+- Damit gibt es **drei** Voice-Wege: `provision-voice-agent` (ElevenLabs,
+  [B] `supabase/functions/provision-voice-agent/elevenlabs.ts`),
+  `GrokProvider` in `apps/agent-runtime` ([B], siehe Bestandskorrektur oben)
+  und die VVA-Runtime ([E]).
+
+### Widersprüche
+
+- **W1 Zwei Mandantenquellen:** Supabase `tenants` und VVA-D1 `tenants` [E].
+  Widerspricht dem Grundsatz „Tenant-Isolation bei jedem Zugriff“ mit einer
+  führenden Quelle.
+- **W2 Design:** `BuildStudioPage.tsx:11` und `:104` legen „Dark / Gold /
+  Cream“ fest [B]; AGENTS.md verlangt „Obsidian/Titanium/Security-Blue,
+  90°-Kanten“ [B]; der Entwurf nennt zusätzlich „weiß“ aus V3.1 §2 (im Repo
+  nicht gefunden). F3 fragt nur nach dem Seitentyp, nicht nach dieser
+  Farbvorgabe.
+
+### Konkretisierung von Option B aus (c) [V]
+
+1. Supabase `tenants` ist die einzige führende Mandantenquelle. Die D1-Tabelle
+   `tenants` bekommt `platform_tenant_id` und ist nur noch Laufzeitkopie für
+   die Rufnummern-Zuordnung am Rand (kein Supabase-Roundtrip im Anruf).
+2. Konfiguration (Begrüßung, Wissen, Skills, Übergabenummer) wird im Studio
+   gepflegt und in Supabase gespeichert; eine Edge Function schreibt sie
+   HMAC-signiert und kurzlebig über einen neuen Admin-Endpunkt in den Worker.
+   Function-Kontingent beachten (`implementation-status.ts:344`).
+3. Ergebnisse der drei Werkzeuge schickt der Worker signiert in die
+   vorhandene Bot-Inbox (`/app/bots/inbox`). Minuten laufen über die
+   vorhandenen Voice-Kontingente (`bot_voice_call_reserve`,
+   `limit.bot_voice_minutes_monthly`; [B] Migrationen `20261027120000`,
+   `20261027140000`), passend zu (f): `bot_usage_*` für Bot-Kanäle.
+4. Der Audiopfad bleibt Telnyx ↔ xAI; das `ai-gateway` liegt wegen Latenz
+   nicht im Audiopfad. xAI wird trotzdem in der Provider-Registry geführt,
+   damit Regionsregel aus (e) und Kostenzuordnung greifen.
+5. `provision-voice-agent` (ElevenLabs) wird nicht weiter ausgebaut, bis F8
+   entschieden ist.
+
+### Weitere Punkte
+
+- **Bot-Inbox** fehlt in der Reihenfolge (g), obwohl sie Ziel aller
+  Bot-Ergebnisse ist. Vorschlag: direkt nach WhatsApp Bot.
+- **Budget/Preis:** Eigentümer-Vorschlag „49 €/Monat mit Guthaben“ ist ein
+  Planungskandidat zu F5. Ein Preis kommt nur über `shared/pricing.ts` als
+  Endpreis; diese ADR legt keinen fest.
+- **Bestand Gateway:** Auf `main@ee4233f9` enthält `ProviderId` zusätzlich
+  `nebius` [B]. Die Zeile „KI-Pfad A“ oben spiegelt den älteren Stand dieses
+  Branches.
+- **Nummer:** Der Entwurf nahm an, 0012 sei für eine Budget-ADR reserviert.
+  Das ist falsch; `acp-budget-adr-v1` liegt weiter nicht im Repo.
+
+---
+
 ## Fragen an den Eigentümer (Zielbild und Erweiterungen nach Phase 2a)
 
 - **F1 Route:** neue Route `/app/studio/:appId` (additiv, bestehende
@@ -331,6 +404,12 @@ Cron nutzt, schon.
 - **F5 Anzeige:** „KI-Budget diesen Monat“ statt „Guthaben/Credits“, bis die
   SSoT Credits verkäuflich macht?
 - **F6 Voice:** Option C jetzt, B als Ziel?
+- **F7 Mandantenquelle Voice:** Supabase `tenants` führend, VVA-D1 nur
+  Laufzeitkopie mit `platform_tenant_id` (siehe Ergänzung)?
+- **F8 ElevenLabs:** `provision-voice-agent` stilllegen oder nur für
+  bestimmte Branchenvorlagen behalten?
+- **F9 Farbvorgabe:** Dark/Gold/Cream (`BuildStudioPage`),
+  Obsidian/Titanium/Security-Blue (AGENTS.md) oder Weiß (V3.1)?
 
 ## Folgen
 

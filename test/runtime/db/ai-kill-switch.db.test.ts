@@ -1,6 +1,6 @@
 /**
  * S3 (docs/architecture/runtime-security-plan-2026-12.md) — DB-Nachweis für
- * Migration 20261206120000_s3_ai_kill_switch.sql: Prüffunktion, Rechte, RLS.
+ * Migration 20261206130000_s3_ai_kill_switch.sql: Prüffunktion, Rechte, RLS.
  * Läuft nur in der CI gegen das voll migrierte, flüchtige Test-Schema;
  * keine Staging- oder Produktionsdatenbank.
  */

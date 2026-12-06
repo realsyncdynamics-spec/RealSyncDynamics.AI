@@ -34,6 +34,7 @@
 // index.ts baut den Gateway mit allowCloudFallback=false; `cloud-fallback`
 // wird im Nutzer- und im Service-Pfad mit 400 abgelehnt.
 
+import { type AiExecutionVerdict, killSwitchErrorOf } from '../_shared/ai-kill-switch.ts';
 import type { AiGatewayRequest, AiGatewayUsage, AiStreamChunk } from '../_shared/aiGateway/types.ts';
 import {
   routeOf,
@@ -212,6 +213,12 @@ export interface GatewayHandlerDeps {
    * Gilt auch für mandantenlose Service-Aufrufe (tenant_id null, globale Kette).
    */
   recordEvidence?: (entry: AiEvidenceEventInsert) => Promise<void>;
+  /**
+   * S3 Kill-Switch (global/Mandant), geprüft VOR PDP, Evidence-Reservierung
+   * und Provider. Muss fail-closed sein (Fehler → allowed:false, scope
+   * 'unavailable'). index.ts verdrahtet ihn immer.
+   */
+  aiExecutionAllowed?: (tenantId: string | null) => Promise<AiExecutionVerdict>;
   /** Rate-Limit-Speicher; Default: modulweite Maps (pro Isolate). */
   minuteWindows?: Map<string, WindowState>;
   hourWindows?: Map<string, WindowState>;
@@ -506,6 +513,14 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     // verknuepfen. Der governance-router macht es genauso (index.ts: 380/381).
     const requestId = request.trace_id ?? newId();
     request.trace_id = requestId;
+    if (deps.aiExecutionAllowed) {
+      const ks = await deps.aiExecutionAllowed(p.tenantId);
+      if (!ks.allowed) {
+        const k = killSwitchErrorOf(ks);
+        log({ scope: 'ai-gateway-kill-switch', event: 'blocked', switch_scope: ks.scope, code: k.code, tenant_id: p.tenantId, feature: request.feature, route });
+        return jsonError(k.status, k.code, k.message, corsHeaders);
+      }
+    }
     const target = providerTarget(request.model_profile);
     const planned = resolveResidencyAndRegion(target.provider, undefined, undefined, target.localRegion);
 

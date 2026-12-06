@@ -1136,9 +1136,9 @@ function RoutesWithTracking() {
       <Route path="/app/api/webhook-retry" element={<AppGate><GovernanceBrowserShell><WebhookRetryManagement /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/api/webhook-tester" element={<AppGate><GovernanceBrowserShell><WebhookTester /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/api/rate-limiting" element={<AppGate><GovernanceBrowserShell><RateLimitingAnalytics /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/workflows" element={<WorkflowsView />} />
-      <Route path="/market-gaps" element={<MarketGapsView />} />
-      <Route path="/outreach" element={<OutreachView />} />
+      <Route path="/workflows" element={<Navigate to={withSearch('/app/workflows')} replace />} />
+      <Route path="/market-gaps" element={<AppGate><MarketGapsView /></AppGate>} />
+      <Route path="/outreach" element={<AppGate><OutreachView /></AppGate>} />
       {/* Admin */}
       <Route path="/admin" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
       <Route path="/admin/analytics" element={<SuperAdminRoute><AnalyticsView /></SuperAdminRoute>} />

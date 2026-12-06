@@ -19,7 +19,8 @@ import {
 } from '../../core/workspace/handoff';
 import { notifyTasksChanged, openOrContinueTask, type WorkspaceTask } from '../../core/workspace/tasks';
 import { useWorkspaceTasks } from '../../core/workspace/useWorkspaceTasks';
-import { programById, programIsAvailable, programStatus, type WorkspaceProgram } from '../../core/workspace/programs';
+import { isTaskProduct, programById, programIsAvailable, programStatus, type WorkspaceProgram } from '../../core/workspace/programs';
+import type { WorkspaceProduct } from '../../core/workspace/handoff';
 import { useNavLock } from '../../components/governance-os/useNavLock';
 import { ProgramStatusBadge } from '../../components/governance-os/ProgramStatusBadge';
 
@@ -44,9 +45,10 @@ function ProgramView({ program }: { program: WorkspaceProgram }) {
 
   // Programmwechsel = Task öffnen oder fortsetzen (nicht für gesperrte/geplante).
   useEffect(() => {
-    if (!usable || !activeTenantId || !isSupabaseConfigured() || params.get('task')) return;
+    if (!usable || !activeTenantId || !isSupabaseConfigured() || params.get('task') || !isTaskProduct(program.id)) return;
+    const product: WorkspaceProduct = program.id;
     let cancelled = false;
-    void openOrContinueTask(getSupabase(), activeTenantId, program.id, program.label).then((r) => {
+    void openOrContinueTask(getSupabase(), activeTenantId, product, program.label).then((r) => {
       if (cancelled) return;
       if (r.ok) notifyTasksChanged();
       else if (r.reason === 'error') setTaskNote('Die Aufgabe konnte nicht gespeichert werden. Du kannst trotzdem weiterarbeiten.');
@@ -88,16 +90,16 @@ function ProgramView({ program }: { program: WorkspaceProgram }) {
         </section>
       )}
 
-      {usable && <HandoffPanel program={program} />}
+      {usable && isTaskProduct(program.id) && <HandoffPanel program={program} target={program.id} />}
     </div>
   );
 }
 
-function HandoffPanel({ program }: { program: WorkspaceProgram }) {
+function HandoffPanel({ program, target }: { program: WorkspaceProgram; target: WorkspaceProduct }) {
   const { tasks, available } = useWorkspaceTasks();
   const sources = useMemo(
-    () => tasks.filter((t) => t.product !== program.id && handoffAllowedFields(t.product, program.id).length > 0),
-    [tasks, program.id],
+    () => tasks.filter((t) => t.product !== target && handoffAllowedFields(t.product, target).length > 0),
+    [tasks, target],
   );
   const [sourceId, setSourceId] = useState<string>('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -106,7 +108,7 @@ function HandoffPanel({ program }: { program: WorkspaceProgram }) {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const source: WorkspaceTask | undefined = sources.find((t) => t.id === sourceId) ?? sources[0];
-  const preview = source ? buildHandoffPreview(source.context ?? {}, source.product, program.id) : [];
+  const preview = source ? buildHandoffPreview(source.context ?? {}, source.product, target) : [];
 
   useEffect(() => { setSelected(new Set()); setConfirmed(false); setResult(null); }, [source?.id]);
 
@@ -177,7 +179,7 @@ function HandoffPanel({ program }: { program: WorkspaceProgram }) {
           setBusy(true);
           const r = await createContextHandoff(getSupabase(), {
             sourceTaskId: source.id,
-            target: program.id,
+            target,
             fields: [...selected],
             confirmed,
           });

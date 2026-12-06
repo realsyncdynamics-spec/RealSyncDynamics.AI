@@ -10,18 +10,29 @@ import { getImplementation } from '../../../src/product/implementation-status';
 import {
   WORKSPACE_PROGRAMS,
   activeProgramFor,
+  isTaskProduct,
   programById,
   programIsAvailable,
   programRoute,
   programStatus,
 } from '../../../src/core/workspace/programs';
+import { WORKSPACE_PRODUCTS } from '../../../src/core/workspace/handoff';
 import { closeTask, isMissingTable, listOpenTasks, openOrContinueTask } from '../../../src/core/workspace/tasks';
 
 describe('Programmregister', () => {
-  it('genau die neun festgelegten Programme in fester Reihenfolge', () => {
+  it('alle Programme in einer Liste: neun Zielprodukte + Governance OS, Claude Code Optimizer, Digitaler Klon', () => {
     expect(WORKSPACE_PROGRAMS.map((p) => p.label)).toEqual([
-      'Pages', 'App Builder', 'Voice', 'Ads', 'Insights', 'CreatorSeal', 'Compliance', 'Workflow', 'Agent OS API',
+      'Landingpage-Builder', 'App Builder', 'Voice & KI-Bots', 'Governance OS', 'Claude Code Optimizer',
+      'Compliance', 'CreatorSeal', 'Workflow', 'Agent OS API', 'Digitaler Klon', 'Ads', 'Insights',
     ]);
+    const ids = WORKSPACE_PROGRAMS.map((p) => p.id);
+    for (const product of WORKSPACE_PRODUCTS) expect(ids).toContain(product);
+  });
+
+  it('Aufgaben nur für die neun Zielprodukte (Tabelle workspace_tasks)', () => {
+    expect(isTaskProduct('voice')).toBe(true);
+    expect(isTaskProduct('governance_os')).toBe(false);
+    expect(isTaskProduct('digital_clone')).toBe(false);
   });
 
   it('Status kommt aus implementation-status.ts, ohne Eintrag „coming-soon“', () => {
@@ -34,17 +45,20 @@ describe('Programmregister', () => {
     expect(programStatus(programById('insights')!)).toBe('coming-soon');
   });
 
-  it('ohne Oberfläche oder Freischalt-Schlüssel nicht verfügbar', () => {
+  it('ohne Oberfläche nicht verfügbar', () => {
     expect(programIsAvailable(programById('ads')!)).toBe(false);
-    expect(programIsAvailable(programById('workflow')!)).toBe(false); // noch ohne Schlüssel
+    expect(programIsAvailable(programById('digital_clone')!)).toBe(false);
     expect(programIsAvailable(programById('pages')!)).toBe(true);
+    expect(programIsAvailable(programById('governance_os')!)).toBe(true);
   });
 
   it('Routen', () => {
     expect(programRoute('voice')).toBe('/app/programme/voice');
     expect(activeProgramFor('/app/programme/voice')).toBe('voice');
     expect(activeProgramFor('/app/programme/unbekannt')).toBeNull();
-    expect(activeProgramFor('/app/voice')).toBeNull();
+    expect(activeProgramFor('/app/voice')).toBe('voice');
+    expect(activeProgramFor('/app/siteos')).toBe('pages');
+    expect(activeProgramFor('/preise')).toBeNull();
   });
 });
 

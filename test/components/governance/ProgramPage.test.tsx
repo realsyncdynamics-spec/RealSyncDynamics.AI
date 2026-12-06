@@ -51,9 +51,10 @@ const pagesTask = {
 beforeEach(() => { rpc.mockReset(); lockedKeys = []; tasks = []; });
 
 describe('Programm-Leiste', () => {
-  it('zeigt alle neun Programme; Ads und Insights „In Planung“', () => {
+  it('alle Programme in einer Liste; Ads, Insights, Digitaler Klon „In Planung“', () => {
     render(<MemoryRouter><WorkspaceProgramsNav /></MemoryRouter>);
-    expect(screen.getAllByTestId(/^side-program-/)).toHaveLength(9);
+    expect(screen.getAllByTestId(/^side-program-/)).toHaveLength(12);
+    expect(screen.getByTestId('side-program-digital_clone')).toHaveAttribute('data-status', 'coming-soon');
     expect(screen.getByTestId('side-program-ads')).toHaveAttribute('data-status', 'coming-soon');
     expect(screen.getByTestId('side-program-insights')).toHaveAttribute('data-status', 'coming-soon');
   });
@@ -63,6 +64,28 @@ describe('Programm-Leiste', () => {
     render(<MemoryRouter><WorkspaceProgramsNav /></MemoryRouter>);
     expect(screen.getByTestId('side-program-voice')).toHaveAttribute('data-locked', 'true');
     expect(screen.getByTestId('side-program-pages')).toHaveAttribute('data-locked', 'false');
+    // Gesperrt → Programmseite mit Freischalt-Hinweis; frei → direkt die Oberfläche.
+    expect(screen.getByTestId('side-program-voice')).toHaveAttribute('href', '/app/programme/voice');
+    expect(screen.getByTestId('side-program-pages')).toHaveAttribute('href', '/app/siteos');
+    expect(screen.getByTestId('side-program-ads')).toHaveAttribute('href', '/app/programme/ads');
+  });
+
+  it('Governance OS ist ein Programm; seine Bereiche klappen darunter auf', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/dashboard']}>
+        <WorkspaceProgramsNav governanceSections={<p>Bereiche</p>} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('side-program-governance_os')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('side-governance-sections')).toBeVisible();
+    fireEvent.click(screen.getByTestId('side-governance-toggle'));
+    expect(screen.getByTestId('side-governance-sections')).not.toBeVisible();
+  });
+
+  it('eingeklappt: nur Symbole, Namen als Bedienhilfe', () => {
+    render(<MemoryRouter><WorkspaceProgramsNav collapsed /></MemoryRouter>);
+    expect(screen.getByTestId('side-program-pages')).toHaveAttribute('aria-label', 'Landingpage-Builder');
+    expect(screen.queryByText('Programme')).toBeNull();
   });
 });
 

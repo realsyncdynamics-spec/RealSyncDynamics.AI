@@ -8,6 +8,7 @@ import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
 import { Logo } from '../components/Logo';
 import { PhotorealEarthGlobe } from '../components/visual/PhotorealEarthGlobe';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
+import { rememberPostAuthTarget } from '../lib/post-auth-target';
 import { claimPendingAudit } from '../core/onboarding/claimAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
@@ -164,6 +165,7 @@ export function Welcome() {
     try {
       const sb = getSupabase();
       const redirectTo = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+      rememberPostAuthTarget(`${window.location.pathname}${window.location.search}`);
       const { error: otpErr } = await sb.auth.signInWithOtp({
         email,
         options: {

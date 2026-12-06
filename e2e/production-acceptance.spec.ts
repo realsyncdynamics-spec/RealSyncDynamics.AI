@@ -107,9 +107,25 @@ test.describe('Scan-Trichter', () => {
     await expect(page.getByLabel(/E-Mail für den Bericht/i)).toBeVisible();
     await feld.fill('example.com');
 
-    // Bewusst KEIN Absenden: Das wuerde in Produktion einen echten Lead und
-    // einen Scan ausloesen. Geprueft wird, dass die getippte Adresse zum
-    // ausfuehrlichen Ablauf auf /audit mitreist.
+    // Haupt-CTA vorhanden und bedienbar — ohne Lead: Mit leerer E-Mail greift
+    // die Clientvalidierung vor jedem Netzaufruf. Sicherheitshalber wird ein
+    // trotzdem abgehender Aufruf von gdpr-audit abgefangen und gezaehlt.
+    let scanRequests = 0;
+    await page.route('**/gdpr-audit**', (route) => {
+      scanRequests += 1;
+      return route.abort();
+    });
+    const absenden = page.getByTestId('v3-scan-submit');
+    await expect(absenden, 'Absende-Button des Scans fehlt').toBeVisible();
+    await expect(absenden).toBeEnabled();
+    await absenden.click();
+    await expect(page.getByRole('alert').filter({ hasText: /gültige E-Mail-Adresse/i })).toBeVisible();
+    expect(scanRequests, 'Leere E-Mail darf keinen Scan ausloesen').toBe(0);
+    await page.unroute('**/gdpr-audit**');
+
+    // Bewusst KEIN echtes Absenden: Das wuerde in Produktion einen echten Lead
+    // und einen Scan ausloesen. Geprueft wird zusaetzlich, dass die getippte
+    // Adresse zum ausfuehrlichen Ablauf auf /audit mitreist.
     const link = page.getByRole('link', { name: /Zum ausführlichen Scan/i });
     await expect(link).toHaveAttribute('href', /\/audit\?domain=example\.com/);
     await link.click();

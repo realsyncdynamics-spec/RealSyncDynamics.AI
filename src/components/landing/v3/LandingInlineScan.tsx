@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { translate } from '../../../i18n/handoff';
 import { isValidLeadEmail, normalizeDomainInput, rememberLeadContext } from '../../../features/audit/leadContext';
 import {
+  describeFreeAuditError,
   requestFreeAudit,
   sendFreeAuditReportEmail,
+  type FreeAuditErrorView,
   type FreeAuditIssue,
   type FreeAuditReport,
 } from '../../../features/audit/freeAudit';
@@ -55,7 +57,7 @@ export function LandingInlineScan() {
   const [honeypot, setHoneypot] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
-  const [scanError, setScanError] = useState('');
+  const [scanError, setScanError] = useState<FreeAuditErrorView | null>(null);
   const [report, setReport] = useState<FreeAuditReport | null>(null);
   const [scannedDomain, setScannedDomain] = useState('');
 
@@ -77,7 +79,7 @@ export function LandingInlineScan() {
       return;
     }
     setFieldError('');
-    setScanError('');
+    setScanError(null);
     setReport(null);
     setScannedDomain(domain);
     setPhase('running');
@@ -96,18 +98,28 @@ export function LandingInlineScan() {
       trackConversion('Lead', { content_name: 'dsgvo_audit' });
       if (data.audit_id) sendFreeAuditReportEmail(data.audit_id);
     } catch (err) {
-      setScanError((err as Error).message || 'Unbekannter Fehler.');
+      setScanError(describeFreeAuditError(err));
       setPhase('error');
     }
   };
 
   const reset = () => {
     setReport(null);
-    setScanError('');
+    setScanError(null);
     setPhase('idle');
   };
 
   const risks = report ? topRisks(report.issues ?? []) : [];
+  // Seite nicht erreichbar: Der Server liefert trotzdem einen Score, der aber
+  // nicht belastbar ist — dann weder Score noch „keine kritischen Befunde“.
+  const scanFailed = report?.coverage === 'failed';
+  const coverageNotice =
+    report && report.coverage && report.coverage !== 'full'
+      ? report.coverage_notice ??
+        (scanFailed
+          ? 'Die Seite konnte nicht geladen werden – es liegt kein belastbares Scan-Ergebnis vor.'
+          : 'Hinweis: Diese Seite nutzt clientseitiges Rendering. Der Scan analysiert das Grundgerüst.')
+      : null;
 
   return (
     <>
@@ -178,7 +190,16 @@ export function LandingInlineScan() {
       <p id="lv3-site-hint" className="lv3-fine" data-testid="v3-scan-privacy">
         {t('reportEmailHint')} {t('leadPrivacyNotice')} Details in der <Link to="/datenschutz">Datenschutzerklärung</Link>.
         {' '}Lieber Schritt für Schritt mit Fragen zu Rahmenwerken und KI-Systemen?{' '}
-        <Link to={auditHref} data-testid="v3-scan-audit-link">Zum ausführlichen Scan</Link>
+        {/* Während ein Scan läuft nicht klickbar: ein zweiter Scan auf /audit
+            erzeugte einen zweiten Lead und verbrauchte ein weiteres Rate-Limit. */}
+        <Link
+          to={auditHref}
+          data-testid="v3-scan-audit-link"
+          aria-disabled={running || undefined}
+          onClick={(e) => { if (running) e.preventDefault(); }}
+        >
+          Zum ausführlichen Scan
+        </Link>
       </p>
 
       <div aria-live="polite" data-testid="v3-scan-status">
@@ -188,12 +209,14 @@ export function LandingInlineScan() {
           </p>
         ) : null}
 
-        {phase === 'error' ? (
+        {phase === 'error' && scanError ? (
           <div role="alert" data-testid="v3-scan-error">
-            <p className="lv3-error">Der Scan konnte nicht abgeschlossen werden: {scanError}</p>
-            <p className="lv3-fine">
-              <Link to={auditHref}>Auf der Audit-Seite erneut versuchen</Link>
-            </p>
+            <p className="lv3-error">{scanError.message}</p>
+            {scanError.retryOnAudit ? (
+              <p className="lv3-fine">
+                <Link to={auditHref}>Auf der Audit-Seite erneut versuchen</Link>
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -201,13 +224,13 @@ export function LandingInlineScan() {
           <article className="lv3-card" data-testid="v3-scan-result" aria-labelledby="lv3-scan-result-h">
             <span className="lv3-meta">{t('scoreSource', { domain: report.domain })}</span>
             <h3 id="lv3-scan-result-h" className="lv3-h3">{t('scoreLabel')}</h3>
-            <strong className="lv3-card-name" data-testid="v3-scan-score">{report.score} / 100</strong>
-            {report.coverage === 'limited' ? (
-              <span className="lv3-fine">
-                {report.coverage_notice ?? 'Hinweis: Diese Seite nutzt clientseitiges Rendering. Der Scan analysiert das Grundgerüst.'}
-              </span>
+            {scanFailed ? null : (
+              <strong className="lv3-card-name" data-testid="v3-scan-score">{report.score} / 100</strong>
+            )}
+            {coverageNotice ? (
+              <span className="lv3-fine" data-testid="v3-scan-coverage">{coverageNotice}</span>
             ) : null}
-            {risks.length > 0 ? (
+            {scanFailed ? null : risks.length > 0 ? (
               <ul className="lv3-plan-list" aria-label="Kritische und hohe Befunde">
                 {risks.map((issue) => (
                   <li key={issue.id}>
@@ -218,7 +241,9 @@ export function LandingInlineScan() {
             ) : (
               <span>{t('noCriticalRisks')}</span>
             )}
-            <span className="lv3-fine">Befunde insgesamt: {report.issues?.length ?? 0}</span>
+            {scanFailed ? null : (
+              <span className="lv3-fine">Befunde insgesamt: {report.issues?.length ?? 0}</span>
+            )}
             <span className="lv3-actions">
               {report.audit_id ? (
                 <Link

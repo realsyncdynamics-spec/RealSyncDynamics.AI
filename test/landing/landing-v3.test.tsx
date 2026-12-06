@@ -16,10 +16,15 @@ import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
 import { requestFreeAudit, sendFreeAuditReportEmail } from '../../src/features/audit/freeAudit';
 
 // Inline-Scan: kein Netz im Test — derselbe Helfer wie auf /audit wird gemockt.
-vi.mock('../../src/features/audit/freeAudit', () => ({
+vi.mock('../../src/features/audit/freeAudit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/features/audit/freeAudit')>()),
   requestFreeAudit: vi.fn(),
   sendFreeAuditReportEmail: vi.fn(),
 }));
+
+/** Fehler wie aus `postEdgeFunction` (`EdgeFunctionError`): Meldung, Status, Code. */
+const edgeError = (message: string, status: number, code: string) =>
+  Object.assign(new Error(message), { status, code });
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
@@ -229,17 +234,61 @@ describe('Startseite v3 — `/`', () => {
       expect(screen.getByTestId('v3-scan-submit')).toBeDisabled();
     });
 
-    it('/audit bleibt erreichbar: ausführlicher Ablauf mit Domain, Rückfall bei Fehler', async () => {
-      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(new Error('too many audits, retry later'));
+    it('/audit bleibt erreichbar: ausführlicher Ablauf mit Domain, Rückfall bei Serverfehler', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(
+        edgeError('Audit konnte nicht abgeschlossen werden. Bitte später erneut versuchen.', 500, 'INTERNAL'),
+      );
       renderStart();
       expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?source=landing-v3');
       fill('muster.de', 'info@muster.de');
       expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
       const error = await screen.findByTestId('v3-scan-error');
-      expect(error).toHaveTextContent('too many audits, retry later');
+      expect(error).toHaveTextContent('Audit konnte nicht abgeschlossen werden.');
       expect(within(error).getByRole('link', { name: 'Auf der Audit-Seite erneut versuchen' }))
         .toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
       expect(screen.getByTestId('v3-scan-audit-link').getAttribute('href')).not.toMatch(/email/);
+    });
+
+    it('Rate-Limit (429): deutscher Hinweis, kein Rückfall nach /audit (gleiches Limit)', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(
+        edgeError('too many audits, retry later', 429, 'RATE_LIMITED'),
+      );
+      renderStart();
+      fill('muster.de', 'info@muster.de');
+      const error = await screen.findByTestId('v3-scan-error');
+      expect(error).toHaveTextContent('Zu viele Scans in kurzer Zeit. Bitte in einer Stunde erneut versuchen.');
+      expect(error).not.toHaveTextContent('too many');
+      expect(within(error).queryByRole('link')).toBeNull();
+    });
+
+    it('nicht erreichbare Seite (coverage failed): kein Score, kein „keine kritischen Befunde“', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockResolvedValue({
+        audit_id: 'f1',
+        domain: 'offline.de',
+        score: 92,
+        severity: 'info',
+        issues: [],
+        coverage: 'failed',
+        coverage_notice: null,
+      });
+      renderStart();
+      fill('offline.de', 'info@offline.de');
+      const result = await screen.findByTestId('v3-scan-result');
+      expect(within(result).queryByTestId('v3-scan-score')).toBeNull();
+      expect(result).not.toHaveTextContent('92');
+      expect(within(result).getByTestId('v3-scan-coverage')).toHaveTextContent('kein belastbares Scan-Ergebnis');
+      expect(result).not.toHaveTextContent('Befunde insgesamt');
+    });
+
+    it('Link „Zum ausführlichen Scan“ ist während des Scans gesperrt', () => {
+      vi.mocked(requestFreeAudit).mockReset().mockReturnValue(new Promise(() => {}));
+      renderStart();
+      fill('muster.de', 'info@muster.de');
+      const link = screen.getByTestId('v3-scan-audit-link');
+      expect(link).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(link);
+      expect(screen.queryByText(AUDIT_SEITE)).toBeNull();
+      expect(requestFreeAudit).toHaveBeenCalledTimes(1);
     });
   });
 });

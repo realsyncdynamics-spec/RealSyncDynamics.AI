@@ -82,6 +82,55 @@ export function requestFreeAudit<T = FreeAuditReport>({
   }, { requireAuth: false });
 }
 
+export interface FreeAuditErrorView {
+  /** Deutscher Text für die Anzeige. */
+  message: string;
+  /** Ob ein erneuter Versuch auf `/audit` sinnvoll ist (nicht bei Rate-Limit). */
+  retryOnAudit: boolean;
+}
+
+const GENERIC_FAILURE = 'Der Scan konnte gerade nicht abgeschlossen werden. Bitte später erneut versuchen.';
+
+/**
+ * Fehler von `requestFreeAudit` in eine deutsche Anzeige übersetzen.
+ * `gdpr-audit` meldet einige Fehler auf Englisch (`jsonError`-Codes siehe
+ * `supabase/functions/gdpr-audit/index.ts`); angezeigt wird nach `code`.
+ */
+export function describeFreeAuditError(err: unknown): FreeAuditErrorView {
+  const { code, message = '' } = (err ?? {}) as { code?: string; message?: string };
+  switch (code) {
+    case 'RATE_LIMITED':
+      return {
+        message: 'Zu viele Scans in kurzer Zeit. Bitte in einer Stunde erneut versuchen.',
+        retryOnAudit: false,
+      };
+    case 'INVALID_EMAIL':
+      return { message: 'Bitte eine gültige E-Mail-Adresse für den Bericht eingeben.', retryOnAudit: false };
+    case 'INVALID_URL':
+    case 'REDIRECT_BLOCKED':
+      // Deutsche Server-Meldungen (z. B. lokale Adressen) durchreichen, englische ersetzen.
+      return {
+        message: /[äöüß]|Bitte|nicht/.test(message)
+          ? message
+          : 'Diese Adresse kann nicht geprüft werden. Bitte eine Domain wie ihr-betrieb.de eingeben.',
+        retryOnAudit: false,
+      };
+    case 'BAD_REQUEST':
+      return {
+        message: 'Die Anfrage konnte nicht verarbeitet werden. Bitte die Seite neu laden und erneut versuchen.',
+        retryOnAudit: true,
+      };
+    case 'INTERNAL':
+      return { message: message || GENERIC_FAILURE, retryOnAudit: true };
+    default:
+      // Ohne Code: Netzwerk-/Antwortfehler aus `postEdgeFunction` sind bereits deutsch.
+      return {
+        message: code === undefined && message && !/^HTTP \d+$/.test(message) ? message : GENERIC_FAILURE,
+        retryOnAudit: true,
+      };
+  }
+}
+
 /**
  * Report-E-Mail auslösen (Fire-and-forget). `audit-report-email` liest
  * `gdpr_audits` per `?id=<audit_id>`; Fehler werden geschluckt, das Ergebnis

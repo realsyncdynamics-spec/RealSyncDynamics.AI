@@ -11,6 +11,7 @@ import { RequireAal2 } from './core/access/RequireAal2';
 import { SupabaseAuthProvider } from './features/supabase/SupabaseAuthContext';
 import { ProtectedRoute } from './features/demo/ProtectedRoute';
 import { AppGate } from './features/auth/AppGate';
+import { AuthCallbackRecovery } from './features/auth/AuthCallbackRecovery';
 import { SuperAdminRoute } from './features/admin/SuperAdminRoute';
 import { LegacySiteOsBuilderRedirect } from './features/build-studio/legacyBuilderRedirect';
 import { DemoTourProvider } from './core/demo/DemoTourContext';
@@ -516,6 +517,7 @@ function RoutesWithTracking() {
   return (
     <>
       <SEOHead />
+      <AuthCallbackRecovery />
       <Suspense fallback={<LazyFallback />}>
         <Routes>
           {/* Demo Routes — mock surfaces. /demo-login → canonical /welcome. */}

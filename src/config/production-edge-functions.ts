@@ -10,6 +10,11 @@
  *
  * ## Stand der Messung
  *
+ * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
+ * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
+ * 2026-12-05: Quellordner `supabase/functions/webhook-deliver/` im PR `fix/sec-tenant-guards`
+ * entfernt (Sicherheitsbefund K1, Entscheidung E-06). Für interne Zustellung bleibt `api-webhook-deliver`.
+ *
  * 2026-10-30T11:46Z, Drift-Guard (Lauf 41050437804) gegen RealSyncDynamicsLive:
  * **200 ACTIVE**, neu `agent-questions` (#2095) als STALE_PROD_LIST — Liste nachgezogen.
  *
@@ -84,8 +89,9 @@
  * Repository ableiten — die Existenz eines Verzeichnisses unter
  * `supabase/functions/` sagt nichts über Produktion aus.
  *
- * Bei jeder Neumessung: Liste ersetzen, `MEASURED_AT` mitziehen,
- * `UNBACKED_CALLERS` durchsehen (siehe dort).
+ * Bei jeder Neumessung: Liste ersetzen, `MEASURED_AT` und `MEASURED_COUNT`
+ * mitziehen, `UNBACKED_CALLERS` durchsehen (siehe dort). Der beobachtete
+ * Höchststand steigt nur bei einem höheren belegten Stand.
  */
 
 /**
@@ -98,7 +104,10 @@
 export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-10-30T11:46Z';
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
+
+/** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 199;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -294,7 +303,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'train-forecast-models',
   'update-member-role',
   'usage-increment',
-  'webhook-deliver',
   'webhook-dispatcher',
   'webhook-retry-cron',
   'website-domain-manager',

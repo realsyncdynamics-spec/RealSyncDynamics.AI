@@ -5,6 +5,22 @@ import { getSupabase } from './supabase';
 export const EDGE_AUTH_REQUIRED_MESSAGE =
   'Nicht authentifiziert – keine gültige Sitzung' as const;
 
+/**
+ * Fehlerantwort einer Edge Function. `message` bleibt wie bisher die
+ * Server-Meldung (bestehende Aufrufer unverändert); `status` und `code`
+ * (`error.code` aus `jsonError`) erlauben eine gezielte Anzeige, z. B. 429.
+ */
+export class EdgeFunctionError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'EdgeFunctionError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export function isEdgeAuthRequiredError(message: string | null | undefined): boolean {
   if (!message) return false;
   return (
@@ -74,9 +90,9 @@ export async function postEdgeFunction<T>(
     }
   }
 
-  const payload = (data ?? {}) as { ok?: boolean; error?: { message?: string } };
+  const payload = (data ?? {}) as { ok?: boolean; error?: { code?: string; message?: string } };
   if (!resp.ok || !payload.ok) {
-    throw new Error(payload.error?.message ?? `HTTP ${resp.status}`);
+    throw new EdgeFunctionError(payload.error?.message ?? `HTTP ${resp.status}`, resp.status, payload.error?.code);
   }
   return data as T;
 }

@@ -17,6 +17,9 @@ import {
 const ROOT = resolve(__dirname, '../..');
 const stepper = readFileSync(resolve(ROOT, 'src/components/audit/AuditStepper.tsx'), 'utf8');
 const landing = readFileSync(resolve(ROOT, 'src/pages/AuditLanding.tsx'), 'utf8');
+// Request-Body liegt seit dem Inline-Scan der Startseite im gemeinsamen Helfer.
+const freeAudit = readFileSync(resolve(ROOT, 'src/features/audit/freeAudit.ts'), 'utf8');
+const inlineScan = readFileSync(resolve(ROOT, 'src/components/landing/v3/LandingInlineScan.tsx'), 'utf8');
 const handoff = readFileSync(resolve(ROOT, 'src/i18n/handoff.ts'), 'utf8');
 const gdprAudit = readFileSync(resolve(ROOT, 'supabase/functions/gdpr-audit/index.ts'), 'utf8');
 const privacy = readFileSync(resolve(ROOT, 'src/features/legal/PrivacyPolicy.tsx'), 'utf8');
@@ -68,9 +71,25 @@ describe('AuditStepper checkbox', () => {
 
 describe('AuditLanding → gdpr-audit', () => {
   it('sends boolean + locale, never consent_at', () => {
-    expect(landing).toMatch(/marketing_consent:\s*marketingConsent === true/);
-    expect(landing).toMatch(/consent_locale:/);
+    expect(landing).toContain('requestFreeAudit<Report>(');
+    expect(landing).toMatch(/marketingConsent,/);
+    expect(freeAudit).toMatch(/marketing_consent:\s*marketingConsent === true/);
+    expect(freeAudit).toMatch(/consent_locale:/);
+    expect(freeAudit).toMatch(/company_website:\s*honeypot \|\| undefined/);
     expect(landing).not.toMatch(/marketing_consent_at/);
+    expect(freeAudit).not.toMatch(/marketing_consent_at/);
+  });
+});
+
+describe('Startseite (Inline-Scan) → gdpr-audit', () => {
+  it('nutzt denselben Helfer, Einwilligung standardmäßig aus, Honeypot vorhanden', () => {
+    expect(inlineScan).toContain('requestFreeAudit<FreeAuditReport>(');
+    expect(inlineScan).not.toMatch(/postEdgeFunction|functions\/v1/);
+    expect(inlineScan).toMatch(/const \[marketingConsent, setMarketingConsent\] = useState\(false\)/);
+    expect(inlineScan).toContain("t('followUpConsentLabel')");
+    expect(inlineScan).toContain("t('leadPrivacyNotice')");
+    expect(inlineScan).toContain('name="company_website"');
+    expect(inlineScan).not.toMatch(/marketing_consent_at|[?&]email=/);
   });
 });
 

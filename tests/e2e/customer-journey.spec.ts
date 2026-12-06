@@ -25,6 +25,8 @@ test.describe('[JRN] Kundenreise: Startseite → vier Produkte → Einstieg', ()
   test('[JRN-001] Startseite führt die vier Produkte in fester Reihenfolge', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const links = page.getByRole('group', { name: 'Produkte' }).getByRole('link');
+    // Die Startseite lädt lazy: erst auf die vier Links warten, dann auslesen.
+    await expect(links).toHaveCount(PRODUCT_PATHS.length);
     const hrefs = (await links.evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? '')))
       .map((h) => h.split('?')[0]);
     expect(hrefs).toEqual(PRODUCT_PATHS);
@@ -37,6 +39,7 @@ test.describe('[JRN] Kundenreise: Startseite → vier Produkte → Einstieg', ()
 
       await page.goto(productPath, { waitUntil: 'domcontentloaded' });
       await expectRealPage(page, productPath);
+      await expect(page.locator('main a[href^="/"], nav a[href^="/"]').first()).toBeVisible();
 
       const targets = await page.locator('main a[href^="/"], nav a[href^="/"]').evaluateAll((els) => [
         ...new Set(els.map((e) => (e.getAttribute('href') ?? '').split('#')[0]).filter(Boolean)),

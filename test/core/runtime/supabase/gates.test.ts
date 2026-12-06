@@ -1,10 +1,15 @@
 /**
  * SupabaseApprovalGateService unit tests. The Supabase client is fully mocked,
- * so these run without a Postgres instance. DB-backed E2E coverage follows in Phase 2.
+ * so these run without a Postgres instance. Die Durchsetzung in der Datenbank
+ * (S2) prüft test/runtime/db/runtime-approval-gates-s2.db.test.ts.
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SupabaseApprovalGateService } from '../../../../src/core/runtime/supabase';
+import {
+  ApprovalGateDecisionError,
+  SupabaseApprovalGateService,
+  classifyDecisionError,
+} from '../../../../src/core/runtime/supabase';
 
 interface GateRowFixture {
   id: string;
@@ -42,17 +47,6 @@ function selectChain(result: { data: GateRowFixture | null; error: { message: st
   const eq = vi.fn(() => ({ maybeSingle }));
   const select = vi.fn(() => ({ eq }));
   return { select, eq, maybeSingle };
-}
-
-function updateChain(result: {
-  data: GateRowFixture[] | null;
-  error: { message: string } | null;
-}) {
-  const select = vi.fn(() => Promise.resolve(result));
-  const eqStatus = vi.fn((_col: string, _val: unknown) => ({ select }));
-  const eqId = vi.fn((_col: string, _val: unknown) => ({ eq: eqStatus }));
-  const update = vi.fn((_patch: Record<string, unknown>) => ({ eq: eqId }));
-  return { update, eqId, eqStatus, select };
 }
 
 // -------- Tests -------------------------------------------------------------
@@ -123,52 +117,84 @@ describe('SupabaseApprovalGateService.get', () => {
   });
 });
 
-describe('SupabaseApprovalGateService.decide', () => {
-  it('updates only pending rows and returns the row on success', async () => {
-    const decided: GateRowFixture = {
-      ...sampleRow,
-      status: 'granted',
-      decided_at: '2026-05-14T00:01:00.000Z',
-    };
-    const upd = updateChain({ data: [decided], error: null });
-    const sb = { from: () => ({ update: upd.update }) } as unknown as SupabaseClient;
+describe('SupabaseApprovalGateService.decide (S2 → RPC decide_approval_gate)', () => {
+  function rpcClient(result: { data: unknown; error: { message: string } | null }) {
+    const rpc = vi.fn((_fn: string, _args: Record<string, unknown>) => Promise.resolve(result));
+    const from = vi.fn(() => {
+      throw new Error('decide() darf nicht direkt auf runtime_approval_gates schreiben');
+    });
+    return { sb: { rpc, from } as unknown as SupabaseClient, rpc, from };
+  }
+
+  it('ruft den RPC mit Gate, Entscheidung und Begründung auf und liefert die Zeile', async () => {
+    const decided = { ...sampleRow, status: 'granted', decided_at: '2026-12-06T10:00:00.000Z', decided_by: 'approver-1', requested_by: 'requester-1' };
+    const { sb, rpc, from } = rpcClient({ data: decided, error: null });
     const svc = new SupabaseApprovalGateService(sb);
 
-    const row = await svc.decide({
-      id: 'gate-1',
-      status: 'granted',
-      decided_by: 'user-42',
-    });
+    const row = await svc.decide({ id: 'gate-1', status: 'granted', reason: 'geprüft' });
 
-    const updatePayload = upd.update.mock.calls[0][0] as Record<string, unknown>;
-    expect(updatePayload).toMatchObject({ status: 'granted', decided_by: 'user-42' });
-    expect(typeof updatePayload.decided_at).toBe('string');
-    expect(upd.eqId).toHaveBeenCalledWith('id', 'gate-1');
-    expect(upd.eqStatus).toHaveBeenCalledWith('status', 'pending');
+    expect(rpc).toHaveBeenCalledWith('decide_approval_gate', {
+      p_gate_id: 'gate-1',
+      p_decision: 'granted',
+      p_reason: 'geprüft',
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(row.status).toBe('granted');
+    expect(row.decided_by).toBe('approver-1');
+    expect(row.requested_by).toBe('requester-1');
+  });
+
+  it('überträgt decided_by nie an den Server (Entscheider = auth.uid())', async () => {
+    const { sb, rpc } = rpcClient({ data: { ...sampleRow, status: 'denied', decided_at: 't', decided_by: 'srv' }, error: null });
+    const svc = new SupabaseApprovalGateService(sb);
+
+    await svc.decide({ id: 'gate-1', status: 'denied', decided_by: 'spoofed-user' });
+
+    const args = rpc.mock.calls[0][1];
+    expect(args).not.toHaveProperty('decided_by');
+    expect(JSON.stringify(args)).not.toContain('spoofed-user');
+    expect(args.p_reason).toBeNull();
+  });
+
+  it('akzeptiert eine Array-Antwort (setof-Form) und nimmt die erste Zeile', async () => {
+    const { sb } = rpcClient({ data: [{ ...sampleRow, status: 'granted', decided_at: 't', decided_by: 'a' }], error: null });
+    const row = await new SupabaseApprovalGateService(sb).decide({ id: 'gate-1', status: 'granted' });
     expect(row.status).toBe('granted');
   });
 
-  it('throws when the conditional update affects no rows (already decided / race)', async () => {
-    const upd = updateChain({ data: [], error: null });
-    const sb = { from: () => ({ update: upd.update }) } as unknown as SupabaseClient;
-    const svc = new SupabaseApprovalGateService(sb);
-
+  it('wirft not_pending, wenn der RPC keine Zeile liefert', async () => {
+    const { sb } = rpcClient({ data: null, error: null });
     await expect(
-      svc.decide({ id: 'gate-1', status: 'denied' }),
-    ).rejects.toThrow(/not pending/);
+      new SupabaseApprovalGateService(sb).decide({ id: 'gate-1', status: 'denied' }),
+    ).rejects.toMatchObject({ name: 'ApprovalGateDecisionError', code: 'not_pending' });
   });
 
-  it('omits decided_by when caller does not provide it', async () => {
-    const upd = updateChain({
-      data: [{ ...sampleRow, status: 'denied', decided_at: 't' }],
-      error: null,
+  const cases: Array<[string, string]> = [
+    ['approval_gate_self_approval', 'self_approval'],
+    ['approval_gate_forbidden_role', 'forbidden_role'],
+    ['approval_gate_not_found', 'not_found'],
+    ['approval_gate_not_pending', 'not_pending'],
+    ['approval_gate_unauthenticated', 'unauthenticated'],
+    ['approval_gate_invalid_decision', 'invalid_input'],
+    ['approval_gate_reason_too_long', 'invalid_input'],
+    ['connection reset', 'unknown'],
+  ];
+  for (const [message, code] of cases) {
+    it(`bildet „${message}“ auf den Code ${code} ab`, async () => {
+      const { sb } = rpcClient({ data: null, error: { message } });
+      await expect(
+        new SupabaseApprovalGateService(sb).decide({ id: 'gate-1', status: 'granted' }),
+      ).rejects.toMatchObject({ code });
     });
-    const sb = { from: () => ({ update: upd.update }) } as unknown as SupabaseClient;
-    const svc = new SupabaseApprovalGateService(sb);
+  }
 
-    await svc.decide({ id: 'gate-1', status: 'denied' });
+  it('classifyDecisionError ist für unbekannte Meldungen fail-safe (unknown)', () => {
+    expect(classifyDecisionError('')).toBe('unknown');
+    expect(classifyDecisionError('ERROR: approval_gate_self_approval')).toBe('self_approval');
+  });
 
-    const payload = upd.update.mock.calls[0][0] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty('decided_by');
+  it('ApprovalGateDecisionError ist ein Error', () => {
+    const err = new ApprovalGateDecisionError('self_approval', 'x');
+    expect(err).toBeInstanceOf(Error);
   });
 });

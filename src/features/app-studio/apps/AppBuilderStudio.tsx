@@ -7,21 +7,31 @@
  * bolt-Parser/`BoltEngine` → sandboxed srcDoc-Vorschau aus
  * `lib/preview-sandbox` (kein same-origin, kein Netzwerk).
  *
- * Bewusst NICHT im Studio: Speichern/Versionen (`siteos/code-persist`).
- * Ein Lauf hier lebt nur in dieser Sitzung; die Oberfläche sagt das und
- * verweist auf die Vollansicht. Nichts wird vorgetäuscht.
+ * Speichern und Laden über dieselbe Projektspeicherung wie die Vollansicht
+ * (`persist/persist-api` → `siteos/code-persist`, Tabelle
+ * `app_builder_projects`): JWT aus der Sitzung, Mandant wird serverseitig
+ * gegen die Mitgliedschaft geprüft, jede Speicherung ist eine Version.
+ * Ist der Endpunkt nicht erreichbar, sagt die Fläche das — gespeichert ist
+ * dann nichts.
  *
  * Mandant ausschließlich aus der Sitzung (`tenantId`-Prop von
  * AppStudioPage, die ihn aus `useTenant()` liest).
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, ShieldOff, Square, Wand2 } from 'lucide-react';
+import { FolderOpen, Loader2, Save, ShieldOff, Square, Wand2 } from 'lucide-react';
 import { BoltEngine } from '../../app-builder/bolt/engine';
 import { htmlFromFiles, sandboxTokens } from '../../app-builder/bolt/preview';
 import { classifyPrompt } from '../../app-builder/bolt/governance-gate';
 import { generateViaRealSyncGatewayStream } from '../../app-builder/gateway';
-import type { EngineRunResult, GovernanceContext } from '../../app-builder/bolt/types';
+import type { FileRecord, GovernanceContext } from '../../app-builder/bolt/types';
+import { filesFromRecords } from '../../app-builder/bolt/project-store';
+import {
+  listBuilderProjects,
+  loadBuilderProject,
+  saveBuilderProject,
+} from '../../app-builder/persist/persist-api';
+import type { ProjectListItem } from '../../app-builder/persist/contract';
 import { useSupabaseAuth } from '../../supabase/SupabaseAuthContext';
 import { AppStudioLayout } from '../AppStudioLayout';
 
@@ -34,15 +44,29 @@ interface Turn {
   at: string;
 }
 
+const DEFAULT_PERSIST = { listBuilderProjects, loadBuilderProject, saveBuilderProject };
+
+function slugify(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projekt';
+}
+
 export interface AppBuilderStudioProps {
   header: ReactNode;
   tenantId: string;
   /** Spalten-Entscheidung der Studio-Seite (Entitlement `siteos.builder`). */
   entitled: boolean;
   compact?: boolean;
+  /** Für Tests ersetzbar; Standard ist `siteos/code-persist`. */
+  persist?: typeof DEFAULT_PERSIST;
 }
 
-export function AppBuilderStudio({ header, tenantId, entitled, compact = false }: AppBuilderStudioProps) {
+export function AppBuilderStudio({
+  header,
+  tenantId,
+  entitled,
+  compact = false,
+  persist = DEFAULT_PERSIST,
+}: AppBuilderStudioProps) {
   const { isAuthenticated, user } = useSupabaseAuth();
   const ctx: GovernanceContext = useMemo(
     () => ({
@@ -63,8 +87,14 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<EngineRunResult | null>(null);
+  const [files, setFiles] = useState<FileRecord[]>([]);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [projects, setProjects] = useState<ProjectListItem[] | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [persistNote, setPersistNote] = useState('');
+  const [persistBlocked, setPersistBlocked] = useState(false);
 
   useEffect(() => {
     engineRef.current?.setCtx(ctx);
@@ -72,7 +102,81 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const files = useMemo(() => Object.values(result?.snapshot.files ?? {}), [result]);
+  const refreshProjects = useCallback(() => {
+    void persist.listBuilderProjects(tenantId).then((res) => {
+      if (res.kind === 'ok') {
+        setProjects(res.data);
+        setPersistBlocked(false);
+      } else {
+        setProjects([]);
+        setPersistBlocked(true);
+        setPersistNote(res.message);
+      }
+    });
+  }, [persist, tenantId]);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
+
+  const syncFiles = () => setFiles(engineRef.current?.store.list() ?? []);
+
+  const openProject = async (id: string) => {
+    const engine = engineRef.current;
+    if (!engine || busy) return;
+    setPersistNote('');
+    if (id === '') {
+      engine.store.clear();
+      setProjectId(null);
+      setTitle('');
+      setTurns([]);
+      syncFiles();
+      return;
+    }
+    const res = await persist.loadBuilderProject(tenantId, id);
+    if (res.kind !== 'ok') {
+      setPersistNote(res.message);
+      return;
+    }
+    engine.setCtx(ctx);
+    await engine.hydrate(res.data.files);
+    setProjectId(res.data.id);
+    setTitle(res.data.title);
+    setTurns([]);
+    syncFiles();
+    setPersistNote(`Version ${res.data.version} geladen.`);
+  };
+
+  const save = async () => {
+    const engine = engineRef.current;
+    if (!engine || files.length === 0) return;
+    const name = title.trim() || 'Unbenanntes Projekt';
+    setSaving(true);
+    setPersistNote('');
+    const snapshot = await engine.store.snapshot();
+    const res = await persist.saveBuilderProject(tenantId, {
+      ...(projectId ? { id: projectId } : {}),
+      slug: slugify(name),
+      title: name,
+      files: filesFromRecords(engine.store.list()),
+      merkle: snapshot.merkle,
+      audit: engine.audit.slice(-80),
+      messages: turns.flatMap((t) => [
+        { role: 'user' as const, text: t.prompt, at: t.at },
+        { role: 'assistant' as const, text: t.outcome, at: t.at },
+      ]).slice(-24),
+    });
+    setSaving(false);
+    if (res.kind !== 'ok') {
+      setPersistNote(`Nicht gespeichert: ${res.message}`);
+      return;
+    }
+    setProjectId(res.data.id);
+    setTitle(res.data.title);
+    setPersistNote(res.data.unchanged ? 'Keine Änderung seit der letzten Version.' : `Version ${res.data.version} gespeichert.`);
+    refreshProjects();
+  };
+
   const previewHtml = useMemo(() => (files.length ? htmlFromFiles(files, 'interactive') : ''), [files]);
 
   const record = (prompt: string, outcome: string) =>
@@ -92,8 +196,8 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
         !ctx.authenticated || !ctx.tenantVerified || !ctx.entitlementBuilder || risk === 'high' || risk === 'unacceptable';
       if (gated) {
         // Gleiches Verhalten wie die Vollansicht: Gate geschlossen, kein Modellaufruf.
-        const res = await engine.ingest(`m-${Date.now()}`, GATE_PROBE, prompt);
-        setResult(res);
+        await engine.ingest(`m-${Date.now()}`, GATE_PROBE, prompt);
+        syncFiles();
         record(prompt, 'Gate geschlossen — kein Modellaufruf.');
         return;
       }
@@ -109,7 +213,7 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
         return;
       }
       const res = await engine.ingest(`m-${Date.now()}`, gen.text, prompt);
-      setResult(res);
+      syncFiles();
       const done = res.runs.filter((r) => r.status === 'complete').length;
       const held = res.runs.filter((r) => r.gate.decision === 'require_approval').length;
       const blocked = res.runs.filter((r) => r.gate.decision === 'block').length;
@@ -148,6 +252,52 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
       <p className="mt-1 text-xs leading-5 text-titanium-400">
         Auftrag auf Deutsch. Jeder Auftrag läuft durch das Governance-Gate; Dateien entstehen nur nach Freigabe.
       </p>
+
+      <div className="mt-3 flex flex-col gap-2 border-t border-titanium-800 pt-3" data-testid="studio-appbuilder-project">
+        <label className="text-[11px] text-titanium-500">
+          <span className="inline-flex items-center gap-1">
+            <FolderOpen size={11} /> Projekt
+          </span>
+          <select
+            value={projectId ?? ''}
+            onChange={(event) => void openProject(event.target.value)}
+            disabled={busy || persistBlocked || projects === null}
+            className="mt-1 block w-full border border-titanium-700 bg-obsidian-800 p-2 text-xs text-titanium-50 disabled:opacity-50"
+          >
+            <option value="">Neues Projekt</option>
+            {(projects ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} · v{p.version}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-2">
+          <label htmlFor="studio-appbuilder-title" className="sr-only">
+            Projektname
+          </label>
+          <input
+            id="studio-appbuilder-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Projektname"
+            className="min-w-0 flex-1 border border-titanium-700 bg-obsidian-800 p-2 text-xs text-titanium-50 placeholder-titanium-600 focus:border-carbon focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving || busy || persistBlocked || files.length === 0}
+            className="inline-flex items-center gap-1 border border-titanium-700 bg-titanium-800 px-3 text-xs font-bold text-titanium-50 disabled:opacity-40"
+          >
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Speichern
+          </button>
+        </div>
+        {persistNote && (
+          <p className="text-[11px] text-titanium-400" role="status" data-testid="studio-appbuilder-persist-note">
+            {persistNote}
+          </p>
+        )}
+      </div>
 
       <ol className="mt-4 flex-1 space-y-2 overflow-auto" data-testid="studio-chat-log" aria-live="polite">
         {turns.map((turn, index) => (
@@ -226,9 +376,11 @@ export function AppBuilderStudio({ header, tenantId, entitled, compact = false }
         </div>
       )}
       <p className="mt-3 text-[11px] leading-5 text-titanium-400" data-testid="studio-appbuilder-persistence">
-        Ergebnisse im Studio gelten nur für diese Sitzung und werden nicht gespeichert.{' '}
+        {persistBlocked
+          ? 'Speichern ist gerade nicht möglich — Ergebnisse gelten nur für diese Sitzung.'
+          : 'Gespeichert wird erst mit „Speichern“, jede Speicherung ist eine neue Version im Workspace.'}{' '}
         <Link to="/build?kind=web_app" className="underline underline-offset-4 hover:text-titanium-100">
-          Speichern und Versionen in der Vollansicht
+          Vollansicht
         </Link>
       </p>
     </>

@@ -6,8 +6,9 @@ import { ProductFooter, ProductNav } from '../../components/landing/products/Pro
 import {
   PRODUCT_CONTENT, type ProductLandingKey, type ProductLink,
 } from '../../components/landing/products/productContent';
-import { statusLabel } from '../../components/landing/products/productLandingShared';
+import { statusLabel, visibleLink } from '../../components/landing/products/productLandingShared';
 import { TAX_NOTE, planCards, pricingIntro } from '../../components/landing/v3/landingV3Data';
+import { PUBLIC_PRICING_VISIBLE } from '../../config/public-pricing';
 import { checkoutHrefForPlan, formatPriceEur, planById } from '@/shared/pricing';
 import '../../styles/product-landing.css';
 
@@ -18,7 +19,12 @@ import '../../styles/product-landing.css';
  * Aufbau: Hero mit SYNC (3D), Produktversprechen, interaktiver Beispielablauf,
  * Anwendungsbeispiele, Einstieg, Preise mit ehrlichen Grenzen, Handlungsaufforderung,
  * Fragen, Footer mit Pflichtseiten. Inhalte aus productContent.ts, Status aus der
- * Registry, Preise aus shared/pricing.ts (planCards). Alle Seiten sind noindex.
+ * Registry, Preise aus shared/pricing.ts (planCards).
+ *
+ * Seit 06.12.2026 folgen Preisblock und Kauf-Links dem Schalter
+ * PUBLIC_PRICING_VISIBLE (Owner 03.12.2026, wie die Startseite): ausgeblendet
+ * bleiben Grenzen und Steuerhinweis sichtbar, Links auf `/pricing` führen zum
+ * Ablauf, Kauf-Links (`/checkout/…`) zum bestehenden Produkteinstieg.
  */
 
 function Pill({ children }: { children: string }) {
@@ -46,8 +52,9 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
   const steps = c.flow.steps;
   const done = shown >= steps.length;
   const activeStep = shown - 1;
-  const plans = c.key === 'governance-os' ? [] : planCards(c.source);
-  const governanceLaunch = c.key === 'governance-os' ? planById('governance_launch') : null;
+  const plans = !PUBLIC_PRICING_VISIBLE || c.key === 'governance-os' ? [] : planCards(c.source);
+  const governanceLaunch = PUBLIC_PRICING_VISIBLE && c.key === 'governance-os' ? planById('governance_launch') : null;
+  const link = (l: ProductLink) => visibleLink(l, c.entryWithoutPricing);
   const status = c.status
     .map((s) => ({ label: s.label, value: statusLabel(s.registryId) }))
     .filter((s): s is { label: string; value: string } => s.value !== null);
@@ -74,12 +81,12 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
             <p className="pl-lead">{c.lead}</p>
             <div className="pl-actions">
               <ProductAction
-                link={c.primary}
+                link={link(c.primary)}
                 className="pl-btn pl-btn--solid pl-btn--lg"
                 testId="product-primary"
                 heroCta={c.key}
               />
-              <ProductAction link={c.secondary} className="pl-btn pl-btn--lg" testId="product-secondary" />
+              <ProductAction link={link(c.secondary)} className="pl-btn pl-btn--lg" testId="product-secondary" />
             </div>
             {status.length > 0 ? (
               <p className="pl-meta" data-testid="product-status">
@@ -192,13 +199,18 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
         </section>
 
         <section id="preise" className="pl-section" aria-labelledby="pl-preise-h">
-          <span className="pl-eyebrow">Preise und Verfügbarkeit</span>
-          <h2 id="pl-preise-h" className="pl-h2">{c.pricingTitle}</h2>
-          {c.key === 'governance-os' ? (
+          <span className="pl-eyebrow">{PUBLIC_PRICING_VISIBLE ? 'Preise und Verfügbarkeit' : 'Verfügbarkeit'}</span>
+          <h2 id="pl-preise-h" className="pl-h2">{PUBLIC_PRICING_VISIBLE ? c.pricingTitle : 'Was heute geht, was noch kommt.'}</h2>
+          {!PUBLIC_PRICING_VISIBLE ? (
+            <p className="pl-text" data-testid="product-pricing-paused">
+              Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.
+            </p>
+          ) : c.key === 'governance-os' ? (
             <p className="pl-text">Einmalige Implementierung für einen Anwendungsfall. Preis und Berechtigungen kommen aus dem kanonischen Angebotsmodell.</p>
           ) : (
             <p className="pl-text">{pricingIntro()}</p>
           )}
+          {plans.length > 0 || governanceLaunch ? (
           <div className="pl-plans">
             {governanceLaunch ? (
               <article className="pl-plan" data-featured="true" data-testid="product-plan-governance-launch">
@@ -230,9 +242,11 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
               </article>
             ))}
           </div>
+          ) : null}
           <p className="pl-fine" data-testid="product-limits">{c.limits}</p>
           <p className="pl-fine" data-testid="product-tax-note">
-            {TAX_NOTE} Verbindlich sind Preise und Leistungen auf <Link to="/pricing">der Preisseite</Link>.
+            {TAX_NOTE}
+            {PUBLIC_PRICING_VISIBLE ? <> Verbindlich sind Preise und Leistungen auf <Link to="/pricing">der Preisseite</Link>.</> : null}
           </p>
         </section>
 
@@ -240,8 +254,8 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
           <h2 id="pl-cta-h" className="pl-h2 pl-h2--xl">{c.cta.title}</h2>
           <p className="pl-text">{c.cta.text}</p>
           <div className="pl-actions">
-            <ProductAction link={c.cta.primary} className="pl-btn pl-btn--solid pl-btn--lg" testId="product-cta-primary" />
-            <ProductAction link={c.cta.secondary} className="pl-btn pl-btn--lg" testId="product-cta-secondary" />
+            <ProductAction link={link(c.cta.primary)} className="pl-btn pl-btn--solid pl-btn--lg" testId="product-cta-primary" />
+            <ProductAction link={link(c.cta.secondary)} className="pl-btn pl-btn--lg" testId="product-cta-secondary" />
           </div>
         </section>
 

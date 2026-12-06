@@ -1,21 +1,28 @@
-/* Startseite v3 (Vorschau, /design/startseite-v3) — helle Gestaltung aus dem
-   Claude-Design-Export „RealSync Startseite v3“. Alle Tokens unter .lv3,
-   kein globaler Einfluss. Schriften aus dem vorhandenen @theme
-   (--font-rs-title, --font-rs-ui, --font-mono), keine neuen Font-Quellen. */
+/* Startseite v3 (`/`) — helle Gestaltung aus dem Claude-Design-Export
+   „RealSync Startseite v3“. Alle Tokens unter .lv3, kein globaler Einfluss.
+   Schriften aus dem vorhandenen @theme (--font-rs-title, --font-rs-ui,
+   --font-mono), keine neuen Font-Quellen.
+   Seit 06.12.2026 dieselbe Palette und dieselben 90°-Kanten wie die vier
+   Produkt-Landingpages (product-landing.css): Obsidian-Schrift auf Weiß,
+   Security-Blue nur für die Hauptaktion, Statusfarben getrennt vom Akzent. */
 
 .lv3 {
   --lv3-bg-0: #ffffff;
-  --lv3-bg-1: #f7f9fc;
-  --lv3-bg-2: #eef1f6;
-  --lv3-fg-0: #0a1020;
-  --lv3-fg-1: #1f2a44;
-  --lv3-fg-2: #4a5878;
-  --lv3-line: #dfe4ed;
-  --lv3-line-strong: #c7cfde;
+  --lv3-bg-1: #f7f8fa;
+  --lv3-bg-2: #eef0f3;
+  --lv3-fg-0: #0a0a0b;
+  --lv3-fg-1: #1c1d21;
+  --lv3-fg-2: #5b5f6b;
+  --lv3-line: #e3e5ea;
+  --lv3-line-strong: #c9ccd4;
+  --lv3-accent: #1e5aff;
+  --lv3-accent-2: #1648d6;
   --lv3-focus: #1e5aff;
   --lv3-danger: #b42318;
-  --lv3-radius: 8px;
-  --lv3-radius-lg: 16px;
+  /* Hard-Edge: 90°-Kanten auf allen Flächen. */
+  --lv3-radius: 0;
+  --lv3-radius-lg: 0;
+  --lv3-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --lv3-pad-x: clamp(16px, 5vw, 72px);
   background: var(--lv3-bg-0);
   color: var(--lv3-fg-1);
@@ -24,7 +31,7 @@
   line-height: 1.55;
   min-height: 100vh;
 }
-.lv3 *, .lv3 *::before, .lv3 *::after { box-sizing: border-box; }
+.lv3 *, .lv3 *::before, .lv3 *::after { box-sizing: border-box; border-radius: 0; }
 .lv3 a { color: var(--lv3-fg-1); }
 .lv3 :where(a, button, input, summary):focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 2px; }
 
@@ -75,13 +82,15 @@
   text-decoration: none;
   cursor: pointer;
 }
-.lv3-btn:hover { background: var(--lv3-bg-1); }
-.lv3-btn--solid { background: var(--lv3-fg-1); border-color: var(--lv3-fg-1); color: var(--lv3-bg-0) !important; }
-.lv3-btn--solid:hover { background: var(--lv3-fg-2); border-color: var(--lv3-fg-2); }
+.lv3-btn { transition: background-color 160ms var(--lv3-ease), border-color 160ms var(--lv3-ease), transform 160ms var(--lv3-ease); }
+.lv3-btn:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
+.lv3-btn--solid { background: var(--lv3-accent); border-color: var(--lv3-accent); color: #ffffff !important; }
+.lv3-btn--solid:hover { background: var(--lv3-accent-2); border-color: var(--lv3-accent-2); }
+.lv3-btn:active { transform: translateY(1px); }
 .lv3-btn--lg { min-height: 52px; padding: 0 22px; font-size: 15px; }
 .lv3-ask { gap: 8px; border-color: var(--lv3-fg-2); border-radius: 0; }
 
-.lv3-stage { position: relative; min-height: clamp(260px, 48vh, 820px); border: 1px solid var(--lv3-line-strong); border-radius: var(--lv3-radius-lg); overflow: hidden; background: var(--lv3-bg-1); }
+.lv3-stage { position: relative; min-height: clamp(260px, 48vh, 820px); border: 1px solid var(--lv3-line-strong); border-radius: var(--lv3-radius-lg); overflow: hidden; background: var(--lv3-bg-1); box-shadow: 0 24px 60px -30px rgba(10, 10, 11, 0.25); }
 .lv3-stage-still, .lv3-stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lv3-stage-still { object-fit: cover; }
 .lv3-stage-still[hidden], .lv3-stage-canvas[hidden] { display: none; }
@@ -99,13 +108,14 @@
 .lv3-cat[aria-pressed='true'] { opacity: 1; }
 .lv3-cat:focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 4px; }
 .lv3-cat-bar { display: block; height: 2px; background: var(--lv3-line-strong); }
-.lv3-cat-bar > span { display: block; height: 2px; width: 0; background: var(--lv3-fg-1); }
+.lv3-cat-bar > span { display: block; height: 2px; width: 0; background: var(--lv3-accent); }
+.lv3-cat:hover .lv3-cat-name { color: var(--lv3-accent-2); }
 .lv3-cat-bar > span[data-on='true'] { width: 100%; transition: width 6s linear; }
 .lv3-cat-name { font: 600 clamp(20px, 1.9vw, 34px)/1.05 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.01em; color: var(--lv3-fg-0); }
 .lv3-cat-short { font-size: clamp(14px, 1vw, 17px); line-height: 1.45; }
 
 .lv3-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; color: var(--lv3-fg-2); }
-.lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 999px; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
+.lv3-pill { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--lv3-line-strong); background: var(--lv3-bg-0); font: 600 11px/1.5 var(--font-mono, monospace); letter-spacing: 0.04em; color: var(--lv3-fg-2); align-self: flex-start; }
 
 .lv3-section { display: flex; flex-direction: column; gap: 20px; padding: clamp(56px, 8vw, 112px) var(--lv3-pad-x); border-top: 1px solid var(--lv3-line); }
 .lv3-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px clamp(24px, 6vw, 96px); align-items: start; }
@@ -117,8 +127,10 @@
 .lv3-text { margin: 0; max-width: 56ch; font-size: 17px; }
 
 .lv3-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
-.lv3-card { display: flex; flex-direction: column; gap: 12px; min-height: 280px; padding: 24px; border: 1px solid var(--lv3-line-strong); border-radius: var(--lv3-radius-lg); background: var(--lv3-bg-0); text-decoration: none; color: var(--lv3-fg-1); }
-a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
+.lv3-card { display: flex; flex-direction: column; gap: 12px; min-height: 280px; padding: 24px; border: 1px solid var(--lv3-line-strong); border-radius: var(--lv3-radius-lg); background: var(--lv3-bg-0); text-decoration: none; color: var(--lv3-fg-1); transition: transform 200ms var(--lv3-ease), box-shadow 200ms var(--lv3-ease), border-color 200ms var(--lv3-ease); }
+a.lv3-card:hover { border-color: var(--lv3-fg-0); box-shadow: 0 22px 44px -30px rgba(10, 10, 11, 0.35), inset 0 3px 0 var(--lv3-accent); transform: translateY(-3px); }
+a.lv3-card:hover .lv3-card-cta span { transform: translateX(4px); }
+.lv3-card-cta span { transition: transform 200ms var(--lv3-ease); }
 .lv3-card--muted { background: var(--lv3-bg-1); border-style: dashed; }
 .lv3-card-name { font: 600 clamp(22px, 2vw, 32px)/1.1 var(--font-rs-title, Inter, sans-serif); color: var(--lv3-fg-0); }
 .lv3-card-flow { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--lv3-line); font-size: 13px; color: var(--lv3-fg-2); }

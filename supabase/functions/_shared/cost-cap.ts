@@ -170,9 +170,14 @@ export type LlmReservationOutcome =
   | { kind: 'not_sent'; reason: string }
   /**
    * Verbrauch unbekannt (z. B. Timeout nach dem Senden). Nicht pauschal
-   * stornieren: die Reservierung läuft ab und wird durch
-   * cost_sweep_expired_reservations zum Schätzwert verbucht; ein späterer
-   * gemessener Settle korrigiert per Storno (corrects_id).
+   * stornieren: die Reservierung bleibt offen und zählt im laufenden Monat
+   * zum Schätzwert gegen den Deckel (fail-closed). Erst ein Aufruf von
+   * cost_sweep_expired_reservations verbucht sie als llm_estimate; ein
+   * späterer gemessener Settle korrigiert per Storno (corrects_id).
+   * ACHTUNG: Der Sweep ist im Repo NICHT zeitgesteuert (kein cron.schedule,
+   * siehe 20261028170000_cost_ledger_fail_closed.sql). Ohne Einplanung fällt
+   * eine offene Reservierung zum Monatswechsel aus der Deckelsumme und wird
+   * nie als Kosten verbucht. Einplanung = eigene, freizugebende Migration.
    */
   | { kind: 'unknown'; reason: string };
 
@@ -216,8 +221,9 @@ export async function finalizeLlmReservation(
     return outcome.kind === 'measured' ? 'settled' : 'released';
   } catch (e) {
     // Nachvollziehbares Event ohne Prompt/Eingabe. Die Reservierung bleibt
-    // offen und wird vom Sweep zum Schätzwert verbucht (fail-closed: eher
-    // zu viel als zu wenig gezählt).
+    // offen und zählt im laufenden Monat zum Schätzwert gegen den Deckel
+    // (fail-closed: eher zu viel als zu wenig). Verbucht wird sie erst durch
+    // einen Sweep-Aufruf; der Sweep ist nicht zeitgesteuert (siehe oben).
     console.error(JSON.stringify({
       level: 'error', scope: 'cost_cap_settle_failed',
       reservation_id: reservationId, tool_key: context.toolKey ?? null,

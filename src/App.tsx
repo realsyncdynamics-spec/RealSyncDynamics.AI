@@ -208,6 +208,7 @@ const AiGovernancePage = lazy(() => import('./pages/AiGovernancePage').then((m) 
 const SetupAssistant = lazy(() => import('./features/onboarding/SetupAssistant').then((m) => ({ default: m.SetupAssistant })));
 const WorkspaceGuide = lazy(() => import('./features/onboarding/WorkspaceGuide').then((m) => ({ default: m.WorkspaceGuide })));
 // ── Phase 2: Dashboard Router (Adaptive based on tier)
+const ProgramPage = lazy(() => import('./features/workspace/ProgramPage').then((m) => ({ default: m.ProgramPage })));
 const DashboardRouter = lazy(() => import('./features/governance/dashboard/DashboardRouter').then((m) => ({ default: m.DashboardRouter })));
 const SampleWorkspacePage = lazy(() => import('./features/governance/dashboard/SampleWorkspacePage').then((m) => ({ default: m.SampleWorkspacePage })));
 // Voice dashboard (PR 5/6) — read-only sessions behind AppGate + shell.
@@ -861,6 +862,8 @@ function RoutesWithTracking() {
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
+      {/* Arbeitsbereich: Programmseiten der neun Programme (Festlegung 06.12.2026). */}
+      <Route path="/app/programme/:program" element={<AppGate><GovernanceBrowserShell><ProgramPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice/:sessionId" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/assistant" element={<AppGate><GovernanceBrowserShell><GovernanceAiRoute /></GovernanceBrowserShell></AppGate>} />

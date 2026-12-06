@@ -14,6 +14,7 @@ import { TAB_MODULES } from './governanceModules';
 import type { GovernanceModule } from './governanceBrowserTypes';
 import type { NavLock } from './navAccess';
 import { navLockTitle, useNavLock } from './useNavLock';
+import { WorkspaceProgramsNav } from './WorkspaceProgramsNav';
 import { useActivePlan } from '../../hooks/useModuleAccess';
 import { useTenant } from '../../core/access/TenantProvider';
 import { useLang } from '../../i18n/useLang';
@@ -161,6 +162,8 @@ export function GovernanceSidebar() {
           <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
         </span>
       </Link>
+
+      <WorkspaceProgramsNav />
 
       {groups.map(({ group, shell, modules }) => {
         const isOpen = openGroups.has(group.id);

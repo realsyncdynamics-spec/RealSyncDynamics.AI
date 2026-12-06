@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
+import { WorkspaceTaskTabs } from './WorkspaceTaskTabs';
 import { GovernanceCanvas } from './GovernanceCanvas';
 import { GovernanceStatusBar } from './GovernanceStatusBar';
 import { MobileBottomNavigation } from './MobileBottomNavigation';
@@ -197,17 +198,22 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
               Tab-Bar unten; die Sidebar blendet sich dort selbst aus. */}
           <GovernanceSidebar />
 
-          {embeddedUrl ? (
-            <EmbeddedBrowserCanvas
-              url={embeddedUrl}
-              onClose={handleCloseEmbed}
-              onScan={handleScan}
-            />
-          ) : (
-            <GovernanceCanvas>
-              <RouteEntitlementGate>{children}</RouteEntitlementGate>
-            </GovernanceCanvas>
-          )}
+          {/* Aufgaben-Tabs über der Arbeitsfläche (workspace_tasks); ohne
+              angewendete Migration rendern sie nichts. */}
+          <div className="flex flex-1 flex-col min-w-0 min-h-0">
+            <WorkspaceTaskTabs />
+            {embeddedUrl ? (
+              <EmbeddedBrowserCanvas
+                url={embeddedUrl}
+                onClose={handleCloseEmbed}
+                onScan={handleScan}
+              />
+            ) : (
+              <GovernanceCanvas>
+                <RouteEntitlementGate>{children}</RouteEntitlementGate>
+              </GovernanceCanvas>
+            )}
+          </div>
 
           <BrowserAgentDrawer open={browserAgentOpen} onClose={() => setBrowserAgentOpen(false)} />
 

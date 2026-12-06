@@ -1,3 +1,8 @@
+# Zeilenenden: Das Repo ist durchgehend LF. Ohne diese Regel committen
+# Windows-Checkouts mit core.autocrlf=false ganze Dateien als CRLF; jede Zeile
+# gilt dann als geändert und kollidiert mit allen offenen PRs (#2573, 06.12.2026).
+* text=auto eol=lf
+
 # Lockfiles nicht textuell auto-mergen — sonst entsteht ein kaputter Baum.
 # Auflösung: npm install, danach die neue Datei committen.
 # Siehe docs/MERGE_CONFLICT_CONCEPT.md

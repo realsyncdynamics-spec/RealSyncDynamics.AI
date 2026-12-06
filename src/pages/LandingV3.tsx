@@ -93,7 +93,7 @@ export function LandingV3() {
           <a href="#katalog">Produkte</a>
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
-          <Link to="/contact-sales">Kontakt</Link>
+          <Link to="/kontakt">Kontakt</Link>
           <Link to="/welcome">Anmelden</Link>
           <AskAiPill className="lv3-btn lv3-ask" />
           <a className="lv3-btn lv3-btn--solid" href="#start">Check starten</a>
@@ -236,7 +236,7 @@ export function LandingV3() {
             <h2 id="lv3-govern-h" className="lv3-h2">Die Kontrollschicht läuft mit.</h2>
             <p className="lv3-text">
               Berechtigungen, Regeln und Nachweise begleiten die Abläufe. Wer sie selbst steuern möchte, öffnet das{' '}
-              <Link to={`/governance-runtime?source=${SOURCE}`}>Governance OS</Link>.
+              <Link to={`/governance-os?source=${SOURCE}`}>Governance OS</Link>.
             </p>
           </div>
           <ol className="lv3-steps">

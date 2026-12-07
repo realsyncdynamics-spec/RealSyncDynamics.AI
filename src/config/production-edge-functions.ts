@@ -12,7 +12,8 @@
  *
  * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
  * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
- * Die Function liegt weiter im Repo; kein Aufrufer in `src/` (siehe docs/EDGE_FUNCTIONS_INVENTORY.md).
+ * 2026-12-05: Quellordner `supabase/functions/webhook-deliver/` im PR `fix/sec-tenant-guards`
+ * entfernt (Sicherheitsbefund K1, Entscheidung E-06). Für interne Zustellung bleibt `api-webhook-deliver`.
  *
  * 2026-10-30T11:46Z, Drift-Guard (Lauf 41050437804) gegen RealSyncDynamicsLive:
  * **200 ACTIVE**, neu `agent-questions` (#2095) als STALE_PROD_LIST — Liste nachgezogen.

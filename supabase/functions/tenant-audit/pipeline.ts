@@ -41,6 +41,7 @@ import {
   evidenceLevelFor,
 } from '../_shared/audit-mapping.ts';
 import { EVIDENCE_HASH_METHOD, evidenceContentHash } from '../_shared/evidence-hash.ts';
+import { isUnassessableAudit } from '../_shared/scan-coverage.ts';
 
 export const DETECTOR = 'gdpr-audit';
 
@@ -273,6 +274,15 @@ export async function runTenantAuditPipeline(deps: PipelineDeps, input: Pipeline
       return await fail(502, 'TARGET_UNREACHABLE',
         `target not fetched (status ${auditResp.fetched_status ?? 'none'}): ${auditResp.fetch_error ?? 'unknown'}`,
         { fetched_status: auditResp.fetched_status });
+    }
+
+    // A fetched HTTP error page or JavaScript shell is not an assessment of
+    // the requested site. Never copy its numeric legacy score into evidence,
+    // completion events or the dashboard, or resolve existing findings.
+    if (isUnassessableAudit(auditResp)) {
+      return await fail(422, 'TARGET_NOT_ASSESSABLE',
+        'Die Website konnte nicht belastbar ausgewertet werden. Es liegt kein Compliance-Score vor.',
+        { fetched_status: auditResp.fetched_status, coverage: auditResp.coverage ?? null });
     }
 
     // One issue per id; the detector may repeat an id (subpages).

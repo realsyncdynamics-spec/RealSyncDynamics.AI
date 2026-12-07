@@ -33,7 +33,7 @@ export type AiCallEvidenceRiskLevel = 'info' | 'low' | 'medium' | 'high' | 'crit
 export type AiCallResidency = 'eu_local' | 'cloud' | 'unverified';
 
 /** Externe Cloud-Anbieter (Daten verlassen die eigene Infrastruktur). */
-export const CLOUD_PROVIDERS: ReadonlySet<string> = new Set(['openai', 'anthropic', 'google', 'xai', 'mistral']);
+export const CLOUD_PROVIDERS: ReadonlySet<string> = new Set(['openai', 'anthropic', 'google', 'xai', 'mistral', 'nebius']);
 /** Selbst betriebene Endpunkte — Region nur so belastbar wie ihre Konfiguration. */
 export const LOCAL_PROVIDERS: ReadonlySet<string> = new Set(['lm_studio', 'ollama']);
 
@@ -81,6 +81,15 @@ export interface AiCallEvidencePayload {
   latency_ms: number | null;
   input_length: number;
   input_sha256: string | null;
+  /**
+   * Nur bei Medien-Ausgaben (M6 `generate_image`): Prüfsumme und Größe der
+   * ausgelieferten Bytes. Der Inhalt selbst wird nie gespeichert. Über
+   * `output_sha256` belegt `siteos/edit`, dass ein Bild aus diesem Prüfpfad
+   * stammt.
+   */
+  output_kind?: 'image';
+  output_sha256?: string;
+  output_bytes?: number;
 }
 
 export interface AiEvidenceEventInsert {
@@ -134,6 +143,8 @@ export interface BuildAiCallEvidenceArgs {
   input?: string | null;
   inputLength?: number;
   inputSha256?: string | null;
+  /** Medien-Ausgabe (nur Abschluss von `generate_image`). */
+  output?: { kind: 'image'; sha256: string; bytes: number } | null;
 }
 
 /** Minimale Supabase-Client-Schnittstelle (portabel zwischen Deno und Vitest). */
@@ -319,6 +330,9 @@ export async function buildAiCallEvidenceRow(
         : null,
       input_length: inputLength,
       input_sha256: inputSha256,
+      ...(args.output
+        ? { output_kind: args.output.kind, output_sha256: args.output.sha256, output_bytes: nonNegativeInt(args.output.bytes) }
+        : {}),
     },
   };
 }

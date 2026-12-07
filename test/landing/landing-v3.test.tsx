@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { faqs, FEATURED_PRODUCTS, NO_PAGE_NOTE, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
@@ -65,11 +65,19 @@ describe('Startseite v3 — `/`', () => {
     expect(within(nav).getByRole('link', { name: 'Preise' })).toHaveAttribute('href', '#preise');
   });
 
-  it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
+  it('rendert alle neun Produkte, Voice als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen. In Bewegung.');
-    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
-    expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
+    for (const p of PRODUCTS) {
+      const card = screen.getByTestId(`v3-product-${p.key}`);
+      if (p.href) expect(card).toHaveAttribute('href', p.href);
+      else {
+        expect(card.tagName).toBe('DIV');
+        expect(card).not.toHaveAttribute('href');
+        expect(card).toHaveTextContent(NO_PAGE_NOTE);
+      }
+    }
+    expect(screen.getByTestId('v3-product-voice')).toHaveTextContent('In Vorbereitung');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
     for (const [label, href] of [['Impressum', '/legal/impressum'], ['Datenschutz', '/legal/privacy'], ['Widerruf', '/legal/widerruf']]) {
       expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
@@ -88,12 +96,13 @@ describe('Startseite v3 — `/`', () => {
     expect(app).toContain('<Route path="/contact-sales"');
   });
 
-  it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
+  it('verlinkt die Hero-Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
-      '/ki-bots', '/app-builder', '/governance-os', '/claude-code-optimizer',
+      '/landingpage-builder', '/ki-bots', '/app-builder', '/governance-os',
     ]);
+    expect(FEATURED_PRODUCTS.every((p) => p.href)).toBe(true);
     expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
   });
 
@@ -169,5 +178,34 @@ describe('AP-02 Seitentitel im Browser', () => {
     render(<MemoryRouter initialEntries={['/']}><SEOHead /></MemoryRouter>);
     expect(document.title).toBe('Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI');
     expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Sync & AI');
+  });
+});
+
+describe('AP-03 Produktübersicht', () => {
+  it('führt genau neun Produkte, Sync Pages zuerst, kein Optimizer, kein Creative Studio', () => {
+    expect(PRODUCTS.map((p) => p.key)).toEqual([
+      'pages', 'voice', 'app-builder', 'workflow', 'agent-os-api', 'compliance', 'insights', 'creatorseal', 'ads',
+    ]);
+    expect(new Set(PRODUCTS.map((p) => p.key)).size).toBe(9);
+    const text = JSON.stringify(PRODUCTS);
+    expect(text).not.toMatch(/optimizer/i);
+    expect(text).not.toMatch(/creative studio/i);
+  });
+
+  it('Compliance zeigt kein Badge (D-02 offen), Voice den Telefonie-Status', () => {
+    const compliance = PRODUCTS.find((p) => p.key === 'compliance')!;
+    expect(compliance.registryId).toBeNull();
+    expect(productStatus(compliance)).toBeNull();
+    const voice = PRODUCTS.find((p) => p.key === 'voice')!;
+    expect(voice.registryId).toBe('voice-telephony');
+  });
+
+  it('jeder Produktlink zeigt auf eine öffentliche Route in App.tsx', () => {
+    const app = read('src/App.tsx');
+    for (const p of PRODUCTS) {
+      if (!p.href) continue;
+      const path = p.href.split('?')[0];
+      expect(app, `${p.key} → ${path}`).toContain(`<Route path="${path}"`);
+    }
   });
 });

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { SyncHeroStage } from '../components/landing/v3/SyncHeroStage';
 import { AskAiPill } from '../components/AskAiPill';
 import {
-  BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
+  BETA_OFFER, COMPANY_LINE, FEATURED_PRODUCTS, LEGAL_LINKS, NO_PAGE_NOTE, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
   faqs, planCards, pricingIntro, productNote, productStatus,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
@@ -58,7 +58,7 @@ export function LandingV3() {
 
   useEffect(() => {
     if (paused || prefersReducedMotion()) return;
-    const id = window.setInterval(() => setActive((i) => (i + 1) % PRODUCTS.length), AUTO_ADVANCE_MS);
+    const id = window.setInterval(() => setActive((i) => (i + 1) % FEATURED_PRODUCTS.length), AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
   }, [paused]);
 
@@ -74,7 +74,7 @@ export function LandingV3() {
   };
 
   const plans = PUBLIC_PRICING_VISIBLE ? planCards() : [];
-  const current = PRODUCTS[active]!;
+  const current = FEATURED_PRODUCTS[active]!;
 
   return (
     <div className="lv3">
@@ -129,13 +129,13 @@ export function LandingV3() {
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
         >
-          {PRODUCTS.map((p, i) => {
+          {FEATURED_PRODUCTS.map((p, i) => {
             const st = productStatus(p);
             const note = productNote(p);
             return (
               <Link
                 key={p.key}
-                to={p.href}
+                to={p.href ?? '#produkte'}
                 className="lv3-cat"
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
@@ -166,8 +166,8 @@ export function LandingV3() {
             <a href="#produkte" className="lv3-card">
               <span className="lv3-meta">Direkter Produkteinstieg</span>
               <strong className="lv3-card-name">Das passende Produkt öffnen.</strong>
-              <span>Alle vier Produktseiten sind direkt erreichbar. Ein vorheriger Scan ist nicht nötig.</span>
-              <span className="lv3-card-cta">Vier Produkte ansehen <span aria-hidden="true">→</span></span>
+              <span>Alle Produkte im Überblick; Produkte mit eigener Seite öffnen Sie direkt. Ein vorheriger Scan ist nicht nötig.</span>
+              <span className="lv3-card-cta">Produkte ansehen <span aria-hidden="true">→</span></span>
             </a>
             <a href="#start" className="lv3-card">
               <span className="lv3-meta">Kostenloser Domain-Scan</span>
@@ -181,13 +181,13 @@ export function LandingV3() {
         <section id="produkte" className="lv3-section" aria-labelledby="lv3-module-h">
           <span className="lv3-eyebrow">Module</span>
           <h2 id="lv3-module-h" className="lv3-h2">Direkt ausprobieren.</h2>
-          <p className="lv3-text">Jede Karte führt zur Seite des Produkts.</p>
+          <p className="lv3-text">Karten mit eigener Produktseite führen direkt dorthin; die übrigen zeigen den Planungsstand.</p>
           <div className="lv3-cards">
             {PRODUCTS.map((p, i) => {
               const st = productStatus(p);
               const note = productNote(p);
-              return (
-                <Link key={p.key} to={p.href} className="lv3-card" data-testid={`v3-product-${p.key}`}>
+              const inner = (
+                <>
                   <span className="lv3-meta">
                     {String(i + 1).padStart(2, '0')} · {p.section}
                     {st ? <StatusPill label={st.label} /> : null}
@@ -195,8 +195,18 @@ export function LandingV3() {
                   <strong className="lv3-card-name">{p.name}</strong>
                   <span>{p.body}{note ? ` ${note}.` : ''}</span>
                   <span className="lv3-card-flow">{p.flow}</span>
+                </>
+              );
+              return p.href ? (
+                <Link key={p.key} to={p.href} className="lv3-card" data-testid={`v3-product-${p.key}`}>
+                  {inner}
                   <span className="lv3-card-cta">Produkt ansehen <span aria-hidden="true">→</span></span>
                 </Link>
+              ) : (
+                <div key={p.key} className="lv3-card" data-testid={`v3-product-${p.key}`}>
+                  {inner}
+                  <span className="lv3-card-flow" data-testid={`v3-product-${p.key}-planning`}>{NO_PAGE_NOTE}</span>
+                </div>
               );
             })}
           </div>

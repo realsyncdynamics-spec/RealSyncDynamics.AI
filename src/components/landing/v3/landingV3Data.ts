@@ -36,73 +36,147 @@ export function registryStatus(id: string): ImplementationStatus | null {
 
 export interface V3Product {
   key: string;
-  section: 'BUILD' | 'AUTOMATE' | 'GOVERN';
+  section: 'BUILD' | 'AUTOMATE' | 'GOVERN' | 'CREATE' | 'ANALYZE';
   name: string;
   short: string;
   body: string;
   flow: string;
-  href: string;
+  /** Öffentliche Produktseite; null = noch keine eigene Seite (Karte erklärt den Planungsstand). */
+  href: string | null;
   /** Registry-Eintrag; null = kein Eintrag → kein Badge (keine erfundene Angabe). */
   registryId: string | null;
   /** Zusatzhinweis aus einem zweiten Registry-Eintrag, z. B. Telefonie. */
   note?: { registryId: string; text: (label: string) => string };
   stageCaption: string;
+  /** Im Hero-Katalog unter SYNC gezeigt (Karussell mit Bühne). */
+  featured: boolean;
 }
 
 /**
- * Produktkatalog nach der Owner-Entscheidung vom 21.11.2026 (Definition A):
- * KI-Bots & Voice-Agenten · App Builder · Governance OS · Claude Code Optimizer.
- * Der Landingpage-Builder bleibt als Website-Modus des App Builders unter
- * `/landingpage-builder` erreichbar, ist aber kein eigenes Kernprodukt.
- * Status nur aus der Registry; Telefonie bleibt als Zusatzhinweis sichtbar.
+ * Produktübersicht nach Zielarchitektur 2027 (AP-03, Arbeitsfassung 1.2):
+ * neun Produkte, Reihenfolge nach K6 (P1 Pages, P2 Voice, P3 App Builder/Automation).
+ * Claude Code Optimizer ist kein Produkt der Übersicht mehr (Owner-Entscheidung 18.11.2026);
+ * seine Seite `/claude-code-optimizer` bleibt erreichbar. Creative Studio wird bis D-01
+ * nicht als zehntes Produkt geführt. Compliance zeigt kein Badge (D-02 offen, kein
+ * eigener Registry-Eintrag). Status nur aus der Registry; ohne Seite kein Link.
  */
 export const PRODUCTS: readonly V3Product[] = [
   {
-    key: 'bots',
+    key: 'pages',
+    section: 'BUILD',
+    name: 'Sync Pages',
+    short: 'Websites und Landingpages erstellen',
+    body: 'Website oder Landingpage beschreiben, Entwurf in der Vorschau prüfen und vor der Veröffentlichung freigeben.',
+    flow: 'Beschreibung → Entwurf → Vorschau → Freigabe',
+    href: `/landingpage-builder?source=${SOURCE}`,
+    registryId: 'web-builder',
+    stageCaption: 'Beschreibung → Entwurf → Landingpage',
+    featured: true,
+  },
+  {
+    key: 'voice',
     section: 'AUTOMATE',
-    name: 'KI-Bots & Voice-Agenten',
+    name: 'Voice',
     short: 'Erreichbar bleiben und Kundenanfragen bearbeiten',
-    body: 'Ein Chat-Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
+    body: 'Ein Assistent nimmt Kundenanfragen nach Ihren Vorgaben an und übergibt an Ihr Team.',
     flow: 'Anfrage → Antwort → Übergabe an das Team',
     href: `/ki-bots?source=${SOURCE}`,
-    registryId: 'channel-bots',
-    note: { registryId: 'voice-telephony', text: (label) => `Telefonie: ${label}` },
+    registryId: 'voice-telephony',
+    note: { registryId: 'channel-bots', text: (label) => `Chat-Assistent: ${label}` },
     stageCaption: 'Anfrage → Antwort → Übergabe',
+    featured: true,
   },
   {
     key: 'app-builder',
     section: 'BUILD',
     name: 'App Builder',
-    short: 'Ideen in Websites und Anwendungen verwandeln',
-    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Website- oder Anwendungsentwurf in der Vorschau prüfen.',
+    short: 'Ideen in Anwendungen verwandeln',
+    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Anwendungsentwurf in der Vorschau prüfen.',
     flow: 'Idee → Entwurf → Vorschau → Freigabe',
     href: `/app-builder?source=${SOURCE}`,
     registryId: 'web-builder',
-    stageCaption: 'Idee → Entwurf → Website oder App',
+    stageCaption: 'Idee → Entwurf → Anwendung',
+    featured: true,
   },
   {
-    key: 'governance',
+    key: 'workflow',
+    section: 'AUTOMATE',
+    name: 'Workflow',
+    short: 'Wiederkehrende Abläufe automatisieren',
+    body: 'Abläufe mit Auslösern, Freigaben und Verlauf zusammenstellen.',
+    flow: 'Auslöser → Schritte → Freigabe → Verlauf',
+    href: null,
+    registryId: 'automation-n8n',
+    stageCaption: 'Auslöser → Ablauf → Verlauf',
+    featured: false,
+  },
+  {
+    key: 'agent-os-api',
+    section: 'BUILD',
+    name: 'Agent OS API',
+    short: 'Agenten und Anwendungen anbinden',
+    body: 'Schnittstelle für eigene Agenten und Anwendungen; Aufrufe laufen über die gemeinsame Kontrollschicht.',
+    flow: 'Aufruf → Prüfung → Antwort → Nachweis',
+    href: `/api-docs?source=${SOURCE}`,
+    registryId: 'agent-governance',
+    stageCaption: 'Aufruf → Prüfung → Nachweis',
+    featured: false,
+  },
+  {
+    key: 'compliance',
     section: 'GOVERN',
-    name: 'Governance OS',
+    name: 'Compliance',
     short: 'Befunde, Zuständigkeiten und Nachweise steuern',
     body: 'KI-Register, Risiken, Vorfälle, Betroffenenanfragen, Dienstleister und Freigaben an einem Ort.',
     flow: 'Befund → Zuständigkeit → Freigabe → Nachweis',
     href: `/governance-os?source=${SOURCE}`,
-    registryId: 'governance-runtime-core',
+    registryId: null,
     stageCaption: 'Berechtigungen · Regeln · Nachweise',
+    featured: true,
   },
   {
-    key: 'optimizer',
-    section: 'BUILD',
-    name: 'Claude Code Optimizer',
-    short: 'Websites und Code gezielt verbessern',
-    body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
-    flow: 'Adresse eingeben → Befunde prüfen → abhaken',
-    href: `/claude-code-optimizer?source=${SOURCE}`,
-    registryId: 'cloud-code-optimizer',
-    stageCaption: 'Website & Code → gezielt verbessert',
+    key: 'insights',
+    section: 'ANALYZE',
+    name: 'Insights',
+    short: 'Berichte und Auswertungen',
+    body: 'Berichte und Auswertungen zu Ihren Abläufen.',
+    flow: 'Daten → Bericht → Entscheidung',
+    href: null,
+    registryId: null,
+    stageCaption: 'Daten → Bericht',
+    featured: false,
+  },
+  {
+    key: 'creatorseal',
+    section: 'GOVERN',
+    name: 'CreatorSeal',
+    short: 'Herkunft von Inhalten nachweisen',
+    body: 'Herkunftsnachweise für Bilder, Videos und Texte prüfen.',
+    flow: 'Inhalt → Prüfung → Herkunftsnachweis',
+    href: null,
+    registryId: null,
+    stageCaption: 'Inhalt → Herkunftsnachweis',
+    featured: false,
+  },
+  {
+    key: 'ads',
+    section: 'CREATE',
+    name: 'Ads',
+    short: 'Kampagnenbilder und Videos',
+    body: 'Bilder und Videos für Kampagnen erstellen.',
+    flow: 'Briefing → Entwurf → Freigabe',
+    href: null,
+    registryId: 'creative-studio',
+    stageCaption: 'Briefing → Kampagnenmotiv',
+    featured: false,
   },
 ];
+
+/** Hero-Katalog unter SYNC: nur die Produkte mit Bühne, Reihenfolge wie PRODUCTS. */
+export const FEATURED_PRODUCTS: readonly V3Product[] = PRODUCTS.filter((p) => p.featured);
+
+/** Hinweis auf Karten ohne eigene Produktseite. */
+export const NO_PAGE_NOTE = 'Noch keine eigene Produktseite – Planungsstand.';
 
 /**
  * AI Receptionist: führendes Produkt (AGENTS.md K4, Owner-Entscheidung 18.11.2026),

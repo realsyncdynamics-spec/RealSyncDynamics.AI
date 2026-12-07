@@ -20,11 +20,11 @@ const ROWS: Row[] = [
   // Datenresidenz
   { category: 'Datenresidenz', dimension: 'EU-Server erzwingbar', paragraph: 'DSGVO Art. 44',
     openai: 'no', anthropic: 'no', google: 'partial',
-    realsync: 'yes',
-    note: 'OpenAI / Anthropic: US-only. Google: EU optional auf Vertex, aber nicht Default.' },
+    realsync: 'no',
+    note: 'OpenAI / Anthropic: US-only. Google: EU optional auf Vertex, aber nicht Default. RealSync: EU-lokal-Modus derzeit nicht verfügbar.' },
   { category: 'Datenresidenz', dimension: 'Schrems-II-konform ohne Zusatzmaßnahmen',
-    openai: 'no', anthropic: 'no', google: 'partial', realsync: 'yes',
-    note: 'eu_local-Modus läuft auf Hostinger-EU-Server, kein Drittlandtransfer.' },
+    openai: 'no', anthropic: 'no', google: 'partial', realsync: 'no',
+    note: 'EU-lokal-Modus derzeit nicht verfügbar; AI-Aufrufe laufen über die genannten Cloud-Anbieter.' },
 
   // AVV / Vertragsgrundlagen
   { category: 'Verträge', dimension: 'AVV / DPA verfügbar', paragraph: 'DSGVO Art. 28',

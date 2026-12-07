@@ -105,16 +105,10 @@ export function PrivacyPolicy() {
 
         <Section title="6. Datenresidenz / EU-lokal-Modus">
           <p>
-            Standardmäßig laufen AI-Aufrufe über die o. g. Cloud-Anbieter. Mit dem
-            Schalter „EU-lokal" in Deinen Account-Einstellungen
-            (<Link to="/settings/ai-residency" className="text-security-400">/settings/ai-residency</Link>)
-            kannst Du erzwingen, dass <strong>alle</strong> AI-Anfragen Deines
-            Accounts ausschließlich auf unserem deutschen VPS verarbeitet werden.
-            In diesem Modus verlassen Daten die EU nicht.
-          </p>
-          <p>
-            Workspace-Owner können die Wahl per <em>tenant.ai_data_residency_policy</em>
-            für alle Mitglieder erzwingen.
+            AI-Aufrufe laufen über die in Abschnitt 5 genannten Cloud-Anbieter.
+            Der bisher angebotene Modus „EU-lokal" (Verarbeitung ausschließlich auf
+            eigener Infrastruktur in Deutschland) steht derzeit <strong>nicht</strong> zur
+            Verfügung, weil der dafür genutzte Server nicht mehr betrieben wird.
           </p>
         </Section>
 

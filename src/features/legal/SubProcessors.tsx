@@ -55,9 +55,9 @@ const SUB_PROCESSORS: SubProcessor[] = [
   },
   {
     name: 'Hostinger International, Ltd.',
-    purpose: 'VPS-Hosting für EU-lokal-Stack (Ollama, n8n, Open WebUI) + AI Gateway Inference Runtime (LM Studio, OpenAI-kompatibel) hinter unserem Supabase-Edge-Gateway',
-    data_categories: ['User-Eingaben bei eu_local-Modus', 'AI-Prompt + Kontext (AI Gateway, fast-local / quality-local / strict-json Profile)', 'AI-Output', 'Workflow-Daten'],
-    region: 'Frankfurt (Deutschland)',
+    purpose: 'E-Mail-Postfächer der Domain realsyncdynamicsai.de (Versand und Empfang)',
+    data_categories: ['E-Mail-Adressen', 'E-Mail-Inhalte und Anhänge'],
+    region: 'siehe AVV von Hostinger',
     dpa_url: 'https://www.hostinger.com/legal/data-processing-agreement',
     status: 'available',
   },
@@ -137,11 +137,9 @@ export function SubProcessors() {
             und unter einer Vereinbarung zur Auftragsverarbeitung (AVV / DPA).
           </p>
           <p>
-            Wenn Du als Workspace-Owner / Tenant-Admin den Modus „EU-lokal" in
-            <Link to="/settings/ai-residency" className="text-security-400"> /settings/ai-residency </Link>
-            aktivierst, werden AI-Anfragen ausschließlich auf unserem Hostinger-VPS in
-            Deutschland verarbeitet — Anthropic / Google / OpenAI werden dann <strong>
-            nicht</strong> kontaktiert.
+            Der Modus „EU-lokal" (AI-Verarbeitung ausschließlich auf eigener
+            Infrastruktur in Deutschland) steht derzeit <strong>nicht</strong> zur
+            Verfügung.
           </p>
           <p className="text-[11px] text-titanium-500">
             Stand: {new Date().toISOString().slice(0, 10)} · Änderungen werden hier

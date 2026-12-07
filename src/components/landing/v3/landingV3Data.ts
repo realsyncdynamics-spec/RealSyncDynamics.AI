@@ -47,6 +47,12 @@ export interface V3Product {
   /** Zusatzhinweis aus einem zweiten Registry-Eintrag, z. B. Telefonie. */
   note?: { registryId: string; text: (label: string) => string };
   stageCaption: string;
+  /** Was Kundinnen und Kunden damit tun können (Zielbild, kein Verfügbarkeitsversprechen). */
+  canDo: string;
+  /** Vorgesehener Funktionsumfang laut Zielarchitektur 2027; Verfügbarkeit zeigt allein der Status. */
+  tools: readonly string[];
+  /** Akzentfarbe der 3D-Kachel im Produktrad (kein Blau, Farbregel 07.12.2026). */
+  accent: string;
 }
 
 /**
@@ -68,6 +74,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/landingpage-builder?source=${SOURCE}`,
     registryId: 'web-builder',
     stageCaption: 'Beschreibung → Website → Vorschau',
+    canDo: 'Unternehmenswebsite oder Landingpage entwerfen, Inhalte bearbeiten, Formulare einbinden und nach Freigabe veröffentlichen.',
+    tools: ['KI-Website-Generator', 'Landingpage-Builder', 'Visueller Editor', 'Branchenvorlagen', 'Formulare', 'Domain und Veröffentlichung'],
+    accent: '#0f766e',
   },
   {
     key: 'app-builder',
@@ -79,6 +88,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/app-builder?source=${SOURCE}`,
     registryId: 'web-builder',
     stageCaption: 'Idee → Entwurf → Anwendung',
+    canDo: 'Individuelle Web-Anwendungen erstellen, bestehende Projekte bearbeiten und in einer abgeschotteten Umgebung testen.',
+    tools: ['KI-Code-Generator', 'Visueller App-Builder', 'Code-Editor', 'Datenbank-Designer', 'Vorschau-Umgebung', 'GitHub-Anbindung'],
+    accent: '#6d28d9',
   },
   {
     key: 'bots',
@@ -91,6 +103,9 @@ export const PRODUCTS: readonly V3Product[] = [
     registryId: 'channel-bots',
     note: { registryId: 'voice-telephony', text: (label) => `Telefonie: ${label}` },
     stageCaption: 'Anfrage → Antwort → Übergabe',
+    canDo: 'Anfragen entgegennehmen, häufige Fragen beantworten, Terminwünsche und Rückrufe erfassen und an Ihr Team übergeben.',
+    tools: ['Telefonassistent', 'Chat-Assistent', 'Wissensbasis', 'Rückrufliste', 'Übergabe an Mitarbeitende', 'Gesprächsauswertung'],
+    accent: '#b45309',
   },
   {
     key: 'ads',
@@ -102,6 +117,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/warteliste?interest=ads&source=${SOURCE}`,
     registryId: 'creative-studio',
     stageCaption: 'Idee → Werbemittel → Freigabe',
+    canDo: 'Werbebilder, Videos, Beiträge und Werbetexte erstellen, Kampagnen planen und nach Freigabe veröffentlichen. Werbebudgets bleiben getrennt.',
+    tools: ['KI-Bildgenerator', 'KI-Videogenerator', 'Werbetexter', 'Markenkit', 'Kampagnenplaner', 'Inhaltskalender'],
+    accent: '#be185d',
   },
   {
     key: 'insights',
@@ -113,6 +131,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/claude-code-optimizer?source=${SOURCE}`,
     registryId: 'cloud-code-optimizer',
     stageCaption: 'Website → Befunde → Verbesserungen',
+    canDo: 'Websites analysieren, SEO-Probleme erkennen, Wettbewerber vergleichen und Verbesserungsvorschläge erhalten.',
+    tools: ['Website-Analyse', 'SEO-Werkzeuge', 'Keyword-Recherche', 'Wettbewerbsvergleich', 'Website-Überwachung', 'Berichte'],
+    accent: '#15803d',
   },
   {
     key: 'creatorseal',
@@ -124,6 +145,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/warteliste?interest=creatorseal&source=${SOURCE}`,
     registryId: null,
     stageCaption: 'Datei → Prüfsumme → Nachweis',
+    canDo: 'Digitale Dateien registrieren, ihre Integrität prüfen, Herkunftsangaben dokumentieren und technische Nachweisberichte erstellen.',
+    tools: ['Asset-Register', 'Prüfsummen', 'Zeitstempel', 'C2PA-Prüfung', 'Digitale Signatur', 'Nachweis-Export'],
+    accent: '#a16207',
   },
   {
     key: 'governance',
@@ -135,6 +159,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/governance-os?source=${SOURCE}`,
     registryId: 'governance-runtime-core',
     stageCaption: 'Berechtigungen · Regeln · Nachweise',
+    canDo: 'Websites prüfen, KI-Systeme erfassen, Risiken dokumentieren, Datenschutzprozesse organisieren und Nachweise sammeln. Keine automatische Rechtskonformität.',
+    tools: ['DSGVO-Website-Scan', 'AI-Act-Einstufung', 'KI-Register', 'Risiken und Vorfälle', 'Betroffenenanfragen', 'Nachweis-Ablage'],
+    accent: '#334155',
   },
   {
     key: 'workflow',
@@ -146,6 +173,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/warteliste?interest=workflow&source=${SOURCE}`,
     registryId: 'automation-n8n',
     stageCaption: 'Auslöser → Ablauf → Ergebnis',
+    canDo: 'Anwendungen verbinden, Anfragen weiterleiten, Berichte erzeugen und wiederkehrende Aufgaben kontrolliert ausführen lassen.',
+    tools: ['Visueller Workflow-Builder', 'Auslöser und Zeitpläne', 'Webhooks', 'Connector-Bibliothek', 'Freigabeschritte', 'Ausführungsverlauf'],
+    accent: '#c2410c',
   },
   {
     key: 'agent-api',
@@ -157,6 +187,9 @@ export const PRODUCTS: readonly V3Product[] = [
     href: `/api-docs?source=${SOURCE}`,
     registryId: null,
     stageCaption: 'Schnittstelle · Agenten · Kontrolle',
+    canDo: 'Eigene Software mit KI-Agenten verbinden, freigegebene Werkzeuge nutzen und den API-Verbrauch im Blick behalten.',
+    tools: ['Entwicklerkonsole', 'API-Schlüssel', 'Agent Execution API', 'MCP-Registry', 'SDK', 'Verbrauchsübersicht'],
+    accent: '#57534e',
   },
 ];
 
@@ -296,3 +329,13 @@ export const LEGAL_LINKS: ReadonlyArray<{ to: string; label: string }> = [
   { to: '/security', label: 'Sicherheit' },
   { to: '/contact-sales', label: 'Kontakt' },
 ];
+
+/** Einstieg ohne Website: Anmeldung, danach direkt ins Dashboard. */
+export const LOGIN_TO_DASHBOARD_HREF = `/welcome?next=${encodeURIComponent('/app/dashboard')}&source=${SOURCE}-login`;
+
+/** Beschriftung des Produkt-Links je nach Ziel (Produktseite, Warteliste, Doku). */
+export function productCtaLabel(p: V3Product): string {
+  if (p.href.startsWith('/warteliste')) return 'Auf die Warteliste';
+  if (p.href.startsWith('/api-docs')) return 'Zur Entwicklerdoku';
+  return 'Produktseite ansehen';
+}

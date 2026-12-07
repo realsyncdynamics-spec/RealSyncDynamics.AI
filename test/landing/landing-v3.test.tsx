@@ -5,10 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { faqs, LOGIN_TO_DASHBOARD_HREF, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
@@ -68,8 +68,16 @@ describe('Startseite v3 — `/`', () => {
   it('rendert alle neun SYNC-Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
-    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
-    expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
+    for (const p of PRODUCTS) {
+      fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
+      expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('aria-selected', 'true');
+      const detail = screen.getByTestId('v3-product-detail');
+      expect(detail).toHaveTextContent(p.name);
+      for (const tool of p.tools) expect(within(detail).getByText(tool)).toBeInTheDocument();
+      expect(screen.getByTestId('v3-product-cta')).toHaveAttribute('href', p.href);
+    }
+    fireEvent.click(screen.getByTestId('v3-product-bots'));
+    expect(screen.getByTestId('v3-product-detail')).toHaveTextContent('In Vorbereitung');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
     for (const [label, href] of [['Impressum', '/legal/impressum'], ['Datenschutz', '/legal/privacy'], ['Widerruf', '/legal/widerruf']]) {
       expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
@@ -90,11 +98,21 @@ describe('Startseite v3 — `/`', () => {
 
   it('verlinkt die neun SYNC-Produkte direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
-    expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
+    const tabs = within(screen.getByRole('tablist', { name: 'Produkte' })).getAllByRole('tab');
+    expect(tabs).toHaveLength(9);
+    expect(PRODUCTS.map((p) => p.href.split('?')[0])).toEqual([
       '/landingpage-builder', '/app-builder', '/ki-bots', '/warteliste', '/claude-code-optimizer',
       '/warteliste', '/governance-os', '/warteliste', '/api-docs',
     ]);
+    // Pfeiltasten drehen das Rad; Ende springt zum letzten Produkt.
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs[1]!, { key: 'End' });
+    expect(tabs[8]).toHaveAttribute('aria-selected', 'true');
+    // Unter dem Rad nur zwei Einstiege, beide führen ins Dashboard.
+    expect(screen.getByTestId('v3-entry-scan')).toHaveAttribute('href', '#start');
+    expect(screen.getByTestId('v3-entry-login')).toHaveAttribute('href', LOGIN_TO_DASHBOARD_HREF);
+    expect(decodeURIComponent(LOGIN_TO_DASHBOARD_HREF)).toContain('next=/app/dashboard');
     expect(PRODUCTS.map((p) => p.name)).toEqual([
       'SYNC Pages', 'SYNC App Builder', 'SYNC Voice', 'SYNC Ads', 'SYNC Insights',
       'SYNC CreatorSeal', 'SYNC Compliance', 'SYNC Workflow', 'SYNC Agent OS API',

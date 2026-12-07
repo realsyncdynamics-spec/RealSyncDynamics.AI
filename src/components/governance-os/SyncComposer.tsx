@@ -31,7 +31,7 @@ export function SyncComposer() {
       data-testid="sync-composer"
       aria-label="SYNC fragen"
     >
-      <div className="mx-auto flex max-w-3xl items-end gap-2 border border-titanium-700 bg-obsidian-900 px-3 py-2 focus-within:border-[#00B8D4]">
+      <div className="mx-auto flex max-w-3xl items-end gap-2 border border-titanium-700 bg-obsidian-900 px-3 py-2 focus-within:border-[var(--color-rs-cyan)]">
         <label htmlFor="sync-composer-input" className="sr-only">Was soll SYNC für dich tun?</label>
         <textarea
           id="sync-composer-input"
@@ -52,7 +52,7 @@ export function SyncComposer() {
           type="submit"
           disabled={!trimmed}
           aria-label="An SYNC senden"
-          className="shrink-0 bg-[#00B8D4] p-1.5 text-obsidian-950 disabled:opacity-40"
+          className="shrink-0 bg-[var(--color-rs-cyan)] p-1.5 text-obsidian-950 disabled:opacity-40"
           data-testid="sync-composer-send"
         >
           <ArrowUp className="h-4 w-4" aria-hidden="true" />

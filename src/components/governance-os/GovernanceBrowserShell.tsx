@@ -263,7 +263,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
             <GovernanceTabs />
             <button
               type="button"
-              className="w-full px-4 py-3 text-left text-sm text-titanium-200 bg-obsidian-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00B8D4]"
+              className="w-full px-4 py-3 text-left text-sm text-titanium-200 bg-obsidian-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-rs-cyan)]"
               onClick={() => {
                 setMobileMenuOpen(false);
                 setCommandCenterOpen(true);

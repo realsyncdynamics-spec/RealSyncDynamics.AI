@@ -63,10 +63,10 @@ export function GovernanceAddressBar({ onLoadUrl, activeUrl }: GovernanceAddress
 
   return (
     <div className={`flex-1 flex items-center gap-2 bg-obsidian-950 border px-3 py-1.5 max-w-xl transition-colors ${
-      focused ? 'border-[#00B8D4]/60' : 'border-titanium-800'
+      focused ? 'border-[var(--color-rs-cyan)]/60' : 'border-titanium-800'
     }`}>
       {previewUrl
-        ? <Globe className="h-3.5 w-3.5 text-[#00B8D4] shrink-0" aria-hidden="true" />
+        ? <Globe className="h-3.5 w-3.5 text-[var(--color-rs-cyan)] shrink-0" aria-hidden="true" />
         : <Search className="h-3.5 w-3.5 text-titanium-600 shrink-0" aria-hidden="true" />
       }
       <input
@@ -90,7 +90,7 @@ export function GovernanceAddressBar({ onLoadUrl, activeUrl }: GovernanceAddress
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={openPreview}
-          className="font-mono text-[9px] uppercase tracking-wider text-titanium-500 hover:text-[#00B8D4] shrink-0"
+          className="font-mono text-[9px] uppercase tracking-wider text-titanium-500 hover:text-[var(--color-rs-cyan)] shrink-0"
           title="Seite eingebettet anzeigen (viele Seiten blockieren das)"
         >
           Vorschau

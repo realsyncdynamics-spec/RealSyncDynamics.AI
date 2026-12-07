@@ -47,7 +47,7 @@ import {
   recordAiCallEvidence,
   type AiEvidenceEventInsert,
 } from '../_shared/aiGateway/callEvidence.ts';
-import { recordUsage } from '../_shared/usage.ts';
+import { assertWithinQuota, recordUsage, UsageError } from '../_shared/usage.ts';
 import {
   createAiGatewayHandler,
   type GatewayLike,
@@ -55,6 +55,8 @@ import {
   type ProviderTarget,
   type UsageBooking,
 } from './handler.ts';
+import { createGatewayQuotaCheck } from './quota.ts';
+import { readAgentKillSwitch, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 // Per-instance rate-limit windows (pro Edge-Isolate, verfallen beim
 // Cold-Start). Schlüssel seit der P0-Härtung: Nutzer/Tenant/interner
@@ -194,7 +196,8 @@ async function anonAuditLog(): Promise<AnonAuditLog | null> {
 }
 
 // Verbrauch je Mandant (#1646): dieselben Schlüssel wie _shared/ai.ts.
-// Nur Buchung, keine Kontingentsperre — die bleibt ein eigener Schritt.
+// Buchung NACH dem Provider-Aufruf (Tokens erst dann bekannt); die
+// Vorab-Prüfung liegt davor in checkGatewayQuota (M1 CP-01).
 async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   const admin = await getPdpAdmin();
   if (!admin) throw new Error('usage admin client not configured');
@@ -208,6 +211,29 @@ async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   };
   await recordUsage(admin, b.tenantId, 'limit.ai_calls_monthly', 1, meta);
   if (b.tokens > 0) await recordUsage(admin, b.tenantId, 'limit.ai_tokens_monthly', b.tokens, meta);
+}
+
+// Vorab-Kontingentprüfung je Mandant (M1 CP-01) VOR dem Provider-Aufruf,
+// Logik in ./quota.ts (vitest-geprüft). Regel wie consumeUsage
+// (_shared/quotaRule.ts): fehlender Plan-Schlüssel = keine Planprüfung,
+// -1 unbegrenzt, 0 kein Kontingent, n Obergrenze; globale hard_limit aus
+// usage_limits_config. Überschritten → 402 QUOTA_EXCEEDED. DB-/Konfig-
+// Fehler oder fehlender Admin-Client → Exception → 503
+// QUOTA_CHECK_UNAVAILABLE (fail-closed).
+// KEINE harte Budgetgarantie: Prüfen und Buchen sind nicht atomar, keine
+// Reservierung, kein Idempotenzschlüssel — parallele Aufrufe können ein
+// Kontingent überschreiten (Entscheidung D2, PR #2523).
+const checkGatewayQuota = createGatewayQuotaCheck({
+  getAdmin: getPdpAdmin,
+  assertWithinQuota,
+  isQuotaExceeded: (e): e is UsageError => e instanceof UsageError && e.code === 'QUOTA_EXCEEDED',
+});
+
+// Not-Aus je Mandant (M1 CP-02): agent_configuration.enabled = false sperrt
+// alle KI-Aufrufe des Mandanten. Frisch pro Aufruf gelesen (kein Cache);
+// fehlender Admin-Client oder Lesefehler → wirft → 503 (fail-closed).
+async function checkGatewayKillSwitch(tenantId: string): Promise<KillSwitchState> {
+  return await readAgentKillSwitch(await getPdpAdmin(), tenantId);
 }
 
 // Evidence pro KI-Call (WP9 / M3, MP-0 fail-closed): append-only Einträge in
@@ -228,6 +254,8 @@ Deno.serve(createAiGatewayHandler({
   providerTarget,
   anonAuditLog,
   recordUsage: recordGatewayUsage,
+  checkKillSwitch: checkGatewayKillSwitch,
+  checkQuota: checkGatewayQuota,
   recordEvidence: recordGatewayEvidence,
   minuteWindows: MINUTE_WINDOWS,
   hourWindows: HOUR_WINDOWS,

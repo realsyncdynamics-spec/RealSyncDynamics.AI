@@ -13,6 +13,21 @@ import { PRODUCTS, productCtaLabel, productNote, productStatus, type V3Product }
 
 const STEP = 360 / PRODUCTS.length;
 
+/**
+ * Fotorealistische Kachelbilder (Canva-KI, 07.12.2026) unter
+ * public/landing-v3/products/<key>.png. Sie werden nur genutzt, wenn für
+ * alle neun Produkte ein Bild vorliegt; sonst bleibt der CSS-Edelstein mit
+ * SVG-Symbol, damit das Rad einheitlich aussieht.
+ */
+const TILE_ART: Partial<Record<string, string>> = {
+  pages: '/landing-v3/products/pages.png',
+  'app-builder': '/landing-v3/products/app-builder.png',
+  bots: '/landing-v3/products/bots.png',
+  ads: '/landing-v3/products/ads.png',
+  insights: '/landing-v3/products/insights.png',
+};
+const TILE_ART_COMPLETE = PRODUCTS.every((p) => Boolean(TILE_ART[p.key]));
+
 function ProductIcon({ productKey }: { productKey: string }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (productKey) {
@@ -61,9 +76,13 @@ function Tile({ p, i, selected, onSelect, onKey, tileRef }: {
         onClick={() => onSelect(i)}
         onKeyDown={onKey}
       >
-        <span className="lv3-tile-gem" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="30" height="30"><ProductIcon productKey={p.key} /></svg>
-        </span>
+        {TILE_ART_COMPLETE ? (
+          <img className="lv3-tile-art" src={TILE_ART[p.key]} alt="" width={200} height={200} loading="lazy" decoding="async" />
+        ) : (
+          <span className="lv3-tile-gem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30"><ProductIcon productKey={p.key} /></svg>
+          </span>
+        )}
         <span className="lv3-tile-name">{p.name.replace(/^SYNC /, '')}</span>
       </button>
     </li>

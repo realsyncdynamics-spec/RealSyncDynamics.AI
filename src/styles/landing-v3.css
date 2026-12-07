@@ -314,3 +314,13 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
 @media (prefers-reduced-motion: reduce) {
   .lv3-wheel-slot, .lv3-tile, .lv3-wheel-hub-name, .lv3-wheel-detail::before { transition: none; }
 }
+
+/* Fotorealistische Kachelbilder (nur wenn alle neun vorliegen) */
+.lv3-tile-art {
+  width: 72%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}

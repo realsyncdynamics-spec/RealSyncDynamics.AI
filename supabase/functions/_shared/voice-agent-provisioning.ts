@@ -191,3 +191,37 @@ export function safeError(err: unknown): string {
     .replace(/sk_[A-Za-z0-9]{8,}/g, '[redacted]')
     .slice(0, 500);
 }
+
+// ─── Laufzeit-Provider je Mandant (Voice-Schicht Phase 1) ───────────────────
+//
+// Eine Voice-Schicht: Standard-Laufzeit ist Grok (xAI Realtime) über das
+// gemeinsame Voice-Gateway; die Mandantenkonfiguration liegt in
+// public.voice_bot_configs. ElevenLabs bleibt nur für das Angebot
+// „Kanzlei/Praxis“ (abgenommene Vorlage mit Aufbewahrungs-Garantien).
+//
+// Die Wahl fällt einmal, beim ersten Bereitstellen einer Zeile. Eine Zeile,
+// die schon einen Bot oder Provider-Agenten hat, behält ihren Provider —
+// kein stiller Wechsel laufender Agenten.
+
+export type VoiceRuntimeProvider = 'elevenlabs' | 'grok';
+
+/** entitlement_grants.plan_key des Angebots, das ElevenLabs behält. */
+export const ELEVENLABS_ONLY_PLAN_KEY = 'voice_agent_kanzlei_praxis';
+
+export const GROK_DEFAULT_MODEL = 'grok-voice-latest';
+export const GROK_DEFAULT_VOICE = 'eve';
+/** Policy ohne Werkzeuge: Auskunft und Rückrufwunsch, keine Buchung. */
+export const GROK_DEFAULT_POLICY_REF = 'voice.channel.v1';
+
+/**
+ * Provider für eine noch nicht bereitgestellte Zeile.
+ * `grokEnabled` = Server-Schalter VOICE_GROK_PROVISIONING_ENABLED. Aus →
+ * unverändertes Verhalten (ElevenLabs für alle).
+ */
+export function voiceRuntimeProviderFor(
+  voicePlanKey: string | null,
+  grokEnabled: boolean,
+): VoiceRuntimeProvider {
+  if (!grokEnabled) return 'elevenlabs';
+  return voicePlanKey === ELEVENLABS_ONLY_PLAN_KEY ? 'elevenlabs' : 'grok';
+}

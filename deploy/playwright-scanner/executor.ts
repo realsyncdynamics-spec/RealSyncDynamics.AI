@@ -1,6 +1,13 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { Browser, BrowserContext, Page, Route } from 'playwright';
+import {
+  BrowserProviderError,
+  connectRemoteBrowser,
+  createLiveView,
+  type BrowserProviderConfig,
+  type LiveView,
+} from './browserProvider.js';
 
 export type BrowserAction =
   | { type: 'navigate'; url: string }
@@ -32,6 +39,8 @@ interface SessionState {
   context: BrowserContext;
   page: Page;
   lastUsedAt: number;
+  /** Nur beim Provider `browserless`: eigener Remote-Browser dieser Sitzung. */
+  remoteBrowser?: Browser;
 }
 
 const SESSION_TTL_MS = 15 * 60 * 1000;
@@ -101,12 +110,18 @@ function validateSelector(selector: string): void {
   if (!selector || selector.length > MAX_SELECTOR_LENGTH) throw new Error('INVALID_SELECTOR');
 }
 
+async function disposeSession(state: SessionState): Promise<void> {
+  await state.context.close().catch(() => undefined);
+  // Remote-Browser schließen, damit bei Browserless keine Laufzeit weiterläuft.
+  if (state.remoteBrowser) await state.remoteBrowser.close().catch(() => undefined);
+}
+
 async function pruneSessions(): Promise<void> {
   const now = Date.now();
   for (const [id, state] of sessions) {
     if (now - state.lastUsedAt > SESSION_TTL_MS) {
       sessions.delete(id);
-      await state.context.close().catch(() => undefined);
+      await disposeSession(state);
     }
   }
   if (sessions.size <= MAX_SESSIONS) return;
@@ -116,22 +131,24 @@ async function pruneSessions(): Promise<void> {
     if (!item) break;
     const [id, state] = item;
     sessions.delete(id);
-    await state.context.close().catch(() => undefined);
+    await disposeSession(state);
   }
 }
 
-export async function executeBrowserActions(
-  browser: Browser,
-  input: BrowserExecuteRequest,
-): Promise<BrowserActionResult[]> {
-  if (!input.session_id || input.session_id.length > 200) throw new Error('INVALID_SESSION');
-  if (!Array.isArray(input.actions) || input.actions.length === 0 || input.actions.length > MAX_ACTIONS) {
-    throw new Error('INVALID_ACTIONS');
+async function openSession(
+  localBrowser: Browser | null,
+  provider: BrowserProviderConfig,
+): Promise<SessionState> {
+  let remoteBrowser: Browser | undefined;
+  let browser: Browser;
+  if (provider.kind === 'browserless') {
+    remoteBrowser = await connectRemoteBrowser(provider, SESSION_TTL_MS);
+    browser = remoteBrowser;
+  } else {
+    if (!localBrowser) throw new BrowserProviderError('BROWSER_PROVIDER_MISCONFIGURED');
+    browser = localBrowser;
   }
-
-  await pruneSessions();
-  let state = sessions.get(input.session_id);
-  if (!state) {
+  try {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       locale: 'de-DE',
@@ -140,7 +157,67 @@ export async function executeBrowserActions(
     });
     await context.route('**/*', routeGuard);
     const page = await context.newPage();
-    state = { context, page, lastUsedAt: Date.now() };
+    return { context, page, lastUsedAt: Date.now(), remoteBrowser };
+  } catch (error) {
+    if (remoteBrowser) await remoteBrowser.close().catch(() => undefined);
+    throw error;
+  }
+}
+
+function validateSessionId(sessionId: unknown): asserts sessionId is string {
+  if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 200) throw new Error('INVALID_SESSION');
+}
+
+/**
+ * Viewer-Link für eine bestehende Sitzung (nur Provider `browserless`).
+ * Die Sitzung muss vorher über /execute angelegt worden sein; der Aufrufer
+ * (Edge Function) bindet sie an Mandant und Nutzer.
+ */
+export async function openLiveView(
+  sessionId: unknown,
+  options: { interactable: boolean; timeoutMs: number },
+  provider: BrowserProviderConfig,
+): Promise<LiveView> {
+  validateSessionId(sessionId);
+  if (provider.kind !== 'browserless') throw new BrowserProviderError('LIVE_VIEW_UNSUPPORTED');
+  const state = sessions.get(sessionId);
+  if (!state || !state.remoteBrowser) throw new Error('SESSION_NOT_FOUND');
+  state.lastUsedAt = Date.now();
+  return createLiveView(state.page, options);
+}
+
+/** Beendet eine Sitzung sofort (Abbruch, Widerruf, Kill Switch). */
+export async function closeSession(sessionId: unknown): Promise<boolean> {
+  validateSessionId(sessionId);
+  const state = sessions.get(sessionId);
+  if (!state) return false;
+  sessions.delete(sessionId);
+  await disposeSession(state);
+  return true;
+}
+
+export async function executeBrowserActions(
+  /** Lokaler Browser; beim Provider `browserless` nicht nötig (null). */
+  browser: Browser | null,
+  input: BrowserExecuteRequest,
+  provider: BrowserProviderConfig = { kind: 'local' },
+): Promise<BrowserActionResult[]> {
+  validateSessionId(input.session_id);
+  if (!Array.isArray(input.actions) || input.actions.length === 0 || input.actions.length > MAX_ACTIONS) {
+    throw new Error('INVALID_ACTIONS');
+  }
+
+  await pruneSessions();
+  let state = sessions.get(input.session_id);
+  // Remote-Sitzung beim Anbieter abgelaufen: verwerfen, neu öffnen. Ein
+  // abgelaufener Login ist damit weg — das ist gewollt (keine stille Fortsetzung).
+  if (state?.remoteBrowser && !state.remoteBrowser.isConnected()) {
+    sessions.delete(input.session_id);
+    await disposeSession(state);
+    state = undefined;
+  }
+  if (!state) {
+    state = await openSession(browser, provider);
     sessions.set(input.session_id, state);
   }
   state.lastUsedAt = Date.now();

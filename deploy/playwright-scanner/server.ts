@@ -13,7 +13,32 @@
 
 import { chromium, Browser, BrowserContext, Page, Request, Response } from 'playwright';
 import * as http from 'http';
-import { assertPublicHttpUrl, executeBrowserActions, type BrowserExecuteRequest } from './executor.js';
+import {
+  assertPublicHttpUrl,
+  closeSession,
+  executeBrowserActions,
+  openLiveView,
+  type BrowserExecuteRequest,
+} from './executor.js';
+import { BrowserProviderError, parseProviderConfig, type BrowserProviderConfig } from './browserProvider.js';
+
+// Browserprovider je Anfrage lesen: Fehlkonfiguration blockiert nur die
+// Browser-Sitzungsrouten (fail-closed), nicht die Scans.
+function providerOrError(): { provider: BrowserProviderConfig } | { error: string } {
+  try {
+    return { provider: parseProviderConfig(process.env) };
+  } catch (err) {
+    return { error: err instanceof BrowserProviderError ? err.message : 'BROWSER_PROVIDER_MISCONFIGURED' };
+  }
+}
+
+function sessionErrorStatus(code: string): number {
+  if (code === 'PRIVATE_NETWORK_BLOCKED') return 403;
+  if (code === 'SESSION_NOT_FOUND') return 404;
+  if (code === 'LIVE_VIEW_UNSUPPORTED') return 501;
+  if (code.startsWith('BROWSER_PROVIDER_') || code === 'LIVE_VIEW_FAILED') return 503;
+  return 400;
+}
 
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
 const API_KEY = process.env.SCANNER_API_KEY ?? '';
@@ -315,20 +340,51 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: false, error: 'INVALID_JSON' }));
   }
 
-  if (url === '/execute') {
+  if (url === '/execute' || url === '/session/live-view' || url === '/session/close') {
+    const selected = providerOrError();
+    if ('error' in selected) {
+      res.writeHead(503);
+      return res.end(JSON.stringify({ ok: false, error: selected.error }));
+    }
+    const { provider } = selected;
     try {
+      if (url === '/session/live-view') {
+        // Viewer-Link nie loggen: er ist ein Zugangsdatum.
+        const viewBody = parsed as { session_id?: unknown; interactable?: unknown; timeout_ms?: unknown };
+        const view = await openLiveView(
+          viewBody.session_id,
+          {
+            interactable: viewBody.interactable === true,
+            timeoutMs: typeof viewBody.timeout_ms === 'number' ? viewBody.timeout_ms : 5 * 60 * 1000,
+          },
+          provider,
+        );
+        res.writeHead(200);
+        return res.end(JSON.stringify({
+          ok: true,
+          live_url: view.url,
+          interactable: view.interactable,
+          expires_in_ms: view.expiresInMs,
+        }));
+      }
+      if (url === '/session/close') {
+        const closed = await closeSession((parsed as { session_id?: unknown }).session_id);
+        res.writeHead(200);
+        return res.end(JSON.stringify({ ok: true, closed }));
+      }
       const execBody = parsed as BrowserExecuteRequest;
-      const results = await executeBrowserActions(await getBrowser(), execBody);
+      const localBrowser = provider.kind === 'local' ? await getBrowser() : null;
+      const results = await executeBrowserActions(localBrowser, execBody, provider);
       res.writeHead(200);
       return res.end(JSON.stringify({
         ok: true,
         session_id: execBody.session_id,
+        provider: provider.kind,
         results,
       }));
     } catch (err) {
       const code = err instanceof Error ? err.message : String(err);
-      const status = code === 'PRIVATE_NETWORK_BLOCKED' ? 403 : 400;
-      res.writeHead(status);
+      res.writeHead(sessionErrorStatus(code));
       return res.end(JSON.stringify({ ok: false, error: code }));
     }
   }

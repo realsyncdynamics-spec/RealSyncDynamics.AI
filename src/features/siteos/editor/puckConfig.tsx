@@ -11,6 +11,7 @@
 
 import type { ReactElement } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
+import { SITEOS_AI_IMAGE_ENABLED } from '../../../config/siteosAiImage';
 import {
   ADDABLE_KINDS,
   EDITABLE_CONTENT,
@@ -144,7 +145,10 @@ export function toPuckField(key: string, shape: FieldShape): Field {
 
 function fieldsFor(kind: BlockKind): Fields<BlockProps> {
   return Object.fromEntries(
-    Object.entries(EDITABLE_CONTENT[kind]).map(([key, shape]) => [key, toPuckField(key, shape)]),
+    Object.entries(EDITABLE_CONTENT[kind])
+      // KI-Bildfeld nur bei eingeschaltetem Schalter; gespeicherte Werte bleiben unberührt.
+      .filter(([, shape]) => shape.type !== 'hero-media' || SITEOS_AI_IMAGE_ENABLED)
+      .map(([key, shape]) => [key, toPuckField(key, shape)]),
   ) as Fields<BlockProps>;
 }
 

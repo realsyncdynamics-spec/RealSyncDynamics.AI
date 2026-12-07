@@ -28,6 +28,11 @@ import {
   type ReleaseFile,
 } from '../cloudflare-pages.ts';
 import { handleExport } from './publish-gate.ts';
+import {
+  PRODUCTION_HISTORY_KEY,
+  readProductionHistory,
+  recordProductionActivation,
+} from '../production-history.ts';
 
 const PUBLISHER_ROLES = new Set(['owner', 'admin']);
 
@@ -408,6 +413,23 @@ export async function handle(req: Request): Promise<Response> {
     preview_deployment_id: lastPreview.deployment_id,
     deployed_at: completedAt,
   };
+  // P1-04: jede Production-Veröffentlichung hinterlässt einen Rollback-Punkt
+  // (letzte PRODUCTION_HISTORY_LIMIT Versionen, siehe production-history.ts).
+  nextConfiguration[PRODUCTION_HISTORY_KEY] = recordProductionActivation(
+    readProductionHistory(configuration),
+    {
+      deployment_id: deployment.id,
+      artifact_sha256: release.manifest.artifact_sha256,
+      evaluation_id: release.manifest.evaluation_id,
+      blueprint_id: blueprintId,
+      blueprint_version: blueprintRow.version,
+      deployment_url: deployment.url,
+      deployed_at: completedAt,
+      activated_at: completedAt,
+      trigger: 'publish',
+      actor_user_id: userResp.user.id,
+    },
+  );
 
   const { error: projectUpdateErr } = await admin
     .from('website_projects')

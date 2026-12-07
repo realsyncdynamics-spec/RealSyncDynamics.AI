@@ -632,6 +632,88 @@ export async function deployPublishPreview(args: {
   return { kind: 'ok', data: data as PublishPreviewResponse };
 }
 
+// ── Production-Versionen und Rückkehr (P1-04) ──────────────────────────
+//
+// Die Liste und die Rückkehr laufen ausschließlich serverseitig
+// (`siteos/publish-history`, `siteos/publish-rollback`). Der Browser nennt
+// nur die Ziel-Deployment-ID aus der vom Server gelieferten Liste; der
+// Server prüft Rolle, Projektzugehörigkeit und Freigabe der Zielversion.
+
+export interface ProductionVersion {
+  deployment_id: string;
+  artifact_sha256: string;
+  blueprint_version: number | null;
+  deployed_at: string;
+  activated_at: string;
+  trigger: 'publish' | 'rollback';
+  current: boolean;
+}
+
+export interface ProductionHistoryResponse {
+  ok: true;
+  project_id: string;
+  current_deployment_id: string | null;
+  can_rollback: boolean;
+  versions: ProductionVersion[];
+}
+
+export interface ProductionRollbackResponse {
+  ok: true;
+  already_current: boolean;
+  production: {
+    deployment_id: string;
+    previous_deployment_id: string | null;
+    artifact_sha256: string;
+    blueprint_version: number | null;
+    url: string | null;
+    activated_at: string;
+    recording_complete: boolean;
+    recording_warnings: string[];
+  };
+}
+
+export type ServerCallResult<T> =
+  | { kind: 'ok'; data: T }
+  | { kind: 'error'; status: number | null; code: string | null; message: string };
+
+/** Liest Code und Meldung aus der Fehlerhülle `{ ok:false, error:{ code, message } }`. */
+async function serverError(error: unknown): Promise<ServerCallResult<never>> {
+  const context = (error as { context?: Response }).context;
+  const status = typeof context?.status === 'number' ? context.status : null;
+  let code: string | null = null;
+  let message = (error as { message?: string }).message ?? 'Netzwerkfehler';
+  try {
+    const body = await context?.clone().json() as { error?: { code?: string; message?: string } } | undefined;
+    code = body?.error?.code ?? null;
+    if (body?.error?.message) message = body.error.message;
+  } catch {
+    // Kein lesbarer Body — die allgemeine Meldung bleibt.
+  }
+  return { kind: 'error', status, code, message };
+}
+
+export async function listProductionVersions(args: {
+  tenant_id: string;
+  blueprint_id: string;
+}): Promise<ServerCallResult<ProductionHistoryResponse>> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('siteos/publish-history', { body: args });
+  if (error) return await serverError(error);
+  return { kind: 'ok', data: data as ProductionHistoryResponse };
+}
+
+export async function rollbackProductionVersion(args: {
+  tenant_id: string;
+  blueprint_id: string;
+  target_deployment_id: string;
+  confirm_rollback: true;
+}): Promise<ServerCallResult<ProductionRollbackResponse>> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('siteos/publish-rollback', { body: args });
+  if (error) return await serverError(error);
+  return { kind: 'ok', data: data as ProductionRollbackResponse };
+}
+
 export interface PublishProductionResponse {
   ok: true;
   production: {

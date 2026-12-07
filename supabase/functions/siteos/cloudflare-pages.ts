@@ -157,6 +157,44 @@ export async function getPagesDeployment(args: {
 }
 
 /**
+ * Roll production back to an earlier production deployment (P1-04).
+ *
+ * Cloudflare endpoint: POST .../deployments/{id}/rollback. Only production
+ * deployments are valid targets; Cloudflare rejects others. No upload, no
+ * project creation. Throws CloudflarePagesError on any API failure so the
+ * caller can stay fail-closed.
+ */
+export async function rollbackPagesDeployment(args: {
+  accountId: string;
+  apiToken: string;
+  projectName: string;
+  deploymentId: string;
+  fetchImpl?: typeof fetch;
+}): Promise<PagesDeploymentRef> {
+  const fetchImpl = args.fetchImpl ?? fetch;
+  requireCredentials(args.accountId, args.apiToken);
+  const deployment = await cfRequest<PagesDeploymentApi>(
+    fetchImpl,
+    `/accounts/${encodeURIComponent(args.accountId)}/pages/projects/${encodeURIComponent(args.projectName)}/deployments/${encodeURIComponent(args.deploymentId)}/rollback`,
+    args.apiToken,
+    { method: 'POST' },
+  );
+  if (!deployment || !deployment.id) {
+    throw new CloudflarePagesError(
+      502,
+      'CLOUDFLARE_BAD_RESPONSE',
+      'Cloudflare rollback response lacked a deployment id',
+    );
+  }
+  return {
+    id: deployment.id,
+    url: deployment.url,
+    environment: deployment.environment ?? null,
+    branch: deployment.deployment_trigger?.metadata?.branch ?? null,
+  };
+}
+
+/**
  * Deploy a governed release to a preview branch only.
  * Can create the Direct Upload project when it does not exist yet.
  */

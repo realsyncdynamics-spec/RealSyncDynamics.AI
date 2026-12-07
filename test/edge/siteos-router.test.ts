@@ -29,6 +29,7 @@ import { resolveEndpoint, ROUTER_SLUG } from '../../supabase/functions/siteos/re
 const ENDPOINTS = [
   'agents', 'builder', 'discover', 'edit', 'runtime-scan', 'project-bind',
   'publish-approve', 'publish-export', 'publish-gate', 'publish-preview', 'publish-production',
+  'publish-history', 'publish-rollback',
   'build-anon', 'refine-anon', 'session', 'claim',
   'code-persist',
 ];
@@ -61,6 +62,9 @@ const HANDLER_FILES: Readonly<Record<string, string>> = Object.freeze({
   'publish-export': 'publish-gate',
   'publish-preview': 'publish-preview',
   'publish-production': 'publish-production',
+  // Liste und Rückkehr teilen Projektauflösung und Rechteprüfung (P1-04).
+  'publish-history': 'publish-rollback',
+  'publish-rollback': 'publish-rollback',
   // Bauen, verfeinern und uebernehmen teilen Sitzungsladen, Prüfpfad-Gate
   // und Ablaufregel. Getrennte Dateien hiessen drei Kopien davon.
   'build-anon': 'anonymous',

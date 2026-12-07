@@ -23,6 +23,8 @@ const api = {
   listEvaluations: vi.fn(),
   listCustodyEvents: vi.fn(),
   listAgentRuns: vi.fn(),
+  listProductionVersions: vi.fn(),
+  rollbackProductionVersion: vi.fn(),
 };
 vi.mock('../../src/features/siteos/siteOsApi', () => ({
   loadLatestBlueprint: (...a: unknown[]) => api.loadLatestBlueprint(...a),
@@ -35,6 +37,8 @@ vi.mock('../../src/features/siteos/siteOsApi', () => ({
   listEvaluations: (...a: unknown[]) => api.listEvaluations(...a),
   listCustodyEvents: (...a: unknown[]) => api.listCustodyEvents(...a),
   listAgentRuns: (...a: unknown[]) => api.listAgentRuns(...a),
+  listProductionVersions: (...a: unknown[]) => api.listProductionVersions(...a),
+  rollbackProductionVersion: (...a: unknown[]) => api.rollbackProductionVersion(...a),
   errorMessage: (e: { message?: string }) => e.message ?? 'Fehler',
 }));
 
@@ -149,6 +153,10 @@ beforeEach(() => {
   api.listEvaluations.mockResolvedValue([]);
   api.listCustodyEvents.mockResolvedValue([]);
   api.listAgentRuns.mockResolvedValue([]);
+  api.listProductionVersions.mockResolvedValue({
+    kind: 'ok',
+    data: { ok: true, project_id: '', current_deployment_id: null, can_rollback: false, versions: [] },
+  });
   api.bindSiteProject.mockResolvedValue({
     kind: 'ok',
     data: {

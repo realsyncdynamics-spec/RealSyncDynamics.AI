@@ -236,7 +236,7 @@ export function LandingV3() {
             <h2 id="lv3-govern-h" className="lv3-h2">Die Kontrollschicht läuft mit.</h2>
             <p className="lv3-text">
               Berechtigungen, Regeln und Nachweise begleiten die Abläufe. Wer sie selbst steuern möchte, öffnet das{' '}
-              <Link to={`/governance-runtime?source=${SOURCE}`}>Governance OS</Link>.
+              <Link to={`/governance-os?source=${SOURCE}`}>Governance OS</Link>.
             </p>
           </div>
           <ol className="lv3-steps">
@@ -297,7 +297,7 @@ export function LandingV3() {
           </form>
           {siteError ? <p id="lv3-site-error" role="alert" className="lv3-error">{siteError}</p> : null}
           <p id="lv3-site-hint" className="lv3-fine">
-            Im nächsten Schritt geben Sie Ihre E-Mail-Adresse für das Ergebnis an. Details in der <Link to="/datenschutz">Datenschutzerklärung</Link>.
+            Im nächsten Schritt geben Sie Ihre E-Mail-Adresse an, danach sehen Sie das Ergebnis direkt auf der Seite. Details in der <Link to="/legal/privacy">Datenschutzerklärung</Link>.
           </p>
         </section>
 

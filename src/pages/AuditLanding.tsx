@@ -1,3 +1,5 @@
+import { ScanUnavailable } from '../components/audit/ScanUnavailable';
+import { assessAuditResult, type ScanAssessmentInput } from '../features/audit/scanAssessment';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -71,7 +73,7 @@ interface Issue {
     }>;
 }
 
-interface Report {
+interface Report extends ScanAssessmentInput {
   audit_id: string;
   // `scan_run_id` stand hier als optionales Feld, das `gdpr-audit` nie
   // geliefert hat. Ein optionales Feld, das es nicht gibt, ist für den
@@ -168,7 +170,7 @@ export function AuditLanding() {
       // /welcome sie vorbelegt — nicht in der URL (siehe leadContext.ts).
       rememberLeadContext({ email, domain });
       trackConversion('Lead', { content_name: 'dsgvo_audit' });
-      if (data.audit_id && SUPABASE_URL) {
+      if (data.audit_id && SUPABASE_URL && assessAuditResult(data).assessable) {
         // Fire-and-forget: triggers Resend-email if RESEND_API_KEY is configured.
         // Failures are intentionally swallowed — report is already shown in-browser.
         //
@@ -447,6 +449,10 @@ function ReportView({ report, onRetry }: { report: Report; onRetry: () => void }
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
       }) + ' Uhr'
     : null;
+  const assessment = assessAuditResult(report);
+  if (!assessment.assessable) {
+    return <ScanUnavailable assessment={assessment} domain={report.domain} auditId={report.audit_id} onRetry={onRetry} />;
+  }
   return (
     <div className="space-y-6">
       {/* Audit-Zusammenfassung — beantwortet sofort: was, wann, wohin, wie kritisch */}

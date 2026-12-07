@@ -39,7 +39,7 @@ const EXPECTED_DPA_URLS = [
 ] as const;
 
 test.describe('/legal/sub-processors', () => {
-  test('rendert alle 8 Sub-Prozessoren mit DPA-Link', async ({ page }) => {
+  test('rendert alle Sub-Prozessoren mit DPA-Link', async ({ page }) => {
     await page.goto('/legal/sub-processors');
 
     await expect(

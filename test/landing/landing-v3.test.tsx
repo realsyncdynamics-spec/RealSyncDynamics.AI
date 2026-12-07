@@ -67,7 +67,7 @@ describe('Startseite v3 — `/`', () => {
 
   it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
+    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen. In Bewegung.');
     for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
     expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
@@ -137,7 +137,7 @@ describe('Startseite v3 — `/`', () => {
   it('Hero stellt SYNC als KI-Assistenten vor, ohne Hilfe-Versprechen', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const intro = screen.getByTestId('v3-sync-intro');
-    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics & AI.');
+    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von Sync & AI.');
     expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
     expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
   });
@@ -145,5 +145,29 @@ describe('Startseite v3 — `/`', () => {
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+});
+
+describe('AP-02 Dachmarke Sync & AI', () => {
+  it('Startseiten-Titel trägt die Dachmarke ohne zweiten Marken-Suffix', async () => {
+    const { SEO_CONFIG } = await import('../../src/config/seo');
+    expect(SEO_CONFIG['/'].title).toMatch(/\| Sync & AI$/);
+    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Ideen. In Bewegung. – Sync & AI');
+  });
+
+  it('rechtliche Unternehmensbezeichnung bleibt unverändert', async () => {
+    const { COMPANY } = await import('../../src/config/company');
+    expect(COMPANY.companyName).toBe('RealSync Dynamics');
+  });
+});
+
+describe('AP-02 Seitentitel im Browser', () => {
+  it('hängt an „| Sync & AI“ keinen zweiten Marken-Suffix an', async () => {
+    const { SEOHead } = await import('../../src/components/SEOHead');
+    const { MemoryRouter } = await import('react-router-dom');
+    const { render } = await import('@testing-library/react');
+    render(<MemoryRouter initialEntries={['/']}><SEOHead /></MemoryRouter>);
+    expect(document.title).toBe('Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI');
+    expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Sync & AI');
   });
 });

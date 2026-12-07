@@ -89,7 +89,7 @@ export function LandingV3() {
 
       <header className="lv3-hero" id="top">
         <nav className="lv3-nav" aria-label="Hauptnavigation">
-          <Link to="/" className="lv3-brand">RealSync Dynamics &amp; AI</Link>
+          <Link to="/" className="lv3-brand">Sync &amp; AI</Link>
           <a href="#katalog">Produkte</a>
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
@@ -103,10 +103,10 @@ export function LandingV3() {
           <div className="lv3-hero-copy">
             {/* Vorstellung ohne Hilfe-Versprechen (Owner 22.11.2026): SYNC hat hier keinen Chat. */}
             <p className="lv3-eyebrow lv3-sync-intro" data-testid="v3-sync-intro">
-              Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics &amp; AI.
+              Hallo, ich bin SYNC – der KI-Assistent von Sync &amp; AI.
             </p>
             <h1 className="lv3-h1" data-testid="v3-hero-heading">
-              <span>Ihre Ideen.</span>
+              <span>Ihre Ideen.</span>{' '}
               <span className="lv3-h1-2">In Bewegung.</span>
             </h1>
             <p className="lv3-lead">
@@ -319,7 +319,7 @@ export function LandingV3() {
 
       <footer className="lv3-footer">
         <div className="lv3-footer-row">
-          <span className="lv3-brand">RealSync Dynamics &amp; AI</span>
+          <span className="lv3-brand">Sync &amp; AI</span>
           <nav aria-label="Rechtliches" className="lv3-legal">
             {LEGAL_LINKS.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
             <a href="#top">Nach oben ↑</a>

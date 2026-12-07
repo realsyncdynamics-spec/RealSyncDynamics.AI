@@ -143,3 +143,37 @@ describe('Freigabe', () => {
     expect(syncActionReducer(failed, { type: 'start' })).toBe(failed);
   });
 });
+
+describe('SYNC Freigabe mit Serverbindung', () => {
+  it('trägt die Serverfreigabe bis in die Ausführung', () => {
+    let s: SyncActionState = syncActionReducer({ status: 'idle' }, { type: 'propose', frame, request: request() });
+    s = syncActionReducer(s, { type: 'approve', serverApprovalId: 'appr-1' });
+    expect(s.status === 'approved' && s.serverApprovalId).toBe('appr-1');
+    s = syncActionReducer(s, { type: 'start' });
+    expect(s.status === 'executing' && s.serverApprovalId).toBe('appr-1');
+  });
+
+  it('verliert die Serverfreigabe, sobald der Inhalt geändert wird', () => {
+    let s: SyncActionState = syncActionReducer({ status: 'idle' }, { type: 'propose', frame, request: request() });
+    s = syncActionReducer(s, { type: 'approve', serverApprovalId: 'appr-1' });
+    s = syncActionReducer(s, { type: 'edit_payload', greeting: 'Anders' });
+    expect(s.status).toBe('proposed');
+    expect('serverApprovalId' in s).toBe(false);
+  });
+
+  it('bleibt bei abgelehnter Serverfreigabe im Vorschlag und zeigt den Grund', () => {
+    let s: SyncActionState = syncActionReducer({ status: 'idle' }, { type: 'propose', frame, request: request() });
+    s = syncActionReducer(s, { type: 'approve_failed', message: 'SYNC ist pausiert.' });
+    expect(s.status).toBe('proposed');
+    expect(s.status === 'proposed' && s.notice).toBe('SYNC ist pausiert.');
+  });
+
+  it('gibt Meldungen der Serverbindung unverändert weiter', async () => {
+    const s = syncActionReducer(approved(), { type: 'start' });
+    const err = Object.assign(new Error('Die Freigabe ist abgelaufen. Es wurde nichts gespeichert.'), { name: 'SyncServerError' });
+    const event = await runApproved(s, async () => {
+      throw err;
+    });
+    expect(event).toEqual({ type: 'failed', message: 'Die Freigabe ist abgelaufen. Es wurde nichts gespeichert.' });
+  });
+});

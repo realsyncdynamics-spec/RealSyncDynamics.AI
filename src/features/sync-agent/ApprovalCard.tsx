@@ -18,6 +18,8 @@ export interface ApprovalCardProps {
   dataClasses: readonly string[];
   state: 'proposed' | 'approved' | 'executing';
   notice?: string | null;
+  /** Freigabe wird gerade auf dem Server angelegt. */
+  busy?: boolean;
   onApprove: () => void;
   onExecute: () => void;
   onCancel: () => void;
@@ -31,6 +33,7 @@ export function ApprovalCard({
   dataClasses,
   state,
   notice,
+  busy = false,
   onApprove,
   onExecute,
   onCancel,
@@ -81,9 +84,11 @@ export function ApprovalCard({
           <button
             type="button"
             onClick={onApprove}
-            className={`border border-[var(--brand-champ,#F2C98A)] px-3 py-1.5 text-xs text-titanium-50 ${OS_FOCUS_RING}`}
+            disabled={busy}
+            aria-busy={busy}
+            className={`border border-[var(--brand-champ,#F2C98A)] px-3 py-1.5 text-xs text-titanium-50 disabled:opacity-40 ${OS_FOCUS_RING}`}
           >
-            Freigeben
+            {busy ? 'Wird freigegeben …' : 'Freigeben'}
           </button>
         )}
         {state === 'approved' && (
@@ -99,7 +104,8 @@ export function ApprovalCard({
           <button
             type="button"
             onClick={onCancel}
-            className={`border border-titanium-700 px-3 py-1.5 text-xs text-titanium-300 hover:text-titanium-100 ${OS_FOCUS_RING}`}
+            disabled={busy}
+            className={`border border-titanium-700 disabled:opacity-40 px-3 py-1.5 text-xs text-titanium-300 hover:text-titanium-100 ${OS_FOCUS_RING}`}
           >
             {state === 'approved' ? 'Freigabe widerrufen' : 'Abbrechen'}
           </button>

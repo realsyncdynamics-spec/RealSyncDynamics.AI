@@ -1,13 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const botsApi = vi.hoisted(() => ({
   listBots: vi.fn(),
   updateBot: vi.fn(),
 }));
 vi.mock('../../../src/features/bots/api', () => botsApi);
+const tenantState = vi.hoisted(() => ({ id: 'tenant-a' }));
 vi.mock('../../../src/core/access/TenantProvider', () => ({
-  useOptionalTenant: () => ({ activeTenantId: 'tenant-a' }),
+  useOptionalTenant: () => ({ activeTenantId: tenantState.id }),
 }));
 const tasksState = vi.hoisted(() => ({
   context: {} as Record<string, unknown>,
@@ -37,6 +38,7 @@ async function proposeWith(fields: string[]) {
 
 describe('SyncActionsSection — Bot-Begrüßung mit Freigabekarte', () => {
   beforeEach(() => {
+    tenantState.id = 'tenant-a';
     botsApi.listBots.mockReset().mockResolvedValue([BOT_A]);
     botsApi.updateBot.mockReset().mockImplementation(async (_t: string, id: string, patch: { greeting: string }) => ({
       ...BOT_A,
@@ -108,5 +110,41 @@ describe('SyncActionsSection — Bot-Begrüßung mit Freigabekarte', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Freigabe widerrufen' }));
     expect(screen.getByTestId('sync-action-result')).toHaveTextContent('Abgebrochen. Es wurde nichts gespeichert.');
     expect(botsApi.updateBot).not.toHaveBeenCalled();
+  });
+
+  it('F1: speichert nicht, wenn der Mandant nach der Freigabe gewechselt wurde', async () => {
+    const { rerender } = render(<SyncActionsSection />);
+    await screen.findByRole('option', { name: 'Empfang' });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Firmenname/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschlag erstellen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Freigeben' }));
+
+    // Mandantenwechsel: In der App rendert der TenantProvider neu.
+    tenantState.id = 'tenant-b';
+    rerender(<SyncActionsSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Jetzt speichern' }));
+    expect(await screen.findByTestId('sync-action-result')).toHaveTextContent('Workspace wurde gewechselt');
+    expect(botsApi.updateBot).not.toHaveBeenCalled();
+  });
+
+  it('F2: speichert bei schnellem Doppelklick genau einmal', async () => {
+    let release: () => void = () => {};
+    botsApi.updateBot.mockImplementation(
+      (_t: string, id: string, patch: { greeting: string }) =>
+        new Promise((resolve) => {
+          release = () => resolve({ ...BOT_A, id, greeting: patch.greeting });
+        }),
+    );
+    await proposeWith(['Firmenname']);
+    fireEvent.click(screen.getByRole('button', { name: 'Freigeben' }));
+    const save = screen.getByRole('button', { name: 'Jetzt speichern' });
+    await act(async () => {
+      save.click();
+      save.click();
+    });
+    await act(async () => release());
+    await screen.findByText('Gespeichert: neue Begrüßung für Bot „Empfang“.');
+    expect(botsApi.updateBot).toHaveBeenCalledTimes(1);
   });
 });

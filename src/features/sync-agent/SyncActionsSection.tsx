@@ -4,7 +4,7 @@
 //
 // Übergabe nur per sichtbarer Auswahl: Gelesen werden ausschließlich die
 // Felder, die der Kunde ankreuzt. Andere Tabs werden nicht mitgelesen.
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useOptionalTenant } from '../../core/access/TenantProvider';
 import { useWorkspaceTasks } from '../../core/workspace/useWorkspaceTasks';
 import { HANDOFF_FIELD_LABELS, buildHandoffPreview, handoffAllowedFields } from '../../core/workspace/handoff';
@@ -40,6 +40,8 @@ export function SyncActionsSection() {
   const [botsError, setBotsError] = useState(false);
   const [botId, setBotId] = useState('');
   const [state, dispatch] = useReducer(syncActionReducer, { status: 'idle' } as SyncActionState);
+  // Schutz gegen doppeltes Ausführen, unabhängig vom Render-Zeitpunkt.
+  const running = useRef(false);
 
   useEffect(() => setSelected(new Set()), [source?.id]);
 
@@ -78,8 +80,10 @@ export function SyncActionsSection() {
     const values: Record<string, unknown> = {};
     for (const f of fields) values[f] = source.context?.[f];
     frameCounter += 1;
+    if (!tenantId) return;
     const frame = createTaskFrame({
       id: `frame-${frameCounter}`,
+      tenantId,
       purpose: 'Begrüßung des Bots aus Landingpage-Angaben vorschlagen',
       targetProgram: 'voice',
       sources: [{ taskId: source.id, taskTitle: source.title, fields }],
@@ -87,6 +91,7 @@ export function SyncActionsSection() {
     });
     const request: SyncActionRequest = {
       frameId: frame.id,
+      tenantId,
       action: 'bot.update_greeting',
       target: { kind: 'bot', id: bot.id, label: bot.name },
       payload: { greeting: buildGreetingProposal(values) },
@@ -97,15 +102,26 @@ export function SyncActionsSection() {
   };
 
   const execute = async () => {
-    if (!tenantId) return;
+    if (running.current) return;
     const next = syncActionReducer(state, { type: 'start' });
     dispatch({ type: 'start' });
     if (next.status !== 'executing') return;
-    const event = await runApproved(next, async (request) => {
-      const saved = await updateBot(tenantId, request.target.id, { greeting: request.payload.greeting });
-      setBots((list) => list?.map((b) => (b.id === saved.id ? saved : b)) ?? list);
-    });
-    dispatch(event);
+    running.current = true;
+    try {
+      // Gespeichert wird im freigegebenen Mandanten; runApproved bricht ab,
+      // wenn der aktuelle Mandant ein anderer ist.
+      const event = await runApproved(
+        next,
+        async (request) => {
+          const saved = await updateBot(request.tenantId, request.target.id, { greeting: request.payload.greeting });
+          setBots((list) => list?.map((b) => (b.id === saved.id ? saved : b)) ?? list);
+        },
+        tenantId,
+      );
+      dispatch(event);
+    } finally {
+      running.current = false;
+    }
   };
 
   if (!tenantId) {

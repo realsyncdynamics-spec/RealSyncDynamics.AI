@@ -75,6 +75,28 @@ describe('Domain-Checker: Fehlabruf ist keine Compliance-Bewertung', () => {
     expect(screen.queryByRole('link', { name: /Twitter/ })).toBeNull();
   });
 
+  it('does not turn unverifiable legacy history into a score trend or confidence bonus', async () => {
+    const audit = {
+      ...failed, score: 73, severity: 'medium', issues: [], fetched: true,
+      fetched_status: 200, fetch_error: null, coverage: 'full',
+      created_at: '2026-12-07T12:00:00Z', previous_score: 88, previous_at: '2026-12-06T12:00:00Z',
+      history: [
+        { score: 88, severity: 'high', issue_count: 1, created_at: '2026-12-06T12:00:00Z' },
+        { score: 73, severity: 'medium', issue_count: 0, created_at: '2026-12-07T12:00:00Z' },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(
+      String(url).includes('tracker-db-version.json')
+        ? { version: 'test', updated_at: '2026-12-07', sources: [] }
+        : [audit],
+    ), { status: 200 })));
+    render(<MemoryRouter initialEntries={['/audit/share/' + audit.audit_id]}><Routes><Route path="/audit/share/:token" element={<AuditShare />} /></Routes></MemoryRouter>);
+    await waitFor(() => expect(document.body.textContent).toMatch(/73\s*\/\s*100/));
+    expect(document.body.textContent).not.toContain('88');
+    expect(document.body.textContent).not.toContain('Verlauf');
+    expect(screen.queryByTestId('scan-unavailable')).toBeNull();
+  });
+
   it('does not score a limited JavaScript shell as a clean website', () => {
     render(<MemoryRouter><AuditResultView auditId={failed.audit_id} domain="example.com" score={100} findings={[]} coverage="limited" /></MemoryRouter>);
     expectUnavailable();

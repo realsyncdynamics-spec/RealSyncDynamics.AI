@@ -1,5 +1,6 @@
 import { ScanUnavailable } from '../components/audit/ScanUnavailable';
 import { assessAuditResult } from '../features/audit/scanAssessment';
+import { assessAuditHistory, type AuditHistoryPoint } from '../features/audit/scanHistory';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -16,13 +17,6 @@ const SUPABASE_ANON_KEY = getSupabaseAnonKey();
 // und in /changelog dokumentieren.
 const AUDIT_ENGINE_VERSION = '2026.05.0';
 
-interface HistoryPoint {
-  score: number;
-  severity: string;
-  created_at: string;
-  issue_count: number;
-}
-
 interface SharedAudit {
   share_token: string;
   domain: string;
@@ -32,7 +26,7 @@ interface SharedAudit {
   created_at: string;
   previous_score: number | null;
   previous_at: string | null;
-  history: HistoryPoint[] | null;
+  history: AuditHistoryPoint[] | null;
 }
 
 interface TrackerDbMeta {
@@ -127,7 +121,8 @@ export function AuditShare() {
   );
 }
 
-function SharedReport({ audit, trackerDb }: { audit: SharedAudit; trackerDb: TrackerDbMeta | null }) {
+function SharedReport({ audit: rawAudit, trackerDb }: { audit: SharedAudit; trackerDb: TrackerDbMeta | null }) {
+  const audit = { ...rawAudit, ...assessAuditHistory(rawAudit.history, rawAudit.created_at) };
   const assessment = assessAuditResult(audit);
   if (!assessment.assessable) {
     return <ScanUnavailable assessment={assessment} domain={audit.domain} auditId={audit.share_token} />;

@@ -62,16 +62,40 @@ export function createTurnstileVerifier(secret: string, fetchImpl: FetchLike = f
   };
 }
 
+/** Gültiger, kleingeschriebener Hostname (ohne Port, Pfad, Wildcard). */
+const HOSTNAME = /^(?=.{1,253}$)(?:(?!-)[a-z0-9-]{1,63}(?<!-)\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+
+/**
+ * Bereinigt die serverseitig gelesene Liste verifizierter Kundendomains
+ * (public.site_verified_custom_domains): kleingeschrieben, nur gültige
+ * Hostnamen, keine Duplikate. Alles andere fällt weg (fail-closed).
+ */
+export function normalizeVerifiedDomains(domains: readonly unknown[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const d of domains ?? []) {
+    if (typeof d !== 'string') continue;
+    const host = d.trim().toLowerCase();
+    if (HOSTNAME.test(host) && !out.includes(host)) out.push(host);
+  }
+  return out;
+}
+
 /**
  * Hostnamen, auf denen das Widget für diese Seite gelöst sein darf — allein
- * aus der in der DB hinterlegten `deployment_url` abgeleitet:
+ * aus serverseitig gespeicherten Werten abgeleitet:
  *   • der Hostname der `deployment_url` selbst;
  *   • ist das eine Cloudflare-Pages-Deployment-URL
  *     (`<deployment>.<projekt>.pages.dev`), zusätzlich der Produktions-Alias
- *     desselben Pages-Projekts (`<projekt>.pages.dev`).
- * Keine `deployment_url` oder kein https → leere Liste (fail-closed).
+ *     desselben Pages-Projekts (`<projekt>.pages.dev`);
+ *   • die von Cloudflare VERIFIZIERTEN Kundendomains des Projekts
+ *     (P1-03, `verifiedDomains`, per service_role aus website_domains).
+ * Keine `deployment_url` oder kein https → leere Liste (fail-closed), auch
+ * wenn verifizierte Domains vorliegen.
  */
-export function expectedTurnstileHostnames(deploymentUrl: string | null): string[] {
+export function expectedTurnstileHostnames(
+  deploymentUrl: string | null,
+  verifiedDomains: readonly string[] = [],
+): string[] {
   if (!deploymentUrl) return [];
   let host: string;
   try {
@@ -88,6 +112,9 @@ export function expectedTurnstileHostnames(deploymentUrl: string | null): string
   if (labels.length === 4 && labels[2] === 'pages' && labels[3] === 'dev' && labels[0] && labels[1]) {
     out.push(labels.slice(1).join('.'));
   }
+  for (const d of normalizeVerifiedDomains(verifiedDomains)) {
+    if (!out.includes(d)) out.push(d);
+  }
   return out;
 }
 
@@ -95,12 +122,19 @@ export type TurnstileBindingCheck = { ok: true } | { ok: false; reason: 'hostnam
 
 /**
  * Bindet ein bestandenes Siteverify-Ergebnis an Seite und Zweck:
- * Hostname muss zur `deployment_url` der aufgelösten Seite passen und die
- * Action muss `site-inbox` sein. Fehlt einer der Werte → abgelehnt.
+ * Hostname muss zur `deployment_url` der aufgelösten Seite oder zu einer
+ * verifizierten Kundendomain des Projekts passen und die Action muss
+ * `site-inbox` sein. Fehlt einer der Werte → abgelehnt.
  */
-export function checkTurnstileBinding(result: TurnstileResult, deploymentUrl: string | null): TurnstileBindingCheck {
+export function checkTurnstileBinding(
+  result: TurnstileResult,
+  deploymentUrl: string | null,
+  verifiedDomains: readonly string[] = [],
+): TurnstileBindingCheck {
   if (result.action !== SITE_INBOX_TURNSTILE_ACTION) return { ok: false, reason: 'action' };
   const host = (result.hostname ?? '').trim().toLowerCase();
-  if (!host || !expectedTurnstileHostnames(deploymentUrl).includes(host)) return { ok: false, reason: 'hostname' };
+  if (!host || !expectedTurnstileHostnames(deploymentUrl, verifiedDomains).includes(host)) {
+    return { ok: false, reason: 'hostname' };
+  }
   return { ok: true };
 }

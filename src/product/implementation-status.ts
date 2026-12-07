@@ -542,6 +542,12 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     evidence: ['src/pages/LogoutPage.tsx'],
     showOnRoadmap: false,
   },
+  // P1-03 (Stand 07.12.2026, nicht deployt, Migration 20261207170000 nicht
+  // angewendet): Cloudflare Pages Custom Domains API im Code, Status nur aus
+  // Cloudflare, Schreibsperre für Mandanten, site-inbox auf verifizierten
+  // Kundendomains. Bleibt preview, bis Token, Turnstile-Hostnamen und ein
+  // realer Domain-Durchlauf nachgewiesen sind. Öffentlicher Text unverändert
+  // (Claims nur mit Freigabe).
   {
     id: 'tenant-custom-domain',
     name: 'Customer Domain ↔ Dashboard',
@@ -554,6 +560,10 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'src/features/website-operations/DomainManager.tsx',
       'src/features/website-operations/TenantCustomDomainPanel.tsx',
       'supabase/functions/website-domain-manager',
+      'supabase/migrations/20261207170000_website_domains_server_managed.sql',
+      'supabase/functions/site-inbox/turnstile.ts',
+      'test/edge/website-domain-manager.test.ts',
+      'test/runtime/db/website-domains-server-managed.db.test.ts',
     ],
     showOnRoadmap: true,
   },

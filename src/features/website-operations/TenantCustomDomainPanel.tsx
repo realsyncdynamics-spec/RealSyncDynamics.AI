@@ -6,7 +6,8 @@
  *  b) Tenant custom domain → website_projects + website-domain-manager
  *
  * Honest Preview: if no website_project exists (or Cloudflare provisioning
- * cannot complete), we never fake a connected domain.
+ * cannot complete), we never fake a connected domain. P1-03: status and
+ * verification come only from Cloudflare via website-domain-manager.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -100,19 +101,19 @@ export function TenantCustomDomainPanel({ tenantId }: TenantCustomDomainPanelPro
           <div className="flex items-center gap-2">
             <Link2 className="h-4 w-4 text-titanium-400" />
             <h2 className="font-display text-sm font-bold text-titanium-50">
-              Custom Domain binden
+              Eigene Domain verbinden
             </h2>
             <span className="border border-dashed border-amber-700/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-amber-400">
               Preview
             </span>
           </div>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-titanium-500">
-            Tenant-Domain an ein Website-Projekt koppeln (website-domain-manager).
-            Der öffentliche Domain-Check bleibt unter{' '}
+            Eigene Domain für eine veröffentlichte SYNC-Pages-Seite (website-domain-manager,
+            Cloudflare Pages). Der öffentliche Domain-Check bleibt unter{' '}
             <a href="/audit" className="text-teal-400 hover:underline">
               /audit
             </a>
-            . Ohne Cloudflare-Provisioning wird kein „verbunden“ vorgetäuscht.
+            . „Verifiziert“ zeigt nur, was Cloudflare bestätigt hat.
           </p>
         </div>
       </div>
@@ -126,7 +127,7 @@ export function TenantCustomDomainPanel({ tenantId }: TenantCustomDomainPanelPro
               <div className="mt-0.5 text-amber-300/90">{error}</div>
               <div className="mt-1 text-amber-400/70">
                 Benötigt: website_projects + website_domains + Edge Function
-                website-domain-manager mit gültigem Cloudflare-Token.
+                website-domain-manager mit serverseitigem Cloudflare-Zugang.
               </div>
             </div>
           </div>
@@ -144,9 +145,9 @@ export function TenantCustomDomainPanel({ tenantId }: TenantCustomDomainPanelPro
               <span className="font-mono text-xs">Kein website_project für diesen Mandanten</span>
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-titanium-500">
-              Scan-Domains oben sind live. Custom-Domain-Bindung startet erst mit einem
-              Website-Projekt. Draft anlegen, dann Domain verbinden — Status bleibt
-              Preview, bis DNS/SSL validiert sind.
+              Scan-Domains oben sind live. Eine eigene Domain lässt sich erst verbinden,
+              wenn die Seite als Vorschau veröffentlicht wurde. Status bleibt ausstehend,
+              bis Cloudflare DNS und SSL bestätigt.
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input

@@ -27,6 +27,8 @@
  *   S18 Annahme ausschließlich über die atomare RPC submit_site_inquiry
  *   S19 Teillimit je IP-Hash und Binding; IP nur gesalzen gehasht, ohne Salz gar nicht
  *   S20 Reservierte Hüllfeldnamen werden nie als Inhaltsfeld gelesen
+ *   S21 P1-03: verifizierte Kundendomain → Turnstile akzeptiert, Redirect dorthin;
+ *       unverifizierte/fremde Domain → 403; Lesefehler → nur *.pages.dev
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -82,6 +84,9 @@ type StoredRow = NewInquiry & { id: string; tenant_id: string; website_project_i
 
 interface Store {
   sites: Map<string, ResolvedSite>;
+  /** Verifizierte Kundendomains je Projekt (Nachbildung site_verified_custom_domains). */
+  verified?: Map<string, string[]>;
+  verifiedError?: boolean;
   blueprint: unknown;
   rows: StoredRow[];
   calls: string[];
@@ -98,6 +103,11 @@ let seq = 0;
 function memRepo(s: Store): SiteInboxRepo {
   return {
     async resolveSite(ref) { s.calls.push('resolve'); return s.sites.get(ref) ?? null; },
+    async verifiedDomains(projectId) {
+      s.calls.push(`verified:${projectId}`);
+      if (s.verifiedError) throw new Error('db down');
+      return s.verified?.get(projectId) ?? [];
+    },
     async loadPublishedBlueprint(tenantId, projectId) {
       s.calls.push(`blueprint:${tenantId}:${projectId}`);
       return s.blueprint;
@@ -456,6 +466,100 @@ describe('site-inbox handler', () => {
     expect(res.status).toBe(201);
     expect(s.rows[0].extra_fields).toEqual({});
     expect([...RESERVED_FIELD_NAMES].sort()).toEqual([...INBOX_RESERVED_FIELD_NAMES].sort());
+  });
+});
+
+describe('site-inbox P1-03: Kundendomains', () => {
+  const CUSTOM = 'www.kunde-beispiel.de';
+  const solvedOn = (hostname: string | null) => async () =>
+    ({ success: true, errorCodes: [], hostname, action: SITE_INBOX_TURNSTILE_ACTION });
+  const formBody = () => new URLSearchParams({
+    site_ref: SITE_REF, form_ref: 'site--contact-form--1', 'cf-turnstile-response': 'ok-token',
+    name: 'Erika', email: 'erika@example.de', message: 'Hallo dort', consent: 'on',
+  }).toString();
+
+  it('S21a verifizierte Kundendomain: Turnstile akzeptiert, Projekt-ID aus resolve', async () => {
+    const s = newStore();
+    s.verified = new Map([[PROJECT, [CUSTOM]]]);
+    const res = await handleSiteInbox(post(validBody()), deps(s, { verifyTurnstile: solvedOn('WWW.Kunde-Beispiel.de') }));
+    expect(res.status).toBe(201);
+    expect(s.calls).toContain(`verified:${PROJECT}`);
+    expect(s.rows).toHaveLength(1);
+  });
+
+  it('S21b unverifizierte Domain (nicht in der Liste) → 403, nichts geschrieben', async () => {
+    const s = newStore();
+    s.verified = new Map([[PROJECT, []]]);
+    const res = await handleSiteInbox(post(validBody()), deps(s, { verifyTurnstile: solvedOn(CUSTOM) }));
+    expect(res.status).toBe(403);
+    expect(s.rows).toHaveLength(0);
+    expect(s.calls).not.toContain('submit');
+  });
+
+  it('S21c verifizierte Domain eines FREMDEN Projekts → 403', async () => {
+    const s = newStore();
+    s.verified = new Map([['99999999-9999-4999-8999-999999999999', [CUSTOM]]]);
+    const res = await handleSiteInbox(post(validBody()), deps(s, { verifyTurnstile: solvedOn(CUSTOM) }));
+    expect(res.status).toBe(403);
+    expect(s.rows).toHaveLength(0);
+  });
+
+  it('S21d Lesefehler der Domainliste → fail-closed: nur *.pages.dev gilt', async () => {
+    const s = newStore();
+    s.verified = new Map([[PROJECT, [CUSTOM]]]);
+    s.verifiedError = true;
+    const custom = await handleSiteInbox(post(validBody()), deps(s, { verifyTurnstile: solvedOn(CUSTOM) }));
+    expect(custom.status).toBe(403);
+    const pages = await handleSiteInbox(post(validBody({ nonce: 'n0nce-pages-dev-xxxxxx' })), deps(s));
+    expect(pages.status).toBe(201);
+  });
+
+  it('S21e ohne deployment_url zählen auch verifizierte Domains nicht', async () => {
+    const s = newStore();
+    s.verified = new Map([[PROJECT, [CUSTOM]]]);
+    s.sites.set(SITE_REF, { binding_id: BINDING, tenant_id: TENANT, website_project_id: PROJECT, deployment_url: null });
+    const res = await handleSiteInbox(post(validBody()), deps(s, { verifyTurnstile: solvedOn(CUSTOM) }));
+    expect(res.status).toBe(403);
+    expect(expectedTurnstileHostnames(null, [CUSTOM])).toEqual([]);
+  });
+
+  it('S21f Redirect ohne Skript: auf die verifizierte Kundendomain, sonst *.pages.dev', async () => {
+    const s = newStore();
+    s.verified = new Map([[PROJECT, [CUSTOM]]]);
+    const res = await handleSiteInbox(post(formBody(), {
+      'content-type': 'application/x-www-form-urlencoded',
+      referer: 'https://evil.example/',
+    }), deps(s, { verifyTurnstile: solvedOn(CUSTOM) }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe(`https://${CUSTOM}/?anfrage=eingegangen`);
+
+    // Auf *.pages.dev gelöst → Rücksprung bleibt auf der deployment_url.
+    const t = newStore();
+    t.verified = new Map([[PROJECT, [CUSTOM]]]);
+    const pages = await handleSiteInbox(post(formBody(), { 'content-type': 'application/x-www-form-urlencoded' }), deps(t));
+    expect(pages.headers.get('Location')).toBe(`${DEPLOYMENT_URL}?anfrage=eingegangen`);
+  });
+
+  it('S21g returnUrl: nur verifizierte Hosts, nie Fremd- oder Sonderhosts', () => {
+    const v = [CUSTOM];
+    expect(returnUrl(DEPLOYMENT_URL, 'fehler', { host: CUSTOM, verifiedDomains: v })).toBe(`https://${CUSTOM}/?anfrage=fehler`);
+    expect(returnUrl(DEPLOYMENT_URL, 'fehler', { host: 'evil.example', verifiedDomains: v })).toBe(`${DEPLOYMENT_URL}?anfrage=fehler`);
+    expect(returnUrl(DEPLOYMENT_URL, 'fehler', { host: 'evil.example', verifiedDomains: [] })).toBe(`${DEPLOYMENT_URL}?anfrage=fehler`);
+    expect(returnUrl(DEPLOYMENT_URL, 'fehler', { host: 'evil.example/x', verifiedDomains: ['evil.example/x'] })).toBe(`${DEPLOYMENT_URL}?anfrage=fehler`);
+    expect(returnUrl(DEPLOYMENT_URL, 'fehler', { host: 'a@evil.example', verifiedDomains: ['a@evil.example'] })).toBe(`${DEPLOYMENT_URL}?anfrage=fehler`);
+    // Kundendomain hebt die Prüfung der deployment_url nicht auf.
+    expect(returnUrl('https://evil.example/', 'fehler', { host: CUSTOM, verifiedDomains: v })).toBeNull();
+  });
+
+  it('S21h Hostnamensliste: bereinigt, ohne Duplikate, ungültige Einträge fallen weg', () => {
+    expect(expectedTurnstileHostnames(DEPLOYMENT_URL, [CUSTOM, 'WWW.KUNDE-BEISPIEL.DE', '*.evil.example', 'evil.example:443', '', 'x']))
+      .toEqual([SITE_HOST, 'kunde-site.pages.dev', CUSTOM]);
+    expect(checkTurnstileBinding({ success: true, errorCodes: [], hostname: CUSTOM, action: SITE_INBOX_TURNSTILE_ACTION }, DEPLOYMENT_URL))
+      .toEqual({ ok: false, reason: 'hostname' });
+    expect(checkTurnstileBinding({ success: true, errorCodes: [], hostname: CUSTOM, action: SITE_INBOX_TURNSTILE_ACTION }, DEPLOYMENT_URL, [CUSTOM]))
+      .toEqual({ ok: true });
+    const repo = readFileSync(resolve('supabase/functions/site-inbox/repo.ts'), 'utf8');
+    expect(repo).toContain("admin.rpc('site_verified_custom_domains'");
   });
 });
 

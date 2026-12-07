@@ -50,6 +50,12 @@ export interface SiteInboxRepo {
    */
   loadPublishedBlueprint(tenantId: string, websiteProjectId: string): Promise<unknown | null>;
   /**
+   * public.site_verified_custom_domains — von Cloudflare verifizierte
+   * Kundendomains des Projekts (P1-03). Nur service_role; Status ist für
+   * Mandantenmitglieder nicht schreibbar (Migration 20261207170000).
+   */
+  verifiedDomains(websiteProjectId: string): Promise<string[]>;
+  /**
    * public.submit_site_inquiry — Rate-Limit je Binding und je IP-Hash,
    * Idempotenz über nonce und INSERT in EINER Transaktion (Advisory-Lock).
    */
@@ -102,6 +108,15 @@ export function createSupabaseRepo(admin: AdminClient): SiteInboxRepo {
         .maybeSingle();
       if (error) throw new Error(`blueprint: ${error.message}`);
       return data?.blueprint ?? null;
+    },
+
+    async verifiedDomains(websiteProjectId) {
+      const { data, error } = await admin.rpc('site_verified_custom_domains', { p_website_project_id: websiteProjectId });
+      if (error) throw new Error(`site_verified_custom_domains: ${error.message}`);
+      const rows: unknown[] = Array.isArray(data) ? data : [];
+      return rows
+        .map((r) => (r && typeof r === 'object' ? (r as { domain?: unknown }).domain : r))
+        .filter((d): d is string => typeof d === 'string');
     },
 
     async submitInquiry(i) {

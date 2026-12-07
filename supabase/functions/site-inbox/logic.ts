@@ -299,11 +299,21 @@ export function isExpectedReturnHost(hostname: string): boolean {
 }
 
 /**
- * Rücksprung-URL für Formulare ohne Skript (303). Nur aus der in der DB
- * hinterlegten `deployment_url`, nur https und nur auf erwartete Domains
- * (`RETURN_HOST_SUFFIXES`) — nie aus Referer/Body (kein offener Redirect).
+ * Rücksprung-URL für Formulare ohne Skript (303). Nur aus serverseitigen
+ * Werten, nie aus Referer/Origin/Body (kein offener Redirect):
+ *   • Standard: die in der DB hinterlegte `deployment_url` — nur https und
+ *     nur auf erwarteten Domains (`RETURN_HOST_SUFFIXES`, *.pages.dev).
+ *   • Kundendomain (P1-03): Wurde das Turnstile-Widget auf einer von
+ *     Cloudflare VERIFIZIERTEN Kundendomain des Projekts gelöst
+ *     (`opts.host` = Siteverify-Hostname, `opts.verifiedDomains` aus
+ *     website_domains per service_role), führt der Rücksprung dorthin —
+ *     mit dem Pfad der `deployment_url`. Jeder andere Host → Standard.
  */
-export function returnUrl(deploymentUrl: string | null, outcome: 'eingegangen' | 'fehler'): string | null {
+export function returnUrl(
+  deploymentUrl: string | null,
+  outcome: 'eingegangen' | 'fehler',
+  opts: { host?: string | null; verifiedDomains?: readonly string[] } = {},
+): string | null {
   if (!deploymentUrl) return null;
   try {
     const url = new URL(deploymentUrl);
@@ -312,6 +322,12 @@ export function returnUrl(deploymentUrl: string | null, outcome: 'eingegangen' |
     if (!isExpectedReturnHost(url.hostname)) return null;
     url.search = '';
     url.hash = '';
+    const host = (opts.host ?? '').trim().toLowerCase();
+    const verified = (opts.verifiedDomains ?? []).map((d) => String(d).trim().toLowerCase());
+    if (host && verified.includes(host) && /^[a-z0-9.-]+$/.test(host)) {
+      url.hostname = host;
+      if (url.hostname !== host) return null;
+    }
     url.searchParams.set('anfrage', outcome);
     return url.toString();
   } catch {

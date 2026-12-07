@@ -6,6 +6,11 @@
 // Schlüssel ist die serverseitig erzeugte `site_ref`; Auflösung fail-closed
 // über public.resolve_site_inbox (nur service_role). Kein KI-Aufruf.
 //
+// Kundendomains (P1-03): Turnstile-Hostname und Rücksprung gelten zusätzlich
+// für von Cloudflare verifizierte Domains des Projekts
+// (public.site_verified_custom_domains, Migration 20261207170000). Diese
+// Domains müssen im Turnstile-Widget als Hostname eingetragen sein.
+//
 // Secrets: TURNSTILE_SECRET_KEY. Fehlt es, antwortet die Function 503 und
 // schreibt nichts — sie ist damit bis zur bewussten Inbetriebnahme aus.
 // SITE_INBOX_IP_HASH_SALT (optional): Salz für den IP-Hash des Teillimits je

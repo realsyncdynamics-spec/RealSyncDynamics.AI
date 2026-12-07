@@ -8,7 +8,8 @@
 //   site_ref, form_ref, nonce, Turnstile-Token (Pflicht)
 //   Isolate-Rate-Limit je IP (5/min) · Turnstile-Siteverify → sonst 403
 //   resolve_site_inbox (Binding aktiv + Seite live) → sonst 404
-//   Turnstile-Hostname passt zur deployment_url, Action = site-inbox → sonst 403
+//   Turnstile-Hostname passt zur deployment_url oder zu einer von Cloudflare
+//   verifizierten Kundendomain des Projekts (P1-03), Action = site-inbox → sonst 403
 //   Formular aus dem veröffentlichten Blueprint → sonst 404
 //   Felder gegen das Formular prüfen, Einwilligung falls verlangt
 //   submit_site_inquiry: DB-Rate-Limit je Binding (30/h) und je IP-Hash +
@@ -18,7 +19,8 @@
 // Antwort enthält nie tenant_id, project_id oder Binding-Daten.
 //
 // Formulare ohne Skript (form-urlencoded) bekommen nach der Auflösung eine
-// 303-Weiterleitung auf die in der DB hinterlegte Seiten-URL
+// 303-Weiterleitung auf die in der DB hinterlegte Seiten-URL bzw. — wenn das
+// Widget auf einer verifizierten Kundendomain gelöst wurde — auf diese
 // (?anfrage=eingegangen|fehler), sonst JSON.
 
 import { buildCorsHeaders, handleOptions, jsonError, jsonResponse, methodNotAllowed } from '../_shared/gateway.ts';
@@ -26,7 +28,7 @@ import { readCappedText } from '../_shared/readCappedBody.ts';
 import { checkAnonRateLimit } from '../_shared/anonRateLimit.ts';
 import type { SiteInboxRepo } from './repo.ts';
 import type { InquiryNotifier } from './notify.ts';
-import { checkTurnstileBinding, type TurnstileVerifier } from './turnstile.ts';
+import { checkTurnstileBinding, normalizeVerifiedDomains, type TurnstileVerifier } from './turnstile.ts';
 import {
   BODY_MAX_BYTES,
   clientIp,
@@ -109,14 +111,25 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
   const site = await deps.repo.resolveSite(siteRef);
   if (!site) return jsonError(404, 'NOT_FOUND', 'unknown site', cors);
 
-  // Token muss auf DIESER Seite und für DIESEN Zweck gelöst sein — sonst
-  // ließe sich ein Token einer fremden Seite (gleicher Site-Key) einlösen.
-  if (!checkTurnstileBinding(check, site.deployment_url).ok) {
-    return jsonError(403, 'TURNSTILE_FAILED', 'verification failed', cors);
+  // Verifizierte Kundendomains des Projekts (P1-03), serverseitig gelesen.
+  // Fehler beim Lesen → leere Liste: dann gelten nur die *.pages.dev-Hosts.
+  let verifiedDomains: string[] = [];
+  try {
+    verifiedDomains = normalizeVerifiedDomains(await deps.repo.verifiedDomains(site.website_project_id));
+  } catch (e) {
+    console.warn('[site-inbox] verified domains unavailable', e instanceof Error ? e.message : String(e));
+    verifiedDomains = [];
   }
 
+  // Token muss auf DIESER Seite und für DIESEN Zweck gelöst sein — sonst
+  // ließe sich ein Token einer fremden Seite (gleicher Site-Key) einlösen.
+  if (!checkTurnstileBinding(check, site.deployment_url, verifiedDomains).ok) {
+    return jsonError(403, 'TURNSTILE_FAILED', 'verification failed', cors);
+  }
+  const back = { host: check.hostname, verifiedDomains };
+
   const fail = (status: number, code: string, message: string, headers = cors): Response => {
-    const to = mode === 'form' ? returnUrl(site.deployment_url, 'fehler') : null;
+    const to = mode === 'form' ? returnUrl(site.deployment_url, 'fehler', back) : null;
     return to ? redirect(to) : jsonError(status, code, message, headers);
   };
 
@@ -169,7 +182,7 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
   }
 
   if (mode === 'form') {
-    const to = returnUrl(site.deployment_url, 'eingegangen');
+    const to = returnUrl(site.deployment_url, 'eingegangen', back);
     if (to) return redirect(to);
   }
   return jsonResponse(

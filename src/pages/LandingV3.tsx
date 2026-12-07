@@ -200,6 +200,13 @@ export function LandingV3() {
               );
             })}
           </div>
+          <p className="lv3-text" data-testid="v3-3d-vorlagen">
+            Beispiele für den Landingpage-Builder:{' '}
+            <a href="https://landingpages.realsyncdynamicsai.de" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+              3D-Landingpage-Vorlagen ansehen
+            </a>
+            <span aria-hidden="true"> →</span>
+          </p>
         </section>
 
         <section id="kundenweg" className="lv3-section lv3-split" aria-labelledby="lv3-kundenweg-h">
@@ -314,12 +321,6 @@ export function LandingV3() {
               </details>
             ))}
           </div>
-          <p className="lv3-text" data-testid="v3-3d-vorlagen">
-            Beispiele für den Landingpage-Builder:{' '}
-            <a href="https://landingpages.realsyncdynamicsai.de" className="lv3-card-cta">
-              3D-Landingpage-Vorlagen ansehen <span aria-hidden="true">→</span>
-            </a>
-          </p>
         </section>
       </main>
 

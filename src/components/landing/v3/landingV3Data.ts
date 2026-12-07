@@ -16,6 +16,7 @@ import { PUBLIC_PRICING_VISIBLE } from '../../../config/public-pricing';
 import { tierById, type PricingTier } from '../../../config/pricing';
 import { CTA } from '../../../content/runtimeVocab';
 import { IMPLEMENTATION_ITEMS, type ImplementationStatus } from '../../../product/implementation-status';
+import { programRoute, type ProgramId } from '../../../core/workspace/programs';
 import { checkoutHrefForPlan, formatPriceEur, monthlyPriceSuffix, pricingTaxNote, type Plan } from '@/shared/pricing';
 
 export const SOURCE = 'landing-v3';
@@ -42,6 +43,8 @@ export interface V3Product {
   body: string;
   flow: string;
   href: string;
+  /** Programm im Dashboard: jeder Produkt-Button öffnet dieses Programm im Arbeitsbereich. */
+  program: ProgramId;
   /** Registry-Eintrag; null = kein Eintrag → kein Badge (keine erfundene Angabe). */
   registryId: string | null;
   /** Zusatzhinweis aus einem zweiten Registry-Eintrag, z. B. Telefonie. */
@@ -65,6 +68,7 @@ export const PRODUCTS: readonly V3Product[] = [
     body: 'Ein Chat-Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
     flow: 'Anfrage → Antwort → Übergabe an das Team',
     href: `/ki-bots?source=${SOURCE}`,
+    program: 'voice',
     registryId: 'channel-bots',
     note: { registryId: 'voice-telephony', text: (label) => `Telefonie: ${label}` },
     stageCaption: 'Anfrage → Antwort → Übergabe',
@@ -77,6 +81,7 @@ export const PRODUCTS: readonly V3Product[] = [
     body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Website- oder Anwendungsentwurf in der Vorschau prüfen.',
     flow: 'Idee → Entwurf → Vorschau → Freigabe',
     href: `/app-builder?source=${SOURCE}`,
+    program: 'app_builder',
     registryId: 'web-builder',
     stageCaption: 'Idee → Entwurf → Website oder App',
   },
@@ -88,6 +93,7 @@ export const PRODUCTS: readonly V3Product[] = [
     body: 'KI-Register, Risiken, Vorfälle, Betroffenenanfragen, Dienstleister und Freigaben an einem Ort.',
     flow: 'Befund → Zuständigkeit → Freigabe → Nachweis',
     href: `/governance-os?source=${SOURCE}`,
+    program: 'governance_os',
     registryId: 'governance-runtime-core',
     stageCaption: 'Berechtigungen · Regeln · Nachweise',
   },
@@ -99,10 +105,20 @@ export const PRODUCTS: readonly V3Product[] = [
     body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
     flow: 'Adresse eingeben → Befunde prüfen → abhaken',
     href: `/claude-code-optimizer?source=${SOURCE}`,
+    program: 'code_optimizer',
     registryId: 'cloud-code-optimizer',
     stageCaption: 'Website & Code → gezielt verbessert',
   },
 ];
+
+/**
+ * Ziel eines Produkt-Buttons: das Programm im Dashboard (Owner 07.12.2026 – man landet
+ * immer im Dashboard; das SYNC-Eingabefeld bleibt, das Programm öffnet sich darin).
+ * Nicht Eingeloggte führt AppGate über /welcome zurück zu diesem Ziel.
+ */
+export function dashboardHref(p: V3Product): string {
+  return `${programRoute(p.program)}?source=${SOURCE}`;
+}
 
 /**
  * AI Receptionist: führendes Produkt (AGENTS.md K4, Owner-Entscheidung 18.11.2026),

@@ -13,6 +13,7 @@ import {
 
 const frame = createTaskFrame({
   id: 'frame-1',
+  tenantId: 'tenant-a',
   purpose: 'Begrüßung vorschlagen',
   targetProgram: 'voice',
   sources: [{ taskId: 't1', taskTitle: 'Landingpage', fields: ['company_name'] }],
@@ -22,6 +23,7 @@ const frame = createTaskFrame({
 function request(greeting = 'Hallo!'): SyncActionRequest {
   return {
     frameId: 'frame-1',
+    tenantId: 'tenant-a',
     action: 'bot.update_greeting',
     target: { kind: 'bot', id: 'bot-a', label: 'Empfang' },
     payload: { greeting },
@@ -120,12 +122,12 @@ describe('Freigabe', () => {
     const run = async () => {
       calls += 1;
     };
-    expect((await runApproved(approved(), run)).type).toBe('failed');
+    expect((await runApproved(approved(), run, 'tenant-a')).type).toBe('failed');
     expect(calls).toBe(0);
 
     const executing = syncActionReducer(approved(), { type: 'start' });
     expect(executing.status).toBe('executing');
-    expect(await runApproved(executing, run)).toEqual({ type: 'succeeded' });
+    expect(await runApproved(executing, run, 'tenant-a')).toEqual({ type: 'succeeded' });
     expect(calls).toBe(1);
     const done = syncActionReducer(executing, { type: 'succeeded' });
     expect(syncActionReducer(done, { type: 'start' })).toBe(done);
@@ -133,13 +135,38 @@ describe('Freigabe', () => {
 
   it('schlägt geschlossen fehl, wenn Prüfung oder Speichern ausfallen', async () => {
     const executing = syncActionReducer(approved(), { type: 'start' });
-    const event = await runApproved(executing, async () => {
-      throw new Error('network');
-    });
+    const event = await runApproved(
+      executing,
+      async () => {
+        throw new Error('network');
+      },
+      'tenant-a',
+    );
     expect(event.type).toBe('failed');
     const failed = syncActionReducer(executing, event);
     expect(failed.status).toBe('failed');
     // Kein erneuter Start ohne neue Freigabe.
     expect(syncActionReducer(failed, { type: 'start' })).toBe(failed);
+  });
+
+  it('F1: bindet die Freigabe an den Mandanten', async () => {
+    // Rahmen aus Mandant A, Anfrage für Mandant B → abgelehnt.
+    expect(
+      syncActionReducer({ status: 'idle' }, { type: 'propose', frame, request: { ...request(), tenantId: 'tenant-b' } }),
+    ).toEqual({ status: 'rejected', reason: 'TENANT_MISMATCH' });
+    // Mandant ist Teil des Fingerabdrucks.
+    expect(approvalFingerprint({ ...request(), tenantId: 'tenant-b' })).not.toBe(approvalFingerprint(request()));
+    // Wechsel des Mandanten zwischen Freigabe und Ausführung → nichts ausgeführt.
+    let calls = 0;
+    const executing = syncActionReducer(approved(), { type: 'start' });
+    const event = await runApproved(executing, async () => {
+      calls += 1;
+    }, 'tenant-b');
+    expect(event.type).toBe('failed');
+    expect(calls).toBe(0);
+    expect(await runApproved(executing, async () => {
+      calls += 1;
+    }, null)).toMatchObject({ type: 'failed' });
+    expect(calls).toBe(0);
   });
 });

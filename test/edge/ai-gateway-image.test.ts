@@ -16,6 +16,7 @@ import type { AiEvidenceEventInsert } from '../../supabase/functions/_shared/aiG
 import {
   IMAGE_FEATURE,
   IMAGE_OP,
+  ImageProviderError,
   NEBIUS_IMAGE_DEFAULT_MODEL,
   NebiusImageAdapter,
   base64ToBytes,
@@ -52,14 +53,18 @@ interface Harness {
   providerCalls: number;
   usage: number;
   gateCalls: number;
+  settles: string[];
+  releases: string[];
 }
 
 function makeHarness(opts: {
   entitled?: boolean;
   provider?: ImageProviderLike | Response | null;
   evidenceFailsAt?: 'reserve' | 'complete';
+  /** D2: atomare Kontingent-Reservierung aktiv (checkQuota/settle/release). */
+  quota?: boolean;
 } = {}): Harness {
-  const h: Harness = { handler: async () => new Response(), evidence: [], providerCalls: 0, usage: 0, gateCalls: 0 };
+  const h: Harness = { handler: async () => new Response(), evidence: [], providerCalls: 0, usage: 0, gateCalls: 0, settles: [], releases: [] };
   const defaultProvider: ImageProviderLike = {
     id: 'nebius',
     model: NEBIUS_IMAGE_DEFAULT_MODEL,
@@ -98,6 +103,11 @@ function makeHarness(opts: {
       h.evidence.push(e);
     },
   };
+  if (opts.quota) {
+    deps.checkQuota = async () => ({ ok: true });
+    deps.settleQuota = async (st) => { h.settles.push(`${st.requestId}:${st.calls}:${st.tokens}`); };
+    deps.releaseQuota = async (r) => { h.releases.push(`${r.requestId}:${r.reason}`); };
+  }
   h.handler = createAiGatewayHandler(deps);
   return h;
 }
@@ -204,6 +214,38 @@ describe('ai-gateway generate_image — Kette', () => {
     const codes: number[] = [];
     for (let i = 0; i < 4; i += 1) codes.push((await h.handler(imageReq({}))).status);
     expect(codes).toEqual([200, 200, 200, 429]);
+  });
+});
+
+describe('ai-gateway generate_image — Kontingent-Reservierung (D2)', () => {
+  it('rechnet die Reservierung nach Erfolg ab statt doppelt zu buchen', async () => {
+    const h = makeHarness({ quota: true });
+    const res = await h.handler(imageReq({}));
+    expect(res.status).toBe(200);
+    expect(h.settles).toEqual(['req-img-1:1:0']);
+    expect(h.releases).toEqual([]);
+    expect(h.usage).toBe(0);
+  });
+
+  it('gibt die Reservierung frei, wenn kein Bild entsteht', async () => {
+    const h = makeHarness({ quota: true, provider: jsonErr(503, 'IMAGE_GENERATION_DISABLED', 'aus') });
+    const res = await h.handler(imageReq({}));
+    expect(res.status).toBe(503);
+    expect(h.releases).toEqual(['req-img-1:IMAGE_GENERATION_DISABLED']);
+    expect(h.settles).toEqual([]);
+  });
+
+  it('gibt die Reservierung frei, wenn der Anbieter scheitert', async () => {
+    const failing: ImageProviderLike = {
+      id: 'nebius',
+      model: NEBIUS_IMAGE_DEFAULT_MODEL,
+      generateImage: async () => { throw new ImageProviderError('IMAGE_PROVIDER_ERROR', 'boom'); },
+    };
+    const h = makeHarness({ quota: true, provider: failing });
+    const res = await h.handler(imageReq({}));
+    expect(res.status).toBe(502);
+    expect(h.releases).toEqual(['req-img-1:IMAGE_PROVIDER_ERROR']);
+    expect(h.settles).toEqual([]);
   });
 });
 

@@ -1116,6 +1116,7 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     const provider = deps.buildImageProvider ? await deps.buildImageProvider() : null;
     if (!provider || provider instanceof Response) {
       const code = provider ? (await errorCodeOf(provider)) ?? 'IMAGE_PROVIDER_UNAVAILABLE' : 'IMAGE_PROVIDER_UNAVAILABLE';
+      await releaseQuota(principal, g, code);
       await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, code));
       return provider ?? jsonError(503, 'IMAGE_PROVIDER_UNAVAILABLE', 'Bildgenerierung ist nicht konfiguriert.', corsHeaders);
     }
@@ -1139,17 +1140,20 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
         : error instanceof ImageFormatError ? 'IMAGE_FORMAT_INVALID'
         : mapGatewayError(error).code;
       const status = error instanceof ImageProviderError ? error.status : error instanceof ImageFormatError ? 502 : mapGatewayError(error).status;
+      await releaseQuota(principal, g, code);
       await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, code));
       return jsonError(status, code, error instanceof Error ? error.message : String(error), corsHeaders);
     }
 
     if (bytes.length > IMAGE_MAX_BYTES) {
+      await releaseQuota(principal, g, 'IMAGE_TOO_LARGE');
       await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, 'IMAGE_TOO_LARGE'));
       return jsonError(502, 'IMAGE_TOO_LARGE', `generated image exceeds ${IMAGE_MAX_BYTES} bytes`, corsHeaders);
     }
 
     const sha256 = await sha256HexBytes(bytes);
-    await bookUsage(principal, '/', IMAGE_FEATURE, null);
+    // Mit D2-Reservierung: settle bucht den Aufruf (ohne Tokens), sonst klassisch buchen.
+    await settleOrBook(principal, g, '/', IMAGE_FEATURE, null);
     const outcome = completedOutcome(g, { provider: providerId, model }, request);
     const ok = await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, {
       ...outcome,

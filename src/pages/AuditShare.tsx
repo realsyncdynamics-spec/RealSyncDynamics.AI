@@ -1,3 +1,5 @@
+import { ScanUnavailable } from '../components/audit/ScanUnavailable';
+import { assessAuditResult } from '../features/audit/scanAssessment';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -126,6 +128,10 @@ export function AuditShare() {
 }
 
 function SharedReport({ audit, trackerDb }: { audit: SharedAudit; trackerDb: TrackerDbMeta | null }) {
+  const assessment = assessAuditResult(audit);
+  if (!assessment.assessable) {
+    return <ScanUnavailable assessment={assessment} domain={audit.domain} auditId={audit.share_token} />;
+  }
   const config = severityConfig(audit.severity, audit.score);
   const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`;
   const xText = `${audit.domain} hat ${audit.score}/100 im DSGVO-Audit. Wie schneidet Deine Site ab?`;

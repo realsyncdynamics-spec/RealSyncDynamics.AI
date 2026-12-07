@@ -27,6 +27,34 @@ import type { SiteBlock, SiteBlueprint, SitePage } from '../types.ts';
 import { attr, escapeHtml, jsonLdPayload, safeUrl } from './escape.ts';
 import { renderThemeCss } from './theme.ts';
 import { renderPresentationCss, type PresentationLevel } from './presentation.ts';
+import { AI_IMAGE_LABEL, DIGITAL_SOURCE_TYPE_TRAINED, cleanGeneratedMedia } from '../blueprint/media.ts';
+
+/**
+ * Hero-Bild. Zwei Fälle:
+ *
+ *   • Platzhalter — kein Bild mit geklärter Rechtelage. Der Alternativtext
+ *     wird trotzdem gesetzt, damit die Auszeichnung beim Einsetzen stimmt.
+ *   • KI-generiertes Bild (M6) — nur mit sichtbarem Hinweis und
+ *     maschinenlesbaren Attributen (Art. 50 EU AI Act). Die Bytes tragen
+ *     zusätzlich IPTC `DigitalSourceType` im XMP (eingebettet im ai-gateway).
+ *
+ * Der Renderer prüft die Form erneut (`cleanGeneratedMedia`): Was dort
+ * durchfällt, wird als Platzhalter ausgeliefert, nie als ungekennzeichnetes
+ * Bild.
+ */
+function renderHeroMedia(media: { kind?: unknown; alt?: unknown; ratio?: unknown } | undefined): string {
+  if (!media) return '';
+  const generated = media.kind === 'generated' ? cleanGeneratedMedia(media) : null;
+  if (generated) {
+    return [
+      `<figure data-ai-generated="true"${attr('data-ai-source-type', DIGITAL_SOURCE_TYPE_TRAINED)}${attr('data-ai-model', generated.provenance.model)}${attr('data-ratio', generated.ratio)}>`,
+      `<img${attr('src', generated.src)}${attr('alt', generated.alt)}${attr('width', generated.width)}${attr('height', generated.height)} decoding="async">`,
+      `<figcaption data-ai-label>${escapeHtml(AI_IMAGE_LABEL)}</figcaption>`,
+      '</figure>',
+    ].join('');
+  }
+  return `<div role="img"${attr('aria-label', media.alt)}${attr('data-ratio', media.ratio)} data-placeholder="true"></div>`;
+}
 
 export interface RenderOptions {
   /**
@@ -283,7 +311,7 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'hero': {
       const heading = headingTag(state);
-      const media = content.media as { alt?: unknown; ratio?: unknown } | undefined;
+      const media = content.media as { kind?: unknown; alt?: unknown; ratio?: unknown } | undefined;
       const cta = content.primaryCta as { label?: unknown; href?: unknown } | undefined;
       const ctaHref = cta ? safeUrl(cta.href) : null;
 
@@ -297,12 +325,7 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
         `<section id="${id}"${attr('data-emphasis', heroEmphasis(content.emphasis))}>`,
         `<${heading}>${escapeHtml(content.headline ?? blueprint.name)}</${heading}>`,
         content.subline ? `<p>${escapeHtml(content.subline)}</p>` : '',
-        // Platzhalter statt <img src>: es gibt noch kein Bild mit geklärter
-        // Rechtelage. Der Alternativtext wird trotzdem gesetzt, damit die
-        // Auszeichnung beim späteren Einsetzen schon stimmt.
-        media
-          ? `<div role="img"${attr('aria-label', media.alt)}${attr('data-ratio', media.ratio)} data-placeholder="true"></div>`
-          : '',
+        renderHeroMedia(media),
         ctaHref ? `<a href="${ctaHref}">${escapeHtml(cta?.label ?? 'Kontakt')}</a>` : '',
         '</section>',
       ].filter((l) => l !== '').join('\n');

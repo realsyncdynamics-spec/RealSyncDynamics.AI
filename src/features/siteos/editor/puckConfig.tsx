@@ -11,6 +11,7 @@
 
 import type { ReactElement } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
+import { SITEOS_AI_IMAGE_ENABLED } from '../../../config/siteosAiImage';
 import {
   ADDABLE_KINDS,
   EDITABLE_CONTENT,
@@ -26,6 +27,7 @@ import {
 } from '../../../../packages/siteos-core/src/index';
 import { blockToProps, propsToBlock, type BlockProps } from './blueprintPuckAdapter';
 import { BLOCK_WRAPPER_ATTR } from './editorCss';
+import { HeroImageField } from './HeroImageField';
 
 /** Was der Editor jedem Block beim Rendern mitgibt (Puck: `metadata`). */
 export interface CanvasMetadata {
@@ -55,6 +57,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   answer: 'Antwort',
   fields: 'Formularfelder',
   consentText: 'Einwilligungstext',
+  media: 'Bild',
 });
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -113,6 +116,15 @@ export function toPuckField(key: string, shape: FieldShape): Field {
         },
       };
     }
+    case 'hero-media':
+      // Eigenes Feld: Bild über ai-gateway erzeugen, Ergebnis gekennzeichnet.
+      return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, readOnly }) => (
+          <HeroImageField value={value} onChange={onChange} readOnly={readOnly} />
+        ),
+      };
     case 'form-fields':
       return {
         type: 'array',
@@ -133,7 +145,10 @@ export function toPuckField(key: string, shape: FieldShape): Field {
 
 function fieldsFor(kind: BlockKind): Fields<BlockProps> {
   return Object.fromEntries(
-    Object.entries(EDITABLE_CONTENT[kind]).map(([key, shape]) => [key, toPuckField(key, shape)]),
+    Object.entries(EDITABLE_CONTENT[kind])
+      // KI-Bildfeld nur bei eingeschaltetem Schalter; gespeicherte Werte bleiben unberührt.
+      .filter(([, shape]) => shape.type !== 'hero-media' || SITEOS_AI_IMAGE_ENABLED)
+      .map(([key, shape]) => [key, toPuckField(key, shape)]),
   ) as Fields<BlockProps>;
 }
 

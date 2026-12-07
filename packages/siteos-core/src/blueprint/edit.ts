@@ -33,6 +33,7 @@ import type { SiteBrief } from './brief.ts';
 import { recompileCompliance } from './pages.ts';
 import { briefFromBlueprint } from './refine.ts';
 import { buildBlock, slugify } from './synthesize.ts';
+import { sanitizeHeroMedia } from './media.ts';
 
 // ─────────────────────────────────────────────────────────────────────
 // Vokabular: was je Block redaktionell ist
@@ -46,7 +47,9 @@ export type FieldShape =
   | { type: 'enum'; values: readonly string[]; optional?: boolean }
   | { type: 'list'; item: Readonly<Record<string, FieldShape>>; max?: number }
   | { type: 'object'; fields: Readonly<Record<string, FieldShape>> }
-  | { type: 'form-fields' };
+  | { type: 'form-fields' }
+  /** Hero-Bild: Platzhalter oder KI-generiertes Bild (`media.ts`). */
+  | { type: 'hero-media' };
 
 const TEXT: FieldShape = { type: 'text', maxLength: 160 };
 const LONG: FieldShape = { type: 'textarea', maxLength: 2000 };
@@ -57,8 +60,13 @@ const URL: FieldShape = { type: 'url' };
  * Welche Inhaltsfelder ein Redakteur je Block-Typ ändern darf.
  *
  * Bewusst **nicht** enthalten: `legalBasis`, `privacyHref`, `consentCategory`,
- * `requiresConsent`, `documentRef`, `media`, der Text des KI-Hinweises und
- * die Rechtslinks im Fuß. Das sind Compliance-Merkmale, keine Redaktion.
+ * `requiresConsent`, `documentRef`, der Text des KI-Hinweises und die
+ * Rechtslinks im Fuß. Das sind Compliance-Merkmale, keine Redaktion.
+ *
+ * `hero.media` ist seit M6 redaktionell, aber nur in zwei Formen: Platzhalter
+ * oder KI-generiertes Bild mit Herkunftsangaben (`media.ts`). Ob ein
+ * generiertes Bild wirklich aus dem eigenen Prüfpfad stammt, belegt der
+ * Server vor dem Anwenden (`siteos/handlers/edit.ts`).
  */
 export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string, FieldShape>>>> = Object.freeze({
   navigation: { brand: TEXT, links: { type: 'list', max: 12, item: { label: TEXT, href: URL } } },
@@ -67,6 +75,7 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
     subline: LONG,
     primaryCta: { type: 'object', fields: { label: TEXT, href: URL } },
     emphasis: { type: 'enum', values: ['compact', 'tall'], optional: true },
+    media: { type: 'hero-media' },
   },
   features: { heading: TEXT, items: { type: 'list', max: 12, item: { label: TEXT, description: LONG_NULLABLE } } },
   services: { heading: TEXT, items: { type: 'list', max: 24, item: { label: TEXT, description: LONG_NULLABLE } } },
@@ -375,7 +384,11 @@ function mergeContent(base: SiteBlock, incoming: Record<string, unknown> | undef
 
   for (const [key, shape] of Object.entries(shapes)) {
     if (!(key in incoming)) continue;
-    const value = sanitizeValue(shape, incoming[key]);
+    // Das Hero-Bild braucht den gespeicherten Stand: Eine ungültige Angabe
+    // lässt ihn stehen, statt das Bild still zu entfernen.
+    const value = shape.type === 'hero-media'
+      ? sanitizeHeroMedia(incoming[key], base.content[key])
+      : sanitizeValue(shape, incoming[key]);
     if (value === undefined) delete out[key];
     else out[key] = value;
   }
@@ -421,6 +434,8 @@ export function sanitizeValue(shape: FieldShape, value: unknown): unknown {
         return out;
       });
     }
+    case 'hero-media':
+      return sanitizeHeroMedia(value, undefined);
     case 'form-fields': {
       if (!Array.isArray(value)) return [];
       const seen = new Set<string>();

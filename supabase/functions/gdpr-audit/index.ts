@@ -519,6 +519,11 @@ async function handleAudit(req: Request, state: AuditRequestState): Promise<Resp
     fetch_error: fetchError,
     coverage: coverageInfo.coverage,
     coverage_notice: coverageInfo.notice,
+    // `score` bleibt aus Kompatibilitaet eine Zahl (Spalte NOT NULL, mehrere
+    // Aufrufer erwarten `number`). Bei einer nicht ladbaren Seite ist sie
+    // aber kein Ergebnis: `scored: false` sagt das ausdruecklich. Clients
+    // zeigen dann weder Score noch Entwarnung (src/features/audit/scanOutcome.ts).
+    scored: coverageInfo.coverage !== 'failed',
     methodology: {
       audit_engine: AUDIT_ENGINE_VERSION,
       rule_engine: RULE_ENGINE_VERSION,

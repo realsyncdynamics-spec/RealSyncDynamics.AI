@@ -124,6 +124,56 @@ describe('/audit stepper', () => {
     expect(screen.getByTestId('audit-plan-recommendation')).toHaveTextContent('Agency');
   });
 
+  it('lets the visitor skip the follow-up questions and still reach the result', () => {
+    const onRun = vi.fn();
+    const onReveal = vi.fn();
+    render(<MemoryRouter><AuditStepper initialDomain="muster.de" running error={null} report={null} onReset={vi.fn()} onRun={onRun} onReveal={onReveal} /></MemoryRouter>);
+    expect(screen.queryByTestId('audit-skip')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('E-Mail für den Bericht'), { target: { value: 'a@b.de' } });
+    fireEvent.click(screen.getByTestId('audit-start'));
+    // Rahmenwerke abwählen → „Weiter“ gesperrt, „Überspringen“ nicht.
+    fireEvent.click(screen.getByRole('button', { name: 'DSGVO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EU AI Act' }));
+    expect(screen.getByTestId('audit-next')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    // Rolle ist sonst Pflicht — überspringen führt direkt zum Ergebnis.
+    expect(screen.getByTestId('audit-reveal')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    expect(onReveal).toHaveBeenCalledTimes(1);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('audit-skip')).not.toBeInTheDocument();
+  });
+
+  it('shows no score and no all-clear when the site could not be loaded', () => {
+    const props = { initialDomain: 'gibt-es-nicht-xyz.de', running: false, error: null, onReset: vi.fn(), onRun: vi.fn(), onReveal: vi.fn() };
+    const view = render(<MemoryRouter><AuditStepper {...props} report={null} /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('E-Mail für den Bericht'), { target: { value: 'a@b.de' } });
+    fireEvent.click(screen.getByTestId('audit-start'));
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    fireEvent.click(screen.getByTestId('audit-skip'));
+    view.rerender(
+      <MemoryRouter>
+        <AuditStepper
+          {...props}
+          report={{
+            domain: 'gibt-es-nicht-xyz.de',
+            score: 88,
+            coverage: 'failed',
+            fetched: false,
+            issues: [{ id: 'fetch_failed', severity: 'high', title: 'Site nicht erreichbar' }],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('audit-result-unreachable')).toHaveTextContent('Kein Ergebnis — Seite nicht erreichbar');
+    expect(screen.queryByTestId('audit-score-ring')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-result')).not.toBeInTheDocument();
+    expect(screen.queryByText(/88/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Der Scan hat keine kritischen oder hohen Befunde gemeldet.')).not.toBeInTheDocument();
+  });
+
   it('re-runs the scan when the domain changes after going back', () => {
     const onRun = vi.fn();
     render(<MemoryRouter><AuditStepper initialDomain="muster.de" running={false} error={null} report={null} onReset={vi.fn()} onRun={onRun} /></MemoryRouter>);

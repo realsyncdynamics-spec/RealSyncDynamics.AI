@@ -24,6 +24,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { decideSend } from './gate.ts';
+import { isFailedScanIssues } from '../_shared/scan-coverage.ts';
 
 const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
 
@@ -78,6 +79,13 @@ Deno.serve(async (req) => {
 
   if (audit.email_sent_at) {
     return jsonResponse({ ok: true, skipped: 'already_sent', sent_at: audit.email_sent_at }, 200, corsHeaders);
+  }
+
+  // Seite nicht geladen: Es gibt keinen Score und keinen Bericht. Eine Mail
+  // „Score 88/100“ fuer eine Domain, die es nicht gibt, waere eine falsche
+  // Entwarnung — die Oberflaeche hat den Fehlschlag bereits angezeigt.
+  if (isFailedScanIssues(audit.issues)) {
+    return jsonResponse({ ok: true, skipped: 'scan_failed' }, 200, corsHeaders);
   }
 
   // Mandanten- und Optimizer-Scans speichern email = '' (keine Adresse).

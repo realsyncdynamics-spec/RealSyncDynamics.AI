@@ -10,6 +10,7 @@ import { applyPolicy, sumHits, type RedactionPolicy } from '../_shared/redact.ts
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
 import { decideReportAccess, type ReportCaller } from '../_shared/audit-report-access.ts';
+import { isFailedScanIssues } from '../_shared/scan-coverage.ts';
 
 // Owner-Daten (email/company/domain des Audit-Anforderers) bleiben Klartext.
 // Geschwaerzt werden NUR die issues[].title/detail/paragraph_ref — dort
@@ -131,6 +132,10 @@ Deno.serve(async (req) => {
   const access = decideReportAccess(internal, caller, { email: audit.email, tenant_id: audit.tenant_id });
   if (!access.allowed) {
     return jsonError(403, 'FORBIDDEN', 'Dieser Bericht gehört nicht zu Ihrem Konto oder Arbeitsbereich.');
+  }
+  // Seite nicht geladen: kein Bericht mit erfundenem Score (88/100).
+  if (isFailedScanIssues(audit.issues as Issue[])) {
+    return jsonError(422, 'SCAN_FAILED', 'Die Seite konnte nicht geladen werden — für diesen Scan gibt es keinen Bericht.');
   }
   // PII-Redaction nur auf den issues-Teilbaum. Owner-Felder (email, company,
   // domain) bleiben Klartext — der Bericht ist fuer den Owner selbst.

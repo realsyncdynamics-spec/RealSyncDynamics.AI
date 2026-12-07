@@ -120,3 +120,20 @@ export function assessScanCoverage(
 
   return { coverage: 'full', reason: null, notice: null };
 }
+
+/** Befund-ID, die `gdpr-audit` (`runChecks`) für eine nicht ladbare Seite vergibt. */
+export const FETCH_FAILED_ISSUE_ID = 'fetch_failed';
+
+/**
+ * true, wenn ein gespeicherter Audit für eine Seite steht, die nicht geladen
+ * werden konnte. `gdpr_audits.score` ist NOT NULL und enthält dann trotzdem
+ * eine Zahl (100 − 12 = 88) — sie ist kein Ergebnis und darf weder in einer
+ * E-Mail noch in einem Bericht oder als Monitoring-Basiswert erscheinen.
+ * Merkmal ist der Befund `fetch_failed` (die Spalte `coverage` gibt es nicht).
+ * Gegenstück im Frontend: `src/features/audit/scanOutcome.ts`.
+ */
+export function isFailedScanIssues(
+  issues: ReadonlyArray<{ id?: string | null } | null | undefined> | null | undefined,
+): boolean {
+  return (issues ?? []).some((i) => i?.id === FETCH_FAILED_ISSUE_ID);
+}

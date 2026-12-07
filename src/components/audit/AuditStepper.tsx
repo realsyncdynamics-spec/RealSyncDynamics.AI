@@ -29,6 +29,7 @@ import { enforcementClassOf } from '../../../shared/enforcement-classes';
 import { formatPriceEur, tierById, type TierId } from '../../config/pricing';
 import { saveScanProfile, type ScanResidency, type ScanRole } from '../../features/onboarding/scanProfile';
 import { isValidLeadEmail, normalizeDomainInput } from '../../features/audit/leadContext';
+import { isFailedScan } from '../../features/audit/scanOutcome';
 
 export interface AuditStepperIssue {
   id: string;
@@ -41,6 +42,9 @@ export interface AuditStepperReport {
   domain: string;
   score: number;
   issues: AuditStepperIssue[];
+  /** Aus der `gdpr-audit`-Antwort; fehlt bei älteren Aufrufern. */
+  coverage?: 'full' | 'limited' | 'failed' | null;
+  fetched?: boolean | null;
 }
 
 export interface AuditStepperInput {
@@ -222,6 +226,16 @@ export function AuditStepper({
     else if (step === 3 && stepValid[3]) reveal();
   };
 
+  /**
+   * Folgefragen (Rahmenwerke, Systeme, Rolle) sind freiwillig: Sie steuern
+   * nur die Plan-Empfehlung. Wer sie überspringt, kommt ohne Pflichtauswahl
+   * weiter — aus der letzten Frage direkt zum Ergebnis.
+   */
+  const skip = () => {
+    if (step > 0 && step < 3) setStep(step + 1);
+    else if (step === 3) reveal();
+  };
+
   const back = () => {
     // Zurück aus dem Ergebnis behält das Ergebnis — der Scan ist gelaufen.
     if (step === 4) {
@@ -239,6 +253,8 @@ export function AuditStepper({
   };
 
   const done = Boolean(report);
+  // Seite nicht geladen → kein Score, keine Entwarnung (siehe scanOutcome.ts).
+  const unreachable = report ? isFailedScan(report) : false;
   const log: HandoffKey[] = started ? ['runStart', 'runRequest', 'runWaiting'] : [];
   if (started && report) log.push('runDone');
   if (started && error && !running) log.push('runFailed');
@@ -500,7 +516,17 @@ export function AuditStepper({
             </div>
           )}
 
-          {step === 4 && report && (
+          {step === 4 && report && unreachable && (
+            <div data-testid="audit-result-unreachable">
+              <h2 className="rs-audit__q">{t('scanUnreachableTitle')}</h2>
+              <div className="rs-alert" role="alert" style={{ marginTop: 12 }}>
+                <AlertTriangle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{t('scanUnreachableHint', { domain: report.domain })}</span>
+              </div>
+            </div>
+          )}
+
+          {step === 4 && report && !unreachable && (
             <div data-testid="audit-result">
               <h2 className="rs-audit__q">{t('scoreLabel')}</h2>
               <p className="rs-audit__hint">{t('scoreSource', { domain: report.domain })}</p>
@@ -578,6 +604,16 @@ export function AuditStepper({
                 >
                   {t('back')}
                 </button>
+                {step > 0 && step < 4 && (
+                  <button
+                    type="button"
+                    className="rs-btn rs-btn--outline rs-btn--h44"
+                    onClick={skip}
+                    data-testid="audit-skip"
+                  >
+                    {t('skipQuestion')}
+                  </button>
+                )}
                 {step < 4 && (
                   <button
                     type="submit"

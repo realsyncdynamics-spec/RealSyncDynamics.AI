@@ -6,6 +6,7 @@ import {
 import { ConfidenceScore } from '../components/ConfidenceScore';
 import { HumanVerificationGate } from '../components/HumanVerificationGate';
 import { getSupabaseUrl, getSupabaseAnonKey } from '../lib/supabaseUrl';
+import { FAILED_SCAN_NOTICE, FAILED_SCAN_TITLE, isFailedScan } from '../features/audit/scanOutcome';
 
 const SUPABASE_URL = getSupabaseUrl();
 const SUPABASE_ANON_KEY = getSupabaseAnonKey();
@@ -125,7 +126,46 @@ export function AuditShare() {
   );
 }
 
+/**
+ * Geteilter Bericht einer Seite, die nicht geladen werden konnte: kein Score,
+ * keine Bewertung, keine Teilen-Texte mit Punktzahl (siehe `scanOutcome.ts`).
+ * `audit_share_get` liefert kein `coverage`; Merkmal ist der Befund `fetch_failed`.
+ */
+function FailedSharedReport({ audit }: { audit: SharedAudit }) {
+  return (
+    <article className="space-y-6" data-testid="shared-audit-unreachable">
+      <div className="text-center mb-8">
+        <div className="text-xs text-titanium-400 uppercase tracking-wider mb-2">Geteilter Audit-Report</div>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-titanium-50 mb-1">{audit.domain}</h1>
+        <div className="text-xs text-titanium-500">
+          Scan versucht am {new Date(audit.created_at).toLocaleDateString('de-DE')}
+        </div>
+      </div>
+      <div className="p-6 sm:p-8 bg-amber-950/30 border border-amber-900 rounded-none" role="alert">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-amber-300 mt-0.5 shrink-0" />
+          <div>
+            <h2 className="text-lg font-display font-bold text-titanium-50 mb-2">{FAILED_SCAN_TITLE}</h2>
+            <p className="text-sm text-amber-100 leading-relaxed">{FAILED_SCAN_NOTICE}</p>
+          </div>
+        </div>
+      </div>
+      <Link
+        to="/audit"
+        className="inline-flex items-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none"
+      >
+        Eigene Site prüfen <ArrowRight className="h-4 w-4" />
+      </Link>
+    </article>
+  );
+}
+
 function SharedReport({ audit, trackerDb }: { audit: SharedAudit; trackerDb: TrackerDbMeta | null }) {
+  if (isFailedScan({ issues: audit.issues })) return <FailedSharedReport audit={audit} />;
+  return <ScoredSharedReport audit={audit} trackerDb={trackerDb} />;
+}
+
+function ScoredSharedReport({ audit, trackerDb }: { audit: SharedAudit; trackerDb: TrackerDbMeta | null }) {
   const config = severityConfig(audit.severity, audit.score);
   const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`;
   const xText = `${audit.domain} hat ${audit.score}/100 im DSGVO-Audit. Wie schneidet Deine Site ab?`;

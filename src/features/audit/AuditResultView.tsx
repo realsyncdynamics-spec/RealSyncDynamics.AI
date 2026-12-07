@@ -14,6 +14,7 @@ import {
   type ActionTrack,
 } from '@/shared/reality-decision';
 import { bookableModuleById } from '@/shared/pricing';
+import { FAILED_SCAN_NOTICE, FAILED_SCAN_TITLE, displayableScore, isFailedScan } from './scanOutcome';
 
 /**
  * AuditResultView — Render-Surface fuer ein Audit-Ergebnis an
@@ -164,10 +165,14 @@ function formatDateTime(iso?: string): string | null {
 }
 
 export function AuditResultView({
-  auditId, domain, score, createdAt, coverageNotice,
+  auditId, domain, score: rawScore, createdAt, coverage, coverageNotice,
   findings = [], loading = false, error = null,
 }: AuditResultViewProps) {
   const navigate = useNavigate();
+  // Seite nicht geladen → kein Score und keine Entwarnung, auch nicht im
+  // geteilten Permalink (dort erkennbar nur am Befund `fetch_failed`).
+  const failed = isFailedScan({ coverage, issues: findings });
+  const score = displayableScore(rawScore, { coverage, issues: findings });
 
   const grouped = useMemo(() => {
     const g: Record<AuditResultFinding['severity'], AuditResultFinding[]> = {
@@ -215,7 +220,7 @@ export function AuditResultView({
           </div>
           <div className="min-w-0 leading-tight">
             <h1 className="truncate font-display text-sm font-bold tracking-tight text-titanium-50">
-              Scan abgeschlossen{domain ? ` — ${domain}` : ''}
+              {failed ? 'Scan fehlgeschlagen' : 'Scan abgeschlossen'}{domain ? ` — ${domain}` : ''}
             </h1>
             <p className="truncate font-mono text-[10px] uppercase tracking-wider text-titanium-500">
               Audit · {auditId.slice(0, 8)}…
@@ -230,6 +235,8 @@ export function AuditResultView({
             <LoadingHero />
           ) : error ? (
             <ErrorHero message={error} />
+          ) : failed ? (
+            <FailedScanBlock domain={domain} />
           ) : (
             <>
               <SummaryBlock
@@ -298,7 +305,7 @@ export function AuditResultView({
         </section>
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          {!loading && !error && (
+          {!loading && !error && !failed && (
             <ShareCard shareUrl={shareUrl} domain={domain} score={score} />
           )}
           <AgentWidget mode="audit_copilot" auditId={auditId} />
@@ -572,6 +579,31 @@ function MonitoringCta() {
         </div>
       </div>
     </div>
+  );
+}
+
+function FailedScanBlock({ domain }: { domain?: string }) {
+  return (
+    <section
+      className="border border-amber-500/40 bg-amber-500/10 p-5"
+      role="alert"
+      data-testid="audit-result-unreachable"
+    >
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+        <div>
+          {domain && <p className="font-mono text-[11px] text-titanium-400">{domain}</p>}
+          <h2 className="mt-1 font-display text-lg font-bold text-titanium-50">{FAILED_SCAN_TITLE}</h2>
+          <p className="mt-2 text-sm leading-6 text-amber-100">{FAILED_SCAN_NOTICE}</p>
+          <Link
+            to={domain ? `/audit?domain=${encodeURIComponent(domain)}` : '/audit'}
+            className="mt-4 inline-flex items-center gap-2 border border-titanium-700 px-4 py-2 text-sm font-semibold text-titanium-100 hover:border-titanium-300"
+          >
+            Scan neu starten <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -14,6 +14,7 @@
 import { postEdgeFunction } from '../edgeFunction';
 import type { OptimizerIssue, OptimizerScanResult, OptimizerSeverity } from './types';
 import { domainFromUrl, normalizeUrl } from './state';
+import { FAILED_SCAN_NOTICE, isFailedScan } from '../../features/audit/scanOutcome';
 
 /** Teilmenge der `gdpr-audit`-Antwort, die wir konsumieren. */
 interface GdprAuditIssue {
@@ -60,6 +61,12 @@ export async function runOptimizerScan(rawUrl: string, scannedAt: string): Promi
     },
     { requireAuth: false },
   );
+
+  // Seite nicht geladen → kein Score (sonst bekäme eine nicht existierende
+  // Domain 88/100, siehe `features/audit/scanOutcome.ts`).
+  if (isFailedScan({ fetched: report.fetched, issues: report.issues })) {
+    throw new Error(FAILED_SCAN_NOTICE);
+  }
 
   const issues: OptimizerIssue[] = (report.issues ?? []).map((i, idx) => ({
     id: i.id ?? `issue-${idx}`,

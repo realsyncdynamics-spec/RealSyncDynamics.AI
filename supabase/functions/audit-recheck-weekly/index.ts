@@ -9,6 +9,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { requireCronKey } from '../_shared/cronKey.ts';
+import { isFailedScanIssues } from '../_shared/scan-coverage.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse } from '../_shared/gateway.ts';
 
 const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
@@ -28,7 +29,7 @@ interface RecheckResult {
   audit_id?: string;
   score?: number;
   severity?: string;
-  issues?: { severity: string }[];
+  issues?: { id?: string; severity: string }[];
   error?: { code: string; message: string };
 }
 
@@ -100,6 +101,14 @@ Deno.serve(async (req) => {
       if (!result.ok || result.score === undefined || !result.audit_id) {
         await markRetry(admin, sub.id, `audit returned not-ok: ${result.error?.code}`);
         processed.push({ id: sub.id, status: 'audit-not-ok' });
+        continue;
+      }
+
+      // Seite nicht erreichbar: Der Score ist dann kein Ergebnis und darf
+      // weder den Basiswert ueberschreiben noch einen Drift-Alarm ausloesen.
+      if (isFailedScanIssues(result.issues)) {
+        await markRetry(admin, sub.id, 'site unreachable (fetch_failed)');
+        processed.push({ id: sub.id, status: 'site-unreachable' });
         continue;
       }
 

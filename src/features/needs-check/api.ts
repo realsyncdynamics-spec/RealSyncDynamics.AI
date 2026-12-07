@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 import type { Answers, RecommendationId } from './model';
 import { isArea, isGoal } from './model';
+import { FAILED_SCAN_NOTICE, isFailedScan } from '../audit/scanOutcome';
 
 export type ApiError =
   | { kind: 'unavailable' }
@@ -158,10 +159,15 @@ export async function runWebsiteScan(url: string, deps?: Deps): Promise<Result<S
   }
   const d = data as {
     ok?: boolean; audit_id?: string; domain?: string; score?: number; coverage_notice?: string | null;
-    issues?: Array<{ title?: string; severity?: string; paragraph_ref?: string }>;
+    coverage?: string | null; fetched?: boolean | null;
+    issues?: Array<{ id?: string; title?: string; severity?: string; paragraph_ref?: string }>;
   } | null;
   if (!d?.ok || !d.audit_id || typeof d.score !== 'number') {
     return { ok: false, error: { kind: 'failed', message: 'Die Prüfung hat kein Ergebnis geliefert.' } };
+  }
+  // Seite nicht geladen → kein Score und keine Entwarnung (scanOutcome.ts).
+  if (isFailedScan({ coverage: d.coverage, fetched: d.fetched, issues: d.issues })) {
+    return { ok: false, error: { kind: 'failed', message: FAILED_SCAN_NOTICE } };
   }
   const issues = (d.issues ?? [])
     .slice()

@@ -357,6 +357,10 @@ export const HANDOFF_EXTRA = {
     scoreLabel: 'Compliance Score aus dem Domain-Scan',
     scoreSource: 'Quelle: gdpr-audit · {domain}',
     noCriticalRisks: 'Der Scan hat keine kritischen oder hohen Befunde gemeldet.',
+    scanUnreachableTitle: 'Kein Ergebnis — Seite nicht erreichbar',
+    scanUnreachableHint:
+      'Die Seite {domain} konnte nicht geladen werden. Deshalb gibt es weder einen Score noch eine Entwarnung. Bitte prüfen Sie die Schreibweise der Domain und starten Sie den Scan neu.',
+    skipQuestion: 'Überspringen',
     recWhy: 'Abgeleitet aus Rolle, Rahmenwerken und KI-Systemen — nicht aus dem Score.',
     toPlan: 'Plan ansehen',
     fullReport: 'Vollständiger Bericht',
@@ -492,6 +496,10 @@ export const HANDOFF_EXTRA = {
     scoreLabel: 'Compliance score from the domain scan',
     scoreSource: 'Source: gdpr-audit · {domain}',
     noCriticalRisks: 'The scan reported no critical or high findings.',
+    scanUnreachableTitle: 'No result — site not reachable',
+    scanUnreachableHint:
+      'The site {domain} could not be loaded. There is therefore neither a score nor an all-clear. Please check the spelling of the domain and run the scan again.',
+    skipQuestion: 'Skip',
     recWhy: 'Derived from role, frameworks and AI systems — not from the score.',
     toPlan: 'View plan',
     fullReport: 'Full report',

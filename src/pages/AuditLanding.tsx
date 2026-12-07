@@ -16,6 +16,7 @@ import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { AuditStepper, type AuditStepperInput } from '../components/audit/AuditStepper';
 import { readAuditPrefill } from '../features/audit/auditPrefill';
 import { rememberLeadContext } from '../features/audit/leadContext';
+import { FAILED_SCAN_NOTICE, FAILED_SCAN_TITLE, isFailedScan } from '../features/audit/scanOutcome';
 import { trackMarketingEvent } from '../lib/marketingAnalytics';
 import { HandoffTopBar } from '../components/handoff/HandoffTopBar';
 import { AuditCopilotPanel } from '../components/audit/AuditCopilotPanel';
@@ -87,6 +88,8 @@ interface Report {
   fetched: boolean;
   fetched_status: number | null;
   fetch_error: string | null;
+  coverage?: 'full' | 'limited' | 'failed' | null;
+  coverage_notice?: string | null;
 }
 
 export function AuditLanding() {
@@ -426,7 +429,45 @@ function GuidedPlanBlock({ report }: { report: Report }) {
 
 // ─── Report ───────────────────────────────────────────────────────────────
 
+/**
+ * Bericht für eine Seite, die nicht geladen werden konnte: kein Score, keine
+ * Entwarnung, keine Teilen-Texte mit Punktzahl und keine Paket-Empfehlung auf
+ * Basis eines Ergebnisses, das es nicht gibt (siehe `scanOutcome.ts`).
+ */
+function FailedScanReport({ report, onRetry }: { report: Report; onRetry: () => void }) {
+  return (
+    <div className="space-y-6" data-testid="audit-report-unreachable">
+      <div className="p-6 sm:p-8 bg-amber-950/30 border border-amber-700/60 rounded-none" role="alert">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-amber-300 shrink-0 mt-0.5" />
+          <div>
+            <div className="text-xs text-titanium-400 mb-1">{report.domain}</div>
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-titanium-50">{FAILED_SCAN_TITLE}</h1>
+            <p className="text-sm text-amber-200 mt-3 leading-relaxed">{FAILED_SCAN_NOTICE}</p>
+            {report.fetch_error && (
+              <p className="mt-3 font-mono text-[11px] text-titanium-500 break-all">Abruffehler: {report.fetch_error}</p>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <button
+          onClick={onRetry}
+          className="surface-mono inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold rounded-none"
+        >
+          Andere URL prüfen <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ReportView({ report, onRetry }: { report: Report; onRetry: () => void }) {
+  if (isFailedScan(report)) return <FailedScanReport report={report} onRetry={onRetry} />;
+  return <ScoredReportView report={report} onRetry={onRetry} />;
+}
+
+function ScoredReportView({ report, onRetry }: { report: Report; onRetry: () => void }) {
   // Scan für die Übernahme nach der Anmeldung festhalten: `claimPendingAudit()`
   // liest den Trichter-Kontext, nicht `audit_id` aus der /welcome-URL.
   // Ein älterer Pending-Eintrag (z. B. aus dem Trial-CTA eines früheren Scans)

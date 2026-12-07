@@ -120,3 +120,26 @@ export function assessScanCoverage(
 
   return { coverage: 'full', reason: null, notice: null };
 }
+
+/** Befund-IDs, die `gdpr-audit` für einen nicht auswertbaren Abruf vergibt. */
+export const FETCH_FAILED_ISSUE_ID = 'fetch_failed';
+export const COVERAGE_LIMITED_ISSUE_ID = 'scan_coverage_limited';
+
+/**
+ * true, wenn ein gespeicherter Audit keine belastbare Bewertung trägt:
+ * Seite nicht geladen (`fetch_failed`), HTTP-Fehlerseite (`fetched_status`
+ * ≥ 400) oder nur ein client-gerendertes Grundgerüst (`scan_coverage_limited`).
+ *
+ * `gdpr_audits.score` ist NOT NULL und enthält dann trotzdem eine Zahl — für
+ * eine nicht existierende Domain 100 − 12 = 88. Sie darf weder in einer
+ * E-Mail noch in einem Bericht oder als Monitoring-Basiswert erscheinen.
+ * Gleiche Regeln wie im Frontend: `src/features/audit/scanAssessment.ts`.
+ */
+export function isUnassessableAudit(input: {
+  issues?: ReadonlyArray<{ id?: string | null } | null | undefined> | null;
+  fetched_status?: number | null;
+}): boolean {
+  const ids = (input.issues ?? []).map((i) => i?.id);
+  if (ids.includes(FETCH_FAILED_ISSUE_ID) || ids.includes(COVERAGE_LIMITED_ISSUE_ID)) return true;
+  return typeof input.fetched_status === 'number' && input.fetched_status >= 400;
+}

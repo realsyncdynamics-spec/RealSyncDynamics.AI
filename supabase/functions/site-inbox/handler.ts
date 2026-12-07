@@ -8,9 +8,11 @@
 //   site_ref, form_ref, nonce, Turnstile-Token (Pflicht)
 //   Isolate-Rate-Limit je IP (5/min) · Turnstile-Siteverify → sonst 403
 //   resolve_site_inbox (Binding aktiv + Seite live) → sonst 404
+//   Turnstile-Hostname passt zur deployment_url, Action = site-inbox → sonst 403
 //   Formular aus dem veröffentlichten Blueprint → sonst 404
 //   Felder gegen das Formular prüfen, Einwilligung falls verlangt
-//   DB-Rate-Limit je Binding (30/h) · INSERT (Idempotenz binding_id + nonce)
+//   submit_site_inquiry: DB-Rate-Limit je Binding (30/h) und je IP-Hash +
+//   Binding (5/h), Idempotenz (binding_id + nonce) und INSERT atomar
 //
 // Mandant und Projekt stammen ausschließlich aus resolve_site_inbox. Die
 // Antwort enthält nie tenant_id, project_id oder Binding-Daten.
@@ -24,10 +26,11 @@ import { readCappedText } from '../_shared/readCappedBody.ts';
 import { checkAnonRateLimit } from '../_shared/anonRateLimit.ts';
 import type { SiteInboxRepo } from './repo.ts';
 import type { InquiryNotifier } from './notify.ts';
-import type { TurnstileVerifier } from './turnstile.ts';
+import { checkTurnstileBinding, type TurnstileVerifier } from './turnstile.ts';
 import {
   BODY_MAX_BYTES,
   clientIp,
+  hashClientIp,
   formSpecFromBlueprint,
   isHoneypotTripped,
   parseBody,
@@ -37,14 +40,21 @@ import {
 } from './logic.ts';
 
 export const RATE_LIMIT_PER_MINUTE = 5;
+/** Entspricht dem Limit je Binding in public.submit_site_inquiry. */
 export const RATE_LIMIT_PER_HOUR_PER_SITE = 30;
-const HOUR_MS = 60 * 60 * 1000;
+/** Entspricht dem Teillimit je IP-Hash und Binding in public.submit_site_inquiry. */
+export const RATE_LIMIT_PER_HOUR_PER_IP = 5;
 
 export interface HandlerDeps {
   repo: SiteInboxRepo;
   /** Function-Secret TURNSTILE_SECRET_KEY. Leer → 503, nichts wird geschrieben. */
   turnstileSecret: string;
   verifyTurnstile: TurnstileVerifier;
+  /**
+   * Function-Secret SITE_INBOX_IP_HASH_SALT. Leer → kein IP-Hash gespeichert,
+   * DB-Teillimit je IP entfällt (nie Klartext-IP).
+   */
+  ipHashSalt?: string;
   /**
    * Benachrichtigung — absichtlich nicht verdrahtet (siehe notify.ts,
    * wartet auf Owner-Entscheidung Mailweg).
@@ -99,6 +109,12 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
   const site = await deps.repo.resolveSite(siteRef);
   if (!site) return jsonError(404, 'NOT_FOUND', 'unknown site', cors);
 
+  // Token muss auf DIESER Seite und für DIESEN Zweck gelöst sein — sonst
+  // ließe sich ein Token einer fremden Seite (gleicher Site-Key) einlösen.
+  if (!checkTurnstileBinding(check, site.deployment_url).ok) {
+    return jsonError(403, 'TURNSTILE_FAILED', 'verification failed', cors);
+  }
+
   const fail = (status: number, code: string, message: string, headers = cors): Response => {
     const to = mode === 'form' ? returnUrl(site.deployment_url, 'fehler') : null;
     return to ? redirect(to) : jsonError(status, code, message, headers);
@@ -112,16 +128,10 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
   if (!fields.ok) return fail(400, fields.code, fields.message);
 
   const now = deps.now ? deps.now() : new Date();
-  const since = new Date(now.getTime() - HOUR_MS).toISOString();
-  const recent = await deps.repo.countRecent(site.binding_id, since);
-  if (recent >= RATE_LIMIT_PER_HOUR_PER_SITE) {
-    return fail(429, 'RATE_LIMITED', 'too many submissions, retry later', { ...cors, 'Retry-After': '3600' });
-  }
+  const ipHash = await hashClientIp(ip, deps.ipHashSalt ?? '');
 
   const f = fields.fields;
-  const created = await deps.repo.insertInquiry({
-    tenant_id: site.tenant_id,
-    website_project_id: site.website_project_id,
+  const result = await deps.repo.submitInquiry({
     binding_id: site.binding_id,
     form_ref: spec.formRef,
     form_kind: spec.kind,
@@ -135,13 +145,19 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
     consent_text: f.consentGiven ? spec.consentText : null,
     nonce,
     turnstile_verified: true,
+    ip_hash: ipHash,
   });
 
-  let id: string;
-  if (created.ok) id = created.id;
-  else if (created.reason === 'duplicate') id = created.id;
-  else return fail(500, 'INTERNAL', 'could not store request');
-  if (created.ok && deps.notifier) {
+  if (result.status === 'rate_limited') {
+    return fail(429, 'RATE_LIMITED', 'too many submissions, retry later', { ...cors, 'Retry-After': '3600' });
+  }
+  // Binding zwischen Auflösung und Annahme abgeschaltet / Seite nicht mehr live.
+  if (result.status === 'not_found') return jsonError(404, 'NOT_FOUND', 'unknown site', cors);
+  if (result.status === 'error') return fail(500, 'INTERNAL', 'could not store request');
+  const id = result.id;
+  const created = result.status === 'created';
+
+  if (created && deps.notifier) {
     // Derzeit nie erreicht (kein Notifier verdrahtet, siehe notify.ts).
     await deps.notifier.notify({
       inquiryId: id,
@@ -157,8 +173,8 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
     if (to) return redirect(to);
   }
   return jsonResponse(
-    { ok: true, status: created.ok ? 'received' : 'duplicate', reference: id.slice(0, 8) },
-    created.ok ? 201 : 200,
+    { ok: true, status: created ? 'received' : 'duplicate', reference: id.slice(0, 8) },
+    created ? 201 : 200,
     cors,
   );
 }

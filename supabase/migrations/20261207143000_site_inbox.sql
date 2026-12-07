@@ -1,5 +1,5 @@
 -- P1-01: Anfragen-Inbox für SYNC Pages (Formulare veröffentlichter Seiten).
--- ADDITIV / NON-BREAKING. Zwei neue Tabellen + drei Funktionen, keine
+-- ADDITIV / NON-BREAKING. Zwei neue Tabellen + vier Funktionen, keine
 -- Änderung an bestehenden Objekten, keine gelöschten Tabellen, kein DELETE auf Bestand.
 --
 -- STATUS: Migrationsdatei liegt im Repo, wird OHNE Einzel-Freigabe des Owners
@@ -18,9 +18,13 @@
 --   * Auflösung fail-closed (`resolve_site_inbox`): nur wenn Binding aktiv
 --     UND Seite `live`; sonst keine Zeile. Nur service_role.
 --   * Bindings standardmäßig deaktiviert (enabled = false).
---   * Anfragen: Lesen nur Mitglieder des Mandanten (RLS). anon hat keinerlei
---     Zugriff; geschrieben wird ausschließlich über service_role (Edge
---     Function `site-inbox`).
+--   * Anfragen: Lesen nur Mitglieder des Mandanten (RLS, ohne `ip_hash`).
+--     Löschen einzelner Anfragen nur Owner/Admin des Mandanten (RLS, DSGVO
+--     Art. 17). anon hat keinerlei Zugriff; geschrieben wird ausschließlich
+--     über `submit_site_inquiry` (service_role, Edge Function `site-inbox`).
+--   * Rate-Limit atomar in `submit_site_inquiry`: je Binding 30/h und je
+--     gesalzenem IP-Hash und Binding 5/h, serialisiert per Advisory-Lock.
+--     IP nie im Klartext; `ip_hash` wird nach Ablauf des Zeitfensters geleert.
 --   * Löschfrist: jede Anfrage trägt `delete_after` (Standard 180 Tage nach
 --     Eingang, Vorschlag — Owner-Entscheidung offen). `purge_expired_site_inquiries()`
 --     entfernt nur abgelaufene Zeilen; ein Cron-Job wird hier NICHT angelegt.
@@ -181,6 +185,9 @@ CREATE TABLE IF NOT EXISTS public.site_inquiries (
     -- Idempotenz je Absendeversuch (optional, vom Formularskript erzeugt).
     nonce               TEXT CHECK (nonce IS NULL OR nonce ~ '^[A-Za-z0-9_-]{16,64}$'),
     turnstile_verified  BOOLEAN NOT NULL DEFAULT false,
+    -- HMAC-SHA-256 der Client-IP (Salz nur als Function-Secret), ausschließlich
+    -- für das Teillimit je IP. Nie Klartext; nach 1 h geleert (submit_site_inquiry).
+    ip_hash             TEXT CHECK (ip_hash IS NULL OR ip_hash ~ '^[0-9a-f]{64}$'),
     -- Benachrichtigung: bleibt NULL, bis der Mailweg entschieden ist.
     notified_at         TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -198,6 +205,8 @@ CREATE INDEX IF NOT EXISTS idx_site_inquiries_binding_created
     ON public.site_inquiries(binding_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_site_inquiries_delete_after
     ON public.site_inquiries(delete_after);
+CREATE INDEX IF NOT EXISTS idx_site_inquiries_binding_ip_created
+    ON public.site_inquiries(binding_id, ip_hash, created_at DESC) WHERE ip_hash IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_site_inquiries_binding_nonce
     ON public.site_inquiries(binding_id, nonce) WHERE nonce IS NOT NULL;
 
@@ -213,9 +222,22 @@ CREATE POLICY "site_inquiries tenant-read"
     ON public.site_inquiries FOR SELECT TO authenticated
     USING (public.is_tenant_member(tenant_id));
 
--- Kein INSERT/UPDATE/DELETE für anon/authenticated; anon liest nichts.
+-- Löschen einzelner Anfragen (DSGVO Art. 17): nur Owner/Admin des Mandanten.
+DROP POLICY IF EXISTS "site_inquiries admin-delete" ON public.site_inquiries;
+CREATE POLICY "site_inquiries admin-delete"
+    ON public.site_inquiries FOR DELETE TO authenticated
+    USING (public.is_tenant_owner_or_admin(tenant_id));
+
+-- Kein INSERT/UPDATE für anon/authenticated; anon liest nichts.
+-- Lesen spaltenweise: `ip_hash` bleibt für Mandanten unsichtbar.
 REVOKE ALL ON public.site_inquiries FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.site_inquiries TO authenticated;
+GRANT SELECT (
+    id, tenant_id, website_project_id, binding_id, form_ref, form_kind,
+    contact_name, contact_email, contact_phone, message, preferred_slot,
+    extra_fields, consent_at, consent_text, nonce, turnstile_verified,
+    notified_at, created_at, delete_after
+) ON public.site_inquiries TO authenticated;
+GRANT DELETE ON public.site_inquiries TO authenticated;
 GRANT ALL ON public.site_inquiries TO service_role;
 
 -- ─────────────────────────────────────────────────────────────────────
@@ -246,7 +268,129 @@ REVOKE ALL ON FUNCTION public.resolve_site_inbox(TEXT) FROM PUBLIC, anon, authen
 GRANT EXECUTE ON FUNCTION public.resolve_site_inbox(TEXT) TO service_role;
 
 -- ─────────────────────────────────────────────────────────────────────
--- 4. Löschfrist ausführen (nur service_role, nicht eingeplant)
+-- 4. Annahme: Rate-Limit + Einfügen atomar (nur service_role)
+-- ─────────────────────────────────────────────────────────────────────
+
+-- Zählen und Einfügen in EINER Transaktion, serialisiert je Binding über
+-- einen Advisory-Lock — parallele Einreichungen können die Limits nicht
+-- überholen. Mandant und Projekt kommen aus dem Binding (erneut: aktiv +
+-- live), nie vom Aufrufer.
+--   Ergebnis `outcome`: created | duplicate | not_found |
+--                       rate_limited_binding | rate_limited_ip
+-- Limits: 30 je Binding und Stunde; 5 je IP-Hash und Binding und Stunde
+-- (entsprechen RATE_LIMIT_PER_HOUR_PER_SITE / RATE_LIMIT_PER_HOUR_PER_IP in
+-- supabase/functions/site-inbox/handler.ts).
+CREATE OR REPLACE FUNCTION public.submit_site_inquiry(
+    p_binding_id          UUID,
+    p_ip_hash             TEXT,
+    p_form_ref            TEXT,
+    p_form_kind           TEXT,
+    p_contact_name        TEXT,
+    p_contact_email       TEXT,
+    p_contact_phone       TEXT,
+    p_message             TEXT,
+    p_preferred_slot      TEXT,
+    p_extra_fields        JSONB,
+    p_consent_at          TIMESTAMPTZ,
+    p_consent_text        TEXT,
+    p_nonce               TEXT,
+    p_turnstile_verified  BOOLEAN
+)
+RETURNS TABLE (outcome TEXT, inquiry_id UUID)
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_tenant   UUID;
+    v_project  UUID;
+    v_existing UUID;
+    v_id       UUID;
+    v_count    INTEGER;
+BEGIN
+    IF p_ip_hash IS NOT NULL AND p_ip_hash !~ '^[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION 'submit_site_inquiry: invalid ip_hash' USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtextextended('site_inbox:' || p_binding_id::text, 0));
+
+    SELECT b.tenant_id, b.website_project_id
+      INTO v_tenant, v_project
+      FROM public.site_inbox_bindings b
+      JOIN public.website_projects p
+        ON p.id = b.website_project_id AND p.tenant_id = b.tenant_id
+     WHERE b.id = p_binding_id
+       AND b.enabled
+       AND p.status = 'live';
+    IF v_tenant IS NULL THEN
+        RETURN QUERY SELECT 'not_found'::TEXT, NULL::UUID;
+        RETURN;
+    END IF;
+
+    IF p_nonce IS NOT NULL THEN
+        SELECT i.id INTO v_existing
+          FROM public.site_inquiries i
+         WHERE i.binding_id = p_binding_id AND i.nonce = p_nonce;
+        IF v_existing IS NOT NULL THEN
+            RETURN QUERY SELECT 'duplicate'::TEXT, v_existing;
+            RETURN;
+        END IF;
+    END IF;
+
+    -- Datenminimierung: IP-Hashes außerhalb des Zeitfensters leeren.
+    UPDATE public.site_inquiries i
+       SET ip_hash = NULL
+     WHERE i.binding_id = p_binding_id
+       AND i.ip_hash IS NOT NULL
+       AND i.created_at < now() - interval '1 hour';
+
+    SELECT count(*) INTO v_count
+      FROM public.site_inquiries i
+     WHERE i.binding_id = p_binding_id
+       AND i.created_at >= now() - interval '1 hour';
+    IF v_count >= 30 THEN
+        RETURN QUERY SELECT 'rate_limited_binding'::TEXT, NULL::UUID;
+        RETURN;
+    END IF;
+
+    IF p_ip_hash IS NOT NULL THEN
+        SELECT count(*) INTO v_count
+          FROM public.site_inquiries i
+         WHERE i.binding_id = p_binding_id
+           AND i.ip_hash = p_ip_hash
+           AND i.created_at >= now() - interval '1 hour';
+        IF v_count >= 5 THEN
+            RETURN QUERY SELECT 'rate_limited_ip'::TEXT, NULL::UUID;
+            RETURN;
+        END IF;
+    END IF;
+
+    INSERT INTO public.site_inquiries (
+        tenant_id, website_project_id, binding_id, form_ref, form_kind,
+        contact_name, contact_email, contact_phone, message, preferred_slot,
+        extra_fields, consent_at, consent_text, nonce, turnstile_verified, ip_hash
+    ) VALUES (
+        v_tenant, v_project, p_binding_id, p_form_ref, p_form_kind,
+        p_contact_name, p_contact_email, p_contact_phone, p_message, p_preferred_slot,
+        COALESCE(p_extra_fields, '{}'::jsonb), p_consent_at, p_consent_text, p_nonce,
+        COALESCE(p_turnstile_verified, false), p_ip_hash
+    )
+    RETURNING id INTO v_id;
+
+    RETURN QUERY SELECT 'created'::TEXT, v_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.submit_site_inquiry(
+    UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_site_inquiry(
+    UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN
+) TO service_role;
+
+-- ─────────────────────────────────────────────────────────────────────
+-- 5. Löschfrist ausführen (nur service_role, nicht eingeplant)
 -- ─────────────────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION public.purge_expired_site_inquiries()

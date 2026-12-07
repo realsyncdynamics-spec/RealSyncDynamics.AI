@@ -8,6 +8,8 @@
 //
 // Secrets: TURNSTILE_SECRET_KEY. Fehlt es, antwortet die Function 503 und
 // schreibt nichts — sie ist damit bis zur bewussten Inbetriebnahme aus.
+// SITE_INBOX_IP_HASH_SALT (optional): Salz für den IP-Hash des Teillimits je
+// IP. Fehlt es, wird kein IP-Hash gespeichert (nie Klartext).
 // Nicht in src/config/production-edge-functions.ts (nicht deployt).
 //
 // Benachrichtigung per E-Mail: nicht verdrahtet — wartet auf
@@ -35,6 +37,7 @@ Deno.serve(async (req) => {
       repo: createSupabaseRepo(admin),
       turnstileSecret,
       verifyTurnstile: createTurnstileVerifier(turnstileSecret),
+      ipHashSalt: Deno.env.get('SITE_INBOX_IP_HASH_SALT') ?? '',
       // Kein Notifier gesetzt — Mailweg offen (notify.ts).
     });
   } catch (e) {

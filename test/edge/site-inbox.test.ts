@@ -19,17 +19,40 @@
  *   S10 Größenlimit 413, Content-Type 415, GET 405, OPTIONS CORS
  *   S11 Rate-Limits: Isolate → 429 vor Turnstile; DB je Binding → 429
  *   S12 Idempotenz über nonce → 200 duplicate
- *   S13 form-urlencoded → 303 auf DB-URL (kein offener Redirect)
+ *   S13 form-urlencoded → 303 auf DB-URL (kein offener Redirect, nur erwartete Domains)
  *   S14 Turnstile-Verifier: ohne Secret / Netzfehler fail-closed
  *   S15 Dateien bleiben vitest-importierbar; Mail-TODO ohne Implementierung
+ *   S16 Turnstile-Hostname passt nicht zur deployment_url → 403, nichts geschrieben
+ *   S17 Turnstile-Action fehlt/falsch → 403, nichts geschrieben
+ *   S18 Annahme ausschließlich über die atomare RPC submit_site_inquiry
+ *   S19 Teillimit je IP-Hash und Binding; IP nur gesalzen gehasht, ohne Salz gar nicht
+ *   S20 Reservierte Hüllfeldnamen werden nie als Inhaltsfeld gelesen
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { handleSiteInbox, RATE_LIMIT_PER_HOUR_PER_SITE, type HandlerDeps } from '../../supabase/functions/site-inbox/handler';
-import type { NewInquiry, ResolvedSite, SiteInboxRepo } from '../../supabase/functions/site-inbox/repo';
-import { formSpecFromBlueprint, parseBody, returnUrl, validateFields } from '../../supabase/functions/site-inbox/logic';
-import { createTurnstileVerifier } from '../../supabase/functions/site-inbox/turnstile';
+import {
+  handleSiteInbox,
+  RATE_LIMIT_PER_HOUR_PER_IP,
+  RATE_LIMIT_PER_HOUR_PER_SITE,
+  type HandlerDeps,
+} from '../../supabase/functions/site-inbox/handler';
+import { mapSubmitRow, type NewInquiry, type ResolvedSite, type SiteInboxRepo } from '../../supabase/functions/site-inbox/repo';
+import {
+  formSpecFromBlueprint,
+  hashClientIp,
+  parseBody,
+  RESERVED_FIELD_NAMES,
+  returnUrl,
+  validateFields,
+} from '../../supabase/functions/site-inbox/logic';
+import {
+  checkTurnstileBinding,
+  createTurnstileVerifier,
+  expectedTurnstileHostnames,
+  SITE_INBOX_TURNSTILE_ACTION,
+} from '../../supabase/functions/site-inbox/turnstile';
+import { INBOX_RESERVED_FIELD_NAMES, INBOX_TURNSTILE_ACTION } from '../../packages/siteos-core/src/index';
 import { resetAnonRateLimits } from '../../supabase/functions/_shared/anonRateLimit';
 
 const SITE_REF = 'AbCdEfGhIjKlMnOpQrStUvWx';
@@ -38,6 +61,9 @@ const TENANT = '11111111-1111-4111-8111-111111111111';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
 const BINDING = '44444444-4444-4444-8444-444444444444';
 const CONSENT = 'Ich stimme der Verarbeitung meiner Angaben zu.';
+const DEPLOYMENT_URL = 'https://a1b2c3d4.kunde-site.pages.dev/';
+const SITE_HOST = 'a1b2c3d4.kunde-site.pages.dev';
+const SALT = 'salz-nur-fuer-tests';
 
 const BLUEPRINT = {
   pages: [
@@ -52,17 +78,19 @@ const BLUEPRINT = {
   ],
 };
 
+type StoredRow = NewInquiry & { id: string; tenant_id: string; website_project_id: string };
+
 interface Store {
   sites: Map<string, ResolvedSite>;
   blueprint: unknown;
-  rows: Array<NewInquiry & { id: string }>;
+  rows: StoredRow[];
   calls: string[];
   recent?: number;
 }
 
 function newStore(): Store {
   const s: Store = { sites: new Map(), blueprint: BLUEPRINT, rows: [], calls: [] };
-  s.sites.set(SITE_REF, { binding_id: BINDING, tenant_id: TENANT, website_project_id: PROJECT, deployment_url: 'https://kunde.example.de/' });
+  s.sites.set(SITE_REF, { binding_id: BINDING, tenant_id: TENANT, website_project_id: PROJECT, deployment_url: DEPLOYMENT_URL });
   return s;
 }
 
@@ -74,14 +102,22 @@ function memRepo(s: Store): SiteInboxRepo {
       s.calls.push(`blueprint:${tenantId}:${projectId}`);
       return s.blueprint;
     },
-    async countRecent() { s.calls.push('count'); return s.recent ?? s.rows.length; },
-    async insertInquiry(i) {
-      s.calls.push('insert');
+    // Nachbildung von public.submit_site_inquiry: Mandant/Projekt aus dem
+    // Binding, Idempotenz, Limits je Binding und je IP-Hash, dann INSERT.
+    async submitInquiry(i) {
+      s.calls.push('submit');
+      const site = [...s.sites.values()].find((x) => x.binding_id === i.binding_id);
+      if (!site) return { status: 'not_found' };
       const dup = i.nonce ? s.rows.find((r) => r.binding_id === i.binding_id && r.nonce === i.nonce) : undefined;
-      if (dup) return { ok: false, reason: 'duplicate', id: dup.id };
+      if (dup) return { status: 'duplicate', id: dup.id };
+      const forBinding = s.rows.filter((r) => r.binding_id === i.binding_id);
+      if ((s.recent ?? forBinding.length) >= RATE_LIMIT_PER_HOUR_PER_SITE) return { status: 'rate_limited', scope: 'binding' };
+      if (i.ip_hash && forBinding.filter((r) => r.ip_hash === i.ip_hash).length >= RATE_LIMIT_PER_HOUR_PER_IP) {
+        return { status: 'rate_limited', scope: 'ip' };
+      }
       const id = `aaaaaaaa-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
-      s.rows.push({ ...i, id });
-      return { ok: true, id };
+      s.rows.push({ ...i, id, tenant_id: site.tenant_id, website_project_id: site.website_project_id });
+      return { status: 'created', id };
     },
   };
 }
@@ -92,8 +128,9 @@ function deps(s: Store, over: Partial<HandlerDeps> = {}): HandlerDeps {
     turnstileSecret: 'secret-test',
     verifyTurnstile: async (token) => {
       s.calls.push('turnstile');
-      return { success: token === 'ok-token', errorCodes: [], hostname: 'kunde.example.de' };
+      return { success: token === 'ok-token', errorCodes: [], hostname: SITE_HOST, action: SITE_INBOX_TURNSTILE_ACTION };
     },
+    ipHashSalt: SALT,
     anonLimit: () => ({ allowed: true }),
     now: () => new Date('2026-12-07T10:00:00Z'),
     ...over,
@@ -285,16 +322,140 @@ describe('site-inbox handler', () => {
       referer: 'https://evil.example/',
     }), deps(s));
     expect(res.status).toBe(303);
-    expect(res.headers.get('Location')).toBe('https://kunde.example.de/?anfrage=eingegangen');
+    expect(res.headers.get('Location')).toBe(`${DEPLOYMENT_URL}?anfrage=eingegangen`);
     expect(s.rows).toHaveLength(1);
 
     const fail = await handleSiteInbox(post(new URLSearchParams({ ...Object.fromEntries(form), consent: '' }).toString(), {
       'content-type': 'application/x-www-form-urlencoded',
     }), deps(s));
     expect(fail.status).toBe(303);
-    expect(fail.headers.get('Location')).toBe('https://kunde.example.de/?anfrage=fehler');
+    expect(fail.headers.get('Location')).toBe(`${DEPLOYMENT_URL}?anfrage=fehler`);
     expect(returnUrl('http://unsicher.example/', 'eingegangen')).toBeNull();
     expect(returnUrl(null, 'fehler')).toBeNull();
+    // deployment_url ist für Mandantenmitglieder beschreibbar → nur erwartete Domains.
+    expect(returnUrl('https://evil.example/', 'eingegangen')).toBeNull();
+    expect(returnUrl('https://pages.dev.evil.example/', 'eingegangen')).toBeNull();
+    expect(returnUrl('https://user:pw@x.pages.dev/', 'eingegangen')).toBeNull();
+    expect(returnUrl('https://x.pages.dev:8443/', 'eingegangen')).toBeNull();
+  });
+
+  it('S13b unerwartete deployment_url → kein Redirect, JSON-Antwort', async () => {
+    const s = newStore();
+    s.sites.set(SITE_REF, { binding_id: BINDING, tenant_id: TENANT, website_project_id: PROJECT, deployment_url: 'https://evil.example/' });
+    const form = new URLSearchParams({
+      site_ref: SITE_REF, form_ref: 'site--contact-form--1', 'cf-turnstile-response': 'ok-token',
+      name: 'Erika', email: 'erika@example.de', message: 'Hallo dort', consent: 'on',
+    });
+    const res = await handleSiteInbox(post(form.toString(), { 'content-type': 'application/x-www-form-urlencoded' }), deps(s, {
+      verifyTurnstile: async () => ({ success: true, errorCodes: [], hostname: 'evil.example', action: SITE_INBOX_TURNSTILE_ACTION }),
+    }));
+    expect(res.status).toBe(201);
+    expect(res.headers.get('Location')).toBeNull();
+  });
+
+  it('S16 Turnstile-Hostname passt nicht zur Seite → 403, nichts geschrieben', async () => {
+    const s = newStore();
+    const res = await handleSiteInbox(post(validBody()), deps(s, {
+      verifyTurnstile: async () => ({ success: true, errorCodes: [], hostname: 'fremde-seite.pages.dev', action: SITE_INBOX_TURNSTILE_ACTION }),
+    }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('TURNSTILE_FAILED');
+    const noHost = await handleSiteInbox(post(validBody()), deps(s, {
+      verifyTurnstile: async () => ({ success: true, errorCodes: [], hostname: null, action: SITE_INBOX_TURNSTILE_ACTION }),
+    }));
+    expect(noHost.status).toBe(403);
+    // Seite ohne deployment_url: kein erwarteter Hostname → fail-closed.
+    s.sites.set(SITE_REF, { binding_id: BINDING, tenant_id: TENANT, website_project_id: PROJECT, deployment_url: null });
+    const noUrl = await handleSiteInbox(post(validBody()), deps(s));
+    expect(noUrl.status).toBe(403);
+    expect(s.rows).toHaveLength(0);
+    expect(s.calls).not.toContain('submit');
+  });
+
+  it('S16b Produktions-Alias desselben Pages-Projekts wird akzeptiert', async () => {
+    const s = newStore();
+    const res = await handleSiteInbox(post(validBody()), deps(s, {
+      verifyTurnstile: async () => ({ success: true, errorCodes: [], hostname: 'kunde-site.pages.dev', action: SITE_INBOX_TURNSTILE_ACTION }),
+    }));
+    expect(res.status).toBe(201);
+    expect(expectedTurnstileHostnames(DEPLOYMENT_URL)).toEqual([SITE_HOST, 'kunde-site.pages.dev']);
+    expect(expectedTurnstileHostnames('https://kunde.example.de/')).toEqual(['kunde.example.de']);
+    expect(expectedTurnstileHostnames('http://a.b.pages.dev/')).toEqual([]);
+    expect(expectedTurnstileHostnames(null)).toEqual([]);
+  });
+
+  it('S17 Turnstile-Action fehlt oder falsch → 403, nichts geschrieben', async () => {
+    const s = newStore();
+    for (const action of [null, 'audit_copilot', 'SITE-INBOX']) {
+      const res = await handleSiteInbox(post(validBody()), deps(s, {
+        verifyTurnstile: async () => ({ success: true, errorCodes: [], hostname: SITE_HOST, action }),
+      }));
+      expect(res.status, String(action)).toBe(403);
+    }
+    expect(s.rows).toHaveLength(0);
+    expect(INBOX_TURNSTILE_ACTION).toBe(SITE_INBOX_TURNSTILE_ACTION);
+    expect(checkTurnstileBinding({ success: true, errorCodes: [], hostname: SITE_HOST, action: 'x' }, DEPLOYMENT_URL))
+      .toEqual({ ok: false, reason: 'action' });
+  });
+
+  it('S18 Annahme ausschließlich über die atomare RPC submit_site_inquiry', async () => {
+    const s = newStore();
+    await handleSiteInbox(post(validBody()), deps(s));
+    expect(s.calls.filter((c) => c === 'submit')).toHaveLength(1);
+    const repo = readFileSync(resolve('supabase/functions/site-inbox/repo.ts'), 'utf8');
+    expect(repo).toContain("admin.rpc('submit_site_inquiry'");
+    expect(repo).not.toMatch(/from\('site_inquiries'\)/);
+    // RPC-Ergebnisse: Unbekanntes → error (fail-closed).
+    expect(mapSubmitRow({ outcome: 'created', inquiry_id: 'x' })).toEqual({ status: 'created', id: 'x' });
+    expect(mapSubmitRow({ outcome: 'rate_limited_ip' })).toEqual({ status: 'rate_limited', scope: 'ip' });
+    expect(mapSubmitRow({ outcome: 'created' })).toEqual({ status: 'error', message: 'missing id' });
+    expect(mapSubmitRow(null).status).toBe('error');
+    // Binding zwischen Auflösung und Annahme abgeschaltet → 404.
+    const gone = newStore();
+    const handler = deps(gone);
+    handler.repo = { ...handler.repo, submitInquiry: async () => ({ status: 'not_found' as const }) };
+    const res = await handleSiteInbox(post(validBody()), handler);
+    expect(res.status).toBe(404);
+  });
+
+  it('S19 Teillimit je IP-Hash und Binding; IP nie im Klartext', async () => {
+    const s = newStore();
+    for (let n = 0; n < RATE_LIMIT_PER_HOUR_PER_IP; n++) {
+      const res = await handleSiteInbox(post(validBody({ nonce: `n0nce-ip-${String(n).padStart(10, '0')}` })), deps(s));
+      expect(res.status).toBe(201);
+    }
+    const blocked = await handleSiteInbox(post(validBody({ nonce: 'n0nce-ip-blockiert-xx' })), deps(s));
+    expect(blocked.status).toBe(429);
+    // Andere IP auf demselben Binding kommt durch.
+    const other = await handleSiteInbox(post(validBody({ nonce: 'n0nce-ip-andere-ip-xx' }), { 'cf-connecting-ip': '198.51.100.9' }), deps(s));
+    expect(other.status).toBe(201);
+
+    const expected = await hashClientIp('203.0.113.7', SALT);
+    expect(expected).toMatch(/^[0-9a-f]{64}$/);
+    expect(s.rows[0].ip_hash).toBe(expected);
+    expect(JSON.stringify(s.rows)).not.toContain('203.0.113.7');
+    expect(await hashClientIp('203.0.113.7', 'anderes-salz')).not.toBe(expected);
+
+    // Ohne Salz: kein Hash, kein Klartext.
+    const t = newStore();
+    await handleSiteInbox(post(validBody()), deps(t, { ipHashSalt: '' }));
+    expect(t.rows[0].ip_hash).toBeNull();
+    expect(await hashClientIp('unknown', SALT)).toBeNull();
+  });
+
+  it('S20 reservierte Hüllfeldnamen werden nie als Inhaltsfeld gelesen', async () => {
+    const s = newStore();
+    s.blueprint = {
+      pages: [{ path: '/', blocks: [{ id: 'f1', kind: 'contact-form', content: {
+        fields: ['name', 'site_ref', 'form_ref', 'nonce', 'consent', 'company_website', 'cf-turnstile-response', 'tenant_id', 'Nonce'],
+      } }] }],
+    };
+    const spec = formSpecFromBlueprint(s.blueprint, 'f1');
+    expect(spec?.fields).toEqual(['name']);
+    const res = await handleSiteInbox(post(validBody({ form_ref: 'f1' })), deps(s));
+    expect(res.status).toBe(201);
+    expect(s.rows[0].extra_fields).toEqual({});
+    expect([...RESERVED_FIELD_NAMES].sort()).toEqual([...INBOX_RESERVED_FIELD_NAMES].sort());
   });
 });
 
@@ -342,10 +503,12 @@ describe('site-inbox Turnstile-Verifier', () => {
     let sent = '';
     const ok = createTurnstileVerifier('s', async (_url, init) => {
       sent = String(init.body);
-      return new Response(JSON.stringify({ success: true, hostname: 'kunde.example.de' }));
+      return new Response(JSON.stringify({ success: true, hostname: 'kunde.example.de', action: 'site-inbox' }));
     });
     const res = await ok('tok', '1.2.3.4', 'nonce-1');
     expect(res.success).toBe(true);
+    expect(res.action).toBe('site-inbox');
+    expect(res.hostname).toBe('kunde.example.de');
     expect(sent).toContain('secret=s');
     expect(sent).toContain('response=tok');
     expect(sent).toContain('idempotency_key=nonce-1');
@@ -376,10 +539,45 @@ describe('site-inbox Struktur', () => {
     expect(sql).toMatch(/ON public\.site_inquiries FOR SELECT TO authenticated\s+USING \(public\.is_tenant_member\(tenant_id\)\)/);
     expect(sql).toContain('REVOKE ALL ON public.site_inquiries FROM PUBLIC, anon, authenticated;');
     expect(sql).not.toMatch(/GRANT [^;]*ON public\.site_inquiries TO [^;]*anon/);
-    expect(sql).not.toMatch(/GRANT (INSERT|UPDATE|DELETE)[^;]*ON public\.site_inquiries TO authenticated/);
+    expect(sql).not.toMatch(/GRANT (INSERT|UPDATE)[^;]*ON public\.site_inquiries TO authenticated/);
     expect(sql).toContain('delete_after');
     expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.resolve_site_inbox(TEXT) TO service_role;');
     expect(sql).not.toMatch(/DROP TABLE|TRUNCATE|ALTER TABLE public\.(?!site_)/i);
+    expect(sql).not.toMatch(/cron\.schedule/i);
+  });
+
+  it('Migration: Löschen einzelner Anfragen nur Owner/Admin', () => {
+    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
+    expect(sql).toMatch(/ON public\.site_inquiries FOR DELETE TO authenticated\s+USING \(public\.is_tenant_owner_or_admin\(tenant_id\)\)/);
+    expect(sql).not.toMatch(/FOR DELETE[^;]*is_tenant_member/);
+    expect(sql).toContain('GRANT DELETE ON public.site_inquiries TO authenticated;');
+    // Mitglieder lesen spaltenweise, ip_hash bleibt unsichtbar.
+    const select = sql.match(/GRANT SELECT \(([^)]*)\) ON public\.site_inquiries TO authenticated;/);
+    expect(select).not.toBeNull();
+    expect(select![1]).not.toContain('ip_hash');
+    expect(select![1]).toContain('delete_after');
+    expect(sql).not.toMatch(/GRANT SELECT ON public\.site_inquiries TO authenticated/);
+  });
+
+  it('Migration: submit_site_inquiry atomar, SECURITY DEFINER, nur service_role', () => {
+    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
+    const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.submit_site_inquiry('));
+    const body = fn.slice(0, fn.indexOf('$$;') + 3);
+    expect(body).toContain('SECURITY DEFINER');
+    expect(body).toContain('SET search_path = public, pg_temp');
+    expect(body).toContain('pg_advisory_xact_lock');
+    expect(body).toMatch(/IF v_count >= 30 THEN/);
+    expect(body).toMatch(/IF v_count >= 5 THEN/);
+    expect(RATE_LIMIT_PER_HOUR_PER_SITE).toBe(30);
+    expect(RATE_LIMIT_PER_HOUR_PER_IP).toBe(5);
+    expect(body).toContain('INSERT INTO public.site_inquiries');
+    // Mandant/Projekt aus dem Binding, nicht aus Parametern.
+    expect(body).not.toMatch(/p_tenant_id|p_website_project_id/);
+    expect(body).toMatch(/AND b\.enabled\s+AND p\.status = 'live'/);
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.submit_site_inquiry\([^)]*\)\s+FROM PUBLIC, anon, authenticated;/);
+    const grants = [...sql.matchAll(/GRANT EXECUTE ON FUNCTION public\.submit_site_inquiry\([^)]*\)\s+TO ([a-z_, ]+);/g)].map((m) => m[1]);
+    expect(grants).toEqual(['service_role']);
+    expect(sql).toMatch(/ip_hash\s+TEXT CHECK \(ip_hash IS NULL OR ip_hash ~ '\^\[0-9a-f\]\{64\}\$'\)/);
   });
 
   it('Registry: Eintrag als preview mit existierenden Belegen', async () => {

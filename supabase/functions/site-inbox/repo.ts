@@ -8,9 +8,11 @@ export interface ResolvedSite {
   deployment_url: string | null;
 }
 
+/**
+ * Eingabe für public.submit_site_inquiry. Bewusst ohne tenant_id und
+ * website_project_id: die RPC leitet beide aus dem Binding ab.
+ */
 export interface NewInquiry {
-  tenant_id: string;
-  website_project_id: string;
   binding_id: string;
   form_ref: string;
   form_kind: 'contact-form' | 'booking';
@@ -24,12 +26,20 @@ export interface NewInquiry {
   consent_text: string | null;
   nonce: string | null;
   turnstile_verified: boolean;
+  /** Gesalzener IP-Hash (hex, 64) oder null — nie Klartext. */
+  ip_hash: string | null;
 }
 
-export type InsertInquiryResult =
-  | { ok: true; id: string }
-  | { ok: false; reason: 'duplicate'; id: string }
-  | { ok: false; reason: 'error'; message: string };
+/**
+ * Ergebnis von public.submit_site_inquiry (Zählen + Einfügen atomar).
+ * Mandant und Projekt bestimmt die RPC selbst aus dem Binding.
+ */
+export type SubmitInquiryResult =
+  | { status: 'created'; id: string }
+  | { status: 'duplicate'; id: string }
+  | { status: 'not_found' }
+  | { status: 'rate_limited'; scope: 'binding' | 'ip' }
+  | { status: 'error'; message: string };
 
 export interface SiteInboxRepo {
   /** public.resolve_site_inbox — fail-closed, null wenn nicht aktiv/live. */
@@ -39,10 +49,25 @@ export interface SiteInboxRepo {
    * (status = 'deployed', höchste Version), gebunden an den Mandanten.
    */
   loadPublishedBlueprint(tenantId: string, websiteProjectId: string): Promise<unknown | null>;
-  /** Anfragen dieses Bindings seit `sinceIso` (DB-Rate-Limit). */
-  countRecent(bindingId: string, sinceIso: string): Promise<number>;
-  /** INSERT; bei 23505 auf (binding_id, nonce) die vorhandene Zeile. */
-  insertInquiry(i: NewInquiry): Promise<InsertInquiryResult>;
+  /**
+   * public.submit_site_inquiry — Rate-Limit je Binding und je IP-Hash,
+   * Idempotenz über nonce und INSERT in EINER Transaktion (Advisory-Lock).
+   */
+  submitInquiry(i: NewInquiry): Promise<SubmitInquiryResult>;
+}
+
+/** Bildet eine Zeile der RPC auf das Ergebnis ab (fail-closed: Unbekanntes → error). */
+export function mapSubmitRow(row: unknown): SubmitInquiryResult {
+  const r = (row ?? {}) as { outcome?: unknown; inquiry_id?: unknown };
+  const id = typeof r.inquiry_id === 'string' && r.inquiry_id ? r.inquiry_id : null;
+  switch (r.outcome) {
+    case 'created': return id ? { status: 'created', id } : { status: 'error', message: 'missing id' };
+    case 'duplicate': return id ? { status: 'duplicate', id } : { status: 'error', message: 'missing id' };
+    case 'not_found': return { status: 'not_found' };
+    case 'rate_limited_binding': return { status: 'rate_limited', scope: 'binding' };
+    case 'rate_limited_ip': return { status: 'rate_limited', scope: 'ip' };
+    default: return { status: 'error', message: 'unexpected outcome' };
+  }
 }
 
 // Minimaler Typ für den Supabase-Client, damit repo.ts ohne jsr-Import bleibt
@@ -79,33 +104,25 @@ export function createSupabaseRepo(admin: AdminClient): SiteInboxRepo {
       return data?.blueprint ?? null;
     },
 
-    async countRecent(bindingId, sinceIso) {
-      const { count, error } = await admin
-        .from('site_inquiries')
-        .select('id', { count: 'exact', head: true })
-        .eq('binding_id', bindingId)
-        .gte('created_at', sinceIso);
-      if (error) throw new Error(`count: ${error.message}`);
-      return count ?? 0;
-    },
-
-    async insertInquiry(i) {
-      const { data, error } = await admin
-        .from('site_inquiries')
-        .insert(i)
-        .select('id')
-        .single();
-      if (!error && data?.id) return { ok: true, id: String(data.id) };
-      if (error?.code === '23505' && i.nonce) {
-        const { data: existing } = await admin
-          .from('site_inquiries')
-          .select('id')
-          .eq('binding_id', i.binding_id)
-          .eq('nonce', i.nonce)
-          .maybeSingle();
-        if (existing?.id) return { ok: false, reason: 'duplicate', id: String(existing.id) };
-      }
-      return { ok: false, reason: 'error', message: error?.message ?? 'insert failed' };
+    async submitInquiry(i) {
+      const { data, error } = await admin.rpc('submit_site_inquiry', {
+        p_binding_id: i.binding_id,
+        p_ip_hash: i.ip_hash,
+        p_form_ref: i.form_ref,
+        p_form_kind: i.form_kind,
+        p_contact_name: i.contact_name,
+        p_contact_email: i.contact_email,
+        p_contact_phone: i.contact_phone,
+        p_message: i.message,
+        p_preferred_slot: i.preferred_slot,
+        p_extra_fields: i.extra_fields,
+        p_consent_at: i.consent_at,
+        p_consent_text: i.consent_text,
+        p_nonce: i.nonce,
+        p_turnstile_verified: i.turnstile_verified,
+      });
+      if (error) return { status: 'error', message: error.message ?? 'submit failed' };
+      return mapSubmitRow(Array.isArray(data) ? data[0] : data);
     },
   };
 }

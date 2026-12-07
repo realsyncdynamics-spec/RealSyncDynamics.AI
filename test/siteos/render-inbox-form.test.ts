@@ -7,10 +7,18 @@
  *   R3  Turnstile-Container + Skript nur mit Site-Key
  *   R4  Ungültige Optionen (http, kaputte site_ref) → keine Anbindung
  *   R5  Bestehende Prüfungen (Labels, H1) bleiben grün
+ *   R6  Turnstile-Container trägt data-action="site-inbox" (Server prüft sie)
+ *   R7  Reservierte Hüllfeldnamen kollidieren nicht (nur mit Anbindung gefiltert)
+ *   R8  Alle Publish-Pfade nutzen denselben Helfer (G6, gleicher Artefakt-Hash)
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   INBOX_HONEYPOT_FIELD,
+  INBOX_RESERVED_FIELD_NAMES,
+  INBOX_TURNSTILE_ACTION,
+  buildDeploymentArtifact,
   TURNSTILE_SCRIPT_SRC,
   analyzeObservation,
   normalizeInboxOptions,
@@ -21,7 +29,8 @@ import {
   type SiteBlueprint,
   type SiteObservation,
 } from '../../packages/siteos-core/src/index';
-import { HONEYPOT_FIELD } from '../../supabase/functions/site-inbox/logic';
+import { HONEYPOT_FIELD, RESERVED_FIELD_NAMES, TURNSTILE_FIELD } from '../../supabase/functions/site-inbox/logic';
+import { SITE_INBOX_TURNSTILE_ACTION } from '../../supabase/functions/site-inbox/turnstile';
 
 const SITE_REF = 'AbCdEfGhIjKlMnOpQrStUvWx';
 const ENDPOINT = 'https://proj.supabase.co/functions/v1/site-inbox';
@@ -97,7 +106,7 @@ describe('renderForm mit Anfragen-Eingang', () => {
     const bp = blueprint();
     const page = pageWithForm(bp);
     const html = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '0x4AAAAAAAtestKey' } });
-    expect(html).toContain('<div class="cf-turnstile" data-sitekey="0x4AAAAAAAtestKey"></div>');
+    expect(html).toContain('<div class="cf-turnstile" data-sitekey="0x4AAAAAAAtestKey" data-action="site-inbox"></div>');
     expect(html).toContain(`<script src="${TURNSTILE_SCRIPT_SRC}" async defer></script>`);
     const injected = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '"><script>' } });
     expect(injected).not.toContain('cf-turnstile"');
@@ -119,5 +128,49 @@ describe('renderForm mit Anfragen-Eingang', () => {
       const findings = analyzeObservation(observationOf(page.html), { expectsAiDisclosure: true, expectedLang: 'de' });
       expect({ path: page.path, findings: findings.map((f) => f.code) }).toEqual({ path: page.path, findings: [] });
     }
+  });
+
+  it('R6 Turnstile-Action identisch zur Serverprüfung', () => {
+    expect(INBOX_TURNSTILE_ACTION).toBe(SITE_INBOX_TURNSTILE_ACTION);
+    expect(INBOX_TURNSTILE_ACTION).toBe('site-inbox');
+  });
+
+  it('R7 reservierte Feldnamen kollidieren nicht mit den Hüllfeldern', () => {
+    expect([...INBOX_RESERVED_FIELD_NAMES].sort()).toEqual([...RESERVED_FIELD_NAMES].sort());
+    expect(INBOX_RESERVED_FIELD_NAMES).toContain(HONEYPOT_FIELD);
+    expect(INBOX_RESERVED_FIELD_NAMES).toContain(TURNSTILE_FIELD);
+    const bp = blueprint();
+    const page = pageWithForm(bp);
+    const form = page.blocks.find((b) => b.kind === 'contact-form' || b.kind === 'booking')!;
+    form.content = { ...form.content, fields: ['name', 'site_ref', 'nonce', 'consent', 'company_website', 'Form_Ref'] };
+    const full = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT } });
+    // Nur den Abschnitt dieses Formulars betrachten (Seiten können mehrere Formulare haben).
+    const start = full.indexOf(`<section id="${form.id}">`);
+    const html = full.slice(start, full.indexOf('</section>', start));
+    expect(start).toBeGreaterThan(-1);
+    for (const name of ['site_ref', 'nonce', 'company_website']) {
+      expect(html.match(new RegExp(`name="${name}"`, 'g'))?.length, name).toBe(1);
+    }
+    expect(html).not.toMatch(/name="consent" type="text"|name="Form_Ref"/);
+    expect(html).toContain(`id="${form.id}--name" name="name"`);
+    // Ohne Anbindung bleibt die Ausgabe wie bisher (kein Filtern, gleiche Hashes).
+    const plain = renderPage(bp, page);
+    expect(plain).toContain(`name="site_ref" type="text"`);
+  });
+
+  it('R8 Gate, Preview und Produktion bauen das Artefakt mit demselben Helfer', async () => {
+    for (const f of ['handlers/publish-gate.ts', 'handlers/publish-preview.ts', 'handlers/publish-production.ts']) {
+      const src = readFileSync(resolve('supabase/functions/siteos', f), 'utf8');
+      expect(src, f).toContain("from '../inbox-binding.ts'");
+      const calls = src.match(/buildDeploymentArtifact\([^;]*?\}\)/gs) ?? [];
+      expect(calls.length, f).toBeGreaterThan(0);
+      for (const c of calls) expect(c, f).toContain('inbox: await loadInboxOptions(');
+    }
+    const bp = blueprint();
+    const inbox = { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '0x4AAAAAAAtestKey' };
+    const a = await buildDeploymentArtifact(bp, { baseUrl: 'https://beispiel.de', presentation: 'showcase', inbox });
+    const b = await buildDeploymentArtifact(bp, { baseUrl: 'https://beispiel.de', presentation: 'showcase', inbox: { ...inbox } });
+    expect(a.artifactSha256).toBe(b.artifactSha256);
+    expect(a.files.some((f) => f.content.includes('data-action="site-inbox"'))).toBe(true);
   });
 });

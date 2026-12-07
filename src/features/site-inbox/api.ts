@@ -2,7 +2,8 @@
 //
 // Lesen läuft direkt über PostgREST; RLS erzwingt die Mandantentrennung
 // (`is_tenant_member`). Anfragen werden ausschließlich von der öffentlichen
-// Edge Function `site-inbox` (service_role) geschrieben — hier nur gelesen.
+// Edge Function `site-inbox` (service_role) geschrieben — hier gelesen und,
+// nur von Owner/Admin (RLS `site_inquiries admin-delete`), einzeln gelöscht.
 // Bindings anlegen/schalten dürfen laut RLS nur Owner/Admin; `site_ref`
 // erzeugt der DB-Trigger, nie der Client.
 //
@@ -45,6 +46,23 @@ export async function listSiteInquiries(tenantId: string, limit = 100): Promise<
     .limit(limit);
   if (error) throw new Error(`listSiteInquiries: ${error.message}`);
   return (data ?? []) as SiteInquiry[];
+}
+
+/**
+ * Löscht eine einzelne Anfrage (DSGVO Art. 17). RLS lässt das nur Owner/Admin
+ * des Mandanten zu; trifft die Policy nicht, wird nichts gelöscht — das
+ * melden wir als Fehler statt als Erfolg.
+ */
+export async function deleteSiteInquiry(tenantId: string, inquiryId: string): Promise<void> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('site_inquiries')
+    .delete()
+    .eq('id', inquiryId)
+    .eq('tenant_id', tenantId)
+    .select('id');
+  if (error) throw new Error(`deleteSiteInquiry: ${error.message}`);
+  if (!data || data.length === 0) throw new Error('deleteSiteInquiry: keine Berechtigung oder Anfrage nicht gefunden');
 }
 
 export async function listSiteInboxProjects(tenantId: string): Promise<SiteInboxProject[]> {

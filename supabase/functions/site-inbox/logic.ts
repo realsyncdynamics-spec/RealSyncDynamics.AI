@@ -23,6 +23,30 @@ export const HONEYPOT_FIELD = 'company_website';
 export const TURNSTILE_FIELD = 'cf-turnstile-response';
 export const TURNSTILE_TOKEN_MAX = 2048;
 
+/**
+ * Hüllfelder des angebundenen Formulars. Ein Blueprint-Feld dieses Namens
+ * würde mit Site-Schlüssel, Formular-Kennung, Idempotenz, Einwilligung,
+ * Honeypot oder Turnstile-Token kollidieren — es wird nie als Inhaltsfeld
+ * gelesen. Identisch zu `INBOX_RESERVED_FIELD_NAMES` im Renderer.
+ */
+export const RESERVED_FIELD_NAMES: readonly string[] = Object.freeze([
+  'site_ref',
+  'form_ref',
+  'nonce',
+  'consent',
+  HONEYPOT_FIELD,
+  TURNSTILE_FIELD,
+  'g-recaptcha-response',
+  'tenant_id',
+  'website_project_id',
+  'project_id',
+  'binding_id',
+]);
+
+export function isReservedFieldName(name: string): boolean {
+  return RESERVED_FIELD_NAMES.includes(name.toLowerCase());
+}
+
 /** Längen entsprechen den CHECKs von public.site_inquiries. */
 export const LIMITS = {
   name: 200,
@@ -65,7 +89,7 @@ export function formSpecFromBlueprint(blueprint: unknown, formRef: string): Form
       if (block.kind !== 'contact-form' && block.kind !== 'booking') return null;
       const content = (block.content ?? {}) as { fields?: unknown; consentText?: unknown };
       const fields = Array.isArray(content.fields)
-        ? content.fields.filter((f): f is string => typeof f === 'string' && FIELD_NAME_RE.test(f))
+        ? content.fields.filter((f): f is string => typeof f === 'string' && FIELD_NAME_RE.test(f) && !isReservedFieldName(f))
         : [];
       const consentText = typeof content.consentText === 'string' && content.consentText.trim()
         ? content.consentText.trim().slice(0, 2000)
@@ -233,7 +257,10 @@ export function validateFields(spec: FormSpec, raw: RawSubmission): FieldsResult
   return { ok: true, fields: out };
 }
 
-/** Client-IP aus Proxy-Headern — nur für Rate-Limit und Turnstile, nie gespeichert. */
+/**
+ * Client-IP aus Proxy-Headern — für Isolate-Rate-Limit und Turnstile. In der
+ * DB landet sie nie im Klartext, höchstens als `hashClientIp`.
+ */
 export function clientIp(headers: Headers): string {
   const cf = headers.get('cf-connecting-ip')?.trim();
   if (cf) return cf;
@@ -246,15 +273,43 @@ export function clientIp(headers: Headers): string {
 }
 
 /**
+ * Gesalzener IP-Hash (HMAC-SHA-256, hex) für das Teillimit je IP und Binding.
+ * Ohne Salz (Secret `SITE_INBOX_IP_HASH_SALT`) oder ohne bekannte IP → null:
+ * dann wird weder Klartext noch ungesalzener Hash gespeichert und das
+ * DB-Teillimit je IP entfällt (Isolate-Limit und Limit je Binding bleiben).
+ */
+export async function hashClientIp(ip: string, salt: string): Promise<string | null> {
+  if (!salt || !ip || ip === 'unknown') return null;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(salt), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(`site-inbox:${ip}`)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Erwartete Ziel-Domains der Rücksprung-URL. `website_projects.deployment_url`
+ * ist per RLS für Mandantenmitglieder beschreibbar; SiteOS-Produktion schreibt
+ * dort ausschließlich Cloudflare-Pages-URLs. Alles andere → kein Redirect.
+ */
+export const RETURN_HOST_SUFFIXES: readonly string[] = Object.freeze(['.pages.dev']);
+
+export function isExpectedReturnHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return RETURN_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) && host.length > suffix.length);
+}
+
+/**
  * Rücksprung-URL für Formulare ohne Skript (303). Nur aus der in der DB
- * hinterlegten `deployment_url` und nur https — nie aus Referer/Body
- * (kein offener Redirect).
+ * hinterlegten `deployment_url`, nur https und nur auf erwartete Domains
+ * (`RETURN_HOST_SUFFIXES`) — nie aus Referer/Body (kein offener Redirect).
  */
 export function returnUrl(deploymentUrl: string | null, outcome: 'eingegangen' | 'fehler'): string | null {
   if (!deploymentUrl) return null;
   try {
     const url = new URL(deploymentUrl);
     if (url.protocol !== 'https:') return null;
+    if (url.username || url.password || url.port) return null;
+    if (!isExpectedReturnHost(url.hostname)) return null;
     url.search = '';
     url.hash = '';
     url.searchParams.set('anfrage', outcome);

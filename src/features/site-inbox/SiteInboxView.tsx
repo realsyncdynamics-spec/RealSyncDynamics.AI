@@ -5,6 +5,7 @@ import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
 import { Button } from '../../enterprise-os/components/Button';
 import {
+  deleteSiteInquiry,
   listSiteInboxProjects,
   listSiteInquiries,
   setSiteInboxEnabled,
@@ -17,7 +18,8 @@ import {
  *
  * Zeigt Anfragen aus Formularen veröffentlichter Seiten des aktiven
  * Mandanten. Lesen entscheidet RLS (Mitglieder), Schalten des Eingangs je
- * Seite nur Owner/Admin (RLS; die Oberfläche blendet die Schalter sonst aus).
+ * Seite und Löschen einzelner Anfragen nur Owner/Admin (RLS; die Oberfläche
+ * blendet die Knöpfe sonst aus).
  * Eine E-Mail-Benachrichtigung gibt es noch nicht (Mailweg offen).
  */
 export function SiteInboxView() {
@@ -67,7 +69,7 @@ export function SiteInboxInner() {
           <p className="font-mono text-xs text-titanium-500">Kein Mandant ausgewählt.</p>
         ) : (
           <>
-            <InquiryList tenantId={activeTenantId} />
+            <InquiryList tenantId={activeTenantId} canManage={canManage} />
             <ProjectBindings tenantId={activeTenantId} canManage={canManage} />
           </>
         )}
@@ -76,8 +78,24 @@ export function SiteInboxInner() {
   );
 }
 
-function InquiryList({ tenantId }: { tenantId: string }) {
+function InquiryList({ tenantId, canManage }: { tenantId: string; canManage: boolean }) {
   const { data, loading, error, reload } = useAsync<SiteInquiry[]>(() => listSiteInquiries(tenantId), tenantId);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function remove(id: string) {
+    setDeleting(id); setDeleteError(null);
+    try {
+      await deleteSiteInquiry(tenantId, id);
+      setConfirmId(null);
+      reload();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   return (
     <section aria-labelledby="anfragen-liste">
@@ -85,6 +103,7 @@ function InquiryList({ tenantId }: { tenantId: string }) {
         <h2 id="anfragen-liste" className="font-mono text-[11px] uppercase tracking-wider text-titanium-400">Eingegangene Anfragen</h2>
         <Button size="sm" variant="ghost" onClick={reload}>Neu laden</Button>
       </div>
+      {deleteError && <ErrorBox msg={`Anfrage nicht gelöscht: ${deleteError}`} />}
       {loading ? (
         <p className="font-mono text-xs text-titanium-500">Lade…</p>
       ) : error ? (
@@ -110,8 +129,23 @@ function InquiryList({ tenantId }: { tenantId: string }) {
                 <p key={k} className="mt-1 text-xs text-titanium-300"><span className="font-mono text-titanium-500">{k}:</span> {v}</p>
               ))}
               <p className="mt-2 font-mono text-[9px] uppercase tracking-wider text-titanium-600">
-                Einwilligung: {q.consent_at ? fmt(q.consent_at) : 'nicht verlangt'} · Löschung ab {fmt(q.delete_after)}
+                Einwilligung: {q.consent_at ? fmt(q.consent_at) : 'nicht verlangt'} · Löschfrist: {fmt(q.delete_after)} (automatische Löschung wird mit Inbetriebnahme aktiviert)
               </p>
+              {canManage && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {confirmId === q.id ? (
+                    <>
+                      <span className="text-xs text-titanium-300">Diese Anfrage endgültig löschen?</span>
+                      <Button size="sm" variant="danger" disabled={deleting === q.id} onClick={() => remove(q.id)}>
+                        {deleting === q.id ? 'Lösche…' : 'Endgültig löschen'}
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={deleting === q.id} onClick={() => setConfirmId(null)}>Abbrechen</Button>
+                    </>
+                  ) : (
+                    <Button size="sm" variant="ghost" onClick={() => { setDeleteError(null); setConfirmId(q.id); }}>Löschen</Button>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>

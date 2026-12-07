@@ -71,6 +71,30 @@ export interface InboxFormOptions {
 
 /** Honeypot-Feldname — identisch zu `supabase/functions/site-inbox/logic.ts`. */
 export const INBOX_HONEYPOT_FIELD = 'company_website';
+/**
+ * Turnstile-Action der Formulare — identisch zu `SITE_INBOX_TURNSTILE_ACTION`
+ * in `supabase/functions/site-inbox/turnstile.ts`; der Server prüft sie.
+ */
+export const INBOX_TURNSTILE_ACTION = 'site-inbox';
+/**
+ * Hüllfelder angebundener Formulare — identisch zu `RESERVED_FIELD_NAMES` in
+ * `supabase/functions/site-inbox/logic.ts`. Gleichnamige Blueprint-Felder
+ * werden in angebundenen Formularen nicht gerendert (keine Kollision mit
+ * site_ref, form_ref, nonce, Einwilligung, Honeypot, Turnstile-Token).
+ */
+export const INBOX_RESERVED_FIELD_NAMES: readonly string[] = Object.freeze([
+  'site_ref',
+  'form_ref',
+  'nonce',
+  'consent',
+  'company_website',
+  'cf-turnstile-response',
+  'g-recaptcha-response',
+  'tenant_id',
+  'website_project_id',
+  'project_id',
+  'binding_id',
+]);
 /** Herkunft des Turnstile-Skripts (Cloudflare). */
 export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 
@@ -417,7 +441,11 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 }
 
 function renderForm(id: string, content: Record<string, unknown>, heading: string, inbox?: InboxFormOptions): string {
-  const fields = Array.isArray(content.fields) ? content.fields : [];
+  const declared = Array.isArray(content.fields) ? content.fields : [];
+  // Ohne Anbindung unverändert (Artefakt-Hashes bleiben gültig).
+  const fields = inbox
+    ? declared.filter((f) => !INBOX_RESERVED_FIELD_NAMES.includes(String(f).toLowerCase()))
+    : declared;
   const privacyHref = safeUrl(content.privacyHref);
   // Angebundenes Formular: Ziel ist der Endpoint `site-inbox`. Der Server
   // löst Mandant und Projekt allein aus `site_ref` auf; `form_ref` (Block-ID)
@@ -436,7 +464,7 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
       ].join('\n')
     : '';
   const turnstile = inbox?.turnstileSiteKey
-    ? `<div class="cf-turnstile"${attr('data-sitekey', inbox.turnstileSiteKey)}></div>`
+    ? `<div class="cf-turnstile"${attr('data-sitekey', inbox.turnstileSiteKey)} data-action="${INBOX_TURNSTILE_ACTION}"></div>`
     : '';
   const status = inbox ? '<p class="inbox-status" data-inbox-status aria-live="polite"></p>' : '';
 

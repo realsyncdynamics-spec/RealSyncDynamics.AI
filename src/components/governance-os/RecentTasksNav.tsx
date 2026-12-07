@@ -1,6 +1,7 @@
 // „Zuletzt“ in der linken Leiste: offene Aufgaben, neueste zuerst — wie die
-// Verlaufsliste der Claude-Oberfläche. Ersetzt die Tab-Leiste oben
-// (Festlegung 07.12.2026: alles links, nichts oben).
+// Verlaufsliste der Claude-Oberfläche. Ergänzt die Aufgaben-Tabs oben
+// (AP-WS1; Entscheidung 07.12.2026: Tabs oben. Die frühere Vorgabe
+// „alles links, nichts oben“ ist überholt).
 // Ohne angewendete Migration (workspace_tasks fehlt) rendert nichts.
 import { Link, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';

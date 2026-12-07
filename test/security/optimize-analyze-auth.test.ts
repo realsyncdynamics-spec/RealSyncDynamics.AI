@@ -104,7 +104,7 @@ describe('optimize-analyze: Autorisierung steht vor jeder Wirkung', () => {
   it('vor dem Lesen fremder Compliance-Daten', () => {
     const rumpf = handlerRumpf();
     const auth = autorisierungAn(rumpf);
-    const read = rumpf.indexOf('analyzeComplianceTrends(supabase, tenantId)');
+    const read = rumpf.indexOf('analyzeComplianceTrends(supabase, tenantId,');
     expect(read, 'Aufruf der Leseanalyse nicht gefunden').toBeGreaterThan(-1);
     expect(auth, 'Leseanalyse vor der Autorisierung').toBeLessThan(read);
   });
@@ -118,19 +118,27 @@ describe('optimize-analyze: Autorisierung steht vor jeder Wirkung', () => {
   });
 
   it('vor dem Provider-Aufruf', () => {
-    // Der Anthropic-Aufruf steht NICHT im Handler, sondern in
+    // Der KI-Aufruf (seit M1 CP-03 ueber den ai-gateway, nicht mehr direkt
+    // bei Anthropic) steht NICHT im Handler, sondern in
     // analyzeComplianceTrends. Er ist damit genau dann abgeschirmt, wenn der
     // Aufruf dieser Funktion abgeschirmt ist — und die Funktion kann ihren
     // Client nicht selbst beschaffen (siehe naechster Block). Beides wird hier
     // einzeln belegt, statt es aus der Dateireihenfolge zu schliessen.
     const rumpf = handlerRumpf();
     const auth = autorisierungAn(rumpf);
-    const read = rumpf.indexOf('analyzeComplianceTrends(supabase, tenantId)');
+    const read = rumpf.indexOf('analyzeComplianceTrends(supabase, tenantId,');
     expect(auth).toBeLessThan(read);
 
-    expect(code, 'Provider-Aufruf nicht gefunden').toContain('anthropic.messages.create');
+    expect(code, 'Provider-Aufruf nicht gefunden').toContain('ai.generate(');
     expect(rumpf, 'Provider-Aufruf direkt im Handler — Reihenfolge nicht mehr belegt')
-      .not.toContain('anthropic.messages.create');
+      .not.toContain('ai.generate(');
+    // Der Gateway-Client entsteht erst nach der Autorisierung.
+    const client = rumpf.indexOf('tenantGatewayClient(');
+    expect(client, 'Gateway-Client nicht gefunden').toBeGreaterThan(-1);
+    expect(auth).toBeLessThan(client);
+    // Kein Direktaufruf beim Provider mehr (M1 CP-03).
+    expect(code).not.toContain('anthropic.messages.create');
+    expect(code).not.toContain('ANTHROPIC_API_KEY');
   });
 });
 

@@ -46,6 +46,7 @@ export function RemoteTabItem({ tab, active, tabIndex, onActivate, onClose }: Re
         aria-selected={active}
         tabIndex={tabIndex}
         data-close-id={tab.id}
+        data-testid={`remote-tab-${tab.id}`}
         onClick={() => onActivate(tab.id)}
         title={`${tab.url} · ${BROWSER_STATE_LABEL[tab.browserState]} · SYNC hat keinen Zugriff`}
         className={`flex items-center gap-1.5 pl-3 pr-1 py-2 text-xs whitespace-nowrap ${OS_FOCUS_RING} ${

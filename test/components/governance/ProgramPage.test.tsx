@@ -53,7 +53,7 @@ beforeEach(() => { rpc.mockReset(); lockedKeys = []; tasks = []; });
 describe('Programm-Leiste', () => {
   it('alle Programme in einer Liste; Ads, Insights, Digitaler Klon „In Planung“', () => {
     render(<MemoryRouter><WorkspaceProgramsNav /></MemoryRouter>);
-    expect(screen.getAllByTestId(/^side-program-/)).toHaveLength(12);
+    expect(screen.getAllByTestId(/^side-program-/)).toHaveLength(15);
     expect(screen.getByTestId('side-program-digital_clone')).toHaveAttribute('data-status', 'coming-soon');
     expect(screen.getByTestId('side-program-ads')).toHaveAttribute('data-status', 'coming-soon');
     expect(screen.getByTestId('side-program-insights')).toHaveAttribute('data-status', 'coming-soon');

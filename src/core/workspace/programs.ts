@@ -16,7 +16,10 @@ export type ProgramId =
   | WorkspaceProduct
   | 'governance_os'
   | 'code_optimizer'
-  | 'digital_clone';
+  | 'digital_clone'
+  | 'operations'
+  | 'finance'
+  | 'kodee';
 
 export interface WorkspaceProgram {
   id: ProgramId;
@@ -42,6 +45,9 @@ export const WORKSPACE_PROGRAMS: readonly WorkspaceProgram[] = [
   { id: 'creatorseal', label: 'CreatorSeal', summary: 'Herkunft digitaler Inhalte nachweisen und prüfen.', appRoute: '/app/provenance', entitlementKey: 'provenance.basic', statusId: 'provenance' },
   { id: 'workflow', label: 'Workflow', summary: 'Abläufe mit Auslösern, Freigaben und Integrationen.', appRoute: '/app/workflows', entitlementKey: null, statusId: 'automation-n8n' },
   { id: 'agent_os_api', label: 'Agent OS API', summary: 'Kontrollierte Agentenausführung über die API.', appRoute: '/app/keys', entitlementKey: 'api.access', statusId: null },
+  { id: 'operations', label: 'Lager', summary: 'Artikel, Bestände, Lieferanten, Lagerorte und Barcodes verwalten.', appRoute: '/operations', entitlementKey: null, statusId: 'operations-inventory' },
+  { id: 'finance', label: 'Finanzen', summary: 'Steuerbelege sammeln, Fristen im Blick behalten und Nachweise exportieren.', appRoute: '/finance', entitlementKey: null, statusId: 'finance-tax-evidence' },
+  { id: 'kodee', label: 'Kodee', summary: 'Server-Assistent: Zustand prüfen, Diagnosen und Empfehlungen.', appRoute: '/kodee', entitlementKey: null, statusId: 'kodee' },
   { id: 'digital_clone', label: 'Digitaler Klon', summary: 'Digitaler Klon für Content Creator mit Herkunftsnachweis.', appRoute: null, entitlementKey: null, statusId: null },
   { id: 'ads', label: 'Ads', summary: 'Werbeabläufe und Werbeinhalte vorbereiten.', appRoute: null, entitlementKey: null, statusId: null },
   { id: 'insights', label: 'Insights', summary: 'Auswertungen und Berichte aus freigegebenen Datenquellen.', appRoute: null, entitlementKey: null, statusId: null },

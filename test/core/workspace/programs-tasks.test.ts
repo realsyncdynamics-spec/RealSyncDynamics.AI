@@ -20,13 +20,25 @@ import { WORKSPACE_PRODUCTS } from '../../../src/core/workspace/handoff';
 import { closeTask, isMissingTable, listOpenTasks, openOrContinueTask } from '../../../src/core/workspace/tasks';
 
 describe('Programmregister', () => {
-  it('alle Programme in einer Liste: neun Zielprodukte + Governance OS, Claude Code Optimizer, Digitaler Klon', () => {
+  it('alle Programme in einer Liste: neun Zielprodukte + Governance OS, Claude Code Optimizer, Lager, Finanzen, Kodee, Digitaler Klon', () => {
     expect(WORKSPACE_PROGRAMS.map((p) => p.label)).toEqual([
       'Landingpage-Builder', 'App Builder', 'Voice & KI-Bots', 'Governance OS', 'Claude Code Optimizer',
-      'Compliance', 'CreatorSeal', 'Workflow', 'Agent OS API', 'Digitaler Klon', 'Ads', 'Insights',
+      'Compliance', 'CreatorSeal', 'Workflow', 'Agent OS API', 'Lager', 'Finanzen', 'Kodee',
+      'Digitaler Klon', 'Ads', 'Insights',
     ]);
     const ids = WORKSPACE_PROGRAMS.map((p) => p.id);
     for (const product of WORKSPACE_PRODUCTS) expect(ids).toContain(product);
+  });
+
+  it('Lager, Finanzen und Kodee sind eigene Programme mit vorhandener Oberfläche, ohne Aufgaben-Tabelle', () => {
+    for (const id of ['operations', 'finance', 'kodee'] as const) {
+      const p = programById(id)!;
+      expect(programIsAvailable(p)).toBe(true);
+      expect(isTaskProduct(id)).toBe(false);
+    }
+    expect(programById('operations')!.appRoute).toBe('/operations');
+    expect(programById('finance')!.appRoute).toBe('/finance');
+    expect(programById('kodee')!.appRoute).toBe('/kodee');
   });
 
   it('Aufgaben nur für die neun Zielprodukte (Tabelle workspace_tasks)', () => {

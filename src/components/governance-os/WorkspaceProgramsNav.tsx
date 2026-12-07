@@ -10,7 +10,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  AppWindow, BadgeCheck, BarChart3, ChevronDown, Code2, FileCheck2, Globe, Lock, Megaphone, Mic,
+  Boxes, Receipt, Server, AppWindow, BadgeCheck, BarChart3, ChevronDown, Code2, FileCheck2, Globe, Lock, Megaphone, Mic,
   ShieldCheck, Terminal, UserRound, Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -43,6 +43,9 @@ const ICONS: Record<ProgramId, LucideIcon> = {
   digital_clone: UserRound,
   ads: Megaphone,
   insights: BarChart3,
+  operations: Boxes,
+  finance: Receipt,
+  kodee: Server,
 };
 
 export function WorkspaceProgramsNav({

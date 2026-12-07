@@ -64,7 +64,11 @@ d('website_projects: Veroeffentlichungsspalten nur serverseitig', () => {
       `wp_${Date.now()}_${Math.random().toString(36).slice(2, 10)}@example.com`,
     ])).rows[0]!.id;
     // Mitglied in beiden Mandanten: deckt den Umzug per tenant_id ab.
-    await q(`INSERT INTO public.memberships(tenant_id, user_id, role) VALUES ($1,$3,'member'),($2,$3,'member')`,
+    // Rolle 'admin': erlaubt sowohl im voll migrierten Schema
+    // (memberships_role_check aus 20260621000000) als auch im lokalen Bootstrap.
+    // Auch ein Admin darf die Spalten nicht direkt setzen — Veroeffentlichung
+    // laeuft nur ueber siteos/publish-production (service_role).
+    await q(`INSERT INTO public.memberships(tenant_id, user_id, role) VALUES ($1,$3,'admin'),($2,$3,'admin')`,
       [ids.tA, ids.tB, ids.uA]);
     // Als Superuser angelegt (Testaufbau): ein bereits veroeffentlichtes Projekt.
     ids.pA = (await q<{ id: string }>(

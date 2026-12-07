@@ -153,7 +153,8 @@ describe('scene3d — Auslieferung (Standbild ohne WebGL und ohne Skript)', () =
     // Kein Skript, kein Bild-Request, keine externe Quelle.
     expect(section).not.toMatch(/<script|<img|<canvas|<iframe/i);
     expect(section).not.toMatch(/https?:\/\//);
-    expect(html.match(/<script\b[^>]*>/g) ?? []).toEqual(['<script type="application/ld+json">']);
+    // Einziges Skript-Element der Seite ist JSON-LD (Groß-/Kleinschreibung egal).
+    expect(html.match(/<script\b[^>]*>/gi) ?? []).toEqual(['<script type="application/ld+json">']);
   });
 
   it('vergibt weiter genau eine H1 und besteht die Live-Analyse', () => {

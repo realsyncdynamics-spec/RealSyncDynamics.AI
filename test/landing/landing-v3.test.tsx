@@ -65,7 +65,7 @@ describe('Startseite v3 — `/`', () => {
     expect(within(nav).getByRole('link', { name: 'Preise' })).toHaveAttribute('href', '#preise');
   });
 
-  it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
+  it('rendert alle neun SYNC-Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
     for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
@@ -88,12 +88,21 @@ describe('Startseite v3 — `/`', () => {
     expect(app).toContain('<Route path="/contact-sales"');
   });
 
-  it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
+  it('verlinkt die neun SYNC-Produkte direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
-      '/ki-bots', '/app-builder', '/governance-os', '/claude-code-optimizer',
+      '/landingpage-builder', '/app-builder', '/ki-bots', '/warteliste', '/claude-code-optimizer',
+      '/warteliste', '/governance-os', '/warteliste', '/api-docs',
     ]);
+    expect(PRODUCTS.map((p) => p.name)).toEqual([
+      'SYNC Pages', 'SYNC App Builder', 'SYNC Voice', 'SYNC Ads', 'SYNC Insights',
+      'SYNC CreatorSeal', 'SYNC Compliance', 'SYNC Workflow', 'SYNC Agent OS API',
+    ]);
+    const app = read('src/App.tsx');
+    for (const path of new Set(PRODUCTS.map((p) => p.href.split('?')[0]))) {
+      expect(app, path).toContain(`<Route path="${path}"`);
+    }
     expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
   });
 

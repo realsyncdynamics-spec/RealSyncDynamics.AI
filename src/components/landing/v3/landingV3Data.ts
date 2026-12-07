@@ -36,7 +36,7 @@ export function registryStatus(id: string): ImplementationStatus | null {
 
 export interface V3Product {
   key: string;
-  section: 'BUILD' | 'AUTOMATE' | 'GOVERN';
+  section: 'BUILD' | 'AUTOMATE' | 'GROW' | 'GOVERN';
   name: string;
   short: string;
   body: string;
@@ -50,19 +50,42 @@ export interface V3Product {
 }
 
 /**
- * Produktkatalog nach der Owner-Entscheidung vom 21.11.2026 (Definition A):
- * KI-Bots & Voice-Agenten · App Builder · Governance OS · Claude Code Optimizer.
- * Der Landingpage-Builder bleibt als Website-Modus des App Builders unter
- * `/landingpage-builder` erreichbar, ist aber kein eigenes Kernprodukt.
- * Status nur aus der Registry; Telefonie bleibt als Zusatzhinweis sichtbar.
+ * Produktkatalog nach Owner-Entscheidung 07.12.2026 (Zielarchitektur 2027):
+ * neun SYNC-Produkte statt der vier Produkte von Definition A (21.11.2026).
+ * Status nur aus der Registry. Wo kein Registry-Eintrag das Produkt trägt,
+ * steht kein Badge (keine erfundene Angabe). Produkte ohne eigene Produktseite
+ * führen zur Warteliste. Keine Preise (PUBLIC_PRICING_VISIBLE, shared/pricing.ts).
+ * `/claude-code-optimizer` bleibt erreichbar und dient als Einstieg für SYNC Insights.
  */
 export const PRODUCTS: readonly V3Product[] = [
   {
+    key: 'pages',
+    section: 'BUILD',
+    name: 'SYNC Pages',
+    short: 'Websites und Landingpages erstellen',
+    body: 'Website oder Landingpage aus einer Beschreibung entwerfen und in der Vorschau prüfen.',
+    flow: 'Beschreibung → Entwurf → Vorschau → Freigabe',
+    href: `/landingpage-builder?source=${SOURCE}`,
+    registryId: 'web-builder',
+    stageCaption: 'Beschreibung → Website → Vorschau',
+  },
+  {
+    key: 'app-builder',
+    section: 'BUILD',
+    name: 'SYNC App Builder',
+    short: 'Ideen in Web-Anwendungen verwandeln',
+    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Anwendungsentwurf in der Vorschau prüfen.',
+    flow: 'Idee → Entwurf → Vorschau → Freigabe',
+    href: `/app-builder?source=${SOURCE}`,
+    registryId: 'web-builder',
+    stageCaption: 'Idee → Entwurf → Anwendung',
+  },
+  {
     key: 'bots',
     section: 'AUTOMATE',
-    name: 'KI-Bots & Voice-Agenten',
+    name: 'SYNC Voice',
     short: 'Erreichbar bleiben und Kundenanfragen bearbeiten',
-    body: 'Ein Chat-Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
+    body: 'Ein Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
     flow: 'Anfrage → Antwort → Übergabe an das Team',
     href: `/ki-bots?source=${SOURCE}`,
     registryId: 'channel-bots',
@@ -70,20 +93,42 @@ export const PRODUCTS: readonly V3Product[] = [
     stageCaption: 'Anfrage → Antwort → Übergabe',
   },
   {
-    key: 'app-builder',
-    section: 'BUILD',
-    name: 'App Builder',
-    short: 'Ideen in Websites und Anwendungen verwandeln',
-    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Website- oder Anwendungsentwurf in der Vorschau prüfen.',
-    flow: 'Idee → Entwurf → Vorschau → Freigabe',
-    href: `/app-builder?source=${SOURCE}`,
-    registryId: 'web-builder',
-    stageCaption: 'Idee → Entwurf → Website oder App',
+    key: 'ads',
+    section: 'GROW',
+    name: 'SYNC Ads',
+    short: 'Werbemittel und Kampagnen vorbereiten',
+    body: 'Werbebilder, Videos und Beiträge entwerfen und planen. Veröffentlicht wird nur nach Ihrer Freigabe.',
+    flow: 'Idee → Entwurf → Freigabe → Kampagne',
+    href: `/warteliste?interest=ads&source=${SOURCE}`,
+    registryId: 'creative-studio',
+    stageCaption: 'Idee → Werbemittel → Freigabe',
+  },
+  {
+    key: 'insights',
+    section: 'GROW',
+    name: 'SYNC Insights',
+    short: 'Website und Sichtbarkeit analysieren',
+    body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
+    flow: 'Adresse eingeben → Befunde prüfen → abhaken',
+    href: `/claude-code-optimizer?source=${SOURCE}`,
+    registryId: 'cloud-code-optimizer',
+    stageCaption: 'Website → Befunde → Verbesserungen',
+  },
+  {
+    key: 'creatorseal',
+    section: 'GOVERN',
+    name: 'SYNC CreatorSeal',
+    short: 'Herkunft digitaler Inhalte dokumentieren',
+    body: 'Dateien registrieren, Integrität prüfen und technische Herkunftsnachweise erstellen. Keine rechtliche Garantie der Urheberschaft.',
+    flow: 'Datei → Prüfsumme → Nachweis',
+    href: `/warteliste?interest=creatorseal&source=${SOURCE}`,
+    registryId: null,
+    stageCaption: 'Datei → Prüfsumme → Nachweis',
   },
   {
     key: 'governance',
     section: 'GOVERN',
-    name: 'Governance OS',
+    name: 'SYNC Compliance',
     short: 'Befunde, Zuständigkeiten und Nachweise steuern',
     body: 'KI-Register, Risiken, Vorfälle, Betroffenenanfragen, Dienstleister und Freigaben an einem Ort.',
     flow: 'Befund → Zuständigkeit → Freigabe → Nachweis',
@@ -92,15 +137,26 @@ export const PRODUCTS: readonly V3Product[] = [
     stageCaption: 'Berechtigungen · Regeln · Nachweise',
   },
   {
-    key: 'optimizer',
-    section: 'BUILD',
-    name: 'Claude Code Optimizer',
-    short: 'Websites und Code gezielt verbessern',
-    body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
-    flow: 'Adresse eingeben → Befunde prüfen → abhaken',
-    href: `/claude-code-optimizer?source=${SOURCE}`,
-    registryId: 'cloud-code-optimizer',
-    stageCaption: 'Website & Code → gezielt verbessert',
+    key: 'workflow',
+    section: 'AUTOMATE',
+    name: 'SYNC Workflow',
+    short: 'Wiederkehrende Abläufe automatisieren',
+    body: 'Anwendungen verbinden und Abläufe mit Freigabeschritten kontrolliert ausführen lassen.',
+    flow: 'Auslöser → Ablauf → Freigabe → Ergebnis',
+    href: `/warteliste?interest=workflow&source=${SOURCE}`,
+    registryId: 'automation-n8n',
+    stageCaption: 'Auslöser → Ablauf → Ergebnis',
+  },
+  {
+    key: 'agent-api',
+    section: 'AUTOMATE',
+    name: 'SYNC Agent OS API',
+    short: 'Entwicklerzugang zur Agenten-Infrastruktur',
+    body: 'Eigene Anwendungen über eine kontrollierte Schnittstelle mit KI-Agenten verbinden. Zugang auf Anfrage.',
+    flow: 'Schlüssel → Aufruf → Freigabe → Ergebnis',
+    href: `/api-docs?source=${SOURCE}`,
+    registryId: null,
+    stageCaption: 'Schnittstelle · Agenten · Kontrolle',
   },
 ];
 

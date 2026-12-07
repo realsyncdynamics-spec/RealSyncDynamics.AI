@@ -166,8 +166,8 @@ export function LandingV3() {
             <a href="#produkte" className="lv3-card">
               <span className="lv3-meta">Direkter Produkteinstieg</span>
               <strong className="lv3-card-name">Das passende Produkt öffnen.</strong>
-              <span>Alle vier Produktseiten sind direkt erreichbar. Ein vorheriger Scan ist nicht nötig.</span>
-              <span className="lv3-card-cta">Vier Produkte ansehen <span aria-hidden="true">→</span></span>
+              <span>Alle neun SYNC-Produkte sind direkt erreichbar. Ein vorheriger Scan ist nicht nötig.</span>
+              <span className="lv3-card-cta">Neun Produkte ansehen <span aria-hidden="true">→</span></span>
             </a>
             <a href="#start" className="lv3-card">
               <span className="lv3-meta">Kostenloser Domain-Scan</span>
@@ -179,9 +179,9 @@ export function LandingV3() {
         </section>
 
         <section id="produkte" className="lv3-section" aria-labelledby="lv3-module-h">
-          <span className="lv3-eyebrow">Module</span>
+          <span className="lv3-eyebrow">Neun SYNC-Produkte</span>
           <h2 id="lv3-module-h" className="lv3-h2">Direkt ausprobieren.</h2>
-          <p className="lv3-text">Jede Karte führt zur Seite des Produkts.</p>
+          <p className="lv3-text">Jedes Produkt ist einzeln nutzbar. Jede Karte führt zur Produktseite oder, solange ein Produkt in Vorbereitung ist, zur Warteliste.</p>
           <div className="lv3-cards">
             {PRODUCTS.map((p, i) => {
               const st = productStatus(p);
@@ -207,7 +207,7 @@ export function LandingV3() {
             <span className="lv3-eyebrow">Vom Domain-Scan zur laufenden Übersicht</span>
             <h2 id="lv3-kundenweg-h" className="lv3-h2">Der Weg in sechs Schritten.</h2>
             <p className="lv3-text">
-              Die Schritte vier bis sechs sind freiwillig. KI-Bots &amp; Voice-Agenten lassen sich auch separat öffnen. Bei einer Website-Anpassung entsteht ein neuer Frontend-Entwurf; das bestehende Backend bleibt unverändert.
+              Die Schritte vier bis sechs sind freiwillig. SYNC Voice lässt sich auch separat öffnen. Bei einer Website-Anpassung entsteht ein neuer Frontend-Entwurf; das bestehende Backend bleibt unverändert.
             </p>
           </div>
           <ol className="lv3-steps" data-testid="v3-customer-journey">

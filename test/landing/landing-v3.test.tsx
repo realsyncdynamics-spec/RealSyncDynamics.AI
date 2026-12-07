@@ -71,7 +71,7 @@ describe('Startseite v3 — `/`', () => {
     for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
     expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
-    for (const [label, href] of [['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Widerruf', '/widerruf']]) {
+    for (const [label, href] of [['Impressum', '/legal/impressum'], ['Datenschutz', '/legal/privacy'], ['Widerruf', '/legal/widerruf']]) {
       expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
   });

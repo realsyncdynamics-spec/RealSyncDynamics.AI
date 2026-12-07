@@ -26,6 +26,7 @@ import {
 import { pageToPuckData, toPageEdit, type PuckPageData } from './blueprintPuckAdapter';
 import { renderCanvasCss } from './editorCss';
 import { createSiteOsPuckConfig, type CanvasMetadata } from './puckConfig';
+import { HeroImageGeneratorContext, type HeroImageGenerator } from './HeroImageField';
 
 export interface SiteOsBlockEditorProps {
   /** Der zuletzt gespeicherte Stand — Grundlage jeder Bearbeitung. */
@@ -71,6 +72,11 @@ export interface SiteOsBlockEditorProps {
    * der Gastgeber — ohne Angabe die Leinwand, wie bisher.
    */
   mobilePane?: 'left' | 'canvas' | 'right';
+  /**
+   * Bildgenerierung für das Hero-Bild (M6), an den aktiven Mandanten
+   * gebunden. Ohne Angabe zeigt das Bildfeld nur den gespeicherten Stand.
+   */
+  imageGenerator?: HeroImageGenerator;
 }
 
 /** Sichtbarkeitsklassen einer Spalte: unterhalb `lg` nur die gewählte. */
@@ -149,7 +155,7 @@ export default function SiteOsBlockEditor(props: SiteOsBlockEditorProps): ReactE
   const {
     storedBlueprint, localBlueprint, template, pagePath, pageData,
     onPageDataChange, canvasWidth, asideLeft, asideRight, canvasHeader, revision,
-    renderLeft, renderRight, mobilePane = 'canvas',
+    renderLeft, renderRight, mobilePane = 'canvas', imageGenerator,
   } = props;
 
   const storedPage = storedBlueprint.pages.find((p) => p.path === pagePath) ?? storedBlueprint.pages[0];
@@ -187,6 +193,7 @@ export default function SiteOsBlockEditor(props: SiteOsBlockEditorProps): ReactE
 
   return (
     <CanvasCssContext.Provider value={canvasCss}>
+      <HeroImageGeneratorContext.Provider value={imageGenerator ?? null}>
       <Puck
         key={`${revision}:${storedPage.path}`}
         config={config}
@@ -243,6 +250,7 @@ export default function SiteOsBlockEditor(props: SiteOsBlockEditorProps): ReactE
           </aside>
         </div>
       </Puck>
+      </HeroImageGeneratorContext.Provider>
     </CanvasCssContext.Provider>
   );
 }

@@ -14,6 +14,7 @@
 import { postEdgeFunction } from '../edgeFunction';
 import type { OptimizerIssue, OptimizerScanResult, OptimizerSeverity } from './types';
 import { domainFromUrl, normalizeUrl } from './state';
+import { assessAuditResult } from '../../features/audit/scanAssessment';
 
 /** Teilmenge der `gdpr-audit`-Antwort, die wir konsumieren. */
 interface GdprAuditIssue {
@@ -28,6 +29,10 @@ interface GdprAuditReport {
   score?: number;
   issues?: GdprAuditIssue[];
   fetched?: boolean;
+  fetched_status?: number | null;
+  fetch_error?: string | null;
+  coverage?: 'full' | 'limited' | 'failed';
+  coverage_notice?: string | null;
 }
 
 const VALID_SEVERITIES: OptimizerSeverity[] = ['critical', 'high', 'medium', 'low', 'info'];
@@ -60,6 +65,20 @@ export async function runOptimizerScan(rawUrl: string, scannedAt: string): Promi
     },
     { requireAuth: false },
   );
+
+  // Nicht auswertbar (z. B. Domain existiert nicht → sonst 88/100): kein
+  // Score, sondern eine lesbare Meldung — dieselben Regeln wie /audit.
+  const assessment = assessAuditResult({
+    coverage: report.coverage,
+    coverage_notice: report.coverage_notice,
+    fetched: report.fetched,
+    fetched_status: report.fetched_status,
+    fetch_error: report.fetch_error,
+    issues: (report.issues ?? []).map((i) => ({ id: i.id ?? '', detail: i.detail })),
+  });
+  if (!assessment.assessable) {
+    throw new Error(assessment.notice ?? 'Für diese Seite liegt kein belastbares Ergebnis vor.');
+  }
 
   const issues: OptimizerIssue[] = (report.issues ?? []).map((i, idx) => ({
     id: i.id ?? `issue-${idx}`,

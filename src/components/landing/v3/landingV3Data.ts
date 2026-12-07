@@ -208,7 +208,7 @@ export function faqs(): Array<{ q: string; a: string }> {
   return [
     {
       q: 'Brauche ich für den Website-Scan ein Konto?',
-      a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und erhalten das Ergebnis direkt.',
+      a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und sehen das Ergebnis direkt danach auf der Seite.',
     },
     // Preisfrage nur, solange Preispakete öffentlich gezeigt werden (Owner 03.12.2026).
     ...(PUBLIC_PRICING_VISIBLE
@@ -231,12 +231,12 @@ export function faqs(): Array<{ q: string; a: string }> {
 export const COMPANY_LINE = `© ${new Date().getFullYear()} ${COMPANY.companyName} · ${COMPANY.headquartersAddress.city}`;
 
 export const LEGAL_LINKS: ReadonlyArray<{ to: string; label: string }> = [
-  { to: '/impressum', label: 'Impressum' },
-  { to: '/datenschutz', label: 'Datenschutz' },
-  { to: '/agb', label: 'AGB' },
-  { to: '/avv', label: 'AVV' },
-  { to: '/widerruf', label: 'Widerruf' },
+  { to: '/legal/impressum', label: 'Impressum' },
+  { to: '/legal/privacy', label: 'Datenschutz' },
+  { to: '/legal/terms', label: 'AGB' },
+  { to: '/legal/avv', label: 'AVV' },
+  { to: '/legal/widerruf', label: 'Widerruf' },
   { to: '/legal/sub-processors', label: 'Unterauftragsverarbeiter' },
-  { to: '/sicherheit', label: 'Sicherheit' },
-  { to: '/kontakt', label: 'Kontakt' },
+  { to: '/security', label: 'Sicherheit' },
+  { to: '/contact-sales', label: 'Kontakt' },
 ];

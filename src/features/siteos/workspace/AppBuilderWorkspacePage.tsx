@@ -47,11 +47,12 @@ import {
 } from '../publishUpsell';
 import { PublishUpsellNotice } from './PublishUpsellNotice';
 import {
-  bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, errorMessage, evaluatePublish, listAgentRuns, listBlueprintChain, listCustodyEvents,
+  bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, errorMessage, evaluatePublish, generateHeroImage, listAgentRuns, listBlueprintChain, listCustodyEvents,
   listEvaluations, loadLatestBlueprint,
   type AgentRunRow, type CustodyEventRow, type EvaluationRow, type PublishPreviewResponse, type PublishProductionResponse, type StoredBlueprintRow,
 } from '../siteOsApi';
 import { toPageEdit, type PuckPageData } from '../editor/blueprintPuckAdapter';
+import type { HeroImageGenerator } from '../editor/HeroImageField';
 import {
   AssistantPanel, ConsolePanel, GovernancePanel, GovernanceStatusChip, HistoryPanel, ProblemsPanel, ProjectNav,
   RIGHT_TABS, SECTION_LABEL, governanceStatus,
@@ -171,6 +172,18 @@ export default function AppBuilderWorkspacePage(): ReactElement {
     setUpsellOpen(true);
     log('info', `${context}: Recht siteos.publish fehlt — Veröffentlichen ist mit dem passenden Abo möglich.`);
   }, [log]);
+
+  // Bildgenerierung (M6) für das Hero-Bildfeld — an den aktiven Mandanten gebunden.
+  const heroImageGenerator = useMemo<HeroImageGenerator | undefined>(() => {
+    if (!activeTenantId) return undefined;
+    return async ({ prompt, ratio, alt }) => {
+      const result = await generateHeroImage({ tenantId: activeTenantId, prompt, ratio, alt });
+      log(result.kind === 'ok' ? 'ok' : 'error', result.kind === 'ok'
+        ? `KI-Bild erzeugt (${result.media.provenance.model}), Prüfpfad ${result.media.provenance.requestId}.`
+        : `Bildgenerierung abgelehnt: ${result.message}`);
+      return result;
+    };
+  }, [activeTenantId, log]);
 
   // ── Laden ────────────────────────────────────────────────────────────
   const loadGovernance = useCallback(async (tenantId: string, siteSlug: string) => {
@@ -756,6 +769,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
               canvasHeader={canvasHeader}
               renderRight={(parts) => rightColumn(parts.fields)}
               mobilePane={editorPane}
+              imageGenerator={heroImageGenerator}
               renderLeft={(parts) => (
                 <ProjectNav tab={navTab} onTab={setNavTab} blueprint={localBlueprint} pagePath={pagePath} onOpenPage={setPagePath} onPageOperations={(ops) => void persist(ops)} busy={saving || busy} puck={parts} />
               )}

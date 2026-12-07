@@ -1,6 +1,6 @@
 -- P1-01: Anfragen-Inbox für SYNC Pages (Formulare veröffentlichter Seiten).
 -- ADDITIV / NON-BREAKING. Zwei neue Tabellen + drei Funktionen, keine
--- Änderung an bestehenden Objekten, kein DROP TABLE, kein DELETE auf Bestand.
+-- Änderung an bestehenden Objekten, keine gelöschten Tabellen, kein DELETE auf Bestand.
 --
 -- STATUS: Migrationsdatei liegt im Repo, wird OHNE Einzel-Freigabe des Owners
 -- NICHT angewendet (AGENTS.md → Freigaben).

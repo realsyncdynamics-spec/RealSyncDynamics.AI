@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       repo: createSupabaseRepo(admin),
       turnstileSecret,
       verifyTurnstile: createTurnstileVerifier(turnstileSecret),
-      // notifier: bewusst nicht gesetzt — Mailweg offen (notify.ts).
+      // Kein Notifier gesetzt — Mailweg offen (notify.ts).
     });
   } catch (e) {
     console.error('[site-inbox]', e instanceof Error ? e.message : String(e));

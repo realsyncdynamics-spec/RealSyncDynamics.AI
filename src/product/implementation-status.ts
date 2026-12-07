@@ -836,7 +836,7 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     evidence: [
       'supabase/functions/site-inbox/handler.ts',
       'supabase/functions/site-inbox/logic.ts',
-      'supabase/migrations/20261207120000_site_inbox.sql',
+      'supabase/migrations/20261207143000_site_inbox.sql',
       'packages/siteos-core/src/render/renderer.ts',
       'src/features/site-inbox/SiteInboxView.tsx',
       'test/edge/site-inbox.test.ts',

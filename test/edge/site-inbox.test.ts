@@ -371,7 +371,7 @@ describe('site-inbox Struktur', () => {
   });
 
   it('Migration: RLS je Mandant, kein anon-Zugriff, Löschfrist, nichts Destruktives', () => {
-    const sql = readFileSync(resolve('supabase/migrations/20261207120000_site_inbox.sql'), 'utf8');
+    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
     expect(sql).toContain('ALTER TABLE public.site_inquiries ENABLE ROW LEVEL SECURITY');
     expect(sql).toMatch(/ON public\.site_inquiries FOR SELECT TO authenticated\s+USING \(public\.is_tenant_member\(tenant_id\)\)/);
     expect(sql).toContain('REVOKE ALL ON public.site_inquiries FROM PUBLIC, anon, authenticated;');

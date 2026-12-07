@@ -12,7 +12,18 @@
 //   3. Builder: Entitlement siteos.builder (nur feature app_builder_code)
 //   4. Politik: Profil-Allowlist, max_tokens-Clamp, system_prompt-Regeln
 //   5. Rate-Limit pro Principal (ohne feature) + optional Feature-Bucket
+//   5b. Not-Aus je Mandant (M1 CP-02, agent_configuration.enabled) — false →
+//      403 AGENT_DISABLED, Lesefehler → 503 KILL_SWITCH_UNAVAILABLE; KEIN PDP,
+//      keine Kontingentprüfung, kein Provider; Evidence `ai:call_blocked` mit
+//      Grund `kill_switch`. Siehe _shared/agentKillSwitch.ts.
 //   6. PDP (PEP) mit Tenant, Provider, Modell und Region — fail-closed (MP-0)
+//   6b. Kontingent-Reservierung des Mandanten (M1 CP-01, D2) — atomar in der
+//      DB (ai_quota_reserve): Aufrufe +1, Tokens = geschätzte Eingabe +
+//      geklemmtes max_tokens. Überschritten → 402 QUOTA_EXCEEDED, Request-ID
+//      schon reserviert → 409 DUPLICATE_REQUEST_ID, Prüf-/DB-Fehler → 503
+//      QUOTA_CHECK_UNAVAILABLE; in allen Fällen KEIN Provider-Aufruf, Evidence
+//      `blocked` an derselben Request-ID. Nach Erfolg settle (tatsächlicher
+//      Verbrauch), bei Fehler/Abbruch release — siehe ai-gateway/quota.ts.
 //   7. Evidence-Reservierung `ai:call_started` — schlägt sie fehl, KEIN
 //      Provider-Aufruf (503 EVIDENCE_UNAVAILABLE) (MP-0)
 //   8. Provider, danach Abschluss `ai:call` / `ai:call_failed`. Scheitert der
@@ -98,6 +109,7 @@ import {
   embedXmpInJpeg,
 } from '../_shared/aiGateway/imageProvenance.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { decideKillSwitch, KILL_SWITCH_REASON, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 export type { AiEvidenceEventInsert };
 export const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
@@ -154,6 +166,66 @@ export function usageTokens(usage: AiGatewayUsage | undefined | null): number {
       + (Number.isFinite(usage.output_tokens) ? usage.output_tokens ?? 0 : 0);
   return total > 0 ? Math.floor(total) : 0;
 }
+
+/** Eingabe der Kontingent-Reservierung VOR dem Provider-Aufruf (M1 CP-01, D2). */
+export interface QuotaCheck {
+  /** Aus dem Principal (requireAuthAndTenant bzw. signierte Bestätigung), nie aus dem Body. */
+  tenantId: string;
+  path: 'user' | 'service';
+  userId: string | null;
+  internalCaller: InternalCaller | null;
+  feature: string;
+  route: string;
+  /** Idempotenzschlüssel der Reservierung (= Request-ID des Prüfpfads). */
+  requestId: string;
+  /** Zu reservierende Aufrufe (immer 1). */
+  calls: number;
+  /** Zu reservierende Tokens: geschätzte Eingabe + geklemmtes max_tokens. */
+  tokens: number;
+}
+
+/** Abrechnung einer Reservierung nach Erfolg: tatsächlicher Verbrauch. */
+export interface QuotaSettlement extends UsageBooking {
+  requestId: string;
+  calls: number;
+}
+
+/** Freigabe einer Reservierung bei Fehler/Abbruch (keine Buchung). */
+export interface QuotaRelease {
+  tenantId: string;
+  requestId: string;
+  reason: string;
+}
+
+/**
+ * Router-Default für max_tokens, wenn die Politik keinen Wert setzt
+ * (_shared/aiGateway/router.ts DEFAULTS.maxTokens). Nur für die Schätzung.
+ */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 1200;
+/** Zuschlag je Aufruf für Chat-Vorlage/Rollen-Token in der Schätzung. */
+export const RESERVATION_OVERHEAD_TOKENS = 32;
+
+/**
+ * Token-Reservierung VOR dem Provider-Aufruf: geschätzte Eingabe (UTF-8-Bytes
+ * / 3, aufgerundet, plus Zuschlag) + geklemmtes max_tokens (embed: keine
+ * Ausgabe). Eine SCHÄTZUNG, keine Messung — settle bucht den echten Verbrauch.
+ */
+export function estimateReservedTokens(request: AiGatewayRequest, op: string): number {
+  const input = typeof request.input === 'string' ? request.input : JSON.stringify(request.input ?? '');
+  const schema = request.response_schema === undefined ? '' : JSON.stringify(request.response_schema);
+  const text = `${request.system_prompt ?? ''}\n${input}\n${schema}`;
+  const bytes = new TextEncoder().encode(text).length;
+  const inputTokens = Math.ceil(bytes / 3) + RESERVATION_OVERHEAD_TOKENS;
+  const maxOut = typeof request.max_tokens === 'number' && Number.isFinite(request.max_tokens) && request.max_tokens > 0
+    ? Math.floor(request.max_tokens)
+    : DEFAULT_MAX_OUTPUT_TOKENS;
+  return inputTokens + (op === 'embed' ? 0 : maxOut);
+}
+
+/** Ergebnis: ok, oder Ablehnung (402 überschritten, 5xx Prüfung nicht möglich). */
+export type QuotaDecision =
+  | { ok: true }
+  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
 
 export interface PdpVerdict {
   decision: string;
@@ -221,6 +293,33 @@ export interface GatewayHandlerDeps {
    * Abhängigkeit, wird nicht gebucht.
    */
   recordUsage?: (booking: UsageBooking) => Promise<void>;
+  /**
+   * Kontingent-Reservierung (M1 CP-01, D2) VOR Evidence-Reservierung und
+   * Provider-Aufruf, nur für Aufrufe mit Mandant (wie die Buchung). index.ts
+   * verdrahtet sie immer (Vertragstest). Fail-closed: `ok:false` → Ablehnung
+   * mit dem gelieferten Status; wirft die Prüfung → 503
+   * QUOTA_CHECK_UNAVAILABLE. Fehlt die Abhängigkeit (nur Test-Harnesses),
+   * wird nicht geprüft.
+   */
+  checkQuota?: (q: QuotaCheck) => Promise<QuotaDecision>;
+  /**
+   * Abrechnung einer von checkQuota angelegten Reservierung nach Erfolg (D2).
+   * Ist sie verdrahtet, ERSETZT sie recordUsage für diesen Aufruf (die RPC
+   * bucht selbst in usage_events) — keine Doppelbuchung. Fehler werden als
+   * Alarm geloggt; die Reservierung verfällt dann nach ihrer Ablaufzeit.
+   */
+  settleQuota?: (s: QuotaSettlement) => Promise<void>;
+  /** Freigabe einer von checkQuota angelegten Reservierung bei Fehler/Abbruch (D2). */
+  releaseQuota?: (r: QuotaRelease) => Promise<void>;
+  /**
+   * Not-Aus je Mandant (M1 CP-02) — als ERSTE Prüfung in govern(), vor PDP,
+   * Kontingent, Evidence-Reservierung und Provider. Liest
+   * agent_configuration.enabled frisch pro Aufruf (kein Cache). 'disabled' →
+   * 403 AGENT_DISABLED; wirft → 503 KILL_SWITCH_UNAVAILABLE (fail-closed).
+   * Nur für Aufrufe mit Mandant. index.ts verdrahtet sie immer (Vertragstest);
+   * fehlt die Abhängigkeit (nur Test-Harnesses), wird nicht geprüft.
+   */
+  checkKillSwitch?: (tenantId: string) => Promise<KillSwitchState>;
   /**
    * Schreibt Evidence nach ai_evidence_events (MP-0, fail-closed):
    * `ai:call_started` VOR dem Provider — Fehler oder fehlende Abhängigkeit
@@ -394,6 +493,100 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     }
   }
 
+  // ── Kontingent-Reservierung (M1 CP-01, D2, fail-closed) ────────────
+
+  /**
+   * 'reserved' = Reservierung angelegt (muss settle/release folgen),
+   * 'skipped' = keine Prüfung (kein Mandant / nicht verdrahtet),
+   * Response = KEIN Provider-Aufruf.
+   */
+  async function enforceQuota(
+    p: Principal, route: string, op: string, request: AiGatewayRequest, requestId: string,
+  ): Promise<'reserved' | 'skipped' | Response> {
+    if (!deps.checkQuota || !p.tenantId) return 'skipped';
+    const feature = request.feature;
+    let decision: QuotaDecision;
+    try {
+      decision = await deps.checkQuota({
+        tenantId: p.tenantId,
+        path: p.kind,
+        userId: p.kind === 'user' ? p.userId : null,
+        internalCaller: p.kind === 'service' ? p.caller : null,
+        feature,
+        route,
+        requestId,
+        calls: 1,
+        tokens: estimateReservedTokens(request, op),
+      });
+    } catch (e) {
+      log({ scope: 'ai-gateway-quota', event: 'check_failed', severity: 'critical', tenant_id: p.tenantId, feature, route, request_id: requestId, error: String((e as Error)?.message ?? e).slice(0, 200) });
+      return jsonError(503, 'QUOTA_CHECK_UNAVAILABLE', 'Anfrage abgelehnt: Die Kontingentprüfung ist nicht verfügbar.', corsHeaders);
+    }
+    if (decision && decision.ok === true) return 'reserved';
+    if (!decision || typeof decision !== 'object') {
+      // Unklare Antwort der Prüfung gilt als Fehler — nie als Freigabe.
+      log({ scope: 'ai-gateway-quota', event: 'check_failed', severity: 'critical', tenant_id: p.tenantId, feature, route, request_id: requestId, error: 'invalid decision' });
+      return jsonError(503, 'QUOTA_CHECK_UNAVAILABLE', 'Anfrage abgelehnt: Die Kontingentprüfung ist nicht verfügbar.', corsHeaders);
+    }
+    log({ scope: 'ai-gateway-quota', event: 'denied', tenant_id: p.tenantId, feature, route, request_id: requestId, code: decision.code });
+    const status = Number.isInteger(decision.status) && decision.status >= 400 ? decision.status : 402;
+    return jsonError(status, decision.code || 'QUOTA_EXCEEDED', decision.message, corsHeaders, decision.details);
+  }
+
+  /** Nur für Reservierungen, die DIESER Aufruf angelegt hat (nie für 409-Duplikate). */
+  async function releaseQuota(p: Principal, g: Governed, reason: string): Promise<void> {
+    if (!g.quotaReserved || !p.tenantId || !deps.releaseQuota) return;
+    try {
+      await deps.releaseQuota({ tenantId: p.tenantId, requestId: g.requestId, reason });
+    } catch (e) {
+      log({ scope: 'ai-gateway-quota', event: 'release_failed', severity: 'critical', alert: true, tenant_id: p.tenantId, request_id: g.requestId, reason, error: String((e as Error)?.message ?? e).slice(0, 200) });
+    }
+  }
+
+  /**
+   * Verbrauch nach Erfolg: mit Reservierung → settle (bucht selbst), sonst
+   * die bisherige Buchung (recordUsage). Fehler brechen die Antwort nicht.
+   */
+  async function settleOrBook(p: Principal, g: Governed, route: string, feature: string, usage: AiGatewayUsage | undefined | null): Promise<void> {
+    if (g.quotaReserved && p.tenantId && deps.settleQuota) {
+      const settlement: QuotaSettlement = {
+        tenantId: p.tenantId,
+        path: p.kind,
+        userId: p.kind === 'user' ? p.userId : null,
+        internalCaller: p.kind === 'service' ? p.caller : null,
+        feature,
+        route,
+        tokens: usageTokens(usage),
+        requestId: g.requestId,
+        calls: 1,
+      };
+      try {
+        await deps.settleQuota(settlement);
+      } catch (e) {
+        log({ scope: 'ai-gateway-quota', event: 'settle_failed', severity: 'critical', alert: true, tenant_id: p.tenantId, feature, route, request_id: g.requestId, error: String((e as Error)?.message ?? e).slice(0, 200) });
+      }
+      return;
+    }
+    await bookUsage(p, route, feature, usage);
+  }
+
+  // ── Not-Aus je Mandant (M1 CP-02, fail-closed) ─────────────────────
+
+  /** null = weiter; Response = KEIN Provider-Aufruf. */
+  async function enforceKillSwitch(p: Principal, route: string, feature: string, requestId: string): Promise<Response | null> {
+    if (!deps.checkKillSwitch || !p.tenantId) return null;
+    const tenantId = p.tenantId;
+    const decision = await decideKillSwitch(() => deps.checkKillSwitch!(tenantId));
+    if (decision.ok) return null;
+    log({
+      scope: 'ai-gateway-kill-switch',
+      event: decision.status === 403 ? 'denied' : 'check_failed',
+      severity: decision.status === 403 ? 'warning' : 'critical',
+      tenant_id: tenantId, feature, route, request_id: requestId, code: decision.code,
+    });
+    return jsonError(decision.status, decision.code, decision.message, corsHeaders);
+  }
+
   // ── Evidence pro KI-Call (WP9 / M3, fail-closed seit MP-0) ─────────
 
   interface EvidenceOutcome {
@@ -518,6 +711,8 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     requestId: string;
     startedAt: number;
     governance?: { decision: string; reasons: string[] };
+    /** true = dieser Aufruf hat eine Kontingent-Reservierung angelegt (D2). */
+    quotaReserved: boolean;
   }
 
   /**
@@ -536,6 +731,23 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     request.trace_id = requestId;
     const target = providerTarget(request.model_profile);
     const planned = resolveResidencyAndRegion(target.provider, undefined, undefined, target.localRegion);
+
+    // M1 CP-02: Not-Aus je Mandant als erste Sperre — vor PDP, Kontingent
+    // (inkl. Reservierung), Evidence-Reservierung und Provider.
+    const killed = await enforceKillSwitch(p, route, request.feature, requestId);
+    if (killed) {
+      const code = await errorCodeOf(killed);
+      await finalizeEvidence(p, route, op, request, target, {
+        stage: 'blocked',
+        verdict: 'block',
+        reasons: code ? [KILL_SWITCH_REASON, code] : [KILL_SWITCH_REASON],
+        errorCode: code,
+        provider: target.provider,
+        requestId,
+        latencyMs: Math.max(0, now() - startedAt),
+      });
+      return killed;
+    }
 
     const verdict = await deps.pdpCheck({
       tenantId: p.tenantId,
@@ -560,6 +772,22 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       return verdict;
     }
 
+    // M1 CP-01 / D2: Kontingent reservieren VOR Evidence-Reservierung und Provider-Aufruf.
+    const quota = await enforceQuota(p, route, op, request, requestId);
+    if (quota instanceof Response) {
+      const quotaDenied = quota;
+      const code = await errorCodeOf(quotaDenied);
+      await finalizeEvidence(p, route, op, request, target, {
+        stage: 'blocked',
+        verdict: 'block',
+        reasons: code ? [code] : [],
+        provider: target.provider,
+        requestId,
+        latencyMs: Math.max(0, now() - startedAt),
+      });
+      return quotaDenied;
+    }
+
     const reserved = await reserveEvidence(p, route, op, request, target, {
       stage: 'started',
       verdict: verdict?.decision ?? 'allow',
@@ -570,12 +798,16 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       requestId,
       latencyMs: 0,
     });
-    if (!reserved) return evidenceUnavailable();
+    const quotaReserved = quota === 'reserved';
+    if (!reserved) {
+      await releaseQuota(p, { target, verdict, requestId, startedAt, quotaReserved }, 'EVIDENCE_UNAVAILABLE');
+      return evidenceUnavailable();
+    }
 
     const governance = verdict && verdict.decision === 'warn'
       ? { decision: verdict.decision, reasons: verdict.reasons.map((r) => r.text_de) }
       : undefined;
-    return { target, verdict, requestId, startedAt, governance };
+    return { target, verdict, requestId, startedAt, governance, quotaReserved };
   }
 
   function completedOutcome(g: Governed, result: Record<string, unknown> | AiStreamChunk | undefined, request: AiGatewayRequest): EvidenceOutcome {
@@ -802,7 +1034,9 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
 
     const gateway = await deps.buildGateway();
     if (gateway instanceof Response) {
-      await finalizeEvidence(principal, '/', op, request, g.target, failedOutcome(g, (await errorCodeOf(gateway)) ?? 'PROVIDER_UNAVAILABLE'));
+      const code = (await errorCodeOf(gateway)) ?? 'PROVIDER_UNAVAILABLE';
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/', op, request, g.target, failedOutcome(g, code));
       return gateway;
     }
 
@@ -815,23 +1049,27 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       try {
         result = await call.call(gateway, request);
       } catch (error) {
-        await finalizeEvidence(principal, '/', op, request, g.target, failedOutcome(g, mapGatewayError(error).code));
+        const code = mapGatewayError(error).code;
+        await releaseQuota(principal, g, code);
+        await finalizeEvidence(principal, '/', op, request, g.target, failedOutcome(g, code));
         throw error;
       }
       const usage = result.usage as AiGatewayUsage | undefined;
-      await bookUsage(principal, '/', request.feature, usage);
+      await settleOrBook(principal, g, '/', request.feature, usage);
       const outcome = completedOutcome(g, result, request);
       const ok = await finalizeEvidence(principal, '/', op, request, g.target, outcome);
       return markIncomplete(jsonResponse({ ok: true, ...result, ...extra }, 200, corsHeaders), ok);
     }
     if (op === 'stream') {
       return streamNdjson(gateway, request, g.governance, async (usage, doneChunk) => {
-        await bookUsage(principal, '/', request.feature, usage);
+        await settleOrBook(principal, g, '/', request.feature, usage);
         return await finalizeEvidence(principal, '/', 'stream', request, g.target, completedOutcome(g, { ...doneChunk, usage }, request));
       }, async (code) => {
+        await releaseQuota(principal, g, code);
         await finalizeEvidence(principal, '/', 'stream', request, g.target, failedOutcome(g, code));
       });
     }
+    await releaseQuota(principal, g, 'BAD_REQUEST');
     return jsonError(400, 'BAD_REQUEST', `unknown op: ${op}`, corsHeaders);
   }
 
@@ -979,15 +1217,18 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
 
     const gateway = await deps.buildGateway();
     if (gateway instanceof Response) {
-      await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions', request, g.target, failedOutcome(g, (await errorCodeOf(gateway)) ?? 'PROVIDER_UNAVAILABLE'));
+      const code = (await errorCodeOf(gateway)) ?? 'PROVIDER_UNAVAILABLE';
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions', request, g.target, failedOutcome(g, code));
       return gateway;
     }
 
     if (body.stream === true) {
       return streamOpenAiCompat(gateway, request, async (usage, doneChunk) => {
-        await bookUsage(principal, '/v1/chat/completions', request.feature, usage);
+        await settleOrBook(principal, g, '/v1/chat/completions', request.feature, usage);
         return await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions.stream', request, g.target, completedOutcome(g, { ...doneChunk, usage }, request));
       }, async (code) => {
+        await releaseQuota(principal, g, code);
         await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions.stream', request, g.target, failedOutcome(g, code));
       });
     }
@@ -996,11 +1237,12 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       response = parsed.wantsJson ? await gateway.extractJson(request) : await gateway.generate(request);
     } catch (error) {
       const mapped = mapGatewayError(error);
+      await releaseQuota(principal, g, mapped.code);
       await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions', request, g.target, failedOutcome(g, mapped.code));
       return jsonError(mapped.status, mapped.code, mapped.message, corsHeaders);
     }
     const usage = response.usage as AiGatewayUsage | undefined;
-    await bookUsage(principal, '/v1/chat/completions', request.feature, usage);
+    await settleOrBook(principal, g, '/v1/chat/completions', request.feature, usage);
     const ok = await finalizeEvidence(principal, '/v1/chat/completions', 'chat.completions', request, g.target, completedOutcome(g, response, request));
     // deno-lint-ignore no-explicit-any
     return markIncomplete(jsonResponse(formatChatResponse(response as any, request.model_profile), 200, corsHeaders), ok);

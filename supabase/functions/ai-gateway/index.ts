@@ -56,6 +56,8 @@ import {
   type ProviderTarget,
   type UsageBooking,
 } from './handler.ts';
+import { createGatewayQuotaReservation } from './quota.ts';
+import { readAgentKillSwitch, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 // Per-instance rate-limit windows (pro Edge-Isolate, verfallen beim
 // Cold-Start). Schlüssel seit der P0-Härtung: Nutzer/Tenant/interner
@@ -204,7 +206,10 @@ async function anonAuditLog(): Promise<AnonAuditLog | null> {
 }
 
 // Verbrauch je Mandant (#1646): dieselben Schlüssel wie _shared/ai.ts.
-// Nur Buchung, keine Kontingentsperre — die bleibt ein eigener Schritt.
+// Seit D2 bucht für Aufrufe MIT Reservierung ai_quota_settle (siehe unten);
+// der Handler ruft recordUsage dann nicht. Diese Buchung bleibt nur als
+// Rückfall für Aufrufe ohne Reservierung (heute keine: jeder Aufruf mit
+// Mandant reserviert).
 async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   const admin = await getPdpAdmin();
   if (!admin) throw new Error('usage admin client not configured');
@@ -218,6 +223,26 @@ async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   };
   await recordUsage(admin, b.tenantId, 'limit.ai_calls_monthly', 1, meta);
   if (b.tokens > 0) await recordUsage(admin, b.tenantId, 'limit.ai_tokens_monthly', b.tokens, meta);
+}
+
+// Kontingent-Reservierung je Mandant (M1 CP-01, Entscheidung D2), Logik in
+// ./quota.ts (vitest-geprüft), atomar in der DB
+// (20261205120000_ai_quota_reservations.sql): reserve VOR dem Provider,
+// settle nach Erfolg, release bei Fehler. Regel wie _shared/quotaRule.ts
+// (fehlender Plan-Schlüssel = keine Planprüfung, globale hard_limit greift;
+// -1 unbegrenzt; 0 kein Kontingent). Überschritten → 402 QUOTA_EXCEEDED,
+// Request-ID belegt → 409, DB-/Konfigurationsfehler oder fehlender Admin-
+// Client → 503 QUOTA_CHECK_UNAVAILABLE (fail-closed).
+// VORAUSSETZUNG: Die Migration muss VOR dieser Function bereitgestellt sein —
+// ohne die RPCs lehnt der Gateway jeden Aufruf mit Mandant mit 503 ab.
+// Die Token-Reservierung ist eine Schätzung; siehe quota.ts „Grenzen".
+const gatewayQuota = createGatewayQuotaReservation({ getAdmin: getPdpAdmin });
+
+// Not-Aus je Mandant (M1 CP-02): agent_configuration.enabled = false sperrt
+// alle KI-Aufrufe des Mandanten. Frisch pro Aufruf gelesen (kein Cache);
+// fehlender Admin-Client oder Lesefehler → wirft → 503 (fail-closed).
+async function checkGatewayKillSwitch(tenantId: string): Promise<KillSwitchState> {
+  return await readAgentKillSwitch(await getPdpAdmin(), tenantId);
 }
 
 // Evidence pro KI-Call (WP9 / M3, MP-0 fail-closed): append-only Einträge in
@@ -239,6 +264,10 @@ Deno.serve(createAiGatewayHandler({
   providerTarget,
   anonAuditLog,
   recordUsage: recordGatewayUsage,
+  checkKillSwitch: checkGatewayKillSwitch,
+  checkQuota: gatewayQuota.checkQuota,
+  settleQuota: gatewayQuota.settleQuota,
+  releaseQuota: gatewayQuota.releaseQuota,
   recordEvidence: recordGatewayEvidence,
   minuteWindows: MINUTE_WINDOWS,
   hourWindows: HOUR_WINDOWS,

@@ -206,6 +206,39 @@ Status nur aus `src/product/implementation-status.ts`.
 
 ---
 
+## Produktstrategie — Founder-Entscheid vom 2026-11-25
+
+### K6 — Reihenfolge der Produkte  · ✅ ENTSCHIEDEN am 2026-11-25
+Ersetzt eine frühere Fassung vom selben Tag, in der Landingpage-Builder und
+Voice Agent beide P1 waren.
+
+| Priorität | Produkt | Rolle |
+|---|---|---|
+| P0 | Governance OS | Verpflichtende Kontrollschicht für alle Produkte; keine eigene Vermarktungspriorität |
+| P1 | Landingpage-Builder | Erstes Verkaufsprodukt, Teil des App Builders |
+| P2 | Voice Agent / AI Receptionist | Zweites Verkaufsprodukt |
+| P3 | App Builder, Automation OS, Software Factory | Danach |
+| P4 | Creative Studio | Danach |
+
+**Ändert an K4:** nur die Reihenfolge. Der AI Receptionist ist nicht mehr der
+erste Kundenablauf, sondern P2 nach dem Landingpage-Builder. Positionierung
+(„KI-Mitarbeiter mit eingebauter Governance“), Produktebenen und Leitplanken
+von K4 bleiben gültig.
+
+**Verhältnis zu K5** (gemerged mit #2441): K5 regelt Branchen und vorläufige
+Zielwerte des Voice Agents, K6 nur dessen Priorität. Beide widersprechen sich
+nicht.
+
+**Marke:** Das Gehirn-Logo ist die visuelle Identität von SYNC; das
+Firmenlogo bleibt unverändert.
+
+**Ausdrücklich unverändert durch K6:** Preise, Stripe-Produkte, Entitlements
+und Status in `src/product/implementation-status.ts`. Startseite,
+`ROADMAP.md`, `docs/PRODUCT_FOCUS.md` und Agentenprofile werden in eigenen PRs
+angeglichen.
+
+---
+
 ## Bau-Aufgaben aus den Entscheidungen
 
 - [x] **Landingpage-Konsolidierung** (aus K3): Branchen-Seiten auf
@@ -228,4 +261,4 @@ Status nur aus `src/product/implementation-status.ts`.
 
 ---
 
-*Erstellt: 2026-06-20 · Gabelungen entschieden: 2026-06-20 · Neupositionierung (K4): 2026-10-27 · ergänzt `ROADMAP.md` + `docs/PRODUCT_FOCUS.md`*
+*Erstellt: 2026-06-20 · Gabelungen entschieden: 2026-06-20 · Neupositionierung (K4): 2026-10-27 · Produktreihenfolge (K6): 2026-11-25 · ergänzt `ROADMAP.md` + `docs/PRODUCT_FOCUS.md`*

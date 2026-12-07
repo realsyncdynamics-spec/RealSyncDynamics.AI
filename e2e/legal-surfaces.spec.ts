@@ -23,7 +23,6 @@ const EXPECTED_SUB_PROCESSORS = [
   'Google LLC',
   'OpenAI, L.L.C.',
   'Stripe Payments Europe, Limited',
-  'Hostinger International, Ltd.',
   'Resend Inc.',
   'GitHub, Inc. (Microsoft Corporation)',
 ] as const;
@@ -35,7 +34,6 @@ const EXPECTED_DPA_URLS = [
   'https://cloud.google.com/terms/data-processing-addendum',
   'https://openai.com/policies/data-processing-addendum',
   'https://stripe.com/legal/dpa',
-  'https://www.hostinger.com/legal/data-processing-agreement',
   'https://resend.com/legal/dpa',
   'https://github.com/customer-terms/github-data-protection-agreement',
 ] as const;

@@ -24,7 +24,7 @@ const ROWS: Row[] = [
     note: 'OpenAI / Anthropic: US-only. Google: EU optional auf Vertex, aber nicht Default.' },
   { category: 'Datenresidenz', dimension: 'Schrems-II-konform ohne Zusatzmaßnahmen',
     openai: 'no', anthropic: 'no', google: 'partial', realsync: 'yes',
-    note: 'eu_local-Modus läuft auf Hostinger-EU-Server, kein Drittlandtransfer.' },
+    note: 'eu_local-Modus derzeit nicht verfügbar (Server außer Betrieb); aktiv gesetzt werden KI-Aufrufe blockiert, kein Drittlandtransfer.' },
 
   // AVV / Vertragsgrundlagen
   { category: 'Verträge', dimension: 'AVV / DPA verfügbar', paragraph: 'DSGVO Art. 28',

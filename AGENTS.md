@@ -34,9 +34,12 @@ Keine erfundenen Kennzahlen, SLAs, Referenzen; Status aus `src/product/implement
 
 ## Design und Landing
 
-Hard-Edge-UI (Obsidian/Titanium/Security-Blue, 90°-Kanten, Monospace für Metadaten); Status-
+Hard-Edge-UI (Obsidian/Titanium, kein Blau; 90°-Kanten, Monospace für Metadaten); Status-
 farben getrennt von Brand-Akzenten. Landing gezielt verbessern, Funktionen erhalten; alte
 Landing-Dateien sind kein Löschbeleg (`npm run check:dead` liefert nur Kandidaten).
+
+Entscheidung 07.12.2026: Aufgaben-Tabs oben (AP-WS1, #2591/#2595), Programme links.
+Die Vorgabe „alles links, nichts oben“ aus #2582 ist aufgehoben; „kein Blau“ vom 26.11. gilt.
 
 ## Freigaben
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 vi.mock('../../../src/components/governance-os/PaymentGraceBanner', () => ({
@@ -199,5 +199,62 @@ describe('GovernanceBrowserShell — Command Center', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  // SYNC Browser (AP-01): externe Tabs bleiben neben dem Produkt-Tab offen.
+  it('behält den externen Tab nach einem Modulwechsel und wechselt zurück', () => {
+    renderShell('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Nachweise öffnen' }));
+    expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
+
+    const bar = screen.getByRole('tablist', { name: 'SYNC Browser Tabs' });
+    fireEvent.click(within(bar).getByRole('tab', { name: /example\.com/ }));
+    expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
+    // Programmansicht bleibt gemountet (versteckt) — kein Zustandsverlust.
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/evidence');
+    expect(screen.getByTestId('product-tab-panel')).not.toBeVisible();
+
+    fireEvent.click(within(bar).getAllByRole('tab')[0]);
+    expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
+    expect(screen.getByTestId('product-tab-panel')).toBeVisible();
+  });
+
+  it('kennzeichnet externe Tabs als „SYNC: kein Zugriff“', () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    expect(screen.getByTestId('sync-access-remote-1')).toHaveTextContent('SYNC: kein Zugriff');
+  });
+
+  it('schließt einen externen Tab und zeigt wieder das Programm', () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browser 1 (example.com) schließen' }));
+    expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sync-tab-bar')).not.toBeInTheDocument();
+  });
+
+  it('begrenzt die Zahl externer Tabs mit Hinweis', () => {
+    renderShell();
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    }
+    const bar = screen.getByRole('tablist', { name: 'SYNC Browser Tabs' });
+    // Produkt-Tab + drei externe Tabs.
+    expect(within(bar).getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getByText(/Höchstens 3 externe Browser-Tabs/)).toBeInTheDocument();
+  });
+
+  it('öffnet per realsync:browser-open nur http(s)-Adressen', () => {
+    renderShell();
+    act(() => {
+      window.dispatchEvent(new CustomEvent('realsync:browser-open', { detail: { url: 'javascript:alert(1)' } }));
+    });
+    expect(screen.queryByTestId('sync-tab-bar')).not.toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new CustomEvent('realsync:browser-open', { detail: { url: 'https://example.org/a' } }));
+    });
+    expect(screen.getByRole('tab', { name: /example\.org/ })).toHaveAttribute('aria-selected', 'true');
   });
 });

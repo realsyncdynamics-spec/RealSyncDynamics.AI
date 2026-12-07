@@ -661,7 +661,8 @@ describe('Voice-Schicht Phase 1: Grok-Laufzeit', () => {
     expect(w.bots.get('bot_1')).toEqual({ enabled: true, config: { provider: 'grok', runtime: 'voice_bot_configs' } });
     expect(w.configs?.get('bot_1')).toEqual({
       tenant_id: TENANT, bot_id: 'bot_1', provider: 'grok', model: 'grok-voice-latest', voice: 'eve',
-      language: 'de-DE', policy_ref: 'voice.channel.v1', offered_tools: [], status: 'active',
+      language: 'de-DE', policy_ref: 'voice.channel.v1',
+      offered_tools: ['lead_erfassen', 'terminwunsch_aufnehmen', 'an_mensch_uebergeben'], status: 'active',
     });
     expect(w.rows[0].config_snapshot).toMatchObject({ monthly_minutes: 500, daily_limit: 5, limit_enforcement: 'voice_gateway' });
     expect(w.evidence).toHaveLength(1);

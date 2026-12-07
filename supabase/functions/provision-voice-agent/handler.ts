@@ -45,6 +45,7 @@ import {
   type VoiceEntitlements,
   type VoiceRuntimeProvider,
   voiceRuntimeProviderFor,
+  GROK_DEFAULT_OFFERED_TOOLS,
 } from '../_shared/voice-agent-provisioning.ts';
 
 export const EVIDENCE_TITLE_PROVISIONED = 'Voice-Agent bereitgestellt';
@@ -343,8 +344,8 @@ async function activateGrok(row: VoiceAgentRow, ent: VoiceEntitlements, deps: Ha
     voice: deps.grok.voice,
     language: 'de-DE',
     policy_ref: deps.grok.policyRef,
-    // Keine Werkzeuge, bis Kalender/Rückruf über das Governance Gateway laufen.
-    offered_tools: [],
+    // Nur aufnehmende Werkzeuge (Anliegen, Terminwunsch, Übergabe), keine Buchung.
+    offered_tools: [...GROK_DEFAULT_OFFERED_TOOLS],
     status: 'paused',
   };
   await repo.upsertVoiceBotConfig(runtime);

@@ -210,8 +210,14 @@ export const ELEVENLABS_ONLY_PLAN_KEY = 'voice_agent_kanzlei_praxis';
 
 export const GROK_DEFAULT_MODEL = 'grok-voice-latest';
 export const GROK_DEFAULT_VOICE = 'eve';
-/** Policy ohne Werkzeuge: Auskunft und Rückrufwunsch, keine Buchung. */
+/** Telefon-Policy: Auskunft, Rückrufwunsch, Übergabe — keine Buchung. */
 export const GROK_DEFAULT_POLICY_REF = 'voice.channel.v1';
+/**
+ * Obergrenze der Werkzeuge am Telefon (Voice-Gateway vva-sip-webhook). Alle drei
+ * nehmen nur auf oder leiten weiter; keines bucht oder bestätigt einen Termin.
+ * Was davon tatsächlich gilt, schränkt das Mandantenprofil weiter ein.
+ */
+export const GROK_DEFAULT_OFFERED_TOOLS: readonly string[] = ['lead_erfassen', 'terminwunsch_aufnehmen', 'an_mensch_uebergeben'];
 
 /**
  * Provider für eine noch nicht bereitgestellte Zeile.

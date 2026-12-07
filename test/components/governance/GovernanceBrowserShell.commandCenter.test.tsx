@@ -210,7 +210,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
     expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
 
     const bar = screen.getByRole('tablist', { name: 'SYNC Browser Tabs' });
-    fireEvent.click(within(bar).getByRole('tab', { name: /example\.com/ }));
+    fireEvent.click(within(bar).getByRole('tab', { name: (name) => name.includes('example.com') }));
     expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
     // Programmansicht bleibt gemountet (versteckt) — kein Zustandsverlust.
     expect(screen.getByTestId('location')).toHaveTextContent('/app/evidence');
@@ -255,6 +255,6 @@ describe('GovernanceBrowserShell — Command Center', () => {
     act(() => {
       window.dispatchEvent(new CustomEvent('realsync:browser-open', { detail: { url: 'https://example.org/a' } }));
     });
-    expect(screen.getByRole('tab', { name: /example\.org/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: (name) => name.includes('example.org') })).toHaveAttribute('aria-selected', 'true');
   });
 });

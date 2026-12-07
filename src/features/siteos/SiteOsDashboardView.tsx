@@ -141,7 +141,7 @@ function SiteOsInner() {
             </Link>
             <Link
               to="/app/siteos/modernize"
-              className="inline-flex items-center gap-2 border border-[#00B8D4]/45 bg-[#00B8D4]/10 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#00B8D4] transition hover:border-[#00B8D4]/70 hover:bg-[#00B8D4]/15"
+              className="inline-flex items-center gap-2 border border-[var(--color-rs-cyan)]/45 bg-[var(--color-rs-cyan)]/10 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-rs-cyan)] transition hover:border-[var(--color-rs-cyan)]/70 hover:bg-[var(--color-rs-cyan)]/15"
               data-testid="fmt-modernize-entry"
             >
               Frontend modernisieren

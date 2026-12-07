@@ -2,7 +2,7 @@
 // Handoff v2 §5: 248px-Seitenleiste, 56px-Kopfzeile, mobile Tab-Bar mit fünf Tabs;
 // alle übrigen Bereiche (Klassifizierung, Abrechnung, Module) im Burger-Menü.
 //
-// Layout ab `lg`: TopBar → [Sidebar + Canvas + GovernanceChatSidebar] → StatusBar
+// Layout ab `lg`: TopBar → [Sidebar + Canvas + SyncAgentPanel] → StatusBar
 // Darunter: TopBar → (Burger-Menü mit GovernanceTabs) → Canvas → MobileBottomNav
 // SYNC Browser (AP-01): Eine echte URL aus der Adressleiste öffnet einen
 // externen Tab (eigene Sitzung „Browser N“). Produkt- und externe Tabs liegen
@@ -22,8 +22,7 @@ import { GovernanceCanvas } from './GovernanceCanvas';
 import { GovernanceStatusBar } from './GovernanceStatusBar';
 import { MobileBottomNavigation } from './MobileBottomNavigation';
 import { EmbeddedBrowserCanvas } from './EmbeddedBrowserCanvas';
-import { GovernanceChatSidebar } from './GovernanceChatSidebar';
-import { BrowserAgentDrawer } from './BrowserAgentDrawer';
+import { SyncAgentPanel, type SyncPanelSection } from './SyncAgentPanel';
 import { PaymentGraceBanner } from './PaymentGraceBanner';
 import { BetaAppBanner } from './BetaAppBanner';
 import { CommandCenter } from './CommandCenter';
@@ -62,9 +61,19 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  // Browser-Agent rechts; schließt den Assistenten und umgekehrt.
-  const [browserAgentOpen, setBrowserAgentOpen] = useState(false);
+  // Ein SYNC-Panel rechts (AP-WS2): Assistent, Aktionen, Browser-Runtime.
+  const [syncPanel, setSyncPanel] = useState<{ open: boolean; section: SyncPanelSection }>({
+    open: false,
+    section: 'assistant',
+  });
+  const openSyncSection = useCallback((section: SyncPanelSection) => setSyncPanel({ open: true, section }), []);
+  const toggleSyncSection = useCallback(
+    (section: SyncPanelSection) =>
+      setSyncPanel((p) => (p.open && p.section === section ? { ...p, open: false } : { open: true, section })),
+    [],
+  );
+  const assistantOpen = syncPanel.open && syncPanel.section === 'assistant';
+  const browserAgentOpen = syncPanel.open && syncPanel.section === 'runtime';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tabs, dispatchTabs] = useReducer(syncTabsReducer, INITIAL_SYNC_TABS);
   // Für Event-Listener, die nur einmal registriert werden.
@@ -115,12 +124,11 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
       const text = detail?.prompt?.trim();
       if (!text) return;
       setAssistantPrompt({ id: Date.now(), text, agent: detail?.agent });
-      setBrowserAgentOpen(false);
-      setAssistantOpen(true);
+      openSyncSection('assistant');
     };
     window.addEventListener(ASSISTANT_PROMPT_EVENT, onPrompt);
     return () => window.removeEventListener(ASSISTANT_PROMPT_EVENT, onPrompt);
-  }, []);
+  }, [openSyncSection]);
 
   const activeRemote = activeRemoteTab(tabs);
   const handleCloseRemote = (id: string) => {
@@ -151,15 +159,14 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
     (item: CommandDefinition) => {
       if (!isCommandRunnable(item)) return;
       if (item.actionId === 'open-assistant') {
-        setBrowserAgentOpen(false);
-        setAssistantOpen(true);
+        openSyncSection('assistant');
         return;
       }
       if (item.path) {
         navigate(item.path);
       }
     },
-    [navigate],
+    [navigate, openSyncSection],
   );
 
   // Kein Freitext-Intent mehr (P0-5): Er ging per Router-State an
@@ -191,16 +198,10 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
         <BrowserTopBar
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobile={() => setMobileMenuOpen((v) => !v)}
-          onOpenAssistant={() => {
-            setBrowserAgentOpen(false);
-            setAssistantOpen((v) => !v);
-          }}
+          onOpenAssistant={() => toggleSyncSection('assistant')}
           assistantOpen={assistantOpen}
           browserAgentOpen={browserAgentOpen}
-          onToggleBrowserAgent={() => {
-            setAssistantOpen(false);
-            setBrowserAgentOpen((v) => !v);
-          }}
+          onToggleBrowserAgent={() => toggleSyncSection('runtime')}
           onOpenCommandCenter={() => setCommandCenterOpen(true)}
           onLoadUrl={handleLoadUrl}
           activeEmbedUrl={activeRemote?.url}
@@ -306,12 +307,12 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
             <SyncComposer />
           </div>
 
-          <BrowserAgentDrawer open={browserAgentOpen} onClose={() => setBrowserAgentOpen(false)} />
-
-          {/* Claude.ai-style Agent Sidebar: 380px open, 32px collapsed strip */}
-          <GovernanceChatSidebar
-            open={assistantOpen}
-            onClose={() => setAssistantOpen((v) => !v)}
+          <SyncAgentPanel
+            open={syncPanel.open}
+            section={syncPanel.section}
+            onSectionChange={openSyncSection}
+            onOpen={() => openSyncSection(syncPanel.section)}
+            onClose={() => setSyncPanel((p) => ({ ...p, open: false }))}
             prefill={assistantPrompt}
           />
         </div>

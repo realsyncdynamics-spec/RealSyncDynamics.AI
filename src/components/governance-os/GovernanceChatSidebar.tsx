@@ -44,6 +44,11 @@ export interface GovernanceChatSidebarProps {
    * gesendet. `agent` wählt den Agenten vor (Agenten-Eingabe der Übersicht).
    */
   prefill?: { id: number; text: string; agent?: GovernanceAgentId } | null;
+  /**
+   * Eingebettet im SYNC-Panel (AP-WS2): ohne eigenen Rahmen, Schließen und
+   * eingeklappten Streifen — das übernimmt das Panel.
+   */
+  embedded?: boolean;
 }
 
 
@@ -80,7 +85,7 @@ const COMMAND_ACTIONS = [
   { label: 'AI Telefonbot erstellen', description: 'Voice Agent konfigurieren', icon: Phone, to: '/phonebot/start' },
 ] as const;
 
-export function GovernanceChatSidebar({ open, onClose, prefill = null }: GovernanceChatSidebarProps) {
+export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded = false }: GovernanceChatSidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { activeTenantId } = useTenant();
@@ -142,6 +147,7 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null }: Governa
     void send(action);
   };
 
+  if (!open && embedded) return null;
   if (!open) {
     return (
       <div className="hidden lg:flex w-8 shrink-0 flex-col items-center justify-center bg-obsidian-900 border-l border-titanium-900">
@@ -154,11 +160,18 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null }: Governa
   }
 
   return (
-    <aside className="hidden lg:flex w-[380px] shrink-0 flex-col bg-obsidian-900 border-l border-titanium-900 h-full overflow-hidden">
-      <div className="h-12 shrink-0 flex items-center justify-between px-4 border-b border-titanium-900">
+    <aside
+      className={
+        embedded
+          ? 'flex flex-1 min-h-0 flex-col bg-obsidian-900 overflow-hidden'
+          : 'hidden lg:flex w-[380px] shrink-0 flex-col bg-obsidian-900 border-l border-titanium-900 h-full overflow-hidden'
+      }
+      aria-label={embedded ? 'SYNC Assistent' : undefined}
+    >
+      <div className={`${embedded ? 'h-10' : 'h-12'} shrink-0 flex items-center justify-between px-4 border-b border-titanium-900`}>
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[#00B8D4]" />
-          <span className="font-mono text-xs font-semibold tracking-widest text-titanium-100 uppercase">RealSync AI</span>
+          <span className="font-mono text-xs font-semibold tracking-widest text-titanium-100 uppercase">{embedded ? 'Assistent' : 'RealSync AI'}</span>
         </div>
         <div className="flex items-center gap-1">
           <button onClick={() => setCommandMenuOpen((v) => !v)} className="p-1.5 text-titanium-500 hover:text-[#00B8D4] hover:bg-obsidian-800 transition-colors" aria-label="Werkzeuge öffnen" title="Werkzeuge">
@@ -167,9 +180,11 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null }: Governa
           <button onClick={() => void reset()} className="p-1.5 text-titanium-500 hover:text-titanium-200 hover:bg-obsidian-800 transition-colors" aria-label="Neue Konversation" title="Neue Konversation">
             <Bot className="h-4 w-4" />
           </button>
-          <button onClick={onClose} className="p-1.5 text-titanium-500 hover:text-titanium-200 hover:bg-obsidian-800 transition-colors" aria-label="Schließen">
-            <X className="h-4 w-4" />
-          </button>
+          {!embedded && (
+            <button onClick={onClose} className="p-1.5 text-titanium-500 hover:text-titanium-200 hover:bg-obsidian-800 transition-colors" aria-label="Schließen">
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 

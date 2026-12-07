@@ -147,7 +147,7 @@ export function BrowserTopBar({
             onClick={onToggleBrowserAgent}
             className="rs-chip-sm"
             aria-expanded={browserAgentOpen}
-            aria-controls={browserAgentOpen ? 'browser-agent-drawer' : undefined}
+            aria-controls={browserAgentOpen ? 'sync-agent-panel' : undefined}
             aria-label={t('shellBrowserAgent')}
             data-testid="topbar-browser-agent"
           >

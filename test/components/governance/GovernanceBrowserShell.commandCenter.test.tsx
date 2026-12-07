@@ -13,7 +13,22 @@ vi.mock('../../../src/components/governance-os/GovernanceTabs', () => ({
 // haette der Desktop-Fall ueberhaupt keinen Navigationsweg, und der Test
 // unten wuerde ein Verhalten pruefen, das es so nicht mehr gibt.
 vi.mock('../../../src/components/governance-os/GovernanceSidebar', () => ({
-  GovernanceSidebar: () => <Link to="/app/evidence">Nachweise öffnen</Link>,
+  GovernanceSidebar: () => (
+    <>
+      <Link to="/app/evidence">Nachweise öffnen</Link>
+      <Link to="/app/voice">Voice öffnen</Link>
+      <Link to="/app/voice/einstellungen">Voice-Einstellungen öffnen</Link>
+      <Link to="/app/compliance">Compliance öffnen</Link>
+      <Link to="/app/workflows">Workflow öffnen</Link>
+    </>
+  ),
+}));
+// Mandant für die Speicherung der Aufgaben-Tabs (AP-WS1); je Test setzbar.
+const tenantState = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock('../../../src/core/access/TenantProvider', () => ({
+  TenantProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useTenant: () => ({ activeTenantId: tenantState.id }),
+  useOptionalTenant: () => ({ activeTenantId: tenantState.id }),
 }));
 vi.mock('../../../src/components/governance-os/GovernanceCanvas', () => ({
   GovernanceCanvas: ({ children }: { children: React.ReactNode }) => (
@@ -209,7 +224,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Nachweise öffnen' }));
     expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
 
-    const bar = screen.getByRole('tablist', { name: 'SYNC Browser Tabs' });
+    const bar = screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' });
     fireEvent.click(within(bar).getByRole('tab', { name: (name) => name.includes('example.com') }));
     expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
     // Programmansicht bleibt gemountet (versteckt) — kein Zustandsverlust.
@@ -232,7 +247,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Browser 1 (example.com) schließen' }));
     expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('sync-tab-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-tab-bar')).not.toBeInTheDocument();
   });
 
   it('begrenzt die Zahl externer Tabs mit Hinweis', () => {
@@ -240,7 +255,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
     for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
     }
-    const bar = screen.getByRole('tablist', { name: 'SYNC Browser Tabs' });
+    const bar = screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' });
     // Produkt-Tab + drei externe Tabs.
     expect(within(bar).getAllByRole('tab')).toHaveLength(4);
     expect(screen.getByText(/Höchstens 3 externe Browser-Tabs/)).toBeInTheDocument();
@@ -251,10 +266,142 @@ describe('GovernanceBrowserShell — Command Center', () => {
     act(() => {
       window.dispatchEvent(new CustomEvent('realsync:browser-open', { detail: { url: 'javascript:alert(1)' } }));
     });
-    expect(screen.queryByTestId('sync-tab-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-tab-bar')).not.toBeInTheDocument();
     act(() => {
       window.dispatchEvent(new CustomEvent('realsync:browser-open', { detail: { url: 'https://example.org/a' } }));
     });
     expect(screen.getByRole('tab', { name: (name) => name.includes('example.org') })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+// AP-WS1: Aufgaben-Tabs der Programme in derselben Leiste wie externe Tabs.
+describe('GovernanceBrowserShell — Aufgaben-Tabs', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    window.localStorage.clear();
+    tenantState.id = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const programTab = (label: string) =>
+    within(screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' })).getByRole('tab', {
+      name: (name) => name.startsWith(label),
+    });
+
+  it('öffnet je Programm einen Tab und aktiviert einen offenen Tab erneut', () => {
+    renderShell('/app/voice');
+    expect(programTab('Voice & KI-Bots')).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Compliance öffnen' }));
+    expect(programTab('Compliance')).toHaveAttribute('aria-selected', 'true');
+    expect(programTab('Voice & KI-Bots')).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Voice öffnen' }));
+    expect(within(screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' })).getAllByRole('tab')).toHaveLength(2);
+    expect(programTab('Voice & KI-Bots')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('ändert bei Navigation im Programm nur die Route des aktiven Tabs', () => {
+    renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('link', { name: 'Compliance öffnen' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Voice-Einstellungen öffnen' }));
+    expect(programTab('Voice & KI-Bots')).toHaveAttribute('title', '/app/voice/einstellungen');
+
+    fireEvent.click(programTab('Compliance'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/compliance');
+    fireEvent.click(programTab('Voice & KI-Bots'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/voice/einstellungen');
+  });
+
+  it('schließt den aktiven Tab, aktiviert den Nachbarn und setzt den Fokus', () => {
+    renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('link', { name: 'Compliance öffnen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compliance schließen' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/voice');
+    expect(programTab('Voice & KI-Bots')).toHaveAttribute('aria-selected', 'true');
+    expect(programTab('Voice & KI-Bots')).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voice & KI-Bots schließen' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/start');
+    expect(screen.queryByTestId('workspace-tab-bar')).not.toBeInTheDocument();
+  });
+
+  it('bewegt den Fokus mit Pfeiltasten und schließt mit Entf', () => {
+    renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('link', { name: 'Compliance öffnen' }));
+    const voice = programTab('Voice & KI-Bots');
+    const compliance = programTab('Compliance');
+    expect(compliance).toHaveAttribute('tabindex', '0');
+    expect(voice).toHaveAttribute('tabindex', '-1');
+
+    compliance.focus();
+    fireEvent.keyDown(compliance, { key: 'ArrowLeft' });
+    expect(voice).toHaveFocus();
+    fireEvent.keyDown(voice, { key: 'End' });
+    expect(compliance).toHaveFocus();
+    fireEvent.keyDown(compliance, { key: 'Home' });
+    expect(voice).toHaveFocus();
+
+    // Entf schließt den fokussierten (inaktiven) Tab; die Ansicht bleibt.
+    fireEvent.keyDown(voice, { key: 'Delete' });
+    expect(screen.queryByTestId('workspace-tab-program-voice')).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/compliance');
+  });
+
+  it('zeigt Programm- und externe Tabs in einer Leiste', () => {
+    renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    expect(screen.getByTestId('sync-access-remote-1')).toHaveTextContent('SYNC: kein Zugriff');
+
+    fireEvent.click(programTab('Voice & KI-Bots'));
+    expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
+    expect(screen.getByTestId('product-tab-panel')).toBeVisible();
+  });
+
+  it('speichert die Tabs je Nutzer und Mandant und zeigt keine fremden Tabs', () => {
+    tenantState.id = 'tenant-a';
+    const first = renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('link', { name: 'Compliance öffnen' }));
+    const stored = window.localStorage.getItem('realsync.workspaceTabs.v1:test-user:tenant-a');
+    expect(stored).toContain('/app/compliance');
+    expect(stored).not.toContain('title');
+    first.unmount();
+
+    tenantState.id = 'tenant-b';
+    const second = renderShell('/app/workflows');
+    expect(within(screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' })).getAllByRole('tab')).toHaveLength(1);
+    second.unmount();
+
+    tenantState.id = 'tenant-a';
+    renderShell('/app/workflows');
+    expect(within(screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' })).getAllByRole('tab')).toHaveLength(3);
+  });
+
+  it('übersteht kaputten Speicherinhalt', () => {
+    tenantState.id = 'tenant-a';
+    window.localStorage.setItem('realsync.workspaceTabs.v1:test-user:tenant-a', '{kaputt');
+    renderShell('/app/voice');
+    expect(within(screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' })).getAllByRole('tab')).toHaveLength(1);
+  });
+
+  it('öffnet die Befehlspalette weiter mit Ctrl+K', () => {
+    renderShell('/app/voice');
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(screen.getByRole('dialog', { name: 'Command Center' })).toBeInTheDocument();
   });
 });

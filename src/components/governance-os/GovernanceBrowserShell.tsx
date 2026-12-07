@@ -9,6 +9,8 @@
 // in derselben Oberfläche; ein Modulwechsel aktiviert den Produkt-Tab, externe
 // Tabs bleiben offen. SYNC hat auf externe Tabs keinen Zugriff
 // (src/features/sync-browser/tabs/syncTabs.ts).
+// Aufgaben-Tabs (AP-WS1): Jedes geöffnete Programm hat einen Tab in derselben
+// Leiste (WorkspaceTabBar); höchstens 8, je Nutzer und Mandant gespeichert.
 // Command Center: Ctrl/Cmd+K öffnet die Befehlspalette über dem Shell-Chrome.
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -35,7 +37,9 @@ import { AppGate } from '../../features/auth/AppGate';
 import { auditPathFor } from '../../features/audit/auditPrefill';
 import { MobileShellMenu } from './MobileShellMenu';
 import { ASSISTANT_PROMPT_EVENT, type AssistantPromptDetail } from './assistantPrompt';
-import { SyncTabBar } from '../../features/sync-browser/tabs/SyncTabBar';
+import { WorkspaceTabBar } from './WorkspaceTabBar';
+import { useWorkspaceTabs } from './useWorkspaceTabs';
+import { MAX_WORKSPACE_TABS, neighbourAfterClose, type WorkspaceTab } from './workspaceTabs';
 import {
   INITIAL_SYNC_TABS,
   MAX_REMOTE_TABS,
@@ -67,6 +71,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   const [tabLimitNotice, setTabLimitNotice] = useState(false);
+  const workspaceTabs = useWorkspaceTabs();
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
   // Vorbefüllter Text für den Assistenten; `id` erzwingt das Übernehmen auch
   // bei gleichem Text.
@@ -124,6 +129,20 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
   };
   // Der Scan ist eine Programmfunktion: Die Navigation aktiviert den
   // Produkt-Tab, der externe Tab bleibt offen.
+  // Programm-Tab aktivieren = zu seiner Route navigieren; der Navigations-
+  // effekt oben blendet einen aktiven externen Tab aus.
+  const handleActivateProgram = (tab: WorkspaceTab) => {
+    if (!activeRemote && workspaceTabs.state.activeId === tab.id) return;
+    navigate(tab.route);
+  };
+  // Schließt der Nutzer den sichtbaren Programm-Tab, wird der Nachbar aktiv;
+  // ohne Nachbarn geht es zum SYNC-Start.
+  const handleCloseProgram = (tab: WorkspaceTab) => {
+    const visible = !activeRemote && workspaceTabs.state.activeId === tab.id;
+    const next = visible ? neighbourAfterClose(workspaceTabs.state.tabs, tab.id) : null;
+    workspaceTabs.closeTab(tab.id);
+    if (visible) navigate(next?.route ?? '/app/start');
+  };
   const handleScan = (url: string) => {
     navigate(auditPathFor(url, 'app-embedded-scan'));
   };
@@ -194,12 +213,33 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
         <PaymentGraceBanner />
         <BetaAppBanner />
 
-        <SyncTabBar
-          state={tabs}
-          onActivateProduct={() => dispatchTabs({ type: 'activate_product' })}
+        <WorkspaceTabBar
+          workspace={workspaceTabs.state}
+          remote={tabs}
+          onActivateProgram={handleActivateProgram}
+          onCloseProgram={handleCloseProgram}
+          onActivateCurrentView={() => dispatchTabs({ type: 'activate_product' })}
           onActivateRemote={(id) => dispatchTabs({ type: 'activate_remote', id })}
           onCloseRemote={handleCloseRemote}
         />
+        {workspaceTabs.state.evictedTitle && (
+          <div
+            role="status"
+            className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 text-xs text-titanium-200 bg-obsidian-900 border-b border-titanium-800"
+          >
+            <span>
+              „{workspaceTabs.state.evictedTitle}“ wurde geschlossen: Höchstens {MAX_WORKSPACE_TABS} Programme
+              können gleichzeitig offen sein.
+            </span>
+            <button
+              type="button"
+              onClick={workspaceTabs.dismissNotice}
+              className="text-titanium-400 hover:text-titanium-100 underline underline-offset-2"
+            >
+              Ausblenden
+            </button>
+          </div>
+        )}
         {tabLimitNotice && (
           <div
             role="status"

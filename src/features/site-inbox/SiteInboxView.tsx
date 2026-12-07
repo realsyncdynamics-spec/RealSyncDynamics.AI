@@ -6,12 +6,23 @@ import { useTenant } from '../../core/access/TenantProvider';
 import { Button } from '../../enterprise-os/components/Button';
 import {
   deleteSiteInquiry,
+  getSiteInquiryRetentionStatus,
+  listAllSiteInquiries,
   listSiteInboxProjects,
   listSiteInquiries,
   setSiteInboxEnabled,
+  setSiteInboxRetention,
   type SiteInboxProject,
   type SiteInquiry,
+  type SiteInquiryRetentionStatus,
 } from './api';
+import {
+  DEFAULT_RETENTION_DAYS,
+  RETENTION_OPTIONS,
+  exportFileName,
+  inquiriesToCsv,
+  inquiriesToJson,
+} from './export';
 
 /**
  * /app/anfragen — Anfragen-Inbox für SYNC Pages (P1-01, Status `preview`).
@@ -21,6 +32,11 @@ import {
  * Seite und Löschen einzelner Anfragen nur Owner/Admin (RLS; die Oberfläche
  * blendet die Knöpfe sonst aus).
  * Eine E-Mail-Benachrichtigung gibt es noch nicht (Mailweg offen).
+ *
+ * Löschkonzept (P1-09): Frist je Eingang (30/60/90/180/365 Tage, nur
+ * Owner/Admin), Export als CSV/JSON (nur Owner/Admin). „Automatische
+ * Löschung aktiv“ steht nur da, wenn `site_inquiry_retention_status()` den
+ * eingeplanten Job meldet.
  */
 export function SiteInboxView() {
   return <AuthGate>{() => <SiteInboxInner />}</AuthGate>;
@@ -29,6 +45,22 @@ export function SiteInboxView() {
 function fmt(ts: string | null): string {
   if (!ts) return '—';
   try { return new Date(ts).toLocaleString('de-DE'); } catch { return ts; }
+}
+
+function downloadText(content: string, fileName: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function retentionNote(status: SiteInquiryRetentionStatus | null): string {
+  if (!status?.autoPurgeScheduled) return 'automatische Löschung wird mit Inbetriebnahme aktiviert';
+  return 'automatische Löschung täglich aktiv';
 }
 
 function useAsync<T>(loader: () => Promise<T>, key: string): { data: T | null; loading: boolean; error: string | null; reload: () => void } {
@@ -83,6 +115,26 @@ function InquiryList({ tenantId, canManage }: { tenantId: string; canManage: boo
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { data: retention } = useAsync<SiteInquiryRetentionStatus>(getSiteInquiryRetentionStatus, 'retention-status');
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function runExport(format: 'csv' | 'json') {
+    setExporting(format); setExportError(null);
+    try {
+      const rows = await listAllSiteInquiries(tenantId);
+      const now = new Date();
+      if (format === 'csv') {
+        downloadText(inquiriesToCsv(rows), exportFileName('csv', now), 'text/csv;charset=utf-8');
+      } else {
+        downloadText(inquiriesToJson(rows, { tenantId, exportedAt: now.toISOString() }), exportFileName('json', now), 'application/json');
+      }
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setExporting(null);
+    }
+  }
 
   async function remove(id: string) {
     setDeleting(id); setDeleteError(null);
@@ -101,8 +153,21 @@ function InquiryList({ tenantId, canManage }: { tenantId: string; canManage: boo
     <section aria-labelledby="anfragen-liste">
       <div className="mb-3 flex items-center justify-between">
         <h2 id="anfragen-liste" className="font-mono text-[11px] uppercase tracking-wider text-titanium-400">Eingegangene Anfragen</h2>
-        <Button size="sm" variant="ghost" onClick={reload}>Neu laden</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <>
+              <Button size="sm" variant="ghost" disabled={exporting !== null} onClick={() => runExport('csv')}>
+                {exporting === 'csv' ? 'Exportiere…' : 'Export CSV'}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={exporting !== null} onClick={() => runExport('json')}>
+                {exporting === 'json' ? 'Exportiere…' : 'Export JSON'}
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="ghost" onClick={reload}>Neu laden</Button>
+        </div>
       </div>
+      {exportError && <ErrorBox msg={`Export fehlgeschlagen: ${exportError}`} />}
       {deleteError && <ErrorBox msg={`Anfrage nicht gelöscht: ${deleteError}`} />}
       {loading ? (
         <p className="font-mono text-xs text-titanium-500">Lade…</p>
@@ -129,7 +194,7 @@ function InquiryList({ tenantId, canManage }: { tenantId: string; canManage: boo
                 <p key={k} className="mt-1 text-xs text-titanium-300"><span className="font-mono text-titanium-500">{k}:</span> {v}</p>
               ))}
               <p className="mt-2 font-mono text-[9px] uppercase tracking-wider text-titanium-600">
-                Einwilligung: {q.consent_at ? fmt(q.consent_at) : 'nicht verlangt'} · Löschfrist: {fmt(q.delete_after)} (automatische Löschung wird mit Inbetriebnahme aktiviert)
+                Einwilligung: {q.consent_at ? fmt(q.consent_at) : 'nicht verlangt'} · Löschfrist: {fmt(q.delete_after)} ({retentionNote(retention)})
               </p>
               {canManage && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -159,6 +224,33 @@ function ProjectBindings({ tenantId, canManage }: { tenantId: string; canManage:
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [pendingRetention, setPendingRetention] = useState<{ projectId: string; days: number } | null>(null);
+
+  async function changeRetention(p: SiteInboxProject, days: number) {
+    if (!p.binding) return;
+    setBusy(p.id); setActionError(null);
+    try {
+      await setSiteInboxRetention(tenantId, p.binding.id, days);
+      setPendingRetention(null);
+      reload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function requestRetention(p: SiteInboxProject, days: number) {
+    const current = p.binding?.retention_days ?? DEFAULT_RETENTION_DAYS;
+    if (days === current) return;
+    if (days < current) {
+      // Verkürzen wirkt ab Eingang auch auf Bestand — erst bestätigen lassen.
+      setPendingRetention({ projectId: p.id, days });
+      return;
+    }
+    void changeRetention(p, days);
+  }
+
   async function toggle(p: SiteInboxProject, enabled: boolean) {
     setBusy(p.id); setActionError(null);
     try {
@@ -176,7 +268,8 @@ function ProjectBindings({ tenantId, canManage }: { tenantId: string; canManage:
       <h2 id="anfragen-eingang" className="mb-1 font-mono text-[11px] uppercase tracking-wider text-titanium-400">Formular-Eingang je Seite</h2>
       <p className="mb-3 text-xs text-titanium-500">
         Ein Eingang nimmt nur Anfragen an, wenn er eingeschaltet und die Seite live ist. Nach dem ersten Einrichten
-        muss die Seite neu veröffentlicht werden, damit das Formular den Eingang kennt.
+        muss die Seite neu veröffentlicht werden, damit das Formular den Eingang kennt. Die Aufbewahrungsfrist gilt
+        ab Eingang jeder Anfrage — auch für bereits gespeicherte Anfragen dieses Eingangs.
       </p>
       {actionError && <ErrorBox msg={`Änderung nicht gespeichert: ${actionError}`} />}
       {loading ? (
@@ -195,12 +288,43 @@ function ProjectBindings({ tenantId, canManage }: { tenantId: string; canManage:
                   <p className="text-sm text-titanium-100">{p.name}</p>
                   <p className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">
                     Seite: {p.status} · Eingang: {p.binding ? (enabled ? 'an' : 'aus') : 'nicht eingerichtet'}
+                    {p.binding && ` · Frist: ${p.binding.retention_days ?? DEFAULT_RETENTION_DAYS} Tage`}
                   </p>
                 </div>
                 {canManage && (
-                  <Button size="sm" variant="secondary" disabled={busy === p.id} onClick={() => toggle(p, !enabled)}>
-                    {enabled ? 'Ausschalten' : p.binding ? 'Einschalten' : 'Einrichten und einschalten'}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {p.binding && p.binding.retention_days !== null && (
+                      <label className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-titanium-400">
+                        Aufbewahrung
+                        <select
+                          aria-label={`Aufbewahrungsfrist für ${p.name}`}
+                          className="border border-titanium-700 bg-obsidian-900 px-1.5 py-1 font-mono text-xs text-titanium-100"
+                          value={p.binding.retention_days}
+                          disabled={busy === p.id}
+                          onChange={(e) => requestRetention(p, Number(e.target.value))}
+                        >
+                          {RETENTION_OPTIONS.map((d) => (
+                            <option key={d} value={d}>{d} Tage{d === DEFAULT_RETENTION_DAYS ? ' (Standard)' : ''}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <Button size="sm" variant="secondary" disabled={busy === p.id} onClick={() => toggle(p, !enabled)}>
+                      {enabled ? 'Ausschalten' : p.binding ? 'Einschalten' : 'Einrichten und einschalten'}
+                    </Button>
+                  </div>
+                )}
+                {pendingRetention?.projectId === p.id && (
+                  <div className="flex w-full flex-wrap items-center gap-2 border-t border-titanium-800 pt-2">
+                    <span className="text-xs text-titanium-300">
+                      Frist auf {pendingRetention.days} Tage verkürzen? Anfragen dieses Eingangs, die älter sind, werden beim
+                      nächsten Löschlauf endgültig gelöscht.
+                    </span>
+                    <Button size="sm" variant="danger" disabled={busy === p.id} onClick={() => changeRetention(p, pendingRetention.days)}>
+                      Frist verkürzen
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => setPendingRetention(null)}>Abbrechen</Button>
+                  </div>
                 )}
               </li>
             );

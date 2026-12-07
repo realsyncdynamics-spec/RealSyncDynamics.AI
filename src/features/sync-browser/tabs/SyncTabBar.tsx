@@ -6,6 +6,7 @@
 import { AppWindow, Globe, ShieldOff, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { GOVERNANCE_MODULES } from '../../../components/governance-os/governanceModules';
+import { activeProgramFor, programById } from '../../../core/workspace/programs';
 import { OS_FOCUS_RING } from '../../../components/governance-os/osChrome';
 import type { RemoteTab, SyncTabsState } from './syncTabs';
 
@@ -16,7 +17,11 @@ interface SyncTabBarProps {
   onCloseRemote: (id: string) => void;
 }
 
+// Ein Programmregister (src/core/workspace/programs.ts, #2582); Governance-
+// Bereiche ohne Programmeintrag fallen auf die Modulbezeichnung zurück.
 function productLabel(pathname: string): string {
+  const program = programById(activeProgramFor(pathname));
+  if (program) return program.label;
   const match = GOVERNANCE_MODULES
     .filter((m) => pathname === m.route || pathname.startsWith(`${m.route}/`))
     .sort((a, b) => b.route.length - a.route.length)[0];

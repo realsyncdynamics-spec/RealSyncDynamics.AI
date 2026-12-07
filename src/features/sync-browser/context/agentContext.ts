@@ -15,6 +15,7 @@
 // geprüft wie eine menschliche Bedienung (Ebene 2, AP-03). Die Anbindung an
 // den Assistenten folgt mit dem Pilotprogramm.
 
+import type { ProgramId } from '../../../core/workspace/programs';
 import type { SyncTabsState } from '../tabs/syncTabs';
 
 /** Eine registrierte Programmfunktion, die SYNC vorschlagen darf. */
@@ -25,8 +26,8 @@ export interface RegisteredProductAction {
 }
 
 export interface ProductContext {
-  /** Produkt-ID, z. B. `pages`, `voice`, `compliance`. */
-  readonly product: string;
+  /** Programm aus dem gemeinsamen Programmregister (`programs.ts`). */
+  readonly product: ProgramId;
   /** Route, zu der dieser Kontext gehört; Kontext anderer Routen wird ignoriert. */
   readonly route: string;
   readonly objectType?: string;

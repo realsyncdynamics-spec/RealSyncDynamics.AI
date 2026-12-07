@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
+import { SyncComposer } from './SyncComposer';
 import { GovernanceCanvas } from './GovernanceCanvas';
 import { GovernanceStatusBar } from './GovernanceStatusBar';
 import { MobileBottomNavigation } from './MobileBottomNavigation';
@@ -242,23 +243,28 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
               Tab-Bar unten; die Sidebar blendet sich dort selbst aus. */}
           <GovernanceSidebar />
 
-          {/* Der Produkt-Tab bleibt gemountet, während ein externer Tab aktiv
-              ist: Beim Zurückwechseln geht kein Programmzustand verloren. */}
-          <div className="flex flex-1 min-w-0 min-h-0" hidden={Boolean(activeRemote)} data-testid="product-tab-panel">
-            <GovernanceCanvas>
-              <RouteEntitlementGate>{children}</RouteEntitlementGate>
-            </GovernanceCanvas>
-          </div>
-          {activeRemote && (
-            <div className="flex flex-1 min-w-0 min-h-0 flex-col" data-testid="remote-tab-panel">
-              <EmbeddedBrowserCanvas
-                key={activeRemote.id}
-                url={activeRemote.url}
-                onClose={() => handleCloseRemote(activeRemote.id)}
-                onScan={handleScan}
-              />
+          {/* Mitte: Programm-Oberfläche bzw. externer Tab, darunter immer das
+              SYNC-Eingabefeld. Der Produkt-Tab bleibt gemountet, während ein
+              externer Tab aktiv ist: Beim Zurückwechseln geht kein
+              Programmzustand verloren. */}
+          <div className="flex flex-1 flex-col min-w-0 min-h-0">
+            <div className="flex flex-1 min-w-0 min-h-0" hidden={Boolean(activeRemote)} data-testid="product-tab-panel">
+              <GovernanceCanvas>
+                <RouteEntitlementGate>{children}</RouteEntitlementGate>
+              </GovernanceCanvas>
             </div>
-          )}
+            {activeRemote && (
+              <div className="flex flex-1 min-w-0 min-h-0 flex-col" data-testid="remote-tab-panel">
+                <EmbeddedBrowserCanvas
+                  key={activeRemote.id}
+                  url={activeRemote.url}
+                  onClose={() => handleCloseRemote(activeRemote.id)}
+                  onScan={handleScan}
+                />
+              </div>
+            )}
+            <SyncComposer />
+          </div>
 
           <BrowserAgentDrawer open={browserAgentOpen} onClose={() => setBrowserAgentOpen(false)} />
 

@@ -42,6 +42,8 @@ export const APP_RADIUS_PILL = 9999;
 
 /** Breite der Seitenleiste ab `lg`. */
 export const APP_SIDEBAR_WIDTH = 248;
+/** Eingeklappte Seitenleiste: nur Symbole (wie die Claude-Oberfläche). */
+export const APP_SIDEBAR_COLLAPSED_WIDTH = 56;
 /** Hoehe eines Navigationseintrags in der Seitenleiste. */
 export const APP_NAV_ITEM_HEIGHT = 38;
 /** Hoehe der Kopfzeile. */

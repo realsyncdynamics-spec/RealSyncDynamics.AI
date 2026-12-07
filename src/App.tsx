@@ -208,6 +208,7 @@ const AiGovernancePage = lazy(() => import('./pages/AiGovernancePage').then((m) 
 const SetupAssistant = lazy(() => import('./features/onboarding/SetupAssistant').then((m) => ({ default: m.SetupAssistant })));
 const WorkspaceGuide = lazy(() => import('./features/onboarding/WorkspaceGuide').then((m) => ({ default: m.WorkspaceGuide })));
 // ── Phase 2: Dashboard Router (Adaptive based on tier)
+const ProgramPage = lazy(() => import('./features/workspace/ProgramPage').then((m) => ({ default: m.ProgramPage })));
 const DashboardRouter = lazy(() => import('./features/governance/dashboard/DashboardRouter').then((m) => ({ default: m.DashboardRouter })));
 const SampleWorkspacePage = lazy(() => import('./features/governance/dashboard/SampleWorkspacePage').then((m) => ({ default: m.SampleWorkspacePage })));
 // Voice dashboard (PR 5/6) — read-only sessions behind AppGate + shell.
@@ -861,6 +862,8 @@ function RoutesWithTracking() {
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
+      {/* Arbeitsbereich: Programmseiten der neun Programme (Festlegung 06.12.2026). */}
+      <Route path="/app/programme/:program" element={<AppGate><GovernanceBrowserShell><ProgramPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice/:sessionId" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/assistant" element={<AppGate><GovernanceBrowserShell><GovernanceAiRoute /></GovernanceBrowserShell></AppGate>} />
@@ -1047,8 +1050,8 @@ function RoutesWithTracking() {
           ohne Gate könnte jeder Besucher Modellaufrufe auslösen.
           `/kodee/connections` ist nicht betroffen — `ConnectionsView`
           bringt einen eigenen `AuthGate` mit. */}
-      <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
-      <Route path="/kodee/connections" element={<ConnectionsView />} />
+      <Route path="/kodee" element={<AppGate><GovernanceBrowserShell><KodeeView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/kodee/connections" element={<AppGate><GovernanceBrowserShell><ConnectionsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
       <Route path="/pricing" element={PUBLIC_PRICING_VISIBLE ? <PricingPage /> : <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center"><h1 className="text-3xl font-semibold">Neue Preisstruktur in Vorbereitung</h1><p>Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.</p><a href="/contact-sales">Kontakt aufnehmen</a><a href="/">Zur Startseite</a></main>} />
       <Route path="/pricing/whatsapp" element={PUBLIC_PRICING_VISIBLE ? <WhatsAppPricingPage /> : <Navigate to="/pricing" replace />} />
@@ -1102,24 +1105,24 @@ function RoutesWithTracking() {
       {/* Operations Runtime — auth-gated inventory / warenwirtschaft module.
           NOT linked from the public navbar; tenants reach it from the
           authenticated dashboard or directly via URL. */}
-      <Route path="/operations" element={<OperationsDashboardView />} />
-      <Route path="/operations/inventory" element={<OperationsItemsView />} />
-      <Route path="/operations/items" element={<OperationsItemsView />} />
-      <Route path="/operations/stock-movements" element={<OperationsStockMovements />} />
-      <Route path="/operations/suppliers" element={<OperationsSuppliersView />} />
-      <Route path="/operations/locations" element={<OperationsLocationsView />} />
-      <Route path="/operations/barcodes" element={<OperationsBarcodesView />} />
-      <Route path="/operations/reports" element={<OperationsReportsView />} />
+      <Route path="/operations" element={<AppGate><GovernanceBrowserShell><OperationsDashboardView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/inventory" element={<AppGate><GovernanceBrowserShell><OperationsItemsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/items" element={<AppGate><GovernanceBrowserShell><OperationsItemsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/stock-movements" element={<AppGate><GovernanceBrowserShell><OperationsStockMovements /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/suppliers" element={<AppGate><GovernanceBrowserShell><OperationsSuppliersView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/locations" element={<AppGate><GovernanceBrowserShell><OperationsLocationsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/barcodes" element={<AppGate><GovernanceBrowserShell><OperationsBarcodesView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/reports" element={<AppGate><GovernanceBrowserShell><OperationsReportsView /></GovernanceBrowserShell></AppGate>} />
       {/* Tax Evidence Runtime — auth-gated documentation prep.
           NOT public, no Steuerberatung. Disclaimer is rendered inside
           every /finance/* view. */}
-      <Route path="/finance" element={<FinanceDashboard />} />
-      <Route path="/finance/tax-evidence" element={<TaxEvidenceView />} />
-      <Route path="/finance/documents" element={<TaxDocumentsView />} />
-      <Route path="/finance/year/:year" element={<TaxYearView />} />
-      <Route path="/finance/exports" element={<TaxExportsView />} />
-      <Route path="/finance/reminders" element={<TaxRemindersView />} />
-      <Route path="/finance/reviews" element={<TaxReviewsView />} />
+      <Route path="/finance" element={<AppGate><GovernanceBrowserShell><FinanceDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/tax-evidence" element={<AppGate><GovernanceBrowserShell><TaxEvidenceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/documents" element={<AppGate><GovernanceBrowserShell><TaxDocumentsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/year/:year" element={<AppGate><GovernanceBrowserShell><TaxYearView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/exports" element={<AppGate><GovernanceBrowserShell><TaxExportsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/reminders" element={<AppGate><GovernanceBrowserShell><TaxRemindersView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/reviews" element={<AppGate><GovernanceBrowserShell><TaxReviewsView /></GovernanceBrowserShell></AppGate>} />
       {/* Settings Routes — Auth-gated with consistent shell UI */}
       <Route path="/settings" element={<AppGate><GovernanceBrowserShell><SettingsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/settings/ai-residency" element={<AppGate><GovernanceBrowserShell><AiResidencySettings /></GovernanceBrowserShell></AppGate>} />

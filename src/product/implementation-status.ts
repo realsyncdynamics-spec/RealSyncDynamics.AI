@@ -825,6 +825,35 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     ],
     showOnRoadmap: true,
   },
+  {
+    id: 'operations-inventory',
+    name: 'Lager (Operations)',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'Lagerverwaltung mit Artikeln, Bewegungen, Lieferanten, Lagerorten, Barcodes und Berichten unter /operations; seit 07.12.2026 nur angemeldet und im Arbeitsbereich. Nicht öffentlich beworben.',
+    route: '/operations',
+    evidence: [
+      'src/features/operations/OperationsDashboardView.tsx',
+      'supabase/migrations/20260517000000_operations_inventory.sql',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'finance-tax-evidence',
+    name: 'Finanzen (Steuernachweise)',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'Steuerbelege, Steuerjahre, Exporte, Erinnerungen und Steuerberater-Prüfungen unter /finance; seit 07.12.2026 nur angemeldet und im Arbeitsbereich. Keine Steuerberatung, nicht öffentlich beworben.',
+    route: '/finance',
+    evidence: [
+      'src/features/finance/FinanceDashboard.tsx',
+      'supabase/migrations/20260518000000_tax_evidence_runtime.sql',
+      'test/features/finance/evidenceExport.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
 ] as const;
 
 export const LIVE_IMPLEMENTATION = IMPLEMENTATION_ITEMS.filter((i) => i.status === 'live');

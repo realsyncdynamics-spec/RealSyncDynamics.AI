@@ -119,6 +119,12 @@ describe('Skript-Inhalt zaehlt nicht als sichtbarer Text', () => {
 });
 
 describe('isUnassessableAudit — gespeicherte Audits ohne belastbaren Score', () => {
+  test('explizite Abruffehler und eingeschränkte Coverage gewinnen vor sonstigen Metadaten', () => {
+    for (const diagnostic of [
+      { fetched: false }, { fetched_status: null }, { fetch_error: 'timeout' },
+      { coverage: 'failed' }, { coverage: 'limited' },
+    ]) expect(isUnassessableAudit({ issues: [], ...diagnostic })).toBe(true);
+  });
   test('fetch_failed (nicht existierende Domain, Score 88) → nicht auswertbar', () => {
     expect(isUnassessableAudit({ issues: [{ id: 'fetch_failed' }], fetched_status: null })).toBe(true);
   });

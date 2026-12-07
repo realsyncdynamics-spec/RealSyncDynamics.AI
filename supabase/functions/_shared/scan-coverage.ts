@@ -138,7 +138,12 @@ export const COVERAGE_LIMITED_ISSUE_ID = 'scan_coverage_limited';
 export function isUnassessableAudit(input: {
   issues?: ReadonlyArray<{ id?: string | null } | null | undefined> | null;
   fetched_status?: number | null;
+  fetched?: boolean;
+  fetch_error?: string | null;
+  coverage?: string | null;
 }): boolean {
+  if (input.fetched === false || input.fetched_status === null || input.fetch_error ||
+      input.coverage === 'failed' || input.coverage === 'limited') return true;
   const ids = (input.issues ?? []).map((i) => i?.id);
   if (ids.includes(FETCH_FAILED_ISSUE_ID) || ids.includes(COVERAGE_LIMITED_ISSUE_ID)) return true;
   return typeof input.fetched_status === 'number' && input.fetched_status >= 400;

@@ -826,6 +826,20 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: true,
   },
   {
+    id: 'agent-os-api',
+    name: 'Agent OS API',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'API-Schlüssel und Einrichtung für kontrollierte Agentenausführung über die API unter /app/keys und /app/api/*; nur angemeldet, Zugriff über Entitlement api.access. Nicht öffentlich beworben.',
+    route: '/app/keys',
+    evidence: [
+      'src/App.tsx#/app/keys',
+      'src/App.tsx#/app/api/setup',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'operations-inventory',
     name: 'Lager (Operations)',
     status: 'preview',

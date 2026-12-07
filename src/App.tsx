@@ -455,6 +455,7 @@ const OptimizerReport = lazy(() => import('./pages/claude-code-optimizer').then(
 import { CookieConsent } from './components/CookieConsent';
 import { ScrollToTop } from './components/ScrollToTop';
 import { GovernanceBrowserShell } from './components/governance-os/GovernanceBrowserShell';
+import { ShellIfSignedIn } from './features/auth/ShellIfSignedIn';
 const AssistentChip = lazy(() => import('./components/AssistentChip').then((m) => ({ default: m.AssistentChip })));
 import { TenantProvider } from './core/access/TenantProvider';
 import { DemoModeProvider } from './core/demo/DemoModeProvider';
@@ -712,11 +713,11 @@ function RoutesWithTracking() {
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
           Jeder Schritt ist eine eigene Route; /cloud-code-optimizer ist ein Alias. */}
-      <Route path="/claude-code-optimizer" element={<OptimizerOverview />} />
-      <Route path="/claude-code-optimizer/scan" element={<OptimizerScan />} />
-      <Route path="/claude-code-optimizer/ergebnis" element={<OptimizerResult />} />
-      <Route path="/claude-code-optimizer/anmelden" element={<OptimizerSignup />} />
-      <Route path="/claude-code-optimizer/bericht" element={<OptimizerReport />} />
+      <Route path="/claude-code-optimizer" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/scan" element={<ShellIfSignedIn><OptimizerScan /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/ergebnis" element={<ShellIfSignedIn><OptimizerResult /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/anmelden" element={<ShellIfSignedIn><OptimizerSignup /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/bericht" element={<ShellIfSignedIn><OptimizerReport /></ShellIfSignedIn>} />
       <Route path="/cloud-code-optimizer" element={<Navigate to="/claude-code-optimizer" replace />} />
       {/* Industry-Doorways */}
       <Route path="/branchen" element={<Branchen />} />
@@ -1243,7 +1244,7 @@ function RoutesWithTracking() {
       <Route path="/app/bauen" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry/build" element={<Navigate to="/build" replace />} />
-      <Route path="/build" element={<BuildStudioPage />} />
+      <Route path="/build" element={<ShellIfSignedIn><BuildStudioPage /></ShellIfSignedIn>} />
       {/* WP10: Überzählige Onboarding-Einstiege leiten unter Erhalt der Query-Parameter
           auf den kanonischen Zielpfad (/audit → /welcome → /app/activation → /app/dashboard). */}
       <Route path="/unified-entry/scan" element={<Navigate to={withSearch('/audit')} replace />} />

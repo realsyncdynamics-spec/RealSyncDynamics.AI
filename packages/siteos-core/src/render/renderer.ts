@@ -43,6 +43,60 @@ export interface RenderOptions {
    * anfordert, darf sie nicht ungefragt in seinem Hash wiederfinden.
    */
   presentation?: PresentationLevel;
+  /**
+   * Anfragen-Eingang (P1-01, Edge Function `site-inbox`). Nur gesetzt, wenn
+   * das Website-Projekt ein `site_inbox_bindings`-Binding hat. Dann bekommt
+   * jedes Formular (`contact-form`, `booking`) `action` auf den Endpoint,
+   * Site-Schlüssel, Formular-Kennung, Honeypot und — falls konfiguriert —
+   * den Turnstile-Container.
+   *
+   * Ohne diese Option ist die Ausgabe byte-identisch zum bisherigen Stand —
+   * bestehende Artefakt-Hashes bleiben gültig. `tenant_id`/Projekt-ID stehen
+   * nie im Markup.
+   */
+  inbox?: InboxFormOptions;
+}
+
+export interface InboxFormOptions {
+  /** Öffentlicher Site-Schlüssel aus `site_inbox_bindings.site_ref` (24 Zeichen base64url). */
+  siteRef: string;
+  /** Absolute https-URL der Edge Function `site-inbox`. */
+  endpoint: string;
+  /**
+   * Öffentlicher Cloudflare-Turnstile-Site-Key. Ohne ihn wird kein Widget
+   * gerendert — der Endpoint lehnt Einreichungen ohne Turnstile-Token ab.
+   */
+  turnstileSiteKey?: string;
+}
+
+/** Honeypot-Feldname — identisch zu `supabase/functions/site-inbox/logic.ts`. */
+export const INBOX_HONEYPOT_FIELD = 'company_website';
+/** Herkunft des Turnstile-Skripts (Cloudflare). */
+export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+
+const SITE_REF_PATTERN = /^[A-Za-z0-9_-]{24}$/;
+const TURNSTILE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Prüft die Inbox-Option. Ungültige Werte führen zu „keine Anbindung“ statt
+ * zu einem halb verdrahteten Formular — fail-closed, nichts landet ungeprüft
+ * im Markup.
+ */
+export function normalizeInboxOptions(inbox: InboxFormOptions | undefined): InboxFormOptions | undefined {
+  if (!inbox) return undefined;
+  if (!SITE_REF_PATTERN.test(inbox.siteRef)) return undefined;
+  let endpoint: string;
+  try {
+    const url = new URL(inbox.endpoint);
+    if (url.protocol !== 'https:') return undefined;
+    endpoint = url.toString();
+  } catch {
+    return undefined;
+  }
+  const key = inbox.turnstileSiteKey && TURNSTILE_KEY_PATTERN.test(inbox.turnstileSiteKey)
+    ? inbox.turnstileSiteKey
+    : undefined;
+  return key ? { siteRef: inbox.siteRef, endpoint, turnstileSiteKey: key } : { siteRef: inbox.siteRef, endpoint };
 }
 
 export interface RenderedPage {
@@ -67,7 +121,7 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
   // Genau eine H1 je Seite: der erste Block, der eine Überschrift führen
   // darf, bekommt sie — alle weiteren rendern H2. Ohne diese Buchführung
   // erzeugt eine Seite mit Hero UND Services zwei H1.
-  const state: RenderState = { h1Used: false };
+  const state: RenderState = { h1Used: false, inbox: normalizeInboxOptions(options.inbox), inboxFormRendered: false };
 
   const body = renderBlocksWithState(blueprint, page.blocks, state).map((b) => b.html).join('\n');
 
@@ -97,6 +151,9 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     // Sprungmarke zum Inhalt (WCAG 2.2 — 2.4.1).
     '<a class="skip-link" href="#inhalt">Zum Inhalt springen</a>',
     body,
+    // Skripte nur auf Seiten, die tatsächlich ein angebundenes Formular
+    // enthalten — sonst bleibt der Rumpf unverändert.
+    state.inboxFormRendered && state.inbox ? renderInboxScripts(state.inbox) : '',
     '</body>',
     '</html>',
   ].filter((line) => line !== '').join('\n');
@@ -104,6 +161,10 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
 
 interface RenderState {
   h1Used: boolean;
+  /** Anfragen-Eingang; undefined = Formular ohne Ziel (Bestand). */
+  inbox?: InboxFormOptions;
+  /** Wird gesetzt, sobald ein angebundenes Formular gerendert wurde. */
+  inboxFormRendered?: boolean;
 }
 
 /** Ein gerenderter Block, wie er im Seitenrumpf steht. */
@@ -297,7 +358,8 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'contact-form':
     case 'booking':
-      return renderForm(id, content, headingTag(state));
+      if (state.inbox) state.inboxFormRendered = true;
+      return renderForm(id, content, headingTag(state), state.inbox);
 
     case 'map':
       return renderConsentGate(id, block, content);
@@ -354,14 +416,35 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
   }
 }
 
-function renderForm(id: string, content: Record<string, unknown>, heading: string): string {
+function renderForm(id: string, content: Record<string, unknown>, heading: string, inbox?: InboxFormOptions): string {
   const fields = Array.isArray(content.fields) ? content.fields : [];
   const privacyHref = safeUrl(content.privacyHref);
+  // Angebundenes Formular: Ziel ist der Endpoint `site-inbox`. Der Server
+  // löst Mandant und Projekt allein aus `site_ref` auf; `form_ref` (Block-ID)
+  // sagt ihm, welches Formular des veröffentlichten Blueprints gemeint ist —
+  // erlaubte Felder und Einwilligungspflicht liest er dort, nicht hier.
+  const formOpen = inbox
+    ? `<form method="post"${attr('action', inbox.endpoint)}${attr('data-legal-basis', content.legalBasis)} data-site-inbox>`
+    : `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`;
+  const inboxHidden = inbox
+    ? [
+        `<input type="hidden" name="site_ref"${attr('value', inbox.siteRef)}>`,
+        `<input type="hidden" name="form_ref" value="${id}">`,
+        '<input type="hidden" name="nonce" value="">',
+        // Honeypot: für Menschen unsichtbar, für Hilfstechnik verborgen.
+        `<div class="inbox-hp" aria-hidden="true"><label for="${id}--hp">Firmenwebsite</label><input id="${id}--hp" name="${INBOX_HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
+      ].join('\n')
+    : '';
+  const turnstile = inbox?.turnstileSiteKey
+    ? `<div class="cf-turnstile"${attr('data-sitekey', inbox.turnstileSiteKey)}></div>`
+    : '';
+  const status = inbox ? '<p class="inbox-status" data-inbox-status aria-live="polite"></p>' : '';
 
   return [
     `<section id="${id}">`,
     `<${heading}>${escapeHtml(content.heading ?? 'Kontakt')}</${heading}>`,
-    `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`,
+    formOpen,
+    inboxHidden,
     ...fields.map((field) => {
       const name = escapeHtml(field);
       const fieldId = `${id}--${name}`;
@@ -379,9 +462,50 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
         ].join('\n')
       : '',
     privacyHref ? `<p><a href="${privacyHref}">Datenschutzerklärung</a></p>` : '',
+    turnstile,
+    status,
     '<button type="submit">Absenden</button>',
     '</form>',
     '</section>',
+  ].filter((l) => l !== '').join('\n');
+}
+
+/**
+ * Skripte für angebundene Formulare: Turnstile-Widget (nur mit Site-Key,
+ * Cloudflare-Host) und ein kleines Inline-Skript ohne Bibliothek und ohne
+ * Cookies. Es sendet die Eingaben als JSON an `action`, setzt je Versuch
+ * eine neue `nonce` (serverseitige Idempotenz) und zeigt die Rückmeldung an.
+ * Ohne Skript sendet das Formular gewöhnlich (form-urlencoded) an `action`;
+ * der Endpoint leitet dann auf die Seite zurück.
+ */
+function renderInboxScripts(inbox: InboxFormOptions): string {
+  return [
+    '<style>.inbox-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}.inbox-status:empty{display:none}</style>',
+    inbox.turnstileSiteKey ? `<script src="${TURNSTILE_SCRIPT_SRC}" async defer></script>` : '',
+    '<script>',
+    '(function(){',
+    'function nonce(){var a=new Uint8Array(18);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");}',
+    'Array.prototype.forEach.call(document.querySelectorAll("form[data-site-inbox]"),function(f){',
+    'f.addEventListener("submit",function(ev){',
+    'ev.preventDefault();',
+    'var st=f.querySelector("[data-inbox-status]");var btn=f.querySelector("button[type=submit]");',
+    'var n=f.elements.namedItem("nonce");if(n&&!n.value){n.value=nonce();}',
+    'var body={};Array.prototype.forEach.call(f.elements,function(el){',
+    'if(!el.name)return;if(el.type==="checkbox"){body[el.name]=!!el.checked;return;}',
+    'if(typeof el.value==="string")body[el.name]=el.value;});',
+    'if(btn){btn.disabled=true;}if(st){st.textContent="Wird gesendet …";}',
+    'fetch(f.getAttribute("action"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})',
+    '.then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,json:j};});})',
+    '.then(function(res){',
+    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}return;}',
+    'var code=res.json&&res.json.error&&res.json.error.code;',
+    'var msg=code==="RATE_LIMITED"?"Zu viele Anfragen – bitte später erneut versuchen.":code==="VALIDATION"?"Bitte alle Felder ausfüllen und – falls verlangt – der Verarbeitung zustimmen.":code==="TURNSTILE_REQUIRED"||code==="TURNSTILE_FAILED"?"Die Sicherheitsprüfung ist fehlgeschlagen – bitte erneut versuchen.":"Senden derzeit nicht möglich.";',
+    'if(n){n.value="";}if(st){st.textContent=msg;}if(btn){btn.disabled=false;}',
+    'if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}',
+    '}).catch(function(){if(st){st.textContent="Senden derzeit nicht möglich.";}if(btn){btn.disabled=false;}});',
+    '});});',
+    '})();',
+    '</script>',
   ].filter((l) => l !== '').join('\n');
 }
 

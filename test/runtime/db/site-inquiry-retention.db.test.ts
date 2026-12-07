@@ -131,7 +131,7 @@ d('site_inquiries Löschkonzept (DB)', () => {
 
   it('nur erlaubte Fristen; nur Owner/Admin des Mandanten dürfen sie ändern', async () => {
     const bad = await sqlState(() => as('authenticated', ids.owner, () =>
-      q(`UPDATE public.site_inbox_bindings SET retention_days = 45 WHERE id = $1`, [ids.bA]))));
+      q(`UPDATE public.site_inbox_bindings SET retention_days = 45 WHERE id = $1`, [ids.bA])));
     expect(bad).toBe('23514');
 
     // Editor desselben Mandanten und Owner eines fremden Mandanten: keine Wirkung.

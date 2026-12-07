@@ -314,6 +314,12 @@ export function LandingV3() {
               </details>
             ))}
           </div>
+          <p className="lv3-text" data-testid="v3-3d-vorlagen">
+            Beispiele für den Landingpage-Builder:{' '}
+            <a href="https://landingpages.realsyncdynamicsai.de" className="lv3-card-cta">
+              3D-Landingpage-Vorlagen ansehen <span aria-hidden="true">→</span>
+            </a>
+          </p>
         </section>
       </main>
 

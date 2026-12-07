@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { SyncHeroStage } from '../components/landing/v3/SyncHeroStage';
 import { AskAiPill } from '../components/AskAiPill';
 import {
-  BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
+  BETA_OFFER, COMPANY_LINE, dashboardHref, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
   faqs, planCards, pricingIntro, productNote, productStatus,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
@@ -135,7 +135,7 @@ export function LandingV3() {
             return (
               <Link
                 key={p.key}
-                to={p.href}
+                to={dashboardHref(p)}
                 className="lv3-cat"
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
@@ -166,7 +166,7 @@ export function LandingV3() {
             <a href="#produkte" className="lv3-card">
               <span className="lv3-meta">Direkter Produkteinstieg</span>
               <strong className="lv3-card-name">Das passende Produkt öffnen.</strong>
-              <span>Alle vier Produktseiten sind direkt erreichbar. Ein vorheriger Scan ist nicht nötig.</span>
+              <span>Jedes der vier Produkte öffnet sich direkt im Arbeitsbereich. Ein vorheriger Scan ist nicht nötig.</span>
               <span className="lv3-card-cta">Vier Produkte ansehen <span aria-hidden="true">→</span></span>
             </a>
             <a href="#start" className="lv3-card">
@@ -181,13 +181,13 @@ export function LandingV3() {
         <section id="produkte" className="lv3-section" aria-labelledby="lv3-module-h">
           <span className="lv3-eyebrow">Module</span>
           <h2 id="lv3-module-h" className="lv3-h2">Direkt ausprobieren.</h2>
-          <p className="lv3-text">Jede Karte führt zur Seite des Produkts.</p>
+          <p className="lv3-text">Jede Karte öffnet das Produkt im Arbeitsbereich.</p>
           <div className="lv3-cards">
             {PRODUCTS.map((p, i) => {
               const st = productStatus(p);
               const note = productNote(p);
               return (
-                <Link key={p.key} to={p.href} className="lv3-card" data-testid={`v3-product-${p.key}`}>
+                <Link key={p.key} to={dashboardHref(p)} className="lv3-card" data-testid={`v3-product-${p.key}`}>
                   <span className="lv3-meta">
                     {String(i + 1).padStart(2, '0')} · {p.section}
                     {st ? <StatusPill label={st.label} /> : null}
@@ -195,7 +195,7 @@ export function LandingV3() {
                   <strong className="lv3-card-name">{p.name}</strong>
                   <span>{p.body}{note ? ` ${note}.` : ''}</span>
                   <span className="lv3-card-flow">{p.flow}</span>
-                  <span className="lv3-card-cta">Produkt ansehen <span aria-hidden="true">→</span></span>
+                  <span className="lv3-card-cta lv3-card-cta--sync">{p.name} öffnen <span aria-hidden="true">→</span></span>
                 </Link>
               );
             })}

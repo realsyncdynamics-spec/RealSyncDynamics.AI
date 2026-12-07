@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import { dashboardHref, faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
@@ -68,8 +68,9 @@ describe('Startseite v3 — `/`', () => {
   it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
-    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
+    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', dashboardHref(p));
     expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
+    expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('KI-Bots & Voice-Agenten öffnen');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
     for (const [label, href] of [['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Widerruf', '/widerruf']]) {
       expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
@@ -88,12 +89,14 @@ describe('Startseite v3 — `/`', () => {
     expect(app).toContain('<Route path="/contact-sales"');
   });
 
-  it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
+  it('öffnet jedes der vier Produkte unter SYNC als Programm im Dashboard, in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
-      '/ki-bots', '/app-builder', '/governance-os', '/claude-code-optimizer',
+      '/app/programme/voice', '/app/programme/app_builder', '/app/programme/governance_os', '/app/programme/code_optimizer',
     ]);
+    const app = readFileSync(resolve(__dirname, '../../src/App.tsx'), 'utf8');
+    expect(app).toContain('<Route path="/app/programme/:program" element={<AppGate>');
     expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
   });
 

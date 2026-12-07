@@ -14,6 +14,11 @@
   --lv3-line-strong: #c7cfde;
   --lv3-focus: #1e5aff;
   --lv3-danger: #b42318;
+  /* SYNC-Farben aus dem Maskottchen (sync-still.jpg): Petrol-Körper, Navy-Display, Cyan-Augen.
+     --lv3-sync ist für weiße Schrift abgedunkelt (Kontrast 5,8:1, WCAG AA). */
+  --lv3-sync: #1f6f78;
+  --lv3-sync-deep: #0c2233;
+  --lv3-sync-glow: #6cbfc8;
   --lv3-radius: 8px;
   --lv3-radius-lg: 16px;
   --lv3-pad-x: clamp(16px, 5vw, 72px);
@@ -76,8 +81,9 @@
   cursor: pointer;
 }
 .lv3-btn:hover { background: var(--lv3-bg-1); }
-.lv3-btn--solid { background: var(--lv3-fg-1); border-color: var(--lv3-fg-1); color: var(--lv3-bg-0) !important; }
-.lv3-btn--solid:hover { background: var(--lv3-fg-2); border-color: var(--lv3-fg-2); }
+.lv3-btn { border-color: var(--lv3-sync); color: var(--lv3-sync-deep); }
+.lv3-btn--solid { background: var(--lv3-sync); border-color: var(--lv3-sync); color: var(--lv3-bg-0) !important; box-shadow: inset 0 -2px 0 var(--lv3-sync-glow); }
+.lv3-btn--solid:hover { background: var(--lv3-sync-deep); border-color: var(--lv3-sync-deep); }
 .lv3-btn--lg { min-height: 52px; padding: 0 22px; font-size: 15px; }
 .lv3-ask { gap: 8px; border-color: var(--lv3-fg-2); border-radius: 0; }
 
@@ -99,7 +105,7 @@
 .lv3-cat[aria-pressed='true'] { opacity: 1; }
 .lv3-cat:focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 4px; }
 .lv3-cat-bar { display: block; height: 2px; background: var(--lv3-line-strong); }
-.lv3-cat-bar > span { display: block; height: 2px; width: 0; background: var(--lv3-fg-1); }
+.lv3-cat-bar > span { display: block; height: 2px; width: 0; background: var(--lv3-sync); }
 .lv3-cat-bar > span[data-on='true'] { width: 100%; transition: width 6s linear; }
 .lv3-cat-name { font: 600 clamp(20px, 1.9vw, 34px)/1.05 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.01em; color: var(--lv3-fg-0); }
 .lv3-cat-short { font-size: clamp(14px, 1vw, 17px); line-height: 1.45; }
@@ -123,6 +129,9 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
 .lv3-card-name { font: 600 clamp(22px, 2vw, 32px)/1.1 var(--font-rs-title, Inter, sans-serif); color: var(--lv3-fg-0); }
 .lv3-card-flow { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--lv3-line); font-size: 13px; color: var(--lv3-fg-2); }
 .lv3-card-cta { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 600; }
+/* Produkt-Button in SYNC-Farben: jede Karte führt zu ihrem Produkt. */
+.lv3-card-cta--sync { padding: 0 16px; border-radius: var(--lv3-radius); background: var(--lv3-sync); color: var(--lv3-bg-0); box-shadow: inset 0 -2px 0 var(--lv3-sync-glow); }
+a.lv3-card:hover .lv3-card-cta--sync { background: var(--lv3-sync-deep); }
 
 .lv3-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--lv3-line); border-radius: var(--lv3-radius-lg); background: var(--lv3-bg-1); }
 .lv3-steps li { display: flex; gap: 20px; align-items: baseline; padding: 16px 20px; border-bottom: 1px solid var(--lv3-line); font: 600 22px/1.2 var(--font-rs-title, Inter, sans-serif); color: var(--lv3-fg-0); }

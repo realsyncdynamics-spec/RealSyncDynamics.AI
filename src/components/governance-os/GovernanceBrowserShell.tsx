@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
+import { SyncComposer } from './SyncComposer';
 import { GovernanceCanvas } from './GovernanceCanvas';
 import { GovernanceStatusBar } from './GovernanceStatusBar';
 import { MobileBottomNavigation } from './MobileBottomNavigation';
@@ -197,17 +198,21 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
               Tab-Bar unten; die Sidebar blendet sich dort selbst aus. */}
           <GovernanceSidebar />
 
-          {embeddedUrl ? (
-            <EmbeddedBrowserCanvas
-              url={embeddedUrl}
-              onClose={handleCloseEmbed}
-              onScan={handleScan}
-            />
-          ) : (
-            <GovernanceCanvas>
-              <RouteEntitlementGate>{children}</RouteEntitlementGate>
-            </GovernanceCanvas>
-          )}
+          {/* Mitte: Programm-Oberfläche, darunter immer das SYNC-Eingabefeld. */}
+          <div className="flex flex-1 flex-col min-w-0 min-h-0">
+            {embeddedUrl ? (
+              <EmbeddedBrowserCanvas
+                url={embeddedUrl}
+                onClose={handleCloseEmbed}
+                onScan={handleScan}
+              />
+            ) : (
+              <GovernanceCanvas>
+                <RouteEntitlementGate>{children}</RouteEntitlementGate>
+              </GovernanceCanvas>
+            )}
+            <SyncComposer />
+          </div>
 
           <BrowserAgentDrawer open={browserAgentOpen} onClose={() => setBrowserAgentOpen(false)} />
 

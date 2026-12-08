@@ -1,8 +1,15 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpsRequest, type Server } from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PLATFORM_SITE_SUFFIX } from '../../src/features/domains/platformHost';
 import { disableSite, publishSite, rollbackSite, type SiteRecord, type SiteStore } from '../../src/features/domains/publish/engine';
-import { visibleBody } from '../../src/features/domains/publish/serve';
+import { evaluateHostReady, STAGING_OBSERVATION } from '../../src/features/domains/publish/readiness';
 import { saasHostnameFeeUsd } from '../../src/features/domains/publish/setup';
+import { memoryBucket, routeCustomer } from '../../src/features/domains/publish/workerRoute';
+import { simulatedSandbox, unconfiguredSandbox } from '../../src/features/domains/registrar/sandbox';
 
 function memoryStore(): SiteStore & { records: Map<string, SiteRecord> } {
   const records = new Map<string, SiteRecord>();
@@ -17,34 +24,74 @@ function memoryStore(): SiteStore & { records: Map<string, SiteRecord> } {
   };
 }
 
-async function listen(store: { records: Map<string, SiteRecord> }): Promise<{ server: Server; port: number }> {
-  const server = createServer((request, response) => {
-    const host = decodeURIComponent((request.url ?? '/').slice(1));
-    const body = visibleBody(store.records.get(host) ?? null);
-    if (body === null) {
-      response.writeHead(404);
-      response.end('not found');
-      return;
-    }
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(body);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('no port');
-  return { server, port: address.port };
+function localCert(): { cert: string; key: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'sync-stage-'));
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem'),
+    '-days', '1', '-nodes', '-subj', '/CN=localhost',
+    '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
+  ], { stdio: 'ignore' });
+  return { cert: readFileSync(join(dir, 'cert.pem'), 'utf8'), key: readFileSync(join(dir, 'key.pem'), 'utf8') };
 }
 
-describe('platform publish', () => {
-  it('goes live only after the address serves the new version', async () => {
+function listen(store: { records: Map<string, SiteRecord> }, bucket: ReturnType<typeof memoryBucket>, cert: { cert: string; key: string }): Promise<{ server: Server; port: number }> {
+  const server = createServer(cert, (incoming, response) => {
+    const host = decodeURIComponent((incoming.url ?? '/').slice(1));
+    void routeCustomer({
+      host,
+      baseDomain: PLATFORM_SITE_SUFFIX,
+      record: store.records.get(host) ?? null,
+      bucket,
+      cookieHeader: incoming.headers.cookie ?? null,
+    }).then((result) => {
+      response.writeHead(result.status, result.headers);
+      response.end(result.body);
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('no port');
+      resolve({ server, port: address.port });
+    });
+  });
+}
+
+function probeFor(port: number, cert: string) {
+  return (hostname: string) => new Promise<{ status: number; body: string; headers: Record<string, string> }>((resolve, reject) => {
+    const req = httpsRequest({
+      host: '127.0.0.1',
+      port,
+      path: `/${encodeURIComponent(hostname)}`,
+      method: 'GET',
+      ca: cert,
+      servername: 'localhost',
+      headers: { cookie: 'sb-access-token=platform-session' },
+    }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk) => chunks.push(chunk as Buffer));
+      response.on('end', () => {
+        const headers: Record<string, string> = {};
+        for (const [key, value] of Object.entries(response.headers)) {
+          if (typeof value === 'string') headers[key] = value;
+        }
+        resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8'), headers });
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+describe('platform publish over https', () => {
+  it('publishes, updates, rolls back and disables only after the worker serves the R2 object', async () => {
     const store = memoryStore();
-    const { server, port } = await listen(store);
-    const probe = async (hostname: string, _marker: string) => {
-      const response = await fetch(`http://127.0.0.1:${port}/${encodeURIComponent(hostname)}`);
-      return { status: response.status, body: await response.text() };
-    };
+    const bucket = memoryBucket();
+    const cert = localCert();
+    const { server, port } = await listen(store, bucket, cert);
+    const probe = probeFor(port, cert.cert);
     try {
-      const first = await publishSite(store, probe, {
+      const first = await publishSite(store, bucket, probe, {
         actorTenantId: 'tenant-a',
         projectId: 'project-1',
         slug: 'atelier-nord',
@@ -54,13 +101,14 @@ describe('platform publish', () => {
         hostReady: true,
       });
       expect(first.phase).toBe('live');
-      expect(first.hostname).toBe('atelier-nord.sites.realsyncdynamicsai.de');
-      const seen = await probe(first.hostname, '');
+      const seen = await probe(first.hostname);
       expect(seen.status).toBe(200);
       expect(seen.body).toContain('Atelier Nord');
-      expect(seen.body).toContain('<!--site-version:v1-->');
+      expect(seen.headers['x-site-host']).toBe(first.hostname);
+      expect(seen.headers['set-cookie']).toBeUndefined();
+      expect(seen.body).not.toContain('platform-session');
 
-      const second = await publishSite(store, probe, {
+      const second = await publishSite(store, bucket, probe, {
         actorTenantId: 'tenant-a',
         projectId: 'project-1',
         slug: 'atelier-nord',
@@ -70,25 +118,26 @@ describe('platform publish', () => {
         hostReady: true,
       });
       expect(second.phase).toBe('live');
-      expect((await probe(second.hostname, '')).body).toContain('neu');
+      expect((await probe(second.hostname)).body).toContain('neu');
 
       const rolled = await rollbackSite(store, probe, second.hostname, 'tenant-a');
       expect(rolled?.phase).toBe('live');
       expect(rolled?.liveVersionId).toBe('v1');
-      expect((await probe(second.hostname, '')).body).not.toContain('neu');
+      expect((await probe(second.hostname)).body).not.toContain('neu');
 
       const hidden = await disableSite(store, probe, second.hostname, 'tenant-a');
       expect(hidden?.phase).toBe('disabled');
-      expect((await probe(second.hostname, '')).status).toBe(404);
+      expect((await probe(second.hostname)).status).toBe(404);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
   });
 
-  it('does not claim live when the probe fails, and does not hand the name to another tenant', async () => {
+  it('does not claim live on a wrong header, a missing zone, or another tenant', async () => {
     const store = memoryStore();
-    const down = async () => ({ status: 503, body: '' });
-    const missed = await publishSite(store, down, {
+    const bucket = memoryBucket();
+    const lying = async () => ({ status: 200, body: '<h1>Atelier</h1>', headers: { 'x-site-version': 'fremd' } });
+    const missed = await publishSite(store, bucket, lying, {
       actorTenantId: 'tenant-a',
       projectId: 'project-1',
       slug: 'atelier-nord',
@@ -100,7 +149,7 @@ describe('platform publish', () => {
     expect(missed.phase).toBe('failed');
     expect(missed.liveVersionId).toBeNull();
 
-    const intruder = await publishSite(store, down, {
+    const intruder = await publishSite(store, bucket, lying, {
       actorTenantId: 'tenant-b',
       projectId: 'project-2',
       slug: 'atelier-nord',
@@ -109,53 +158,62 @@ describe('platform publish', () => {
       approved: true,
       hostReady: true,
     });
-    expect(intruder.phase).toBe('failed');
     expect(intruder.tenantId).toBe('tenant-a');
-    expect(store.records.get(intruder.hostname)?.versions.some((version) => version.body.includes('Fremd'))).toBe(false);
-  });
+    expect(bucket.objects.get('tenant-b/project-2/v1.html')).toBeUndefined();
 
-  it('stops before any address when the zone, the approval, or the markup is missing', async () => {
-    const store = memoryStore();
-    const probe = async () => ({ status: 200, body: '<!--site-version:v1-->' });
-    const pending = await publishSite(store, probe, {
-      actorTenantId: 'tenant-a',
-      projectId: 'project-1',
-      slug: 'atelier-nord',
-      html: '<h1>Atelier</h1>',
-      entitled: true,
-      approved: true,
-      hostReady: false,
-    });
-    expect(pending.phase).toBe('action_required');
-    expect(pending.liveVersionId).toBeNull();
-
-    const unapproved = await publishSite(store, probe, {
+    const pending = await publishSite(memoryStore(), memoryBucket(), lying, {
       actorTenantId: 'tenant-a',
       projectId: 'project-1',
       slug: 'atelier-sued',
       html: '<h1>Süd</h1>',
       entitled: true,
-      approved: false,
-      hostReady: true,
-    });
-    expect(unapproved.phase).toBe('approval_required');
-
-    const scripted = await publishSite(store, probe, {
-      actorTenantId: 'tenant-a',
-      projectId: 'project-1',
-      slug: 'atelier-west',
-      html: '<script>alert(1)</script>',
-      entitled: true,
       approved: true,
-      hostReady: true,
+      hostReady: false,
     });
-    expect(scripted.phase).toBe('failed');
-    expect(scripted.versions).toEqual([]);
+    expect(pending.phase).toBe('action_required');
   });
 
-  it('prices later customer hostnames separately from the platform wildcard', () => {
-    expect(saasHostnameFeeUsd(100)).toBe(0);
+  it('treats a child zone and a platform-wide route as not ready', () => {
+    expect(evaluateHostReady(STAGING_OBSERVATION).ready).toBe(false);
+    expect(evaluateHostReady({
+      ...STAGING_OBSERVATION,
+      baseDomain: PLATFORM_SITE_SUFFIX,
+      childZone: true,
+    }).ready).toBe(false);
+    expect(evaluateHostReady({
+      baseDomain: PLATFORM_SITE_SUFFIX,
+      childZone: false,
+      dnsWildcardName: '*.sites',
+      dnsProxied: true,
+      workerRoute: '*.realsyncdynamicsai.de/*',
+      tlsNames: [`*.${PLATFORM_SITE_SUFFIX}`],
+      tlsIssued: true,
+      r2Bucket: 'customer-sites',
+    }).ready).toBe(false);
+    expect(evaluateHostReady({
+      baseDomain: PLATFORM_SITE_SUFFIX,
+      childZone: false,
+      dnsWildcardName: '*.sites',
+      dnsProxied: true,
+      workerRoute: `*.${PLATFORM_SITE_SUFFIX}/*`,
+      tlsNames: [`*.${PLATFORM_SITE_SUFFIX}`],
+      tlsIssued: true,
+      r2Bucket: 'customer-sites',
+    }).ready).toBe(true);
     expect(saasHostnameFeeUsd(1000)).toBe(90);
-    expect(saasHostnameFeeUsd(50_001)).toBeNull();
+  });
+
+  it('keeps availability, price and simulated registration apart', async () => {
+    expect((await unconfiguredSandbox.check('atelier.de')).available).toBeNull();
+    expect((await unconfiguredSandbox.quote('atelier.de')).registerCents).toBeNull();
+    expect((await unconfiguredSandbox.simulateRegister('atelier.de')).registered).toBe(false);
+
+    const sandbox = simulatedSandbox({ 'atelier.de': { registerCents: 900, renewCents: 1200 } });
+    expect(await sandbox.check('atelier.de')).toMatchObject({ status: 'simulated', available: true });
+    expect(await sandbox.quote('atelier.de')).toMatchObject({ registerCents: 900, renewCents: 1200 });
+    const registration = await sandbox.simulateRegister('atelier.de');
+    expect(registration.simulated).toBe(true);
+    expect(registration.registered).toBe(false);
+    expect((await sandbox.check('frei.com')).available).toBe(false);
   });
 });

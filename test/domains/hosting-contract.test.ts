@@ -21,6 +21,8 @@ describe('domain checks stay separate', () => {
 
   it('does not assign an unknown hostname to a tenant', () => {
     expect(platformHostname('Mein Projekt')).toBeNull();
+    expect(platformHostname('www')).toBeNull();
+    expect(platformHostname('api')).toBeNull();
     expect(platformHostname('atelier-nord')).toBe('atelier-nord.sites.realsyncdynamicsai.de');
     const routes = new Map([['atelier-nord.sites.realsyncdynamicsai.de', 'tenant-a']]);
     expect(tenantForHostname('fremd.sites.realsyncdynamicsai.de', routes)).toBeNull();

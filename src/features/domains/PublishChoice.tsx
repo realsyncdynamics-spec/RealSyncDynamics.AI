@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { STATUS_LABEL } from '../../product/implementation-status';
 import { PLATFORM_HOST_SETUP } from './publish/setup';
 
-const zone = PLATFORM_HOST_SETUP.find((step) => step.menu.startsWith('Websites'));
+const zone = PLATFORM_HOST_SETUP.find((step) => step.setting.includes('*.sites'));
 
 /**
  * Die Subdomain ist anwählbar erst nach der Zonen-Freigabe.

@@ -5,6 +5,8 @@
  */
 
 import { platformHostname } from '../platformHost';
+import { objectKey } from './exchange';
+import type { ObjectBucket } from './workerRoute';
 
 export const MAX_SITE_BYTES = 1_000_000;
 
@@ -22,6 +24,7 @@ export interface SiteVersion {
   id: string;
   body: string;
   marker: string;
+  token: string;
 }
 
 export interface SiteRecord {
@@ -44,6 +47,7 @@ export interface SiteStore {
 export interface ProbeResult {
   status: number;
   body: string;
+  headers: Record<string, string>;
 }
 
 export interface Probe {
@@ -63,8 +67,21 @@ export interface PublishAttempt {
 
 const ACTIVE_MARKUP = /<script\b|javascript:|onerror\s*=|onload\s*=/i;
 
-function markerFor(id: string): string {
-  return `<!--site-version:${id}-->`;
+function markerFor(token: string): string {
+  return `<!--${token}-->`;
+}
+
+function versionToken(id: string, html: string): string | null {
+  let hash = 2166136261;
+  for (const char of html) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  const token = `sv.${id}.${(hash >>> 0).toString(16)}`;
+  if (html.includes(token)) return null;
+  return token;
+}
+
+function headerValue(headers: Record<string, string>, name: string): string {
+  const found = Object.entries(headers).find(([key]) => key.toLowerCase() === name);
+  return found?.[1] ?? '';
 }
 
 function failed(
@@ -88,12 +105,13 @@ async function readProbe(probe: Probe, hostname: string, marker: string): Promis
   try {
     return await probe(hostname, marker);
   } catch {
-    return { status: 0, body: '' };
+    return { status: 0, body: '', headers: {} };
   }
 }
 
 export async function publishSite(
   store: SiteStore,
+  bucket: ObjectBucket,
   probe: Probe,
   attempt: PublishAttempt,
 ): Promise<SiteRecord> {
@@ -147,7 +165,7 @@ export async function publishSite(
     const waiting: SiteRecord = {
       ...(previous ?? { ...base, versions: [], liveVersionId: null, pendingVersionId: null }),
       phase: 'action_required',
-      reason: 'Die Zone sites.realsyncdynamicsai.de ist nicht eingerichtet. Es gibt keine öffentliche Adresse.',
+      reason: 'Die bestehende Zone hat noch kein Wildcard, kein Zertifikat für die zweite Ebene und keinen R2-Bucket. Es gibt keine öffentliche Adresse.',
       pendingVersionId: null,
     };
     await store.save(waiting);
@@ -155,21 +173,39 @@ export async function publishSite(
   }
 
   const id = `v${(previous?.versions.length ?? 0) + 1}`;
-  const marker = markerFor(id);
+  const token = versionToken(id, attempt.html);
+  if (!token) {
+    const blocked = failed(base, 'Die Versionsmarke lässt sich nicht sicher setzen.', previous);
+    if (previous) await store.save(blocked);
+    return blocked;
+  }
+  const marker = markerFor(token);
+  const body = `${attempt.html}\n${marker}`;
+  const key = objectKey(attempt.actorTenantId, attempt.projectId, id);
+  if (!key) {
+    return failed(base, 'Der Objektschlüssel ist nicht zulässig.', previous);
+  }
   const candidate: SiteRecord = {
     tenantId: attempt.actorTenantId,
     projectId: attempt.projectId,
     hostname,
     phase: 'verifying',
     reason: 'Erreichbarkeit wird geprüft.',
-    versions: [...(previous?.versions ?? []), { id, body: `${attempt.html}\n${marker}`, marker }],
+    versions: [...(previous?.versions ?? []), { id, body, marker, token }],
     liveVersionId: previous?.liveVersionId ?? null,
     pendingVersionId: id,
   };
+  await bucket.put(key, body);
   await store.save(candidate);
 
   const seen = await readProbe(probe, hostname, marker);
-  if (seen.status !== 200 || !seen.body.includes(marker)) {
+  const delivered = seen.status === 200
+    && headerValue(seen.headers, 'x-site-version') === token
+    && headerValue(seen.headers, 'x-site-host') === hostname
+    && headerValue(seen.headers, 'set-cookie') === ''
+    && seen.body.endsWith(`\n${marker}`)
+    && seen.body.split(marker).length === 2;
+  if (!delivered) {
     const kept: SiteRecord = {
       ...candidate,
       phase: 'failed',
@@ -254,7 +290,13 @@ export async function rollbackSite(
   };
   await store.save(checking);
   const seen = await readProbe(probe, hostname, target.marker);
-  if (seen.status !== 200 || !seen.body.includes(target.marker)) {
+  const delivered = seen.status === 200
+    && headerValue(seen.headers, 'x-site-version') === target.token
+    && headerValue(seen.headers, 'x-site-host') === hostname
+    && headerValue(seen.headers, 'set-cookie') === ''
+    && seen.body.endsWith(`\n${target.marker}`)
+    && seen.body.split(target.marker).length === 2;
+  if (!delivered) {
     const back: SiteRecord = {
       ...current,
       phase: 'failed',

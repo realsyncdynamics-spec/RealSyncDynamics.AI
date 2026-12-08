@@ -106,7 +106,7 @@ export function LandingV3() {
               Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics &amp; AI.
             </p>
             <h1 className="lv3-h1" data-testid="v3-hero-heading">
-              <span>Ihre Ideen.</span>
+              <span>Ihre Ideen.</span>{' '}
               <span className="lv3-h1-2">In Bewegung.</span>
             </h1>
             <p className="lv3-lead">

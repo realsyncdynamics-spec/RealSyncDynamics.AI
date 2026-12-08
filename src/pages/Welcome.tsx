@@ -5,6 +5,7 @@ import {
   CheckCircle2, ArrowRight, Copy, Check, AlertTriangle, ArrowLeft, Loader2, Mail,
 } from 'lucide-react';
 import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
+import { isDefaultDashboardNext, resolvePostLoginDestination } from '../features/auth/postLoginDestination';
 import { Logo } from '../components/Logo';
 import { PhotorealEarthGlobe } from '../components/visual/PhotorealEarthGlobe';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
@@ -92,7 +93,9 @@ export function Welcome() {
       const nextParam = safeInternalPath(
         new URLSearchParams(window.location.search).get('next'),
       );
-      if (nextParam) {
+      // Echter Rücksprung gewinnt sofort. `next` auf /app/dashboard (Beta-CTA)
+      // läuft durch die Onboarding-Prüfung unten (postLoginDestination.ts).
+      if (nextParam && !isDefaultDashboardNext(nextParam)) {
         navigate(nextParam, { replace: true });
         return;
       }
@@ -283,7 +286,7 @@ export function Welcome() {
         const nextParam = safeInternalPath(
           new URLSearchParams(window.location.search).get('next'),
         );
-        if (nextParam) {
+        if (nextParam && !isDefaultDashboardNext(nextParam)) {
           navigate(nextParam, { replace: true });
           return;
         }
@@ -301,14 +304,14 @@ export function Welcome() {
           return;
         }
 
-        if (tenant && !tenant.onboarded_at) {
-          navigate('/app/activation', { replace: true });
-          return;
-        }
-        navigate('/app/dashboard', { replace: true });
+        const onboarded = tenant ? Boolean(tenant.onboarded_at) : null;
+        navigate(resolvePostLoginDestination(nextParam, onboarded), { replace: true });
       } catch {
         if (!cancelled && !sessionId) {
-          navigate('/app/dashboard', { replace: true });
+          const nextParam = safeInternalPath(
+            new URLSearchParams(window.location.search).get('next'),
+          );
+          navigate(resolvePostLoginDestination(nextParam, null), { replace: true });
         }
       }
     })();

@@ -71,6 +71,9 @@ import {
   codeEntryState,
   parseBuildKind,
 } from '../../features/build-studio/entry';
+import { PathChoicePanel } from '../../features/build-studio/PathChoicePanel';
+import type { CustomerPath } from '../../features/build-studio/pathChoice';
+import { PublishChoice } from '../../features/domains/PublishChoice';
 import { useEntitlements } from '../../core/billing/useEntitlements';
 import { useSupabaseAuth } from '../../features/supabase/SupabaseAuthContext';
 import { STATUS_LABEL } from '../../product/implementation-status';
@@ -166,7 +169,7 @@ function BuildOsChrome({ subtitle }: { subtitle?: string }) {
 
 export default function BuildStudioPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const buildReturnPath = useMemo(() => {
     const query = params.toString();
     return query ? `/build?${query}` : '/build';
@@ -393,6 +396,16 @@ export default function BuildStudioPage() {
     setPane('builder');
   };
 
+  const choosePath = (id: CustomerPath) => {
+    if (id === 'modernize') {
+      navigate('/app/siteos/modernize');
+      return;
+    }
+    const next = new URLSearchParams(params);
+    next.set('kind', id === 'website' ? 'landing' : 'web_app');
+    setSearchParams(next, { replace: true });
+  };
+
   // ── Einstieg: App-Builder Intent ──────────────────────────────────────
   if ((!blueprint || opensCode) && !busy) {
     return (
@@ -430,6 +443,8 @@ export default function BuildStudioPage() {
             ({STATUS_LABEL.preview}) — bis dahin gibt es keine öffentliche Adresse.
           </p>
 
+          {params.get('kind') ? (
+          <>
           <form onSubmit={submitPrompt} className="mt-8 space-y-4">
             <fieldset>
               <legend className="block text-sm font-medium text-titanium-200">
@@ -527,6 +542,10 @@ export default function BuildStudioPage() {
               ))}
             </div>
           </div>
+          </>
+          ) : (
+            <PathChoicePanel onChoose={choosePath} />
+          )}
 
           <div className="mt-10 border-t border-titanium-800 pt-6 text-sm text-titanium-400">
             Sie haben bereits eine Website?{' '}
@@ -725,6 +744,7 @@ export default function BuildStudioPage() {
               />
             </div>
           </div>
+          <PublishChoice />
           {busy && (
             <div className="mt-3 flex items-center gap-2 text-xs text-titanium-400">
               <Loader2 size={13} className="animate-spin" /> Änderung wird angewendet …

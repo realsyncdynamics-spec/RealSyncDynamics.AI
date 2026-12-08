@@ -25,6 +25,7 @@ AI-Inferenz, transparentes Billing.
 | **Stripe-Billing** Free / Starter / Growth / Agency / Enterprise · metered usage + entitlements | `/pricing` · `/billing/usage` | implementiert |
 | **DSGVO-Rechte** Datenexport (Art. 15) + Löschung (Art. 17) | `/settings/account` | implementiert |
 | **Datenresidenz-Wahl** Per-User-Toggle und Per-Tenant-Policy für `cloud` vs `eu_local` | `/settings/ai-residency` | implementiert |
+| **Gov OS** Verwaltungsbetriebssystem mit Automatisierung (OZG, NIS2, Aktenlauf, Prüfpfad) | `/gov` · `/gov/os` | Demo |
 
 ## Architektur
 

@@ -203,12 +203,30 @@ export function pricingIntro(): string {
 
 // ── Häufige Fragen (nur, was der Bestand belegt) ────────────────────────────
 
-export function faqs(): Array<{ q: string; a: string }> {
+export type LandingFaq = {
+  q: string;
+  a: string;
+  /** Optionaler Verweis unter der Antwort — Strings können keinen Link tragen. */
+  link?: { to: string; label: string };
+};
+
+export function faqs(): LandingFaq[] {
   const telephony = registryStatus('voice-telephony');
   return [
     {
       q: 'Brauche ich für den Website-Scan ein Konto?',
       a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und sehen das Ergebnis direkt danach auf der Seite.',
+    },
+    {
+      // Enthält „Website-Scan“ → wird auf den Produktseiten (KiBotsLanding) wie
+      // die Konto-Frage ausgefiltert; sie gehört zum Scan auf `/`.
+      q: 'Wie ordne ich die Ergebnisse des Website-Scans ein?',
+      a: 'Die Befunde sind technische Hinweise auf mögliche Risiken. Sie helfen Ihnen zu entscheiden, welche Punkte Sie genauer prüfen lassen sollten.',
+    },
+    {
+      q: 'Wie kann ich meine KI-Systeme einordnen?',
+      a: 'Der Check zum EU AI Act gibt Ihnen eine erste Orientierung zur Risikoklasse Ihres KI-Systems.',
+      link: { to: '/eu-ai-act-check', label: 'Zum Check zum EU AI Act' },
     },
     // Preisfrage nur, solange Preispakete öffentlich gezeigt werden (Owner 03.12.2026).
     ...(PUBLIC_PRICING_VISIBLE

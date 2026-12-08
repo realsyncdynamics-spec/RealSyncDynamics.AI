@@ -14,7 +14,7 @@ import { PRODUCTS, productCtaLabel, productNote, productStatus, type V3Product }
 const STEP = 360 / PRODUCTS.length;
 
 /**
- * Fotorealistische Kachelbilder (Canva-KI, 07.12.2026) unter
+ * Fotorealistische Kachelbilder (Canva-KI 07./08.12.2026; Workflow und Agent OS API mit Figma-KI) unter
  * public/landing-v3/products/<key>.png. Sie werden nur genutzt, wenn für
  * alle neun Produkte ein Bild vorliegt; sonst bleibt der CSS-Edelstein mit
  * SVG-Symbol, damit das Rad einheitlich aussieht.
@@ -27,6 +27,8 @@ const TILE_ART: Partial<Record<string, string>> = {
   insights: '/landing-v3/products/insights.png',
   creatorseal: '/landing-v3/products/creatorseal.png',
   governance: '/landing-v3/products/governance.png',
+  workflow: '/landing-v3/products/workflow.png',
+  'agent-api': '/landing-v3/products/agent-api.png',
 };
 const TILE_ART_COMPLETE = PRODUCTS.every((p) => Boolean(TILE_ART[p.key]));
 

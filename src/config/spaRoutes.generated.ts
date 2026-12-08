@@ -246,6 +246,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/claude-code-optimizer/bericht",
   "/claude-code-optimizer/ergebnis",
   "/claude-code-optimizer/scan",
+  "/claude-code-optimizer/ueberblick",
   "/cloud-code-optimizer",
   "/command-center",
   "/command-center/showcase",

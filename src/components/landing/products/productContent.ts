@@ -70,6 +70,11 @@ export interface ProductLandingContent {
   limits: string;
   cta: { title: string; text: string; primary: ProductLink; secondary: ProductLink };
   faqs: ReadonlyArray<{ q: string; a: string }>;
+  /**
+   * Einstieg, solange öffentliche Preispakete ausgeblendet sind
+   * (PUBLIC_PRICING_VISIBLE, Owner 03.12.2026). Ersetzt Kauf-Links (`/checkout/…`).
+   */
+  entryWithoutPricing?: ProductLink;
 }
 
 const LANDINGPAGE_BUILDER_SOURCE = 'landingpage-builder';
@@ -309,6 +314,7 @@ export const GOVERNANCE_OS: ProductLandingContent = {
     { title: 'Nachweisen', body: 'Freigaben erteilen und Nachweise exportieren.' },
   ],
   pricingTitle: 'Governance OS direkt buchen.',
+  entryWithoutPricing: { label: 'Governance OS öffnen', to: `/governance-runtime?source=${GOVERNANCE_SOURCE}` },
   limits:
     'In Vorbereitung: dauerhafte Überwachung Ihrer Domain mit täglichem Re-Scan. Heute prüft der Scan einmalig.',
   cta: {

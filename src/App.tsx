@@ -711,7 +711,9 @@ function RoutesWithTracking() {
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
           Jeder Schritt ist eine eigene Route; /cloud-code-optimizer ist ein Alias. */}
-      <Route path="/claude-code-optimizer" element={<OptimizerOverview />} />
+      {/* 06.12.2026: Produkt-Landingpage wie /app-builder und /governance-os; die frühere Übersicht bleibt als Schritt 1 des Ablaufs erreichbar. */}
+      <Route path="/claude-code-optimizer" element={<ProductLanding key="claude-code-optimizer" product="claude-code-optimizer" />} />
+      <Route path="/claude-code-optimizer/ueberblick" element={<OptimizerOverview />} />
       <Route path="/claude-code-optimizer/scan" element={<OptimizerScan />} />
       <Route path="/claude-code-optimizer/ergebnis" element={<OptimizerResult />} />
       <Route path="/claude-code-optimizer/anmelden" element={<OptimizerSignup />} />

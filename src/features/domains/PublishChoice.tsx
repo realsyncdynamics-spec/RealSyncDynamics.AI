@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import { STATUS_LABEL } from '../../product/implementation-status';
+import { PLATFORM_HOST_SETUP } from './publish/setup';
+
+const zone = PLATFORM_HOST_SETUP.find((step) => step.menu.startsWith('Websites'));
 
 /**
- * Drei Wege nach dem Entwurf. Nur der bestehende Domain-Dialog ist anklickbar,
- * und auch der ist Preview. Registrieren und die Plattform-Subdomain tun nichts.
+ * Die Subdomain ist anwählbar erst nach der Zonen-Freigabe.
+ * Dieser Dialog veröffentlicht nichts und zeigt keine Adresse als live.
  */
 export function PublishChoice() {
   return (
@@ -12,7 +15,7 @@ export function PublishChoice() {
       <ul className="mt-3 space-y-3 text-sm">
         <li className="text-titanium-400">
           <span className="text-titanium-200">Plattform-Subdomain.</span>{' '}
-          {STATUS_LABEL.preview}. `*.sites.realsyncdynamicsai.de` ist nicht eingerichtet. Es wird nichts veröffentlicht.
+          Nicht live. {zone?.setting} {zone?.expected}
         </li>
         <li>
           <Link to="/app/websites" className="text-[#e4cfa2] underline underline-offset-4">

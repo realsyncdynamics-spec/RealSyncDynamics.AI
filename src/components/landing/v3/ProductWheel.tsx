@@ -26,6 +26,7 @@ const TILE_ART: Partial<Record<string, string>> = {
   ads: '/landing-v3/products/ads.png',
   insights: '/landing-v3/products/insights.png',
   creatorseal: '/landing-v3/products/creatorseal.png',
+  governance: '/landing-v3/products/governance.png',
 };
 const TILE_ART_COMPLETE = PRODUCTS.every((p) => Boolean(TILE_ART[p.key]));
 

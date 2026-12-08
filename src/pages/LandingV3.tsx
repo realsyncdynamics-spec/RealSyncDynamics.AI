@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SyncHeroStage } from '../components/landing/v3/SyncHeroStage';
+import { ProductWheel } from '../components/landing/v3/ProductWheel';
 import { AskAiPill } from '../components/AskAiPill';
 import {
-  BETA_OFFER, COMPANY_LINE, LEGAL_LINKS, PRODUCTS, SOURCE, STATUS_TEXT, TAX_NOTE,
-  faqs, planCards, pricingIntro, productNote, productStatus,
+  BETA_OFFER, COMPANY_LINE, FEATURED_INDICES, LEGAL_LINKS, LOGIN_TO_DASHBOARD_HREF, PRODUCTS, SOURCE, TAX_NOTE,
+  faqs, planCards, pricingIntro,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
 import { PUBLIC_PRICING_VISIBLE } from '../config/public-pricing';
@@ -28,7 +29,7 @@ import '../styles/landing-v3.css';
  * landingV3Data.ts.
  *
  * Hero-Bühne seit 19.11.2026: SYNC, das 3D-Maskottchen (SyncHeroStage, Weg 1).
- * Ein Klick im Produktkatalog lässt SYNC winken. `data-hero-cta` am Hauptbutton
+ * Ein Klick im Produktrad (ProductWheel, seit 07.12.2026) lässt SYNC winken. `data-hero-cta` am Hauptbutton
  * blendet den schwebenden Assistent-Button aus, solange der Hero sichtbar ist.
  * Seit 22.11.2026 stellt der Hero SYNC namentlich als KI-Assistenten vor
  * (Kennzeichnung als KI). Kein Hilfe-Versprechen, solange kein Chat angebunden ist.
@@ -57,8 +58,14 @@ export function LandingV3() {
   const [siteError, setSiteError] = useState('');
 
   useEffect(() => {
-    if (paused || prefersReducedMotion()) return;
-    const id = window.setInterval(() => setActive((i) => (i + 1) % PRODUCTS.length), AUTO_ADVANCE_MS);
+    if (paused || prefersReducedMotion() || FEATURED_INDICES.length === 0) return;
+    const id = window.setInterval(() => {
+      setActive((i) => {
+        const pos = FEATURED_INDICES.indexOf(i);
+        const next = pos === -1 ? 0 : (pos + 1) % FEATURED_INDICES.length;
+        return FEATURED_INDICES[next]!;
+      });
+    }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
   }, [paused]);
 
@@ -78,7 +85,7 @@ export function LandingV3() {
 
   return (
     <div className="lv3">
-      <a href="#produkte" className="lv3-skip">Zum Inhalt springen</a>
+      <a href="#katalog" className="lv3-skip">Zum Inhalt springen</a>
 
       {BETA_OFFER ? (
         <p className="lv3-ribbon">
@@ -120,85 +127,44 @@ export function LandingV3() {
           <SyncHeroStage caption={current.stageCaption} statusLabel="SYNC · KI-Assistent" waveSignal={waveSignal} />
         </div>
 
-        <div
-          id="katalog"
-          className="lv3-catalog"
-          role="group"
-          aria-label="Produkte"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onFocus={() => setPaused(true)}
-        >
-          {PRODUCTS.map((p, i) => {
-            const st = productStatus(p);
-            const note = productNote(p);
-            return (
-              <Link
-                key={p.key}
-                to={p.href}
-                className="lv3-cat"
-                onMouseEnter={() => setActive(i)}
-                onFocus={() => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
-              >
-                <span className="lv3-cat-bar" aria-hidden="true"><span data-on={i === active} /></span>
-                <span className="lv3-meta">
-                  {String(i + 1).padStart(2, '0')} · {p.section}
-                  {st ? <StatusPill label={st.label} /> : null}
-                </span>
-                <span className="lv3-cat-name">{p.name}</span>
-                <span className="lv3-cat-short">{p.short}{note ? ` · ${note}` : ''}</span>
-              </Link>
-            );
-          })}
-        </div>
       </header>
 
       <main>
-        <section id="einstiege" className="lv3-section lv3-split" aria-labelledby="lv3-entry-h">
-          <div>
-            <span className="lv3-eyebrow">Zwei gleichwertige Einstiege</span>
-            <h2 id="lv3-entry-h" className="lv3-h2">Sie bestimmen, womit wir beginnen.</h2>
-            <p className="lv3-text">
-              Kennen Sie Ihr Ziel, öffnen Sie direkt die passende Produktseite. Möchten Sie zuerst den Zustand Ihrer bestehenden Website verstehen, starten Sie mit dem kostenlosen Domain-Scan.
-            </p>
-          </div>
-          <div className="lv3-cards">
-            <a href="#produkte" className="lv3-card">
-              <span className="lv3-meta">Direkter Produkteinstieg</span>
-              <strong className="lv3-card-name">Das passende Produkt öffnen.</strong>
-              <span>Alle vier Produktseiten sind direkt erreichbar. Ein vorheriger Scan ist nicht nötig.</span>
-              <span className="lv3-card-cta">Vier Produkte ansehen <span aria-hidden="true">→</span></span>
+        <section id="katalog" className="lv3-section lv3-wheel-section" aria-labelledby="lv3-katalog-h">
+          <span className="lv3-eyebrow">Neun SYNC-Produkte · ein Dashboard</span>
+          <h2 id="lv3-katalog-h" className="lv3-h2">Wählen Sie ein Produkt.</h2>
+          <p className="lv3-text">
+            Drehen Sie das Rad oder nutzen Sie die Pfeiltasten. Jedes Produkt ist einzeln nutzbar. Alle laufen über ein Konto und ein Dashboard.
+          </p>
+          <ProductWheel
+            active={active}
+            onSelect={(i) => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
+          />
+          <p className="lv3-text" data-testid="v3-3d-vorlagen">
+            Beispiele für den Landingpage-Builder:{' '}
+            <a href="https://landingpages.realsyncdynamicsai.de" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+              3D-Landingpage-Vorlagen ansehen
             </a>
-            <a href="#start" className="lv3-card">
-              <span className="lv3-meta">Kostenloser Domain-Scan</span>
-              <strong className="lv3-card-name">Mit der bestehenden Website starten.</strong>
-              <span>Adresse eingeben, öffentliche Website prüfen lassen und konkrete Befunde ansehen.</span>
-              <span className="lv3-card-cta">Domain prüfen <span aria-hidden="true">→</span></span>
-            </a>
-          </div>
+            <span aria-hidden="true"> →</span>
+          </p>
         </section>
 
-        <section id="produkte" className="lv3-section" aria-labelledby="lv3-module-h">
-          <span className="lv3-eyebrow">Module</span>
-          <h2 id="lv3-module-h" className="lv3-h2">Direkt ausprobieren.</h2>
-          <p className="lv3-text">Jede Karte führt zur Seite des Produkts.</p>
-          <div className="lv3-cards">
-            {PRODUCTS.map((p, i) => {
-              const st = productStatus(p);
-              const note = productNote(p);
-              return (
-                <Link key={p.key} to={p.href} className="lv3-card" data-testid={`v3-product-${p.key}`}>
-                  <span className="lv3-meta">
-                    {String(i + 1).padStart(2, '0')} · {p.section}
-                    {st ? <StatusPill label={st.label} /> : null}
-                  </span>
-                  <strong className="lv3-card-name">{p.name}</strong>
-                  <span>{p.body}{note ? ` ${note}.` : ''}</span>
-                  <span className="lv3-card-flow">{p.flow}</span>
-                  <span className="lv3-card-cta">Produkt ansehen <span aria-hidden="true">→</span></span>
-                </Link>
-              );
-            })}
+        <section id="einstieg" className="lv3-section" aria-labelledby="lv3-entry-h">
+          <span className="lv3-eyebrow">Zwei Wege ins Dashboard</span>
+          <h2 id="lv3-entry-h" className="lv3-h2">So geht es los.</h2>
+          <div className="lv3-cards lv3-entry-cards">
+            <a href="#start" className="lv3-card lv3-entry" data-testid="v3-entry-scan">
+              <span className="lv3-meta">01 · Mit Ihrer Website</span>
+              <strong className="lv3-card-name">Domain prüfen, dann ins Dashboard.</strong>
+              <span>Adresse eingeben, kostenlosen Check durchlaufen und mit den Befunden im Dashboard weiterarbeiten.</span>
+              <span className="lv3-card-cta">Domain prüfen <span aria-hidden="true">→</span></span>
+            </a>
+            <Link to={LOGIN_TO_DASHBOARD_HREF} className="lv3-card lv3-entry" data-testid="v3-entry-login">
+              <span className="lv3-meta">02 · Noch ohne Website</span>
+              <strong className="lv3-card-name">Anmelden und im Dashboard starten.</strong>
+              <span>Konto anlegen oder anmelden. Im Dashboard wählen Sie die Produkte, die Sie nutzen möchten.</span>
+              <span className="lv3-card-cta">Anmelden <span aria-hidden="true">→</span></span>
+            </Link>
           </div>
         </section>
 
@@ -207,7 +173,7 @@ export function LandingV3() {
             <span className="lv3-eyebrow">Vom Domain-Scan zur laufenden Übersicht</span>
             <h2 id="lv3-kundenweg-h" className="lv3-h2">Der Weg in sechs Schritten.</h2>
             <p className="lv3-text">
-              Die Schritte vier bis sechs sind freiwillig. KI-Bots &amp; Voice-Agenten lassen sich auch separat öffnen. Bei einer Website-Anpassung entsteht ein neuer Frontend-Entwurf; das bestehende Backend bleibt unverändert.
+              Die Schritte vier bis sechs sind freiwillig. SYNC Voice lässt sich auch separat öffnen. Bei einer Website-Anpassung entsteht ein neuer Frontend-Entwurf; das bestehende Backend bleibt unverändert.
             </p>
           </div>
           <ol className="lv3-steps" data-testid="v3-customer-journey">

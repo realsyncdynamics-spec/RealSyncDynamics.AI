@@ -158,7 +158,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
     renderShell();
     fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
     const panel = screen.getByRole('dialog', { name: 'Tools & Optionen' });
-    fireEvent.click(within(panel).getByRole('link', { name: label, exact: true }));
+    fireEvent.click(within(panel).getByRole('link', { name: label }));
     expect(screen.getByTestId('location')).toHaveTextContent(destination);
     expect(screen.queryByRole('dialog', { name: 'Tools & Optionen' })).not.toBeInTheDocument();
   });

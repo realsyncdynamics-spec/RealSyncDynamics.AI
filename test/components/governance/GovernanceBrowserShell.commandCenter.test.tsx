@@ -84,6 +84,8 @@ function renderShell(initial = '/app/home') {
 
 describe('GovernanceBrowserShell — Command Center', () => {
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.removeAttribute('open'); };
     vi.stubGlobal(
       'matchMedia',
       vi.fn().mockImplementation((query: string) => ({
@@ -138,6 +140,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
 
   it.each(['/app/home', '/app/evidence'])('entfernt die Website beim Modulwechsel von %s', (initial) => {
     renderShell(initial);
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
     expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
     // Modulwechsel ueber die Seitenleiste — der Weg, den der Desktop seit
@@ -145,6 +148,19 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Nachweise öffnen' }));
     expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/app/evidence');
+  });
+
+  it.each([
+    ['Website prüfen', '/audit'],
+    ['Nachweise', '/app/evidence'],
+    ['Berichte', '/app/reports'],
+  ])('öffnet %s über das Seiten-OS und schließt das Panel', (label, destination) => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
+    const panel = screen.getByRole('dialog', { name: 'Tools & Optionen' });
+    fireEvent.click(within(panel).getByRole('link', { name: label }));
+    expect(screen.getByTestId('location')).toHaveTextContent(destination);
+    expect(screen.queryByRole('dialog', { name: 'Tools & Optionen' })).not.toBeInTheDocument();
   });
 
   it('öffnet das Command Center mit Meta+K (Cmd)', () => {

@@ -9,6 +9,7 @@
 // Command Center: Ctrl/Cmd+K öffnet die Befehlspalette über dem Shell-Chrome.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { SiteOsTools } from './SiteOsTools';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
@@ -45,6 +46,7 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   // Browser-Agent rechts; schließt den Assistenten und umgekehrt.
   const [browserAgentOpen, setBrowserAgentOpen] = useState(false);
@@ -139,6 +141,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
       {/* `rs-app`: Handoff-v2-Palette für alle /app/*-Flächen (governance-os-app.css). */}
       <div className="os-chrome dashboard-context rs-app h-screen h-dvh flex flex-col bg-obsidian-950 text-titanium-100 overflow-hidden">
         <BrowserTopBar
+          onOpenTools={() => setToolsOpen(true)}
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobile={() => setMobileMenuOpen((v) => !v)}
           onOpenAssistant={() => {
@@ -219,6 +222,9 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           />
         </div>
 
+        <SiteOsTools open={toolsOpen} onClose={() => setToolsOpen(false)} onLoadUrl={handleLoadUrl}
+          onAssistant={() => { setToolsOpen(false); setBrowserAgentOpen(false); setAssistantOpen(true); }}
+          onBrowserAgent={() => { setToolsOpen(false); setAssistantOpen(false); setBrowserAgentOpen(true); }} />
         <MobileBottomNavigation />
 
         <div className="hidden lg:block">

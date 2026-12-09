@@ -1,5 +1,5 @@
 # REA upstream example: morluto/rea@ad53157b27b3d77fd2be4c516f16a4386fd6ea5d
-# Synthetic, authorized fixture only. No checkout, production secrets or deployment.
+# Synthetic, authorized fixture only. Pinned Factory contract checkout; no production secrets or deployment.
 name: REA isolated analysis
 on:
   workflow_dispatch:
@@ -77,6 +77,59 @@ jobs:
             coverageVerified:false, factoryDispatchAuthorized:false, implementationAuthorized:false
           };
           writeFileSync(join(p,'candidate-handoff.json'),JSON.stringify(manifest,null,2)+'\n');
+          JS
+      - name: Checkout existing Factory handoff contract at reviewed candidate revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 34d6a7389a108513e8301750ea2c882b996fdb39
+          path: factory-contract
+          persist-credentials: false
+          sparse-checkout: apps/factory-worker/handoff/bridge.mjs
+          sparse-checkout-cone-mode: false
+      - name: Prepare Factory review-only task using existing bridge
+        shell: bash
+        env:
+          BASE: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync,statSync} from 'node:fs';
+          import {join} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import assert from 'node:assert/strict';
+          const bridgePath=join(process.env.GITHUB_WORKSPACE,'factory-contract','apps/factory-worker/handoff/bridge.mjs');
+          const {recordReaOutput,createCodingHandoff,handoffDigest,REPOSITORY}=await import(pathToFileURL(bridgePath));
+          const p=join(process.env.BASE,'reports');
+          const rawPath=join(p,'analysis.json');
+          const size=statSync(rawPath).size;
+          if(size<2 || size>524288) throw Error('factory evidence size exceeds contract');
+          const rawJson=readFileSync(rawPath,'utf8');
+          const manifest=JSON.parse(readFileSync(join(p,'candidate-handoff.json'),'utf8'));
+          const jobId='rea-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
+          const commitSha=process.env.GITHUB_SHA;
+          assert.equal(process.env.GITHUB_REPOSITORY,REPOSITORY);
+          assert.equal(manifest.repository,REPOSITORY);
+          assert.equal(manifest.sourceCommit,commitSha);
+          assert.equal(manifest.runId,process.env.GITHUB_RUN_ID);
+          assert.equal(manifest.runAttempt,process.env.GITHUB_RUN_ATTEMPT);
+          assert.equal(manifest.scope,'synthetic-fixture');
+          assert.equal(manifest.cliExitCode,0);
+          assert.equal(manifest.implementationAuthorized,false);
+          const evidence=recordReaOutput({jobId,repository:REPOSITORY,commitSha,rawJson});
+          assert.equal(evidence.sha256,manifest.evidenceSha256);
+          assert.equal(evidence.byteLength,manifest.evidenceBytes);
+          const task=createCodingHandoff({jobId,repository:REPOSITORY,commitSha,
+            goal:'Review a synthetic hello-message fixture for a possible demo-only improvement; do not change production.',
+            provider:'codex',evidence});
+          assert.equal(task.mode,'offline-review-only');
+          assert.equal(task.constraints.mustReviewBeforeApply,true);
+          assert.equal(task.constraints.gitWritesEnabled,false);
+          assert.equal(task.constraints.productionWritesEnabled,false);
+          assert.throws(()=>createCodingHandoff({jobId,repository:REPOSITORY,commitSha,goal:'test',provider:'codex',evidence:{...evidence,jobId:'foreign'}}));
+          writeFileSync(join(p,'factory-review-task.json'),JSON.stringify({
+            task,taskSha256:handoffDigest(task),factoryContractCommit:'34d6a7389a108513e8301750ea2c882b996fdb39',
+            status:'review_candidate_only',dispatched:false,authorizationGranted:false
+          },null,2)+'\n');
           JS
       - name: Retain evidence or failure diagnostics
         if: ${{ always() && steps.prepare.outputs.base != '' }}

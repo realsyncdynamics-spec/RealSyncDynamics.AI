@@ -52,8 +52,8 @@ describe('GovernanceSidebar — Free-Mandant', () => {
 
   it('markiert bei Terminanfragen ausschließlich den passenden Schnellzugriff', () => {
     renderSidebar('/app/bots/inbox?tab=appointments');
-    expect(screen.getByRole('link', { name: 'Termine' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Posteingang' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /^Termine/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^Posteingang/ })).not.toHaveAttribute('aria-current');
   });
 
   it('Enforcement zu, KI-Systeme und Klassifizierung offen', () => {

@@ -24,7 +24,6 @@ import '../../styles/product-landing.css';
  * wie die Startseite v3 (landingV3Data.ts, productLandingShared.ts).
  */
 
-
 const VOICE_DEMOS = [
   {
     "industry": "Handwerk",
@@ -181,7 +180,6 @@ export default function KiBotsLanding() {
           </div>
         </section>
 
-
         <section id="sprachdemos" className="pl-section" aria-labelledby="pl-voice-h">
           <span className="pl-eyebrow">Sprachdemos · Grok Voice</span>
           <h2 id="pl-voice-h" className="pl-h2">So klingt ein Anruf in Ihrer Branche.</h2>
@@ -200,10 +198,10 @@ export default function KiBotsLanding() {
                   aria-label={`Hörbeispiel ${demo.industry}, Stimme ${demo.voice}`}
                   style={{ width: '100%', minWidth: 0 }}
                 >
-                  <source src={`https://voice.realsyncdynamicsai.de/audio/${demo.file}`} type="audio/mpeg" />
+                  <source src={`/audio/ki-bots/${demo.file}`} type="audio/mpeg" />
                   Ihr Browser unterstützt die Audiowiedergabe nicht.
                 </audio>
-                <a className="pl-fine" href={`https://voice.realsyncdynamicsai.de/audio/${demo.file}`}>
+                <a className="pl-fine" href={`/audio/ki-bots/${demo.file}`}>
                   Audiodatei öffnen: {demo.industry}
                 </a>
                 <details>

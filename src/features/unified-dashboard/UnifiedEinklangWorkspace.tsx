@@ -36,12 +36,22 @@ export function UnifiedEinklangWorkspace({ embedded = false, tenantLabel = null 
 
   return <div className={`sync-workspace rsu-root ${embedded ? 'rsu-root--embedded' : 'rsu-root--standalone'}`} data-testid="unified-einklang-workspace">
     <header className="sync-page-head">
-      <div><small className="sync-eyebrow">{tenantLabel ?? 'SYNC & AI'} · ARBEITSBEREICH</small>
-        <h1>{embedded ? 'Was steht heute an?' : 'Alles im Einklang.'}</h1>
+      {embedded ? <div><small className="sync-eyebrow">{tenantLabel ?? 'SYNC & AI'} · ARBEITSBEREICH</small>
+        <h1>Was steht heute an?</h1>
         <p>Ihr Betrieb im Blick. Ein Arbeitsbereich für die nächste Aufgabe.</p>
-      </div>
+      </div> : <Link to="/app/dashboard" className="sync-studio-brand">SYNC &amp; AI <span>STUDIO</span></Link>}
       <button type="button" className="sync-button" onClick={() => setToolsOpen(true)} aria-haspopup="dialog"><PanelRight size={16} /> Werkzeuge & Vorlagen</button>
     </header>
+
+    {!embedded && <section className="sync-studio-hero" aria-label="Sync & AI Studio">
+      <img className="sync-studio-hero__image" src="/images/studio-orbit-photoreal-v1.webp"
+        width={1774} height={887} alt="" aria-hidden="true" fetchPriority="high" decoding="async" />
+      <div className="sync-studio-hero__copy">
+        <small className="sync-eyebrow">INTELLIGENCE IN SYNC</small>
+        <h1>Ein System.<br />Alles im Einklang.</h1>
+        <p>KI steuern. Anfragen verbinden. Digital wachsen.</p>
+      </div>
+    </section>}
 
     <nav className="sync-launch-links" aria-label="Tagesbetrieb">
       <Link to="/app/bots"><Bot size={21} /><strong>Meine Bots</strong><span>Aufgaben, Kanäle und Bearbeitungsstand</span></Link>

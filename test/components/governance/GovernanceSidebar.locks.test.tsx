@@ -2,7 +2,7 @@
  * P0-2 — Seitenleiste eines Free-Mandanten: Schlösser aus tenant_entitlements.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PLAN_ENTITLEMENTS } from '@/shared/pricing';
 
@@ -32,15 +32,30 @@ import { GovernanceSidebar } from '../../../src/components/governance-os/Governa
 import { MobileBottomNavigation } from '../../../src/components/governance-os/MobileBottomNavigation';
 import { MobileShellMenu } from '../../../src/components/governance-os/MobileShellMenu';
 
-function renderSidebar() {
+function renderSidebar(initial = '/app/dashboard') {
   return render(
-    <MemoryRouter initialEntries={['/app/dashboard']}>
+    <MemoryRouter initialEntries={[initial]}>
       <GovernanceSidebar />
     </MemoryRouter>,
   );
 }
 
 describe('GovernanceSidebar — Free-Mandant', () => {
+  it('hält Programme zunächst geschlossen, ohne ihre Einträge zu verlieren', () => {
+    renderSidebar();
+    const programs = screen.getByText('Alle Programme');
+    expect(programs.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(programs);
+    expect(programs.closest('details')).toHaveAttribute('open');
+    expect(screen.getByTestId('side-more-builder')).toBeVisible();
+  });
+
+  it('markiert bei Terminanfragen ausschließlich den passenden Schnellzugriff', () => {
+    renderSidebar('/app/bots/inbox?tab=appointments');
+    expect(screen.getByRole('link', { name: 'Termine' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Posteingang' })).not.toHaveAttribute('aria-current');
+  });
+
   it('Enforcement zu, KI-Systeme und Klassifizierung offen', () => {
     renderSidebar();
     expect(screen.getByTestId('side-nav-enforce')).toHaveAttribute('data-locked', 'true');

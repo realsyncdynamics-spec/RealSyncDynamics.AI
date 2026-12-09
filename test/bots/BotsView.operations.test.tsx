@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bot, BotAppointment } from '../../src/features/bots/types';
 import type { OperationsSnapshot } from '../../src/features/bots/operationsModel';
 
@@ -22,6 +22,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.removeAttribute('open'); };
 });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Meine Bots — Bedienung und Datenzustände', () => {
   it('unterscheidet Konfiguration, fehlende Laufzeitdaten und offene Gespräche', async () => {
@@ -59,5 +60,72 @@ describe('Meine Bots — Bedienung und Datenzustände', () => {
     await screen.findByRole('button', { name: 'Neuer Bot – Details öffnen' });
     await act(async () => { resolveOld(snapshot('tenant-a', 'Alter Bot')); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Alter Bot – Details öffnen' })).not.toBeInTheDocument());
+  });
+
+  it('aktualisiert sichtbare Daten jede Minute ohne die Arbeitsfläche zu leeren', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    let resolveNext!: (value: OperationsSnapshot) => void;
+    mocks.load.mockResolvedValueOnce(snapshot()).mockImplementationOnce(() => new Promise<OperationsSnapshot>((resolve) => { resolveNext = resolve; }));
+    const ui = renderBots();
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Empfang – Details öffnen' })).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Empfang – Details öffnen' })).toBeVisible();
+    expect(screen.queryByText('Betriebsübersicht wird geladen …')).not.toBeInTheDocument();
+    await act(async () => { resolveNext(snapshot('tenant-a', 'Aktueller Bot')); });
+    expect(screen.getByRole('button', { name: 'Aktueller Bot – Details öffnen' })).toBeVisible();
+    ui.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+  });
+
+  it('pausiert im Hintergrund und lädt bei Rückkehr ohne parallele Abfragen nach', async () => {
+    vi.useFakeTimers();
+    let visibility: DocumentVisibilityState = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    let resolveNext!: (value: OperationsSnapshot) => void;
+    mocks.load.mockResolvedValueOnce(snapshot()).mockImplementationOnce(() => new Promise<OperationsSnapshot>((resolve) => { resolveNext = resolve; }));
+    renderBots(); await act(async () => {});
+    visibility = 'hidden';
+    fireEvent(document, new Event('visibilitychange'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+    visibility = 'visible';
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('focus'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    await act(async () => { resolveNext(snapshot()); });
+  });
+
+  it('entfernt einen offenen Facebook-Entwurf, wenn der Termin inzwischen bestätigt wurde', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const appointment: BotAppointment = { id: 'a', tenant_id: 'tenant-a', bot_id: 'b', conversation_id: null, customer_name: 'Privater Name', contact: null, service: null, requested_at: new Date(Date.now() + 86_400_000).toISOString(), status: 'cancelled', notes: null, created_at: '' };
+    mocks.load.mockResolvedValueOnce({ ...snapshot(), appointments: [appointment] })
+      .mockResolvedValueOnce({ ...snapshot(), appointments: [{ ...appointment, status: 'confirmed' }] });
+    renderBots(); await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Facebook-Aktion vorbereiten' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Ich habe geprüft/ }));
+    expect(screen.getByLabelText('Facebook-Entwurf')).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByLabelText('Facebook-Entwurf')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Ich habe geprüft/ })).not.toBeInTheDocument();
+  });
+
+  it('kennzeichnet eine fehlgeschlagene Aktualisierung und sperrt den alten Nachbesetzungsentwurf', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const appointment: BotAppointment = { id: 'a', tenant_id: 'tenant-a', bot_id: 'b', conversation_id: null, customer_name: 'Privater Name', contact: null, service: null, requested_at: new Date(Date.now() + 86_400_000).toISOString(), status: 'cancelled', notes: null, created_at: '' };
+    mocks.load.mockResolvedValueOnce({ ...snapshot(), appointments: [appointment] }).mockRejectedValueOnce(new Error('offline'));
+    renderBots(); await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Facebook-Aktion vorbereiten' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Ich habe geprüft/ }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole('alert')).toHaveTextContent('letzte geladene Momentaufnahme');
+    expect(screen.getByRole('button', { name: 'Empfang – Details öffnen' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Facebook-Entwurf')).not.toBeInTheDocument();
   });
 });

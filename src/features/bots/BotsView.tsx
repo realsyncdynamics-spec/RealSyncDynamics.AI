@@ -40,14 +40,29 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true); setLoadError(false); setSnapshot(null);
-    loadBotOperations(tenantId).then((next) => {
-      if (!cancelled) { setSnapshot(next); setNow(Date.now()); }
-    }).catch(() => { if (!cancelled) setLoadError(true); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    let pending = false;
+    const refresh = async () => {
+      if (cancelled || pending) return;
+      pending = true;
+      setLoading(true); setNow(Date.now());
+      try {
+        const next = await loadBotOperations(tenantId);
+        if (!cancelled) { setSnapshot(next); setLoadError(false); setNow(Date.now()); }
+      } catch { if (!cancelled) setLoadError(true); }
+      finally { pending = false; if (!cancelled) setLoading(false); }
+    };
+    const refreshVisible = () => { if (document.visibilityState !== 'hidden') void refresh(); };
+    void refresh();
+    const timer = window.setInterval(refreshVisible, 60_000);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('focus', refreshVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('focus', refreshVisible);
+    };
   }, [tenantId, revision]);
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(timer); }, []);
 
   const data = snapshot?.tenantId === tenantId ? snapshot : null;
   const upcoming = upcomingAppointments(data?.appointments ?? [], now);
@@ -55,6 +70,10 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
   const requests = data?.appointments?.filter((item) => item.status === 'requested') ?? null;
   const newOrders = data?.orders?.filter((item) => item.status === 'new') ?? null;
   const botName = (id: string) => data?.bots?.find((bot) => bot.id === id)?.name ?? 'Bot-Zuordnung offen';
+  // Resolve open details from the latest snapshot; a captured object can be outdated after refresh.
+  const selectedBot = panel && typeof panel === 'object' && 'channel' in panel ? data?.bots?.find((bot) => bot.id === panel.id) : null;
+  const selectedAppointment = panel && typeof panel === 'object' && 'requested_at' in panel ? data?.appointments?.find((item) => item.id === panel.id) : null;
+  const selectedEligible = !loadError && !!selectedAppointment && cancelled.some((item) => item.id === selectedAppointment.id);
 
   async function handleCreate() {
     if (!newName.trim() || creating) return;
@@ -72,11 +91,11 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
         <button className="sync-button sync-button--primary" type="button" onClick={() => setPanel('create')}><Plus size={16} /> Neuer Bot</button></div>
     </header>
     {!enabled && <div className="sync-notice">Bots sind in Ihrem Plan nicht freigeschaltet. Bestehende Bots und Einrichtung bleiben sichtbar. <Link to="/app/billing">Freischaltung prüfen →</Link></div>}
-    <div className="sync-snapshot"><span>Momentaufnahme{data ? ` · ${formatTime(data.loadedAt)} Uhr` : ''} · Zeitzone Berlin</span><span>Kein Live-Signal für laufende Gespräche</span></div>
-    {loadError && <p role="alert" className="sync-notice">Betriebsdaten konnten nicht geladen werden. Bitte erneut aktualisieren.</p>}
+    <div className="sync-snapshot"><span>Momentaufnahme{data ? ` · ${formatTime(data.loadedAt)} Uhr` : ''} · Zeitzone Berlin · Automatisch jede Minute</span><span>{loading && data ? 'Daten werden aktualisiert …' : 'Kein Live-Signal für laufende Gespräche'}</span></div>
+    {loadError && <p role="alert" className="sync-notice">{data ? 'Aktualisierung fehlgeschlagen. Angezeigt wird die letzte geladene Momentaufnahme. Bitte erneut aktualisieren.' : 'Betriebsdaten konnten nicht geladen werden. Bitte erneut aktualisieren.'}</p>}
     {!!data?.errors.length && <p role="alert" className="sync-notice">Nicht verfügbar: {data.errors.map((source) => SOURCE_LABEL[source]).join(', ')}. Diese Werte bleiben offen. Bitte erneut aktualisieren.</p>}
     {!!data?.truncated.length && <p className="sync-notice">Begrenzter Ausschnitt: {data.truncated.map((source) => SOURCE_LABEL[source]).join(', ')}. Zähler beziehen sich auf die geladenen Einträge; im Posteingang weitere Vorgänge prüfen.</p>}
-    {loading ? <p role="status">Betriebsübersicht wird geladen …</p> : data && <>
+    {loading && !data ? <p role="status">Betriebsübersicht wird geladen …</p> : data && <>
       <div className="sync-metrics" aria-label="Betrieb im Überblick">
         <Metric label="Bots eingerichtet" value={data.bots?.length ?? null} hint="Konfiguration · kein Laufzeitnachweis" />
         <Metric label="Offene Gespräche" value={data.conversations?.length ?? null} hint="Bearbeitungsstand im Posteingang" />
@@ -122,8 +141,9 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
       {panel === 'create' && <form onSubmit={(event) => { event.preventDefault(); void handleCreate(); }}><p>Persona, Begrüßung und Fähigkeiten konfigurieren Sie anschließend im Bot-Editor.</p><label htmlFor="new-bot-name">Name</label><input id="new-bot-name" className="sync-input" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Empfangs-Assistent" />
         {createError && <p role="alert">Der Bot konnte nicht angelegt werden. Bitte erneut versuchen.</p>}
         <button type="submit" className="sync-button sync-button--primary" disabled={creating || !newName.trim()}>{creating ? 'Wird angelegt …' : 'Bot anlegen'}</button></form>}
-      {panel && typeof panel === 'object' && 'channel' in panel && data && <BotDetails bot={panel} data={data} />}
-      {panel && typeof panel === 'object' && 'requested_at' in panel && <AppointmentDetails key={panel.id} appointment={panel} botLabel={botName(panel.bot_id)} eligible={cancelled.some((item) => item.id === panel.id)} />}
+      {selectedBot && data && <BotDetails bot={selectedBot} data={data} />}
+      {selectedAppointment && <AppointmentDetails key={`${selectedAppointment.id}:${selectedAppointment.bot_id}:${selectedAppointment.status}:${selectedAppointment.requested_at}:${selectedEligible}`} appointment={selectedAppointment} botLabel={botName(selectedAppointment.bot_id)} eligible={selectedEligible} />}
+      {panel && typeof panel === 'object' && !selectedBot && !selectedAppointment && <p role="status">Die Details sind in der aktuellen Momentaufnahme nicht verfügbar. Bitte erneut aktualisieren.</p>}
     </WorkspaceSidePanel>
   </div>;
 }

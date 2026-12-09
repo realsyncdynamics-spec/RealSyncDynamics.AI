@@ -330,12 +330,17 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'cta': {
       const href = safeUrl(content.href);
+      const headline = typeof content.headline === 'string' ? content.headline.trim() : '';
+      const explicit = typeof content.label === 'string' ? content.label.trim() : '';
+      const linkText = explicit || headline || 'Kontakt';
+      // Ohne eigene Beschriftung ist die Überschrift der Link. Beides wäre derselbe Satz zweimal.
+      const showHeading = explicit !== '' && headline !== '' && headline !== explicit;
       return [
         `<section id="${id}">`,
-        `<h2>${escapeHtml(content.headline ?? '')}</h2>`,
-        href ? `<a href="${href}">${escapeHtml(content.headline ?? 'Kontakt')}</a>` : '',
+        showHeading ? `<h2>${escapeHtml(headline)}</h2>` : '',
+        href ? `<a href="${href}">${escapeHtml(linkText)}</a>` : '',
         '</section>',
-      ].filter((l) => l !== '').join('\n');
+      ].filter((line) => line !== '').join('\n');
     }
 
     case 'legal-text': {

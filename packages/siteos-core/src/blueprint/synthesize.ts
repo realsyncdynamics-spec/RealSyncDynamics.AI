@@ -254,8 +254,10 @@ export function buildBlock(
         },
       };
 
-    case 'cta':
-      return { ...base, content: { headline: 'Sprechen Sie uns an', href: contactPath(brief) } };
+    case 'cta': {
+      const action = ctaFor(brief);
+      return { ...base, content: { headline: 'Sprechen Sie uns an', label: action.label, href: action.href } };
+    }
 
     case 'legal-text':
       // Rechtstexte werden nie generiert, sondern aus dem Legal-Modul der

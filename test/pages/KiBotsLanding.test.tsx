@@ -22,13 +22,16 @@ import { DEMO_STEPS, KI_BOTS } from '../../src/components/landing/products/kiBot
 import { STAGE_SCENES } from '../../src/components/landing/products/stageScenes';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 
-async function renderPage() {
+async function renderPage(activate3D = true) {
   const view = render(
     <MemoryRouter>
       <KiBotsLanding />
     </MemoryRouter>,
   );
-  await waitFor(() => expect(scene.options).not.toBeNull());
+  if (activate3D) {
+    fireEvent.click(screen.getByRole('button', { name: '3D-Ansicht starten' }));
+    await waitFor(() => expect(scene.options).not.toBeNull());
+  }
   return view;
 }
 
@@ -40,7 +43,16 @@ describe('KiBotsLanding (/ki-bots, Entwurf)', () => {
     scene.dispose.mockClear();
   });
 
-  it('zeigt Kernbotschaft, Hauptaktion und lädt SYNC als 3D-Bühne', async () => {
+  it('lädt die 3D-Bühne erst nach ausdrücklichem Start', async () => {
+    await renderPage(false);
+    expect(scene.options).toBeNull();
+    expect(screen.getByAltText('SYNC, der RealSync-Roboter')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '3D-Ansicht starten' }));
+    await waitFor(() => expect(scene.options).not.toBeNull());
+    expect(scene.options?.src).toBe('/models/sync-mascot.glb');
+  });
+
+  it('zeigt Kernbotschaft und Hauptaktion unverändert', async () => {
     await renderPage();
     expect(screen.getByTestId('ki-bots-heading')).toHaveTextContent(KI_BOTS.h1[0]);
     expect(screen.getByTestId('ki-bots-primary')).toHaveTextContent(KI_BOTS.primaryCta);
@@ -104,6 +116,16 @@ describe('KiBotsLanding (/ki-bots, Entwurf)', () => {
     const view = await renderPage();
     view.unmount();
     expect(scene.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('behält nach einem 3D-Fehler das Standbild und ermöglicht einen neuen Versuch', async () => {
+    await renderPage();
+    act(() => scene.options!.onError());
+    expect(screen.getByAltText('SYNC, der RealSync-Roboter')).toBeVisible();
+    expect(scene.dispose).toHaveBeenCalledTimes(1);
+    scene.options = null;
+    fireEvent.click(screen.getByRole('button', { name: '3D-Ansicht erneut starten' }));
+    await waitFor(() => expect(scene.options).not.toBeNull());
   });
 
   it('bietet ohne IntersectionObserver alle sechs Player ohne automatisches Laden an', async () => {

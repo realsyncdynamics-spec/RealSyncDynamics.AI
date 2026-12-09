@@ -203,6 +203,7 @@ function AnonWidget({ open, onClose }: { open: boolean; onClose: () => void }) {
         aria-modal="true"
         aria-label="SYNC, KI-Mitarbeiter"
         aria-hidden={!open}
+        inert={!open}
       >
         {/* Drag handle affordance (mobile) */}
         <div className="flex justify-center pt-2 md:hidden" aria-hidden>

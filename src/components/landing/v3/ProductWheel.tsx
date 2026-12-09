@@ -137,7 +137,7 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
         </ul>
       </div>
 
-      <article
+      <div
         id="lv3-wheel-detail"
         className="lv3-wheel-detail"
         role="tabpanel"
@@ -165,7 +165,7 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
         <Link to={current.href} className="lv3-btn" data-testid="v3-product-cta">
           {productCtaLabel(current)} <span aria-hidden="true">&nbsp;→</span>
         </Link>
-      </article>
+      </div>
     </div>
   );
 }

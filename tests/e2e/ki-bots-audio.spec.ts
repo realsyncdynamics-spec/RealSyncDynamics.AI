@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 test('sechs Branchen-Hörbeispiele laden, spielen und pausieren ohne MediaError', async ({ page }) => {
+  const sceneRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/syncMascotScene|vendor-viz|sync-mascot\.glb/.test(request.url())) sceneRequests.push(request.url());
+  });
   await page.goto('/ki-bots');
+  await expect(page.getByRole('button', { name: '3D-Ansicht starten', exact: true })).toBeVisible();
   await page.locator('#sprachdemos').scrollIntoViewIfNeeded();
   const cards = page.locator('.ki-voice-demo-card');
   await expect(cards).toHaveCount(6);
@@ -25,4 +30,5 @@ test('sechs Branchen-Hörbeispiele laden, spielen und pausieren ohne MediaError'
     await card.locator('summary').click();
     await expect(card.locator('details')).toHaveAttribute('open', '');
   }
+  expect(sceneRequests).toEqual([]);
 });

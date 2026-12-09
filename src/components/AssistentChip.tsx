@@ -121,7 +121,7 @@ export function AssistentChip() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Assistent öffnen"
+        aria-label="SYNC Assistent öffnen"
         aria-expanded={false}
         aria-haspopup="dialog"
         aria-hidden={faded ? true : undefined}

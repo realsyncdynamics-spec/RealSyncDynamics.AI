@@ -175,7 +175,7 @@ export default function KiBotsLanding() {
               {phoneStatus ? <>Telefon <Pill>{phoneStatus}</Pill></> : null}
             </p>
           </div>
-          <MascotStage tag={KI_BOTS.stageTag} caption={KI_BOTS.stageCaption} waveSignal={waveSignal} variant="empfang" />
+          <MascotStage tag={KI_BOTS.stageTag} caption={KI_BOTS.stageCaption} waveSignal={waveSignal} variant="empfang" activation="on-demand" />
         </div>
       </header>
 

@@ -70,7 +70,7 @@ describe('Startseite v3 — `/`', () => {
 
   it('rendert alle neun SYNC-Produkte, Voice als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen. In Bewegung.');
+    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Website. Ihr KI-Empfang.');
     for (const p of PRODUCTS) {
       fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
       expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('aria-selected', 'true');
@@ -170,17 +170,33 @@ describe('Startseite v3 — `/`', () => {
     expect(within(stage).getByRole('img', { name: /SYNC, der KI-Assistent/ })).toHaveAttribute('src', '/landing-v3/sync-still.jpg');
   });
 
-  it('Hero stellt SYNC als KI-Assistenten vor, ohne Hilfe-Versprechen', () => {
+  it('Hero erklärt das Angebot und kennzeichnet SYNC als KI-Assistenten', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const intro = screen.getByTestId('v3-sync-intro');
-    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von Sync & AI.');
+    expect(intro).toHaveTextContent('KI-Werkzeuge für Selbstständige und kleine Unternehmen');
     expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
     expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
   });
 
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+    expect(screen.getByRole('link', { name: 'Website-Builder ansehen' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+
+  it('zeigt drei konkrete Einstiege mit echten Zielen und Status aus der Registry', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const offers = screen.getByRole('group', { name: 'Das bekommen Sie bei Sync & AI' });
+    expect(within(offers).getAllByRole('link')).toHaveLength(3);
+    for (const [testId, key] of [['v3-hero-pages', 'pages'], ['v3-hero-voice', 'bots']]) {
+      const product = PRODUCTS.find((p) => p.key === key)!;
+      const offer = screen.getByTestId(testId!);
+      expect(offer).toHaveAttribute('href', product.href);
+      const status = productStatus(product);
+      if (status) expect(offer).toHaveTextContent(status.label);
+    }
+    expect(screen.getByTestId('v3-hero-voice')).toHaveTextContent('Telefonie: In Vorbereitung');
+    expect(screen.getByTestId('v3-hero-check')).toHaveAttribute('href', '#start');
+    expect(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' })).toHaveAttribute('href', '#katalog');
   });
 });
 
@@ -188,7 +204,7 @@ describe('AP-02 Dachmarke Sync & AI', () => {
   it('Startseiten-Titel trägt die Dachmarke ohne zweiten Marken-Suffix', async () => {
     const { SEO_CONFIG } = await import('../../src/config/seo');
     expect(SEO_CONFIG['/'].title).toMatch(/\| Sync & AI$/);
-    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Ideen. In Bewegung. – Sync & AI');
+    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Website. Ihr KI-Empfang. – Sync & AI');
   });
 
   it('rechtliche Unternehmensbezeichnung bleibt unverändert', async () => {

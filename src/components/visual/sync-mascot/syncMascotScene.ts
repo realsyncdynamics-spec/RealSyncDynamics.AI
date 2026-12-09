@@ -32,6 +32,8 @@ export interface SyncMascotOptions {
   orbit?: { theta: number; phi: number };
   /** Ruhepose als Anteil der Winken-Animation, 0 bis 1 (Standard 0 = erstes Bild). */
   poseAt?: number;
+  /** Auf öffentlichen Seiten bleiben Mausrad und Bild-auf/ab der Seite vorbehalten. */
+  pageScroll?: boolean;
 }
 
 export interface SyncMascotHandle {
@@ -73,6 +75,7 @@ export function mountSyncMascot(canvas: HTMLCanvasElement, options: SyncMascotOp
   const camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.01, 100);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
+  controls.enableZoom = !options.pageScroll;
   controls.enableDamping = true;
   controls.dampingFactor = 0.1;
   controls.minPolarAngle = MIN_POLAR;
@@ -147,6 +150,7 @@ export function mountSyncMascot(canvas: HTMLCanvasElement, options: SyncMascotOp
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (options.pageScroll && (event.key === 'PageUp' || event.key === 'PageDown')) return;
     switch (event.key) {
       case 'ArrowLeft': nudge(-KEY_ROTATE_STEP, 0, 1); break;
       case 'ArrowRight': nudge(KEY_ROTATE_STEP, 0, 1); break;

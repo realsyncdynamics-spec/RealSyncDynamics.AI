@@ -92,3 +92,5 @@ export function UnifiedEinklangWorkspace({ embedded = false, tenantLabel = null 
     </WorkspaceSidePanel>
   </div>;
 }
+
+export default UnifiedEinklangWorkspace;

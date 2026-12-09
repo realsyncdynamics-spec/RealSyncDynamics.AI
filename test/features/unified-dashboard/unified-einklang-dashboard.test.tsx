@@ -8,7 +8,7 @@ import {
   resolveRegistryStatus,
   UNIFIED_CAPABILITIES,
 } from '../../../src/features/unified-dashboard/unifiedCatalog';
-import { UnifiedEinklangWorkspace } from '../../../src/features/unified-dashboard/UnifiedEinklangWorkspace';
+import DefaultWorkspace, { UnifiedEinklangWorkspace } from '../../../src/features/unified-dashboard/UnifiedEinklangWorkspace';
 
 const APP_SRC = readFileSync('src/App.tsx', 'utf8');
 const CSS_SRC = readFileSync('src/styles/unified-einklang-dashboard.css', 'utf8');
@@ -23,6 +23,9 @@ function routeRegisteredInApp(rawHref: string): boolean {
 }
 
 describe('Unified Einklang Dashboard — Katalog, Routen & Farbregel', () => {
+  it('stellt den Einstieg für die lazy geladenen Studio-Routen bereit', () => {
+    expect(DefaultWorkspace).toBe(UnifiedEinklangWorkspace);
+  });
   it('verlinkt ausschließlich auf echte, in src/App.tsx registrierte Routen', () => {
     for (const cap of UNIFIED_CAPABILITIES) {
       for (const rt of cap.routes) {

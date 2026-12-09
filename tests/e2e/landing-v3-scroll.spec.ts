@@ -13,7 +13,14 @@ test('Startseite: Mausrad über SYNC scrollt zur Produktübersicht', async ({ pa
   await page.getByTestId('v3-sync-stage').hover();
   await page.mouse.wheel(0, 650);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
-  await expect.poll(() => page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThanOrEqual(10);
+  // Headless Chromium may hide native scrollbar painting. Check the page's
+  // effective scrollbar policy as well as the actual wheel movement above.
+  const scrollbar = await page.evaluate(() => ({
+    gutter: getComputedStyle(document.documentElement).scrollbarGutter,
+    width: getComputedStyle(document.documentElement).scrollbarWidth,
+  }));
+  expect(scrollbar.gutter).toContain('stable');
+  expect(scrollbar.width).not.toBe('none');
 
   await page.getByRole('link', { name: 'Alle neun Produkte entdecken' }).click();
   await expect(page).toHaveURL(/#katalog$/);

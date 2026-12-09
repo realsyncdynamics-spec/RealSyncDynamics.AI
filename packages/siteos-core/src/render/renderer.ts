@@ -88,7 +88,7 @@ export function renderSite(blueprint: SiteBlueprint, options: RenderOptions = {}
 
 export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions = {}): string {
   const lang = escapeHtml(blueprint.locales.default);
-  const title = escapeHtml(page.path === '/' ? blueprint.seo.defaultTitle : `${page.title} — ${blueprint.name}`);
+  const title = escapeHtml(documentTitle(blueprint, page));
   const description = escapeHtml(page.description || blueprint.seo.defaultDescription);
   const canonical = canonicalUrl(page.path, options.baseUrl);
 
@@ -108,6 +108,9 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     `<title>${title}</title>`,
     `<meta name="description" content="${description}">`,
     `<link rel="canonical" href="${canonical}">`,
+    page.path === '/kontakt' ? `<meta property="og:title" content="${title}">` : '',
+    page.path === '/kontakt' ? `<meta property="og:description" content="${description}">` : '',
+    page.path === '/kontakt' ? '<meta property="og:type" content="website">' : '',
     page.noindex ? '<meta name="robots" content="noindex">' : '',
     renderStructuredData(blueprint, page, options),
     // Inline statt externer Datei: das Stylesheet ist klein, und ein
@@ -392,6 +395,9 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
   return [
     `<section id="${id}">`,
     `<${heading}>${escapeHtml(content.heading ?? 'Kontakt')}</${heading}>`,
+    typeof content.intro === 'string' && content.intro.trim() !== ''
+      ? `<p>${escapeHtml(content.intro)}</p>`
+      : '',
     `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`,
     ...fields.map((field) => {
       const name = escapeHtml(field);
@@ -444,7 +450,18 @@ function renderConsentGate(id: string, block: SiteBlock, content: Record<string,
 // Kopfbereich
 // ─────────────────────────────────────────────────────────────────────
 
+function documentTitle(blueprint: SiteBlueprint, page: SitePage): string {
+  if (page.path === '/') return blueprint.seo.defaultTitle;
+  if (page.path === '/kontakt') {
+    return blueprint.seo.locality
+      ? `Kontakt — ${blueprint.name} in ${blueprint.seo.locality}`
+      : `Kontakt — ${blueprint.name}`;
+  }
+  return `${page.title} — ${blueprint.name}`;
+}
+
 function renderStructuredData(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions): string {
+  if (page.path === '/kontakt') return contactStructuredData(blueprint, page, options);
   if (page.path !== '/') return '';
   if (blueprint.seo.structuredDataType.trim() === '') return '';
 
@@ -459,6 +476,31 @@ function renderStructuredData(blueprint: SiteBlueprint, page: SitePage, options:
     data.address = { '@type': 'PostalAddress', addressLocality: blueprint.seo.locality };
   }
 
+  return `<script type="application/ld+json">${jsonLdPayload(data)}</script>`;
+}
+
+function contactStructuredData(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions): string {
+  const organization: Record<string, unknown> = {
+    '@type': blueprint.seo.structuredDataType || 'Organization',
+    name: blueprint.seo.siteName,
+  };
+  if (blueprint.seo.locality) {
+    organization.address = { '@type': 'PostalAddress', addressLocality: blueprint.seo.locality };
+  }
+  const data: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: documentTitle(blueprint, page),
+    description: page.description || blueprint.seo.defaultDescription,
+    mainEntity: organization,
+  };
+  if (options.baseUrl) {
+    try {
+      data.url = new URL(page.path, options.baseUrl).toString();
+    } catch {
+      // Ohne gültige Basis bleibt die Adresse weg. Eine erfundene Domain wäre falsch.
+    }
+  }
   return `<script type="application/ld+json">${jsonLdPayload(data)}</script>`;
 }
 

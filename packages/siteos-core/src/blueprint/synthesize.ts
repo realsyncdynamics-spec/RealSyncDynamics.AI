@@ -221,6 +221,7 @@ export function buildBlock(
         processesPersonalData: true,
         content: {
           heading: 'Kontakt',
+          intro: contactIntro(brief),
           fields: ['name', 'email', 'message'],
           legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO',
           consentText: 'Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Angaben zu.',
@@ -430,8 +431,17 @@ function contactPath(brief: SiteBrief): string {
   return '/';
 }
 
+function contactIntro(brief: SiteBrief): string {
+  const place = brief.locality ? ` in ${brief.locality}` : '';
+  return `Sie erreichen ${brief.name}${place} über dieses Formular.`;
+}
+
 function pageDescription(title: string, path: string, brief: SiteBrief): string {
   if (path === '/') return brief.summary;
+  if (path === '/kontakt') {
+    const place = brief.locality ? ` in ${brief.locality}` : '';
+    return `Nachricht an ${brief.name}${place} über das Formular auf dieser Seite.`;
+  }
   return brief.locality
     ? `${title} — ${brief.name} in ${brief.locality}.`
     : `${title} — ${brief.name}.`;

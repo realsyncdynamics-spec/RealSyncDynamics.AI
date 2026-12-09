@@ -42,6 +42,7 @@ import {
   type SiteBlueprint,
 } from '../../../packages/siteos-core/src/index';
 import { SandboxedPreviewFrame } from '../../components/preview/SandboxedPreviewFrame';
+import { OfficeScenePreview } from '../../features/siteos/scenes/OfficeScenePreview';
 import { resolveAuditContext } from '../../core/onboarding/funnelContext';
 import {
   applyInstruction,
@@ -736,7 +737,7 @@ export default function BuildStudioPage() {
             <div className="mb-3 border border-titanium-800 px-4 py-3 text-sm text-titanium-300" data-testid="creative-intake">
               <p>
                 Richtung {state.intake.directionApplied ? state.intake.directionId : 'nicht auf den gespeicherten Serverentwurf angewendet'}.
-                Medien nicht angebunden. Nicht live.
+                Medien {state.intake.scene ? 'als synthetische Echtzeit-Szene' : 'nicht angebunden'}. Nicht live.
                 {state.intake.nameConfirmed ? '' : ' Der Firmenname ist nicht bestätigt.'}
               </p>
               {state.intake.known.length > 0 && (
@@ -754,6 +755,7 @@ export default function BuildStudioPage() {
               )}
             </div>
           )}
+          {state.intake?.scene === 'office-daylight' && <OfficeScenePreview />}
           <div className="flex min-h-[70vh] flex-1 justify-center overflow-auto border border-titanium-800 bg-obsidian-900 p-3 sm:p-5">
             <div
               style={{ width: DEVICE_WIDTH[device] }}

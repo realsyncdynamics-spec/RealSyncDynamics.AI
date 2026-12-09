@@ -100,6 +100,7 @@ export interface BuildState {
     directionApplied: boolean;
     nameConfirmed: boolean;
     templateWarning: string | null;
+    scene: 'office-daylight' | null;
   };
 }
 
@@ -187,6 +188,7 @@ async function buildLocally(prompt: string, brand: string | null): Promise<Build
       directionApplied: true,
       nameConfirmed: draft.artifacts.businessBrief.nameConfirmed,
       templateWarning: draft.artifacts.technical.templateWarning,
+      scene: draft.artifacts.artDirection.id === 'office-daylight' ? 'office-daylight' : null,
     },
   };
 }
@@ -202,6 +204,7 @@ function intakeFromPrompt(prompt: string, brand: string | null, directionApplied
     directionApplied,
     nameConfirmed: Boolean(brand),
     templateWarning: null,
+    scene: null,
   };
 }
 

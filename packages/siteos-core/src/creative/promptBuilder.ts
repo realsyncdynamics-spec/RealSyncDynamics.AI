@@ -24,7 +24,7 @@ export interface ArtDirection {
   id: string;
   idea: string;
   theme: SiteTheme;
-  motion: 'none' | 'reduced' | 'requested-not-built';
+  motion: 'none' | 'reduced' | 'requested-not-built' | 'realtime-pbr';
   avoids: readonly string[];
 }
 
@@ -35,7 +35,7 @@ export interface ProjectArtifacts {
   creativeBrief: { directionId: string; delegated: readonly string[] };
   artDirection: ArtDirection;
   contentStrategy: { inventedClaims: false; servicesFrom: 'catalog-preset' | 'customer' };
-  assetPlan: { hero: string; status: 'not_configured'; authenticPhoto: false };
+  assetPlan: { hero: string; status: 'not_configured' | 'synthetic-scene'; authenticPhoto: false };
   interaction: { booking: 'not-connected' | 'not-requested' };
   technical: { renderer: 'siteos-core'; scripts: false; templateWarning: string | null };
   backendPlan: { status: 'not-required' | 'later' };
@@ -50,7 +50,7 @@ export interface CustomerDraft {
   artifacts: ProjectArtifacts;
   built: BuildResult;
   pages: RenderedPage[];
-  media: { status: 'not_configured'; reason: string };
+  media: { status: 'not_configured' | 'synthetic-scene'; reason: string };
 }
 
 const TRADE_TERMS: readonly { term: string; trade: string }[] = [
@@ -90,8 +90,18 @@ function directionFor(prompt: string, industry: string, trade: string | null): A
     'kein Plattform-Blau als Kundenmarke',
     'keine erfundenen Kundenfotos',
     'keine Dashboard-Karten auf der Kundenseite',
+    'kein Path Tracing und keine Personenmodelle',
   ];
   const motion = /3d|animation|cinematic/.test(text) ? 'requested-not-built' as const : 'reduced' as const;
+  if (/reinig|gebäuderein|bürorein|reinigungsmittel/.test(text)) {
+    return {
+      id: 'office-daylight',
+      idea: 'Helles gereinigtes Zimmer als synthetische Echtzeit-Szene. Tageslicht, Glas, Holz. Kein Foto und keine Personen.',
+      theme: WORKSHOP!,
+      motion: 'realtime-pbr',
+      avoids,
+    };
+  }
   if (trade === 'friseur') {
     return { id: 'salon-editorial', idea: 'Ruhige Salonseite, warme Fläche, serife Überschrift. Kein Beleg für den konkreten Salon.', theme: SALON!, motion, avoids };
   }
@@ -213,6 +223,7 @@ export async function draftFromWish(input: {
   const stated = statedOffer(input.prompt, trade, percent, date.date);
   const services = statedServices(input.prompt, trade);
   const local = readLocalFacts(input.prompt, answers);
+  const scene = art.id === 'office-daylight';
   const artifacts: ProjectArtifacts = {
     businessBrief: { nameConfirmed: Boolean(name), name, trade, locality },
     customerIntent: { goal: booking ? 'termin-fuellen' : 'unternehmen-zeigen', campaignDate: date.date, dateStatus: date.status },
@@ -220,7 +231,9 @@ export async function draftFromWish(input: {
     creativeBrief: { directionId: art.id, delegated: assessment.questions.some((item) => item.id === 'mood') ? [] : ['stimmung'] },
     artDirection: art,
     contentStrategy: { inventedClaims: false, servicesFrom: services || answers.services ? 'customer' : 'catalog-preset' },
-    assetPlan: { hero: 'Motiv erst nach bestätigtem Unternehmen und vorhandenem Bildnachweis.', status: 'not_configured', authenticPhoto: false },
+    assetPlan: scene
+      ? { hero: 'Synthetische Echtzeit-Szene eines gereinigten Raums. Kein Foto der Räume des Kunden.', status: 'synthetic-scene', authenticPhoto: false }
+      : { hero: 'Motiv erst nach bestätigtem Unternehmen und vorhandenem Bildnachweis.', status: 'not_configured', authenticPhoto: false },
     interaction: { booking: booking ? 'not-connected' : 'not-requested' },
     technical: { renderer: 'siteos-core', scripts: false, templateWarning },
     backendPlan: { status: booking ? 'later' : 'not-required' },
@@ -250,7 +263,9 @@ export async function draftFromWish(input: {
     artifacts,
     built,
     pages: renderSite(built.blueprint, { presentation: 'showcase' }),
-    media: { status: 'not_configured', reason: 'Kein Bildgenerator ist in diesem Schritt autorisiert. Ein Platzhalter ist kein Salonfoto.' },
+    media: scene
+      ? { status: 'synthetic-scene', reason: 'Three.js mit Physical-Material und RoomEnvironment. Kein Path Tracing und kein Kundenfoto.' }
+      : { status: 'not_configured', reason: 'Kein Bildgenerator ist in diesem Schritt autorisiert. Ein Platzhalter ist kein Salonfoto.' },
   };
 }
 

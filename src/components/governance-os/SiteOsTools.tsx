@@ -18,10 +18,12 @@ export function SiteOsTools({ open, onClose, onLoadUrl, onAssistant, onBrowserAg
       <button type="button" onClick={onAssistant}>Assistent öffnen</button>
       <button type="button" onClick={onBrowserAgent}>Browser-Agent öffnen</button>
     </div>
-    <details open><summary>Browser & Website-Prüfung</summary>
+    <details open><summary>Browser, Prüfungen & Berichte</summary>
       <div className="sync-tool-list">
         <GovernanceAddressBar onLoadUrl={(url) => { onLoadUrl(url); onClose(); }} />
         <Link to="/audit" onClick={onClose}>Website prüfen</Link>
+        <Link to="/app/evidence" onClick={onClose}>Nachweise</Link>
+        <Link to="/app/reports" onClick={onClose}>Berichte</Link>
       </div>
     </details>
     <details><summary>Alle Tools & Module ({TAB_MODULES.length})</summary>

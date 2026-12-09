@@ -247,7 +247,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 2, title: 'Vektor- & Studio-Komposition auf der Ebene aufbauen', detail: 'Mehrstufige Vorschau + kopierfertiger Bild-Masterprompt.', layer: 'studio' },
       { step: 3, title: 'Format-Varianten für Web, Flyer & Social ableiten', detail: '16:9 Hero, 4:5 Feed und 1:1 Kachel harmonisieren.', layer: 'automation' },
       { step: 4, title: 'CreatorSeal · Herkunftsnachweis & KI-Kennzeichnung', detail: 'Vorbereitung für Prüfsumme und Nachweis-Register.', layer: 'governance' },
-      { step: 5, title: 'Visual-Entwurf & Prompt bereit', detail: 'Varianten vergleichen oder im Provenance-Register erfassen.', layer: 'studio' },
+      { step: 5, title: 'Visual-Entwurf & Prompt bereit', detail: 'Varianten vergleichen oder im Register für Herkunftsnachweise erfassen.', layer: 'studio' },
     ],
     routes: [
       { label: 'CreatorSeal Nachweis (/app/provenance)', to: '/app/provenance' },
@@ -282,7 +282,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 5, title: 'Video-Storyboard & Live-Player abspielbereit', detail: 'Direkt auf der Ebene abspielen oder Szenen einzeln anspringen.', layer: 'studio' },
     ],
     routes: [
-      { label: 'CreatorSeal Provenance (/app/provenance)', to: '/app/provenance' },
+      { label: 'CreatorSeal Herkunftsnachweis (/app/provenance)', to: '/app/provenance' },
       { label: 'Workflow-Planer (/app/scheduler)', to: '/app/scheduler' },
     ],
   },
@@ -835,7 +835,7 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     subRoutes: [
       { label: 'Evidence Vault', to: '/app/evidence' },
       { label: 'Beweiskette', to: '/app/governance/evidence' },
-      { label: 'Audit-Trail', to: '/app/governance/audit-trail' },
+      { label: 'Prüfpfad', to: '/app/governance/audit-trail' },
     ],
   },
   {

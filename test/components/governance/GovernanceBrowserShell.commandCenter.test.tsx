@@ -150,6 +150,19 @@ describe('GovernanceBrowserShell — Command Center', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/app/evidence');
   });
 
+  it.each([
+    ['Website prüfen', '/audit'],
+    ['Nachweise', '/app/evidence'],
+    ['Berichte', '/app/reports'],
+  ])('öffnet %s über das Seiten-OS und schließt das Panel', (label, destination) => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
+    const panel = screen.getByRole('dialog', { name: 'Tools & Optionen' });
+    fireEvent.click(within(panel).getByRole('link', { name: label, exact: true }));
+    expect(screen.getByTestId('location')).toHaveTextContent(destination);
+    expect(screen.queryByRole('dialog', { name: 'Tools & Optionen' })).not.toBeInTheDocument();
+  });
+
   it('öffnet das Command Center mit Meta+K (Cmd)', () => {
     renderShell();
     fireEvent.keyDown(window, { key: 'k', metaKey: true });

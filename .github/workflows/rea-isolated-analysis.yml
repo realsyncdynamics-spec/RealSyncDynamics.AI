@@ -1,0 +1,88 @@
+# REA upstream example: morluto/rea@ad53157b27b3d77fd2be4c516f16a4386fd6ea5d
+# Synthetic, authorized fixture only. No checkout, production secrets or deployment.
+name: REA isolated analysis
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/rea-ci-smoke]
+    paths: [.github/workflows/rea-isolated-analysis.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rea-isolated-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Prepare isolated directories
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=$(mktemp -d "${RUNNER_TEMP:?}/rea-isolated.XXXXXX")
+          mkdir -p "$base/reports" "$base/fixture" "$base/tool"
+          printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24.22.1"
+          package-manager-cache: false
+      - name: Install pinned upstream REA
+        shell: bash
+        env:
+          BASE: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -euo pipefail
+          npm install --prefix "$BASE/tool" --no-audit --no-fund --ignore-scripts --save-exact rea-agents@7.0.0
+          node --version
+          npm ls --prefix "$BASE/tool" rea-agents
+      - name: Analyze fixture without executing it
+        shell: bash
+        env:
+          BASE: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' '{"name":"realsync-rea-fixture","version":"1.0.0","type":"module","main":"index.js"}' > "$BASE/fixture/package.json"
+          printf '%s\n' 'export const message = "hello";' 'throw new Error("Never execute this fixture");' > "$BASE/fixture/index.js"
+          cd "$BASE"
+          set +e
+          timeout 180 "$BASE/tool/node_modules/.bin/rea" analyze-javascript-application "$BASE/fixture" --json --full-output --detail complete > "$BASE/reports/analysis.json" 2> "$BASE/reports/analysis.stderr"
+          status=$?
+          set -e
+          printf '%s\n' "$status" > "$BASE/reports/exit-code.txt"
+          exit "$status"
+      - name: Validate JSON and create evidence manifest
+        shell: bash
+        env:
+          BASE: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {join} from 'node:path';
+          const base=process.env.BASE, p=join(base,'reports');
+          const bytes=readFileSync(join(p,'analysis.json'));
+          if(bytes.length===0 || bytes.length>2097152) throw Error('invalid evidence size');
+          const report=JSON.parse(bytes.toString('utf8'));
+          if(!report || typeof report!=='object' || Array.isArray(report)) throw Error('invalid evidence object');
+          const digest=createHash('sha256').update(bytes).digest('hex');
+          const manifest={
+            schemaVersion:1, kind:'rea_static_analysis_candidate', scope:'synthetic-fixture',
+            repository:process.env.GITHUB_REPOSITORY, sourceCommit:process.env.GITHUB_SHA,
+            runId:process.env.GITHUB_RUN_ID, runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            reaVersion:'7.0.0', nodeVersion:process.version, evidenceSha256:digest,
+            evidenceBytes:bytes.length, cliExitCode:0, evidenceAuthenticated:false,
+            coverageVerified:false, factoryDispatchAuthorized:false, implementationAuthorized:false
+          };
+          writeFileSync(join(p,'candidate-handoff.json'),JSON.stringify(manifest,null,2)+'\n');
+          JS
+      - name: Retain evidence or failure diagnostics
+        if: ${{ always() && steps.prepare.outputs.base != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rea-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.prepare.outputs.base }}/reports
+          retention-days: 7
+          if-no-files-found: warn

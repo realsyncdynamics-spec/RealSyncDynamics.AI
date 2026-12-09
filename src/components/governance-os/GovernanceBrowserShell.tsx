@@ -33,6 +33,7 @@ import { auditPathFor } from '../../features/audit/auditPrefill';
 import { MobileShellMenu } from './MobileShellMenu';
 import { ASSISTANT_PROMPT_EVENT, type AssistantPromptDetail } from './assistantPrompt';
 import '../../styles/governance-os-app.css';
+import '../../styles/light-v3.css';
 
 interface GovernanceBrowserShellProps {
   children: React.ReactNode;
@@ -138,8 +139,8 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
 
   return (
     <AppGate>
-      {/* `rs-app`: Handoff-v2-Palette für alle /app/*-Flächen (governance-os-app.css). */}
-      <div className="os-chrome dashboard-context rs-app h-screen h-dvh flex flex-col bg-obsidian-950 text-titanium-100 overflow-hidden">
+      {/* `rs-app`: Handoff-v2-Palette (governance-os-app.css); `rs-light` legt sie auf das helle v3-Design um (light-v3.css). */}
+      <div className="os-chrome dashboard-context rs-app rs-light h-screen h-dvh flex flex-col bg-obsidian-950 text-titanium-100 overflow-hidden">
         <BrowserTopBar
           onOpenTools={() => setToolsOpen(true)}
           mobileMenuOpen={mobileMenuOpen}

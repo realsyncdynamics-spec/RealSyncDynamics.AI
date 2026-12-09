@@ -7,6 +7,7 @@ import {
 import { ensureCsrfCookie } from '../lib/csrf';
 import { edgeFunctionUrl, fnFetchInit, shouldUseFnProxy } from '../lib/fn-proxy';
 import { getSupabaseUrl } from '../lib/supabaseUrl';
+import '../styles/light-v3.css';
 
 const SUPABASE_URL = getSupabaseUrl();
 
@@ -204,7 +205,7 @@ export function CookieScanner() {
   }
 
   return (
-    <div className="min-h-screen bg-obsidian-950 text-titanium-100">
+    <div className="rs-tool min-h-screen bg-obsidian-950 text-titanium-100">
       <header className="h-14 border-b border-titanium-900 bg-obsidian-900 flex items-center px-4">
         <Link to="/" className="p-1.5 rounded-none hover:bg-obsidian-800 text-titanium-400 hover:text-titanium-200 mr-3">
           <ArrowLeft className="h-4 w-4" />

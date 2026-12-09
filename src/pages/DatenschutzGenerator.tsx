@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { HumanVerificationGate } from '../components/HumanVerificationGate';
+import '../styles/light-v3.css';
 
 interface DSEConfig {
   companyName: string;
@@ -155,35 +156,35 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
   };
 
   const s: React.CSSProperties = {
-    background: '#0a0a0a', color: '#e5e7eb', minHeight: '100vh', padding: '32px 16px',
+    background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', minHeight: '100vh', padding: '32px 16px',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
   };
   const card: React.CSSProperties = {
-    maxWidth: 760, margin: '0 auto', background: '#111', border: '1px solid #1f2937',
+    maxWidth: 760, margin: '0 auto', background: 'var(--rt-surface)', border: '1px solid var(--rt-line)',
     borderRadius: 12, padding: '32px'
   };
-  const label: React.CSSProperties = { display: 'block', color: '#9ca3af', fontSize: 13, marginBottom: 6, marginTop: 20 };
+  const label: React.CSSProperties = { display: 'block', color: 'var(--rt-fg-2)', fontSize: 13, marginBottom: 6, marginTop: 20 };
   const input: React.CSSProperties = {
-    width: '100%', background: '#1a1a2e', border: '1px solid #374151', borderRadius: 8,
-    padding: '10px 14px', color: '#e5e7eb', fontSize: 14, boxSizing: 'border-box'
+    width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 8,
+    padding: '10px 14px', color: 'var(--rt-fg-0)', fontSize: 14, boxSizing: 'border-box'
   };
   const btn: React.CSSProperties = {
-    background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8,
+    background: 'var(--rt-accent)', color: '#fff', border: 'none', borderRadius: 8,
     padding: '12px 24px', fontSize: 14, fontWeight: 600, cursor: 'pointer', marginTop: 24
   };
   const tag: React.CSSProperties = {
-    display: 'inline-block', background: '#1e3a5f', color: '#93c5fd', borderRadius: 6,
+    display: 'inline-block', background: 'var(--rt-info-bg)', color: 'var(--rt-info-fg)', borderRadius: 6,
     padding: '3px 10px', fontSize: 12, marginRight: 8, marginBottom: 6
   };
   const checkRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 };
 
   return (
-    <div style={s}>
+    <div className="rs-tool" style={s}>
       <div style={card}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <span style={{ fontSize: 36 }}>📄</span>
           <h1 style={{ fontSize: 26, fontWeight: 700, margin: '8px 0 4px' }}>Datenschutzerklärung-Generator</h1>
-          <p style={{ color: '#6b7280', fontSize: 14, margin: '0 0 16px 0' }}>DSGVO-konforme DSE in 3 Schritten — kostenlos & ohne Anmeldung</p>
+          <p style={{ color: 'var(--rt-fg-3)', fontSize: 14, margin: '0 0 16px 0' }}>DSGVO-konforme DSE in 3 Schritten — kostenlos & ohne Anmeldung</p>
         </div>
         <LegalDisclaimer context="document" />
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
@@ -191,17 +192,17 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
             {[1,2,3,4].map(n => (
               <div key={n} style={{
                 width: 32, height: 4, borderRadius: 2,
-                background: step >= n ? '#2563eb' : '#1f2937'
+                background: step >= n ? 'var(--rt-accent)' : 'var(--rt-surface-2)'
               }} />
             ))}
           </div>
-          {step < 4 && <p style={{ color: '#6b7280', fontSize: 12, marginTop: 8 }}>Schritt {step} von 3</p>}
+          {step < 4 && <p style={{ color: 'var(--rt-fg-3)', fontSize: 12, marginTop: 8 }}>Schritt {step} von 3</p>}
         </div>
 
         {step === 1 && (
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>Unternehmensdaten</h2>
-            <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>Pflichtfelder nach Art. 13 DSGVO — Verantwortlicher</p>
+            <p style={{ color: 'var(--rt-fg-3)', fontSize: 13, marginBottom: 16 }}>Pflichtfelder nach Art. 13 DSGVO — Verantwortlicher</p>
 
             <label style={label}>Unternehmensname *</label>
             <input style={input} placeholder="Musterfirma GmbH" value={config.companyName}
@@ -225,8 +226,8 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
 
             <div style={checkRow}>
               <input type="checkbox" id="hasDPO" checked={config.hasDPO}
-                onChange={e => updateConfig('hasDPO', e.target.checked)} style={{ accentColor: '#2563eb' }} />
-              <label htmlFor="hasDPO" style={{ color: '#d1d5db', fontSize: 14 }}>Datenschutzbeauftragter (DSB) benannt?</label>
+                onChange={e => updateConfig('hasDPO', e.target.checked)} style={{ accentColor: 'var(--rt-accent)' }} />
+              <label htmlFor="hasDPO" style={{ color: 'var(--rt-fg-1)', fontSize: 14 }}>Datenschutzbeauftragter (DSB) benannt?</label>
             </div>
 
             {config.hasDPO && (
@@ -249,7 +250,7 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
         {step === 2 && (
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>Eingesetzte Dienste & Tools</h2>
-            <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>Welche externen Dienste nutzen Sie? Bitte ehrlich angeben!</p>
+            <p style={{ color: 'var(--rt-fg-3)', fontSize: 13, marginBottom: 16 }}>Welche externen Dienste nutzen Sie? Bitte ehrlich angeben!</p>
 
             {[
               { key: 'usesGoogleAnalytics', label: '📊 Google Analytics / GA4', badge: 'Einwilligung nötig' },
@@ -259,11 +260,11 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
               { key: 'usesContactForm', label: '📝 Kontaktformular', badge: 'Standard' },
               { key: 'usesEcommerce', label: '🛒 Online-Shop / Bestellungen', badge: 'Art. 6 lit. b' },
             ].map(({ key, label: lbl, badge }) => (
-              <div key={key} style={{ ...checkRow, background: '#1a1a2e', borderRadius: 8, padding: '12px 16px', marginTop: 0, marginBottom: 8 }}>
+              <div key={key} style={{ ...checkRow, background: 'var(--rt-surface)', borderRadius: 8, padding: '12px 16px', marginTop: 0, marginBottom: 8 }}>
                 <input type="checkbox" checked={config[key as keyof DSEConfig] as boolean}
                   onChange={e => updateConfig(key as keyof DSEConfig, e.target.checked)}
-                  style={{ accentColor: '#2563eb', width: 16, height: 16 }} />
-                <span style={{ color: '#e5e7eb', fontSize: 14, flex: 1 }}>{lbl}</span>
+                  style={{ accentColor: 'var(--rt-accent)', width: 16, height: 16 }} />
+                <span style={{ color: 'var(--rt-fg-0)', fontSize: 14, flex: 1 }}>{lbl}</span>
                 <span style={tag}>{badge}</span>
               </div>
             ))}
@@ -275,8 +276,8 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
             <div style={{ ...checkRow, marginTop: 20 }}>
               <input type="checkbox" id="thirdCountry" checked={config.transfersToThirdCountries}
                 onChange={e => updateConfig('transfersToThirdCountries', e.target.checked)}
-                style={{ accentColor: '#2563eb' }} />
-              <label htmlFor="thirdCountry" style={{ color: '#d1d5db', fontSize: 14 }}>
+                style={{ accentColor: 'var(--rt-accent)' }} />
+              <label htmlFor="thirdCountry" style={{ color: 'var(--rt-fg-1)', fontSize: 14 }}>
                 Datenübermittlung in Drittstaaten (z.B. USA via Google, AWS)?
               </label>
             </div>
@@ -289,7 +290,7 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
             )}
 
             <div style={{ display: 'flex', gap: 12 }}>
-              <button style={{ ...btn, background: '#374151' }} onClick={() => setStep(1)}>← Zurück</button>
+              <button style={{ ...btn, background: 'var(--rt-surface-2)' }} onClick={() => setStep(1)}>← Zurück</button>
               <button style={btn} onClick={() => setStep(3)}>Weiter: Rechtsgrundlagen →</button>
             </div>
           </div>
@@ -298,7 +299,7 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
         {step === 3 && (
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>Rechtsgrundlagen & Zusammenfassung</h2>
-            <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 20 }}>Überprüfen Sie die ermittelten Rechtsgrundlagen</p>
+            <p style={{ color: 'var(--rt-fg-3)', fontSize: 13, marginBottom: 20 }}>Überprüfen Sie die ermittelten Rechtsgrundlagen</p>
 
             {[
               { id: 'lit_a', label: 'Art. 6 Abs. 1 lit. a DSGVO — Einwilligung (z.B. Cookies, Newsletter, Analytics)' },
@@ -306,7 +307,7 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
               { id: 'lit_c', label: 'Art. 6 Abs. 1 lit. c DSGVO — Rechtliche Verpflichtung (z.B. Aufbewahrungsfristen)' },
               { id: 'lit_f', label: 'Art. 6 Abs. 1 lit. f DSGVO — Berechtigtes Interesse (z.B. Hosting, Sicherheit)' },
             ].map(({ id, label: lbl }) => (
-              <div key={id} style={{ ...checkRow, background: '#1a1a2e', borderRadius: 8, padding: '12px 16px', marginBottom: 8 }}>
+              <div key={id} style={{ ...checkRow, background: 'var(--rt-surface)', borderRadius: 8, padding: '12px 16px', marginBottom: 8 }}>
                 <input type="checkbox" id={id}
                   checked={config.legalBasis.some(b => b.includes(id.replace('_', '.'[0])))}
                   onChange={e => {
@@ -317,27 +318,27 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
                       updateConfig('legalBasis', config.legalBasis.filter(b => b !== basis));
                     }
                   }}
-                  style={{ accentColor: '#2563eb', width: 16, height: 16 }} />
-                <label htmlFor={id} style={{ color: '#e5e7eb', fontSize: 13 }}>{lbl}</label>
+                  style={{ accentColor: 'var(--rt-accent)', width: 16, height: 16 }} />
+                <label htmlFor={id} style={{ color: 'var(--rt-fg-0)', fontSize: 13 }}>{lbl}</label>
               </div>
             ))}
 
-            <div style={{ background: '#1a1a2e', borderRadius: 8, padding: 16, marginTop: 20 }}>
-              <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 8px' }}>Zusammenfassung Ihrer Konfiguration:</p>
+            <div style={{ background: 'var(--rt-surface)', borderRadius: 8, padding: 16, marginTop: 20 }}>
+              <p style={{ color: 'var(--rt-fg-2)', fontSize: 13, margin: '0 0 8px' }}>Zusammenfassung Ihrer Konfiguration:</p>
               <div style={{ display: 'flex', flexWrap: 'wrap' as const, gap: 6 }}>
                 {config.usesGoogleAnalytics && <span style={tag}>Google Analytics</span>}
-                {config.usesGoogleFonts && <span style={{ ...tag, background: '#3b1515', color: '#fca5a5' }}>Google Fonts ⚠️</span>}
+                {config.usesGoogleFonts && <span style={{ ...tag, background: 'var(--rt-err-bg)', color: 'var(--rt-err-fg)' }}>Google Fonts ⚠️</span>}
                 {config.usesCookies && <span style={tag}>Cookies</span>}
                 {config.usesNewsletter && <span style={tag}>Newsletter</span>}
                 {config.usesContactForm && <span style={tag}>Kontaktformular</span>}
                 {config.usesEcommerce && <span style={tag}>E-Commerce</span>}
-                {config.transfersToThirdCountries && <span style={{ ...tag, background: '#3b1515', color: '#fca5a5' }}>Drittland-Transfer ⚠️</span>}
-                {config.hasDPO && <span style={{ ...tag, background: '#1a3a1a', color: '#86efac' }}>DSB benannt ✓</span>}
+                {config.transfersToThirdCountries && <span style={{ ...tag, background: 'var(--rt-err-bg)', color: 'var(--rt-err-fg)' }}>Drittland-Transfer ⚠️</span>}
+                {config.hasDPO && <span style={{ ...tag, background: 'var(--rt-ok-bg)', color: 'var(--rt-ok-fg)' }}>DSB benannt ✓</span>}
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 12 }}>
-              <button style={{ ...btn, background: '#374151' }} onClick={() => setStep(2)}>← Zurück</button>
+              <button style={{ ...btn, background: 'var(--rt-surface-2)' }} onClick={() => setStep(2)}>← Zurück</button>
               <button style={{ ...btn, background: '#16a34a' }} onClick={generateDSE}>
                 ✨ Datenschutzerklärung generieren
               </button>
@@ -347,9 +348,9 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
 
         {step === 4 && (
           <div>
-            <div style={{ background: '#1a3a1a', borderRadius: 8, padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ background: 'var(--rt-ok-bg)', borderRadius: 8, padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20 }}>✅</span>
-              <span style={{ color: '#86efac', fontSize: 14, fontWeight: 600 }}>Datenschutzerklärung erfolgreich generiert</span>
+              <span style={{ color: 'var(--rt-ok-fg)', fontSize: 14, fontWeight: 600 }}>Datenschutzerklärung erfolgreich generiert</span>
             </div>
 
             <HumanVerificationGate
@@ -359,24 +360,24 @@ Diese Datenschutzerklärung ist aktuell gültig und hat den Stand ${date}. Durch
             />
 
             <div style={{ display: 'flex', gap: 10, marginTop: 16, marginBottom: 16, flexWrap: 'wrap' as const }}>
-              <button style={{ ...btn, marginTop: 0, background: '#374151' }} onClick={copyToClipboard}>
+              <button style={{ ...btn, marginTop: 0, background: 'var(--rt-surface-2)' }} onClick={copyToClipboard}>
                 {copied ? '✓ Kopiert!' : '📋 In Zwischenablage kopieren'}
               </button>
               <button style={{ ...btn, marginTop: 0, background: '#4b5563' }} onClick={() => setStep(1)}>
                 🔄 Neu erstellen
               </button>
-              <a href="/grenzen" style={{ ...btn, marginTop: 0, background: 'transparent', color: '#9ca3af', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Grenzen dieser Vorlage</a>
+              <a href="/grenzen" style={{ ...btn, marginTop: 0, background: 'transparent', color: 'var(--rt-fg-2)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Grenzen dieser Vorlage</a>
             </div>
 
-            <div style={{ background: '#111827', border: '1px solid #374151', borderRadius: 8, padding: 20, maxHeight: 500, overflowY: 'auto' as const }}>
-              <pre style={{ color: '#d1d5db', fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap' as const, margin: 0, fontFamily: 'monospace' }}>
+            <div style={{ background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 8, padding: 20, maxHeight: 500, overflowY: 'auto' as const }}>
+              <pre style={{ color: 'var(--rt-fg-1)', fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap' as const, margin: 0, fontFamily: 'monospace' }}>
                 {generated}
               </pre>
             </div>
 
-            <div style={{ background: '#1a1a2e', borderRadius: 8, padding: 16, marginTop: 16 }}>
-              <p style={{ color: '#fbbf24', fontSize: 13, margin: 0 }}>
-                ⚠️ <strong>Hinweis:</strong> Diese Datenschutzerklärung dient als Ausgangsbasis. Für eine rechtlich belastbare Umsetzung empfehlen wir eine Prüfung durch einen Datenschutzbeauftragten. Kontakt: <a href="mailto:support@realsyncdynamicsai.de" style={{ color: '#60a5fa' }}>support@realsyncdynamicsai.de</a>
+            <div style={{ background: 'var(--rt-surface)', borderRadius: 8, padding: 16, marginTop: 16 }}>
+              <p style={{ color: 'var(--rt-warn-fg)', fontSize: 13, margin: 0 }}>
+                ⚠️ <strong>Hinweis:</strong> Diese Datenschutzerklärung dient als Ausgangsbasis. Für eine rechtlich belastbare Umsetzung empfehlen wir eine Prüfung durch einen Datenschutzbeauftragten. Kontakt: <a href="mailto:support@realsyncdynamicsai.de" style={{ color: 'var(--rt-info-fg)' }}>support@realsyncdynamicsai.de</a>
               </p>
             </div>
           </div>

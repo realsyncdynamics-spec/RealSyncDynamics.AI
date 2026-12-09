@@ -89,7 +89,7 @@ const CONTEXT_TEXT: Record<HumanVerificationGateContext, { title: string; bullet
 };
 
 const wrapperStyle: React.CSSProperties = {
-  background: '#0a0a0a',
+  background: 'var(--rt-bg, #0a0a0a)',
   border: '1px solid #f59e0b',
   borderRadius: 8,
   padding: 18,
@@ -97,7 +97,7 @@ const wrapperStyle: React.CSSProperties = {
 };
 
 const titleStyle: React.CSSProperties = {
-  color: '#fef3c7',
+  color: 'var(--rt-warn-fg, #fef3c7)',
   fontWeight: 700,
   fontSize: 15,
   margin: '0 0 10px 0',
@@ -106,7 +106,7 @@ const titleStyle: React.CSSProperties = {
 const listStyle: React.CSSProperties = {
   margin: '0 0 12px 0',
   paddingLeft: 18,
-  color: '#fcd34d',
+  color: 'var(--rt-warn-fg, #fcd34d)',
   fontSize: 13,
   lineHeight: 1.6,
 };
@@ -119,7 +119,7 @@ const checkRowStyle: React.CSSProperties = {
 };
 
 const checkLabelStyle: React.CSSProperties = {
-  color: '#e5e7eb',
+  color: 'var(--rt-fg-0, #e5e7eb)',
   fontSize: 13,
   lineHeight: 1.5,
   cursor: 'pointer',
@@ -139,8 +139,8 @@ const buttonStyleEnabled: React.CSSProperties = {
 
 const buttonStyleDisabled: React.CSSProperties = {
   ...buttonStyleEnabled,
-  background: '#374151',
-  color: '#6b7280',
+  background: 'var(--rt-surface-2, #374151)',
+  color: 'var(--rt-fg-3, #6b7280)',
   cursor: 'not-allowed',
 };
 

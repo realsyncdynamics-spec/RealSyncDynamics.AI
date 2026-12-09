@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
 import { ConfidenceScore } from '../components/ConfidenceScore';
 import { HumanVerificationGate } from '../components/HumanVerificationGate';
+import '../styles/light-v3.css';
 
 interface BusseldConfig {
   companySize: 'micro' | 'small' | 'medium' | 'large' | 'enterprise';
@@ -126,22 +127,22 @@ export function BusseldRechner() {
   const result = calcFine(config);
 
   const s: React.CSSProperties = {
-    background: '#0a0a0a', color: '#e5e7eb', minHeight: '100vh', padding: '32px 16px',
+    background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', minHeight: '100vh', padding: '32px 16px',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
   };
-  const card: React.CSSProperties = { maxWidth: 760, margin: '0 auto', background: '#111', border: '1px solid #1f2937', borderRadius: 12, padding: '32px' };
-  const label: React.CSSProperties = { display: 'block', color: '#9ca3af', fontSize: 13, marginBottom: 6, marginTop: 18 };
-  const inp: React.CSSProperties = { width: '100%', background: '#1a1a2e', border: '1px solid #374151', borderRadius: 8, padding: '10px 14px', color: '#e5e7eb', fontSize: 14, boxSizing: 'border-box' as const };
+  const card: React.CSSProperties = { maxWidth: 760, margin: '0 auto', background: 'var(--rt-surface)', border: '1px solid var(--rt-line)', borderRadius: 12, padding: '32px' };
+  const label: React.CSSProperties = { display: 'block', color: 'var(--rt-fg-2)', fontSize: 13, marginBottom: 6, marginTop: 18 };
+  const inp: React.CSSProperties = { width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 8, padding: '10px 14px', color: 'var(--rt-fg-0)', fontSize: 14, boxSizing: 'border-box' as const };
   const btn: React.CSSProperties = { background: '#dc2626', color: '#fff', border: 'none', borderRadius: 8, padding: '13px 28px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginTop: 24 };
   const checkRow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 };
 
   return (
-    <div style={s}>
+    <div className="rs-tool" style={s}>
       <div style={card}>
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <span style={{ fontSize: 40 }}>⚖️</span>
           <h1 style={{ fontSize: 26, fontWeight: 700, margin: '8px 0 4px' }}>DSGVO-Bußgeld-Simulation</h1>
-          <p style={{ color: '#6b7280', fontSize: 14, margin: '0 0 16px 0' }}>Educational Tool — Bandbreiten-Simulation auf Basis Art. 83 DSGVO + DSK-Bußgeld-Konzept. Keine Vorhersage, keine Rechtsberatung.</p>
+          <p style={{ color: 'var(--rt-fg-3)', fontSize: 14, margin: '0 0 16px 0' }}>Educational Tool — Bandbreiten-Simulation auf Basis Art. 83 DSGVO + DSK-Bußgeld-Konzept. Keine Vorhersage, keine Rechtsberatung.</p>
         </div>
         <LegalDisclaimer context="calculator" />
 
@@ -149,7 +150,7 @@ export function BusseldRechner() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8, marginTop: 10 }}>
           {Object.entries(sizeLimits).map(([key, val]) => (
             <button key={key} onClick={() => update('companySize', key)}
-              style={{ background: config.companySize === key ? '#1e3a5f' : '#1f2937', color: config.companySize === key ? '#93c5fd' : '#9ca3af', border: config.companySize === key ? '1px solid #2563eb' : '1px solid #374151', borderRadius: 8, padding: '10px 8px', cursor: 'pointer', fontSize: 12, textAlign: 'center' as const, fontWeight: config.companySize === key ? 700 : 400 }}>
+              style={{ background: config.companySize === key ? 'var(--rt-info-bg)' : 'var(--rt-surface-2)', color: config.companySize === key ? 'var(--rt-info-fg)' : 'var(--rt-fg-2)', border: config.companySize === key ? '1px solid var(--rt-accent)' : '1px solid var(--rt-line-strong)', borderRadius: 8, padding: '10px 8px', cursor: 'pointer', fontSize: 12, textAlign: 'center' as const, fontWeight: config.companySize === key ? 700 : 400 }}>
               {val.label}
             </button>
           ))}
@@ -157,7 +158,7 @@ export function BusseldRechner() {
 
         <label style={label}>Jährlicher Jahresumsatz (Konzernumsatz weltweit)</label>
         <input type="number" style={inp} value={config.annualRevenue} onChange={e => update('annualRevenue', Number(e.target.value))} min={0} step={100000} />
-        <p style={{ color: '#6b7280', fontSize: 12, margin: '4px 0 0' }}>Aktuell: {formatEuro(config.annualRevenue)}</p>
+        <p style={{ color: 'var(--rt-fg-3)', fontSize: 12, margin: '4px 0 0' }}>Aktuell: {formatEuro(config.annualRevenue)}</p>
 
         <label style={{ ...label, marginTop: 20 }}>Art des Verstoßes</label>
         <select style={inp} value={config.violationType} onChange={e => update('violationType', e.target.value)}>
@@ -168,7 +169,7 @@ export function BusseldRechner() {
         <div style={{ display: 'flex', gap: 8 }}>
           {(['leicht', 'mittel', 'schwer'] as const).map(s2 => (
             <button key={s2} onClick={() => update('severity', s2)}
-              style={{ flex: 1, background: config.severity === s2 ? (s2 === 'schwer' ? '#3b1515' : s2 === 'mittel' ? '#3b2a00' : '#1a3a1a') : '#1f2937', color: config.severity === s2 ? (s2 === 'schwer' ? '#fca5a5' : s2 === 'mittel' ? '#fcd34d' : '#86efac') : '#9ca3af', border: 'none', borderRadius: 8, padding: '10px', cursor: 'pointer', fontSize: 14, fontWeight: config.severity === s2 ? 700 : 400 }}>
+              style={{ flex: 1, background: config.severity === s2 ? (s2 === 'schwer' ? 'var(--rt-err-bg)' : s2 === 'mittel' ? 'var(--rt-warn-bg)' : 'var(--rt-ok-bg)') : 'var(--rt-surface-2)', color: config.severity === s2 ? (s2 === 'schwer' ? 'var(--rt-err-fg)' : s2 === 'mittel' ? 'var(--rt-warn-fg)' : 'var(--rt-ok-fg)') : 'var(--rt-fg-2)', border: 'none', borderRadius: 8, padding: '10px', cursor: 'pointer', fontSize: 14, fontWeight: config.severity === s2 ? 700 : 400 }}>
               {s2 === 'leicht' ? '🟢 Leicht' : s2 === 'mittel' ? '🟡 Mittel' : '🔴 Schwer'}
             </button>
           ))}
@@ -190,7 +191,7 @@ export function BusseldRechner() {
               <input type="checkbox" checked={config[key as keyof BusseldConfig] as boolean}
                 onChange={e => update(key as keyof BusseldConfig, e.target.checked)}
                 style={{ accentColor: red ? '#dc2626' : '#16a34a', width: 16, height: 16 }} />
-              <label style={{ color: '#d1d5db', fontSize: 14, cursor: 'pointer' }}>{lbl}</label>
+              <label style={{ color: 'var(--rt-fg-1)', fontSize: 14, cursor: 'pointer' }}>{lbl}</label>
             </div>
           ))}
         </div>
@@ -201,9 +202,9 @@ export function BusseldRechner() {
 
         {showResult && result.likely > 0 && (
           <div style={{ marginTop: 28 }}>
-            <div style={{ background: '#111827', border: '1px solid #374151', borderRadius: 12, padding: 24 }}>
+            <div style={{ background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 12, padding: 24 }}>
               <h2 style={{ fontSize: 20, fontWeight: 700, marginTop: 0, marginBottom: 8 }}>Simulierte Bandbreite</h2>
-              <p style={{ color: '#9ca3af', fontSize: 13, marginTop: 0, marginBottom: 16 }}>
+              <p style={{ color: 'var(--rt-fg-2)', fontSize: 13, marginTop: 0, marginBottom: 16 }}>
                 Die folgende Bandbreite ist eine Orientierung auf Basis Art. 83 DSGVO + DSK-Bußgeld-Konzept.
                 Die tatsächliche Höhe bestimmt ausschließlich die zuständige Aufsichtsbehörde.
               </p>
@@ -214,29 +215,29 @@ export function BusseldRechner() {
               />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginTop: 16, marginBottom: 20 }}>
                 {[
-                  { label: 'Untergrenze', val: result.min, color: '#16a34a' },
-                  { label: 'Erwartungswert', val: result.likely, color: '#d97706', bold: true },
+                  { label: 'Untergrenze', val: result.min, color: 'var(--rt-ok-fg)' },
+                  { label: 'Erwartungswert', val: result.likely, color: 'var(--rt-warn-fg)', bold: true },
                   { label: 'Obergrenze', val: result.max, color: '#dc2626' },
                 ].map(({ label: lbl, val, color, bold }) => (
-                  <div key={lbl} style={{ background: '#1a1a2e', borderRadius: 10, padding: 16, textAlign: 'center' as const }}>
-                    <div style={{ color: '#6b7280', fontSize: 12, marginBottom: 8 }}>{lbl}</div>
+                  <div key={lbl} style={{ background: 'var(--rt-surface)', borderRadius: 10, padding: 16, textAlign: 'center' as const }}>
+                    <div style={{ color: 'var(--rt-fg-3)', fontSize: 12, marginBottom: 8 }}>{lbl}</div>
                     <div style={{ color, fontSize: bold ? 22 : 18, fontWeight: bold ? 800 : 600 }}>{formatEuro(val)}</div>
                   </div>
                 ))}
               </div>
 
-              <div style={{ background: '#1f2937', borderRadius: 8, padding: '10px 14px', marginBottom: 16 }}>
-                <p style={{ color: '#9ca3af', fontSize: 13, margin: 0 }}>
+              <div style={{ background: 'var(--rt-surface-2)', borderRadius: 8, padding: '10px 14px', marginBottom: 16 }}>
+                <p style={{ color: 'var(--rt-fg-2)', fontSize: 13, margin: 0 }}>
                   <strong>Rechtsgrundlage:</strong> {result.basis}
                 </p>
               </div>
 
               {result.likely > 50000 && (
-                <div style={{ background: '#3b1515', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
-                  <p style={{ color: '#fca5a5', fontSize: 14, margin: 0, fontWeight: 600 }}>
+                <div style={{ background: 'var(--rt-err-bg)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+                  <p style={{ color: 'var(--rt-err-fg)', fontSize: 14, margin: 0, fontWeight: 600 }}>
                     Hoher Erwartungswert — manuelle Prüfung dringend empfohlen
                   </p>
-                  <p style={{ color: '#fca5a5', fontSize: 13, margin: '6px 0 0' }}>
+                  <p style={{ color: 'var(--rt-err-fg)', fontSize: 13, margin: '6px 0 0' }}>
                     Wenn der Erwartungswert bei einer realen Aufsichts-Prüfung erreicht würde, wäre ein DSGVO-Audit
                     plus juristische Beratung wirtschaftlich plausibel. Diese Simulation ersetzt sie nicht.
                   </p>
@@ -250,13 +251,13 @@ export function BusseldRechner() {
               />
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' as const, marginTop: 16 }}>
-                <a href="/audit" style={{ background: '#2563eb', color: '#fff', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                <a href="/audit" style={{ background: 'var(--rt-accent)', color: '#fff', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
                   Run Scan
                 </a>
-                <a href="/evidence" style={{ background: '#374151', color: '#e5e7eb', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                <a href="/evidence" style={{ background: 'var(--rt-surface-2)', color: 'var(--rt-fg-0)', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
                   View Evidence
                 </a>
-                <a href="/grenzen" style={{ background: 'transparent', color: '#9ca3af', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                <a href="/grenzen" style={{ background: 'transparent', color: 'var(--rt-fg-2)', borderRadius: 8, padding: '11px 20px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
                   Grenzen dieser Simulation
                 </a>
               </div>

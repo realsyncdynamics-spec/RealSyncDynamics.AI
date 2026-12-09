@@ -27,6 +27,7 @@ import {
   type Severity as InventorySeverity,
 } from '../features/governance/aiActRiskInventoryApi';
 import { getSupabaseUrl } from '../lib/supabaseUrl';
+import '../styles/light-v3.css';
 
 /**
  * /ai-act-klassifikator — registry-backed EU-AI-Act-Risiko-Klassifikator.
@@ -248,12 +249,12 @@ function confidenceFor(result: ClassificationResult, answeredCount: number): num
 }
 
 const STYLE = {
-  page: { minHeight: '100vh', background: '#0a0a0a', color: '#e5e7eb', fontFamily: 'Inter, sans-serif', padding: '2rem' } as React.CSSProperties,
+  page: { minHeight: '100vh', background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', fontFamily: 'var(--font-rs-ui, Inter, sans-serif)', padding: '2rem' } as React.CSSProperties,
   container: { maxWidth: 760, margin: '0 auto' } as React.CSSProperties,
-  card: { border: '1px solid #374151', borderRadius: 4, padding: '2rem' } as React.CSSProperties,
-  label: { display: 'block', fontSize: '0.7rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase' as const, letterSpacing: '0.05em' },
-  input: { width: '100%', background: '#111827', border: '1px solid #374151', borderRadius: 4, padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' as const },
-  btn: { padding: '1rem', border: '1px solid #374151', borderRadius: 4, background: 'transparent', color: '#e5e7eb', fontSize: '1rem', cursor: 'pointer', fontWeight: 600 },
+  card: { border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '2rem' } as React.CSSProperties,
+  label: { display: 'block', fontSize: '0.7rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase' as const, letterSpacing: '0.05em' },
+  input: { width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem 0.75rem', color: 'var(--rt-fg-0)', fontSize: '0.875rem', boxSizing: 'border-box' as const },
+  btn: { padding: '1rem', border: '1px solid var(--rt-line-strong)', borderRadius: 4, background: 'transparent', color: 'var(--rt-fg-0)', fontSize: '1rem', cursor: 'pointer', fontWeight: 600 },
 };
 
 type Stage = 'category_select' | 'questions';
@@ -322,7 +323,7 @@ export function AiActClassifier() {
   if (done) {
     const result = classify(answers);
     return (
-      <div style={STYLE.page}>
+      <div className="rs-tool" style={STYLE.page}>
         <div style={STYLE.container}>
           <Header />
           <ResultPanel system={system} result={result} answeredCount={Object.keys(answers).length} />
@@ -333,7 +334,7 @@ export function AiActClassifier() {
 
   if (stage === 'category_select') {
     return (
-      <div style={STYLE.page}>
+      <div className="rs-tool" style={STYLE.page}>
         <div style={STYLE.container}>
           <Header />
           <div style={STYLE.card}>
@@ -364,8 +365,8 @@ export function AiActClassifier() {
                   style={{
                     padding: '0.4rem 0.9rem',
                     background: 'transparent',
-                    border: '1px solid #4b5563',
-                    color: extracting || description.trim().length < 10 ? '#6b7280' : '#cbd5e1',
+                    border: '1px solid var(--rt-line-strong)',
+                    color: extracting || description.trim().length < 10 ? 'var(--rt-fg-3)' : 'var(--rt-fg-1)',
                     fontSize: '0.8rem',
                     fontWeight: 600,
                     cursor: extracting || description.trim().length < 10 ? 'not-allowed' : 'pointer',
@@ -375,29 +376,29 @@ export function AiActClassifier() {
                   {extracting ? '⏳ Analysiere…' : '🔍 Kategorien vorschlagen'}
                 </button>
                 {extractionResult && (
-                  <span style={{ fontSize: '0.7rem', color: '#9ca3af' }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)' }}>
                     {extractionResult.matches.length} Use-Case{extractionResult.matches.length === 1 ? '' : 's'} matched · Quelle: <code>{extractionResult.source}</code>
                   </span>
                 )}
               </div>
               {extractionResult?.hint && (
-                <div style={{ marginTop: '0.5rem', padding: '0.5rem 0.75rem', background: '#1e293b', border: '1px solid #334155', fontSize: '0.75rem', color: '#cbd5e1', borderRadius: 2 }}>
+                <div style={{ marginTop: '0.5rem', padding: '0.5rem 0.75rem', background: 'var(--rt-surface-2)', border: '1px solid var(--rt-line-strong)', fontSize: '0.75rem', color: 'var(--rt-fg-1)', borderRadius: 2 }}>
                   ℹ {extractionResult.hint}
                 </div>
               )}
               {extractionResult && extractionResult.matches.length > 0 && (
                 <details style={{ marginTop: '0.5rem' }}>
-                  <summary style={{ fontSize: '0.75rem', color: '#9ca3af', cursor: 'pointer' }}>
+                  <summary style={{ fontSize: '0.75rem', color: 'var(--rt-fg-2)', cursor: 'pointer' }}>
                     {extractionResult.matches.length} Trigger-Match{extractionResult.matches.length === 1 ? '' : 'es'} anzeigen
                   </summary>
-                  <ul style={{ marginTop: '0.4rem', paddingLeft: '1rem', fontSize: '0.75rem', color: '#cbd5e1' }}>
+                  <ul style={{ marginTop: '0.4rem', paddingLeft: '1rem', fontSize: '0.75rem', color: 'var(--rt-fg-1)' }}>
                     {matchedFromSignals(extractionResult.matches).map((uc, i) => (
                       <li key={uc.id} style={{ marginBottom: '0.3rem' }}>
                         <strong>{uc.title}</strong>{' '}
-                        <span style={{ color: '#94a3b8', fontFamily: 'monospace', fontSize: '0.7rem' }}>
+                        <span style={{ color: 'var(--rt-fg-2)', fontFamily: 'monospace', fontSize: '0.7rem' }}>
                           ({extractionResult.matches[i]?.confidence})
                         </span>
-                        <div style={{ color: '#94a3b8', fontSize: '0.7rem', marginTop: '0.1rem' }}>
+                        <div style={{ color: 'var(--rt-fg-2)', fontSize: '0.7rem', marginTop: '0.1rem' }}>
                           Trigger: {extractionResult.matches[i]?.matchedTriggers.join(', ')}
                         </div>
                       </li>
@@ -410,7 +411,7 @@ export function AiActClassifier() {
             <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.5rem', lineHeight: 1.5 }}>
               In welchen Bereichen wird Ihr KI-System eingesetzt?
             </h2>
-            <p style={{ color: '#9ca3af', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
+            <p style={{ color: 'var(--rt-fg-2)', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
               Mehrfachauswahl möglich. Wir zeigen anschließend nur die für diese Bereiche relevanten Fragen.
               Querschnittsfragen (Chatbot, Deepfakes, Verbots-Praktiken) werden unabhängig davon abgefragt.
             </p>
@@ -426,36 +427,36 @@ export function AiActClassifier() {
                     style={{
                       textAlign: 'left',
                       padding: '1rem',
-                      border: `1px solid ${selected ? '#3b82f6' : '#374151'}`,
+                      border: `1px solid ${selected ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`,
                       borderRadius: 4,
                       background: selected ? 'rgba(59,130,246,0.08)' : 'transparent',
-                      color: '#e5e7eb',
+                      color: 'var(--rt-fg-0)',
                       cursor: 'pointer',
                       transition: 'border-color 0.15s, background 0.15s',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: 'monospace' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: 'monospace' }}>
                         {cat.annex_section}
                       </div>
-                      <div style={{ width: 16, height: 16, border: `1px solid ${selected ? '#3b82f6' : '#4b5563'}`, background: selected ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem' }}>
+                      <div style={{ width: 16, height: 16, border: `1px solid ${selected ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, background: selected ? 'var(--rt-accent)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem' }}>
                         {selected ? '✓' : ''}
                       </div>
                     </div>
                     <div style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: '0.25rem' }}>{cat.label}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', lineHeight: 1.4 }}>{cat.intro}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--rt-fg-2)', lineHeight: 1.4 }}>{cat.intro}</div>
                   </button>
                 );
               })}
             </div>
 
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: '0.85rem', color: '#9ca3af' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--rt-fg-2)' }}>
                 {selectedCats.size === 0 ? (
                   <span>Keine Kategorie gewählt — nur Querschnittsfragen werden gestellt (3 Fragen).</span>
                 ) : (
                   <span>
-                    <strong style={{ color: '#e5e7eb' }}>{filteredQuestions.length}</strong> Fragen ({selectedCats.size} {selectedCats.size === 1 ? 'Kategorie' : 'Kategorien'} + Querschnitt)
+                    <strong style={{ color: 'var(--rt-fg-0)' }}>{filteredQuestions.length}</strong> Fragen ({selectedCats.size} {selectedCats.size === 1 ? 'Kategorie' : 'Kategorien'} + Querschnitt)
                   </span>
                 )}
               </div>
@@ -464,8 +465,8 @@ export function AiActClassifier() {
                 onClick={startQuestions}
                 style={{
                   padding: '0.75rem 1.25rem',
-                  border: '1px solid #3b82f6',
-                  background: '#3b82f6',
+                  border: '1px solid var(--rt-accent)',
+                  background: 'var(--rt-accent)',
                   color: '#fff',
                   borderRadius: 4,
                   fontSize: '0.95rem',
@@ -477,7 +478,7 @@ export function AiActClassifier() {
               </button>
             </div>
 
-            <div style={{ marginTop: '1.5rem', fontSize: '0.7rem', color: '#6b7280', textAlign: 'center' }}>
+            <div style={{ marginTop: '1.5rem', fontSize: '0.7rem', color: 'var(--rt-fg-3)', textAlign: 'center' }}>
               Annex-III-Registry v{REGISTRY.version} · {REGISTRY.use_cases.length} Use-Cases · {REGISTRY.categories.length} Kategorien
             </div>
           </div>
@@ -491,11 +492,11 @@ export function AiActClassifier() {
   if (!q) {
     // Edge-case: keine Fragen (sollte nicht passieren da Querschnitt immer 3 Q's hat)
     return (
-      <div style={STYLE.page}>
+      <div className="rs-tool" style={STYLE.page}>
         <div style={STYLE.container}>
           <Header />
           <div style={STYLE.card}>
-            <p style={{ color: '#9ca3af' }}>Keine Fragen für die Auswahl. <button onClick={backToCategories} style={{ color: '#3b82f6', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Zurück zur Kategorie-Auswahl</button></p>
+            <p style={{ color: 'var(--rt-fg-2)' }}>Keine Fragen für die Auswahl. <button onClick={backToCategories} style={{ color: 'var(--rt-accent)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Zurück zur Kategorie-Auswahl</button></p>
           </div>
         </div>
       </div>
@@ -504,18 +505,18 @@ export function AiActClassifier() {
   const progress = Math.round((step / filteredQuestions.length) * 100);
 
   return (
-    <div style={STYLE.page}>
+    <div className="rs-tool" style={STYLE.page}>
       <div style={STYLE.container}>
         <Header />
 
         <div style={STYLE.card}>
           <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.4rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--rt-fg-3)', marginBottom: '0.4rem' }}>
               <span>
                 <button
                   type="button"
                   onClick={backToCategories}
-                  style={{ color: '#9ca3af', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginRight: '0.5rem', fontSize: '0.75rem' }}
+                  style={{ color: 'var(--rt-fg-2)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginRight: '0.5rem', fontSize: '0.75rem' }}
                   title="Zurück zur Kategorie-Auswahl"
                 >
                   ← Kategorien
@@ -524,13 +525,13 @@ export function AiActClassifier() {
               </span>
               <span>{progress}%</span>
             </div>
-            <div style={{ height: 4, background: '#374151', borderRadius: 2 }}>
-              <div style={{ height: '100%', background: '#3b82f6', borderRadius: 2, width: progress + '%', transition: 'width 0.3s' }} />
+            <div style={{ height: 4, background: 'var(--rt-surface-2)', borderRadius: 2 }}>
+              <div style={{ height: '100%', background: 'var(--rt-accent)', borderRadius: 2, width: progress + '%', transition: 'width 0.3s' }} />
             </div>
           </div>
 
           {q.transversal && (
-            <div style={{ display: 'inline-block', fontSize: '0.65rem', padding: '0.15rem 0.5rem', border: '1px solid #4b5563', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem', fontFamily: 'monospace' }}>
+            <div style={{ display: 'inline-block', fontSize: '0.65rem', padding: '0.15rem 0.5rem', border: '1px solid var(--rt-line-strong)', color: 'var(--rt-fg-2)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem', fontFamily: 'monospace' }}>
               Querschnittsfrage
             </div>
           )}
@@ -550,11 +551,11 @@ export function AiActClassifier() {
 function Header() {
   return (
     <>
-      <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>
+      <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>
         EU AI Act · Annex III
       </div>
       <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.25rem' }}>KI-Risikoklassifikation</h1>
-      <p style={{ color: '#9ca3af', marginBottom: '1rem' }}>
+      <p style={{ color: 'var(--rt-fg-2)', marginBottom: '1rem' }}>
         Registry-basierte Klassifikation gemäß Annex III der Verordnung 2024/1689 — deterministisch, juristisch granular.
       </p>
       <LegalDisclaimer context="classification" />
@@ -595,16 +596,16 @@ function ResultPanel({ system, result, answeredCount }: {
   }
 
   const cfg = isMinimal ? {
-    color: '#16a34a', bg: '#052e16', border: '#166534', label: 'MINIMALES RISIKO', icon: '✓',
+    color: '#067647', bg: 'var(--rt-ok-bg)', border: 'var(--rt-ok-line)', label: 'MINIMALES RISIKO', icon: '✓',
     desc: 'Keine Annex-III-Use-Cases und keine Art.50-Transparenzpflichten getroffen. Empfehlung: Code-of-Conduct nach Art. 95 freiwillig adoptieren.',
   } : result.severity === 'prohibited' ? {
-    color: '#ef4444', bg: '#450a0a', border: '#7f1d1d', label: 'VERBOTEN', icon: '🚫',
+    color: '#b42318', bg: 'var(--rt-err-bg)', border: 'var(--rt-err-line)', label: 'VERBOTEN', icon: '🚫',
     desc: 'Mindestens ein Trigger fällt unter Art. 5 AI Act — vollständig verbotene Praktik. Einsatz in EU untersagt.',
   } : result.severity === 'high' ? {
-    color: '#f97316', bg: '#431407', border: '#9a3412', label: 'HOHES RISIKO (Annex III)', icon: '⚠️',
+    color: '#c4320a', bg: 'var(--rt-warn-bg)', border: 'var(--rt-warn-line)', label: 'HOHES RISIKO (Annex III)', icon: '⚠️',
     desc: `Ihr System ist nach Annex III als High-Risk eingestuft. ${result.matchedUseCases.length} Use-Case${result.matchedUseCases.length === 1 ? '' : 's'} matched. Conformity Assessment + Annex-IV-Dokumentation Pflicht vor Inverkehrbringen.`,
   } : {
-    color: '#eab308', bg: '#422006', border: '#854d0e', label: 'BEGRENZTES RISIKO', icon: '⚡',
+    color: '#a15c07', bg: 'var(--rt-warn-bg)', border: 'var(--rt-warn-line)', label: 'BEGRENZTES RISIKO', icon: '⚡',
     desc: 'Ihr System unterliegt Transparenzpflichten nach Art. 50 — User müssen wissen dass sie mit KI interagieren bzw. Output ist als KI-generiert zu markieren.',
   };
 
@@ -619,8 +620,8 @@ function ResultPanel({ system, result, answeredCount }: {
           <span style={{ fontSize: '1.5rem' }}>{cfg.icon}</span>
           <div style={{ color: cfg.color, fontWeight: 800, fontSize: '1.15rem', letterSpacing: '0.04em' }}>{cfg.label}</div>
         </div>
-        {system && <div style={{ fontSize: '0.85rem', color: '#cbd5e1', marginBottom: '0.4rem' }}>System: <strong>{system}</strong></div>}
-        <p style={{ color: '#e5e7eb', lineHeight: 1.6, marginBottom: 0 }}>{cfg.desc}</p>
+        {system && <div style={{ fontSize: '0.85rem', color: 'var(--rt-fg-1)', marginBottom: '0.4rem' }}>System: <strong>{system}</strong></div>}
+        <p style={{ color: 'var(--rt-fg-0)', lineHeight: 1.6, marginBottom: 0 }}>{cfg.desc}</p>
         <div style={{ marginTop: '1rem' }}>
           <ConfidenceScore score={confidence} flags={[]} />
         </div>
@@ -639,8 +640,8 @@ function ResultPanel({ system, result, answeredCount }: {
             })}
             style={{
               padding: '0.5rem 0.9rem',
-              background: '#3b82f6',
-              border: '1px solid #3b82f6',
+              background: 'var(--rt-accent)',
+              border: '1px solid var(--rt-accent)',
               color: '#fff',
               fontSize: '0.8rem',
               fontWeight: 600,
@@ -656,8 +657,8 @@ function ResultPanel({ system, result, answeredCount }: {
             style={{
               padding: '0.5rem 0.9rem',
               background: 'transparent',
-              border: '1px solid #4b5563',
-              color: '#cbd5e1',
+              border: '1px solid var(--rt-line-strong)',
+              color: 'var(--rt-fg-1)',
               fontSize: '0.8rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -674,8 +675,8 @@ function ResultPanel({ system, result, answeredCount }: {
               style={{
                 padding: '0.5rem 0.9rem',
                 background: saveState === 'saved' ? '#166534' : 'transparent',
-                border: '1px solid ' + (saveState === 'saved' ? '#166534' : '#4b5563'),
-                color: saveState === 'saved' ? '#bbf7d0' : '#cbd5e1',
+                border: '1px solid ' + (saveState === 'saved' ? 'var(--rt-ok-line)' : 'var(--rt-line-strong)'),
+                color: saveState === 'saved' ? 'var(--rt-ok-fg)' : 'var(--rt-fg-1)',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: saveState === 'saving' || saveState === 'saved' ? 'default' : 'pointer',
@@ -690,7 +691,7 @@ function ResultPanel({ system, result, answeredCount }: {
           )}
         </div>
         {saveError && (
-          <div style={{ marginTop: '0.5rem', padding: '0.4rem 0.6rem', background: '#1f0a0a', border: '1px solid #7f1d1d', borderRadius: 2, fontSize: '0.75rem', color: '#fecaca' }}>
+          <div style={{ marginTop: '0.5rem', padding: '0.4rem 0.6rem', background: 'var(--rt-err-bg)', border: '1px solid var(--rt-err-line)', borderRadius: 2, fontSize: '0.75rem', color: 'var(--rt-err-fg)' }}>
             {saveError}
           </div>
         )}
@@ -700,9 +701,9 @@ function ResultPanel({ system, result, answeredCount }: {
       {result.prohibitedTriggers.length > 0 && (
         <Section title="Verbotene Praktiken (Art. 5 AI Act)">
           {result.prohibitedTriggers.map((t, i) => (
-            <div key={i} style={{ padding: '1rem', border: '1px solid #7f1d1d', borderRadius: 4, marginBottom: '0.5rem', background: '#1a0606' }}>
-              <div style={{ fontSize: '0.7rem', color: '#fca5a5', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>{t.norm}</div>
-              <div style={{ color: '#fecaca' }}>{t.rationale}</div>
+            <div key={i} style={{ padding: '1rem', border: '1px solid var(--rt-err-line)', borderRadius: 4, marginBottom: '0.5rem', background: 'var(--rt-err-bg)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--rt-err-fg)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>{t.norm}</div>
+              <div style={{ color: 'var(--rt-err-fg)' }}>{t.rationale}</div>
             </div>
           ))}
         </Section>
@@ -710,8 +711,8 @@ function ResultPanel({ system, result, answeredCount }: {
 
       {/* Annex-III Prohibited-Overlay-Hinweis */}
       {result.hasProhibitedOverlay && result.matchedUseCases.length > 0 && (
-        <div style={{ padding: '1rem', border: '1px solid #ea580c', background: '#27170d', borderRadius: 4, marginBottom: '1.5rem' }}>
-          <div style={{ color: '#fed7aa', fontSize: '0.85rem' }}>
+        <div style={{ padding: '1rem', border: '1px solid #ea580c', background: 'var(--rt-warn-bg)', borderRadius: 4, marginBottom: '1.5rem' }}>
+          <div style={{ color: 'var(--rt-warn-fg)', fontSize: '0.85rem' }}>
             ⚠ Mindestens ein matched Use-Case hat einen <strong>Art. 5-Verbots-Overlay</strong> (z.B. Emotion-Recognition am Arbeitsplatz). Prüfen Sie die Detail-Cards unten ob Ihr Kontext unter die Verbots-Variante fällt.
           </div>
         </div>
@@ -723,38 +724,38 @@ function ResultPanel({ system, result, answeredCount }: {
           {result.matchedUseCases.map((uc) => {
             const cat = getCategory(uc.category);
             return (
-              <div key={uc.id} style={{ padding: '1.25rem', border: '1px solid #374151', borderRadius: 4, marginBottom: '0.75rem', background: '#0f172a' }}>
-                <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
+              <div key={uc.id} style={{ padding: '1.25rem', border: '1px solid var(--rt-line-strong)', borderRadius: 4, marginBottom: '0.75rem', background: 'var(--rt-surface)' }}>
+                <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
                   {cat?.annex_section} · {cat?.label}
                 </div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f1f5f9', marginBottom: '0.5rem' }}>{uc.title}</h3>
-                <p style={{ color: '#cbd5e1', lineHeight: 1.55, marginBottom: '0.75rem' }}>{uc.description}</p>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--rt-fg-0)', marginBottom: '0.5rem' }}>{uc.title}</h3>
+                <p style={{ color: 'var(--rt-fg-1)', lineHeight: 1.55, marginBottom: '0.75rem' }}>{uc.description}</p>
 
                 {uc.examples_de && uc.examples_de.length > 0 && (
                   <div style={{ marginBottom: '0.75rem' }}>
-                    <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Beispiele</div>
-                    <ul style={{ margin: 0, paddingLeft: '1.25rem', color: '#cbd5e1', fontSize: '0.85rem' }}>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Beispiele</div>
+                    <ul style={{ margin: 0, paddingLeft: '1.25rem', color: 'var(--rt-fg-1)', fontSize: '0.85rem' }}>
                       {uc.examples_de.map((ex) => <li key={ex}>{ex}</li>)}
                     </ul>
                   </div>
                 )}
 
                 {uc.prohibited_overlay && (
-                  <div style={{ padding: '0.6rem 0.8rem', border: '1px solid #ea580c', borderRadius: 4, fontSize: '0.8rem', color: '#fed7aa', marginBottom: '0.5rem' }}>
+                  <div style={{ padding: '0.6rem 0.8rem', border: '1px solid #ea580c', borderRadius: 4, fontSize: '0.8rem', color: 'var(--rt-warn-fg)', marginBottom: '0.5rem' }}>
                     <strong>Art.5-Overlay:</strong> {uc.prohibited_overlay}
                   </div>
                 )}
                 {uc.carve_out && (
-                  <div style={{ padding: '0.6rem 0.8rem', border: '1px solid #16a34a', borderRadius: 4, fontSize: '0.8rem', color: '#bbf7d0', marginBottom: '0.5rem' }}>
+                  <div style={{ padding: '0.6rem 0.8rem', border: '1px solid #16a34a', borderRadius: 4, fontSize: '0.8rem', color: 'var(--rt-ok-fg)', marginBottom: '0.5rem' }}>
                     <strong>Ausnahme:</strong> {uc.carve_out}
                   </div>
                 )}
 
                 <div style={{ marginTop: '0.75rem' }}>
-                  <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '0.3rem' }}>Normen-Referenzen</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', textTransform: 'uppercase', marginBottom: '0.3rem' }}>Normen-Referenzen</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                     {uc.norms.map((n) => (
-                      <span key={n} style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', border: '1px solid #475569', borderRadius: 2, color: '#cbd5e1', fontFamily: 'monospace' }}>
+                      <span key={n} style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', border: '1px solid var(--rt-line-strong)', borderRadius: 2, color: 'var(--rt-fg-1)', fontFamily: 'monospace' }}>
                         {n}
                       </span>
                     ))}
@@ -772,28 +773,28 @@ function ResultPanel({ system, result, answeredCount }: {
           {[...obligationsByPhase(obligations).entries()].map(([phase, items]) => {
             const phaseMeta = getPhase(phase);
             return (
-              <div key={phase} style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid #374151', borderLeftWidth: 3, borderLeftColor: phaseColor(phase), background: '#0f172a' }}>
+              <div key={phase} style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--rt-line-strong)', borderLeftWidth: 3, borderLeftColor: phaseColor(phase), background: 'var(--rt-surface)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.5rem' }}>
                   <span style={{ fontFamily: 'monospace', fontSize: '0.7rem', color: phaseColor(phase), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     Phase {phase}
                   </span>
-                  <span style={{ fontWeight: 700, color: '#f1f5f9', fontSize: '0.95rem' }}>{phaseMeta?.label ?? `Phase ${phase}`}</span>
+                  <span style={{ fontWeight: 700, color: 'var(--rt-fg-0)', fontSize: '0.95rem' }}>{phaseMeta?.label ?? `Phase ${phase}`}</span>
                 </div>
                 {phaseMeta && (
-                  <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.75rem', lineHeight: 1.5 }}>{phaseMeta.description}</p>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--rt-fg-2)', marginBottom: '0.75rem', lineHeight: 1.5 }}>{phaseMeta.description}</p>
                 )}
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                   {items.map(({ key, meta }) => (
-                    <li key={key} style={{ padding: '0.6rem 0', borderTop: '1px solid #1e293b' }}>
+                    <li key={key} style={{ padding: '0.6rem 0', borderTop: '1px solid var(--rt-line)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.2rem' }}>
-                        <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.875rem' }}>{meta.label}</span>
+                        <span style={{ fontWeight: 600, color: 'var(--rt-fg-0)', fontSize: '0.875rem' }}>{meta.label}</span>
                         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'baseline', flexShrink: 0 }}>
                           <EffortBadge effort={meta.effort} />
-                          <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontFamily: 'monospace' }}>~{meta.estimated_days}d</span>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', fontFamily: 'monospace' }}>~{meta.estimated_days}d</span>
                         </div>
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.5, marginBottom: '0.25rem' }}>{meta.description}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>{meta.ai_act_article}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--rt-fg-1)', lineHeight: 1.5, marginBottom: '0.25rem' }}>{meta.description}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-3)', fontFamily: 'monospace' }}>{meta.ai_act_article}</div>
                     </li>
                   ))}
                 </ul>
@@ -807,9 +808,9 @@ function ResultPanel({ system, result, answeredCount }: {
       {result.limitedTriggers.length > 0 && (
         <Section title="Transparenz-Pflichten (Art. 50)">
           {result.limitedTriggers.map((t, i) => (
-            <div key={i} style={{ padding: '1rem', border: '1px solid #854d0e', borderRadius: 4, marginBottom: '0.5rem', background: '#1f1503' }}>
-              <div style={{ fontSize: '0.7rem', color: '#fde68a', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>{t.norm}</div>
-              <div style={{ color: '#fef3c7' }}>{t.rationale}</div>
+            <div key={i} style={{ padding: '1rem', border: '1px solid var(--rt-warn-line)', borderRadius: 4, marginBottom: '0.5rem', background: 'var(--rt-warn-bg)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--rt-warn-fg)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>{t.norm}</div>
+              <div style={{ color: 'var(--rt-warn-fg)' }}>{t.rationale}</div>
             </div>
           ))}
         </Section>
@@ -830,9 +831,9 @@ function phaseColor(phase: number): string {
 }
 
 function EffortBadge({ effort }: { effort: Effort }) {
-  const cfg = effort === 'high' ? { label: 'Hoch', color: '#fca5a5', bg: '#7f1d1d' }
-    : effort === 'medium' ? { label: 'Mittel', color: '#fde68a', bg: '#854d0e' }
-    : { label: 'Niedrig', color: '#bbf7d0', bg: '#166534' };
+  const cfg = effort === 'high' ? { label: 'Hoch', color: 'var(--rt-err-fg)', bg: 'var(--rt-err-bg)' }
+    : effort === 'medium' ? { label: 'Mittel', color: 'var(--rt-warn-fg)', bg: 'var(--rt-warn-bg)' }
+    : { label: 'Niedrig', color: 'var(--rt-ok-fg)', bg: 'var(--rt-ok-bg)' };
   return (
     <span style={{ fontSize: '0.65rem', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.1rem 0.4rem', border: `1px solid ${cfg.bg}`, color: cfg.color, background: 'transparent', borderRadius: 2 }}>
       {cfg.label}
@@ -843,7 +844,7 @@ function EffortBadge({ effort }: { effort: Effort }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: '1.5rem' }}>
-      <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.6rem', fontWeight: 600 }}>
+      <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-2)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.6rem', fontWeight: 600 }}>
         {title}
       </div>
       {children}

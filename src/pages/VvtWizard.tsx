@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { LegalDisclaimer } from '../components/LegalDisclaimer';
+import '../styles/light-v3.css';
 
 interface VvtEntry {
   id: string;
@@ -46,32 +47,32 @@ export function VvtWizard() {
   function toggleArr(arr: string[], val: string) { return arr.includes(val) ? arr.filter(x => x !== val) : [...arr, val]; }
 
   const S = (x: React.CSSProperties) => x;
-  const card = S({ border: '1px solid #374151', borderRadius: 4, padding: '1.5rem', marginBottom: '1rem' });
-  const input = S({ width: '100%', background: '#111827', border: '1px solid #374151', borderRadius: 4, padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' });
-  const label = S({ display: 'block', fontSize: '0.7rem', color: '#9ca3af', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' });
+  const card = S({ border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '1.5rem', marginBottom: '1rem' });
+  const input = S({ width: '100%', background: 'var(--rt-surface)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem 0.75rem', color: 'var(--rt-fg-0)', fontSize: '0.875rem', boxSizing: 'border-box' });
+  const label = S({ display: 'block', fontSize: '0.7rem', color: 'var(--rt-fg-2)', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.05em' });
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: '#e5e7eb', fontFamily: 'Inter, sans-serif', padding: '2rem' }}>
+    <div className="rs-tool" style={{ minHeight: '100vh', background: 'var(--rt-bg)', color: 'var(--rt-fg-0)', fontFamily: 'var(--font-rs-ui, Inter, sans-serif)', padding: '2rem' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>DSGVO Art. 30</div>
+        <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-3)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>DSGVO Art. 30</div>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.25rem' }}>Verarbeitungsverzeichnis (VVT)</h1>
-        <p style={{ color: '#9ca3af', marginBottom: '1rem' }}>Pflichtdokument nach Art. 30 DSGVO — strukturiert erfassen, als PDF exportieren.</p>
+        <p style={{ color: 'var(--rt-fg-2)', marginBottom: '1rem' }}>Pflichtdokument nach Art. 30 DSGVO — strukturiert erfassen, als PDF exportieren.</p>
         <LegalDisclaimer context="document" />
 
         {!exported ? (
           <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: '1.5rem' }}>
             {/* Sidebar */}
             <div>
-              <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', marginBottom: '0.75rem' }}>Verarbeitungstätigkeiten</div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--rt-fg-3)', textTransform: 'uppercase', marginBottom: '0.75rem' }}>Verarbeitungstätigkeiten</div>
               {entries.map((e, i) => (
                 <div key={e.id} onClick={() => setActiveId(e.id)}
-                  style={{ padding: '0.75rem', border: `1px solid ${activeId === e.id ? '#3b82f6' : '#374151'}`, borderRadius: 4, marginBottom: '0.5rem', cursor: 'pointer', background: activeId === e.id ? '#172554' : 'transparent' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>#{i+1}</div>
+                  style={{ padding: '0.75rem', border: `1px solid ${activeId === e.id ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, borderRadius: 4, marginBottom: '0.5rem', cursor: 'pointer', background: activeId === e.id ? 'var(--rt-info-bg)' : 'transparent' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--rt-fg-3)' }}>#{i+1}</div>
                   <div style={{ fontWeight: 600, fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.bezeichnung || '(unbenannt)'}</div>
                 </div>
               ))}
               <button onClick={() => { const e = newEntry(); setEntries(prev => [...prev, e]); setActiveId(e.id); }}
-                style={{ width: '100%', border: '1px dashed #374151', borderRadius: 4, padding: '0.6rem', color: '#6b7280', background: 'transparent', cursor: 'pointer', fontSize: '0.85rem' }}>
+                style={{ width: '100%', border: '1px dashed var(--rt-line-strong)', borderRadius: 4, padding: '0.6rem', color: 'var(--rt-fg-3)', background: 'transparent', cursor: 'pointer', fontSize: '0.85rem' }}>
                 + Tätigkeit hinzufügen
               </button>
             </div>
@@ -148,7 +149,7 @@ export function VvtWizard() {
                 <h3 style={{ fontWeight: 700, marginBottom: '1rem', fontSize: '0.95rem' }}>Technische & Organisatorische Maßnahmen (Art. 32)</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
                   {TOM_OPTIONS.map(opt => (
-                    <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.8rem', padding: '0.4rem', border: `1px solid ${active.tom.includes(opt) ? '#3b82f6' : '#374151'}`, borderRadius: 4 }}>
+                    <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.8rem', padding: '0.4rem', border: `1px solid ${active.tom.includes(opt) ? 'var(--rt-accent)' : 'var(--rt-line-strong)'}`, borderRadius: 4 }}>
                       <input type="checkbox" checked={active.tom.includes(opt)} onChange={() => update({ tom: toggleArr(active.tom, opt) })} />
                       {opt}
                     </label>
@@ -164,10 +165,10 @@ export function VvtWizard() {
           </div>
         ) : (
           <div>
-            <div style={{ background: '#052e16', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-              <span style={{ color: '#16a34a', fontSize: '1.5rem' }}>✓</span>
-              <div><div style={{ fontWeight: 700, color: '#16a34a' }}>Verarbeitungsverzeichnis erstellt — Art. 30 DSGVO</div>
-              <div style={{ fontSize: '0.8rem', color: '#86efac' }}>{entries.length} Verarbeitungstätigkeit(en) erfasst</div></div>
+            <div style={{ background: 'var(--rt-ok-bg)', border: '1px solid #16a34a', borderRadius: 4, padding: '1rem 1.5rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+              <span style={{ color: 'var(--rt-ok-fg)', fontSize: '1.5rem' }}>✓</span>
+              <div><div style={{ fontWeight: 700, color: 'var(--rt-ok-fg)' }}>Verarbeitungsverzeichnis erstellt — Art. 30 DSGVO</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--rt-ok-fg)' }}>{entries.length} Verarbeitungstätigkeit(en) erfasst</div></div>
             </div>
 
             <div id="vvt-print" style={{ background: '#fff', color: '#111', padding: '3rem', borderRadius: 4, fontFamily: 'Georgia, serif', fontSize: '0.9rem', lineHeight: 1.8 }}>
@@ -201,8 +202,8 @@ export function VvtWizard() {
             </div>
 
             <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
-              <button onClick={() => window.print()} style={{ background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>⎙ PDF drucken</button>
-              <button onClick={() => setExported(false)} style={{ background: 'transparent', color: '#9ca3af', border: '1px solid #374151', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>Bearbeiten</button>
+              <button onClick={() => window.print()} style={{ background: 'var(--rt-accent-strong)', color: '#fff', border: 'none', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>⎙ PDF drucken</button>
+              <button onClick={() => setExported(false)} style={{ background: 'transparent', color: 'var(--rt-fg-2)', border: '1px solid var(--rt-line-strong)', borderRadius: 4, padding: '0.75rem 1.5rem', fontWeight: 700, cursor: 'pointer' }}>Bearbeiten</button>
             </div>
           </div>
         )}

@@ -5,14 +5,14 @@
 
 .lv3 {
   --lv3-bg-0: #ffffff;
-  --lv3-bg-1: #faf9f6;
-  --lv3-bg-2: #f0eee8;
-  --lv3-fg-0: #20201e;
-  --lv3-fg-1: #32322e;
-  --lv3-fg-2: #625e55;
-  --lv3-line: #e6e2d9;
-  --lv3-line-strong: #d3cdbf;
-  --lv3-focus: #8a5a17;
+  --lv3-bg-1: #f7f9fc;
+  --lv3-bg-2: #eef1f6;
+  --lv3-fg-0: #0a1020;
+  --lv3-fg-1: #1f2a44;
+  --lv3-fg-2: #4a5878;
+  --lv3-line: #dfe4ed;
+  --lv3-line-strong: #c7cfde;
+  --lv3-focus: #1e5aff;
   --lv3-danger: #b42318;
   --lv3-radius: 0;
   --lv3-radius-lg: 0;
@@ -26,11 +26,11 @@
 }
 .lv3 *, .lv3 *::before, .lv3 *::after { box-sizing: border-box; }
 /* A visible, stable page scrollbar; no body overflow override that could break dialogs. */
-html:has(.lv3) { scrollbar-gutter: stable; scrollbar-color: #787166 #f0eee8; }
+html:has(.lv3) { scrollbar-gutter: stable; scrollbar-color: #767676 #ededed; }
 html:has(.lv3)::-webkit-scrollbar { width: 12px; }
-html:has(.lv3)::-webkit-scrollbar-track { background: #f0eee8; }
-html:has(.lv3)::-webkit-scrollbar-thumb { background: #787166; border: 3px solid #f0eee8; }
-html:has(.lv3)::-webkit-scrollbar-thumb:hover { background: #514b41; }
+html:has(.lv3)::-webkit-scrollbar-track { background: #ededed; }
+html:has(.lv3)::-webkit-scrollbar-thumb { background: #767676; border: 3px solid #ededed; }
+html:has(.lv3)::-webkit-scrollbar-thumb:hover { background: #4b4b4b; }
 .lv3 a { color: var(--lv3-fg-1); }
 .lv3 :where(a, button, input, summary):focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 2px; }
 

@@ -101,7 +101,7 @@ export function RuntimeEventsFeed({ activeTenantId, reloadKey, dataVersion }: Pr
             <button
               type="button"
               onClick={retry}
-              className="inline-flex items-center gap-1 border border-titanium-700 px-2 py-1 font-mono text-[11px] text-titanium-200 hover:bg-obsidian-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00B8D4]"
+              className="inline-flex items-center gap-1 border border-titanium-700 px-2 py-1 font-mono text-[11px] text-titanium-200 hover:bg-obsidian-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-rs-cyan)]"
             >
               <RotateCcw className="h-3 w-3" aria-hidden />
               Erneut laden

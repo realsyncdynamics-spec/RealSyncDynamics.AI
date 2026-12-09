@@ -61,7 +61,7 @@ export function AssistantFallbackLinks() {
       <p>Alles andere funktioniert weiter. Direkt weiter mit:</p>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
         {links.map((l) => (
-          <Link key={l.to} to={l.to} className="text-[#00B8D4] hover:underline">
+          <Link key={l.to} to={l.to} className="text-[var(--color-rs-cyan)] hover:underline">
             {l.label} →
           </Link>
         ))}

@@ -26,7 +26,7 @@
 }
 .lv3 *, .lv3 *::before, .lv3 *::after { box-sizing: border-box; }
 /* A visible, stable page scrollbar; no body overflow override that could break dialogs. */
-html:has(.lv3) { overflow-y: scroll; scrollbar-gutter: stable; scrollbar-color: #787166 #f0eee8; }
+html:has(.lv3) { scrollbar-gutter: stable; scrollbar-color: #787166 #f0eee8; }
 html:has(.lv3)::-webkit-scrollbar { width: 12px; }
 html:has(.lv3)::-webkit-scrollbar-track { background: #f0eee8; }
 html:has(.lv3)::-webkit-scrollbar-thumb { background: #787166; border: 3px solid #f0eee8; }

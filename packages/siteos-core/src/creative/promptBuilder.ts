@@ -140,7 +140,7 @@ function campaignDate(prompt: string, now: string | undefined, timeZone: string 
 export function assessWish(prompt: string, answers: Record<string, string> = {}, mode: PromptMode = 'express', now?: string, timeZone?: string): { known: string[]; questions: IntakeQuestion[] } {
   const known: string[] = [];
   const questions: IntakeQuestion[] = [];
-  const locality = answers.locality?.trim() || detectLocality(prompt);
+  const locality = answers.locality?.trim() || detectLocality(prompt) || localityBesidePostal(prompt);
   const name = confirmedName(prompt, answers);
   const { industry, confident } = detectIndustry(prompt);
   const trade = TRADE_TERMS.find((item) => prompt.toLowerCase().includes(item.term))?.trade ?? null;
@@ -151,6 +151,18 @@ export function assessWish(prompt: string, answers: Record<string, string> = {},
   else questions.push({ id: 'locality', category: 'required', ask: 'In welchem Ort sitzt das Unternehmen?', reason: 'Der Ort wird nicht aus der Branche abgeleitet.' });
   if (name) known.push(`Name ${name}`);
   else questions.push({ id: 'companyName', category: 'required', ask: 'Wie heißt das Unternehmen?', reason: 'Ein Branchenwort ist kein Firmenname.' });
+  const local = readLocalFacts(prompt, answers);
+  if (trade || locality) {
+    if (local.street) known.push(`Straße ${local.street}`);
+    else questions.push({ id: 'street', category: 'optional', ask: 'Wie lauten Straße und Hausnummer?', reason: 'Eine Straße wird nicht aus dem Ort abgeleitet.' });
+    if (local.postalCode) known.push(`PLZ ${local.postalCode}`);
+    else questions.push({ id: 'postalCode', category: 'optional', ask: 'Wie lautet die Postleitzahl?', reason: 'Die Postleitzahl wird nicht ergänzt.' });
+    if (local.telephone) known.push(`Telefon ${local.telephone}`);
+    else questions.push({ id: 'telephone', category: 'optional', ask: 'Welche Telefonnummer darf auf der Kontaktseite stehen?', reason: 'Ohne Nummer bleibt das Feld leer.' });
+    if (local.openingHours) known.push(`Öffnungszeiten ${local.openingHours}`);
+    else questions.push({ id: 'openingHours', category: 'optional', ask: 'Welche Öffnungszeiten sind bestätigt?', reason: 'Ein einzelner Termin ist keine Öffnungszeit.' });
+    known.push('Google-Unternehmensprofil nicht verbunden');
+  }
   const percent = discountPercent(prompt);
   if (percent !== null) {
     known.push(`Rabatt ${percent} Prozent`);
@@ -191,7 +203,7 @@ export async function draftFromWish(input: {
   const { industry } = detectIndustry(buildPrompt);
   const art = directionFor(input.prompt, industry, trade);
   const name = confirmedName(input.prompt, answers);
-  const locality = answers.locality?.trim() || detectLocality(input.prompt);
+  const locality = answers.locality?.trim() || detectLocality(input.prompt) || localityBesidePostal(input.prompt);
   const date = campaignDate(input.prompt, input.now, input.timeZone);
   const percent = discountPercent(input.prompt);
   const booking = /\btermin\b/i.test(input.prompt);
@@ -200,6 +212,7 @@ export async function draftFromWish(input: {
     : null;
   const stated = statedOffer(input.prompt, trade, percent, date.date);
   const services = statedServices(input.prompt, trade);
+  const local = readLocalFacts(input.prompt, answers);
   const artifacts: ProjectArtifacts = {
     businessBrief: { nameConfirmed: Boolean(name), name, trade, locality },
     customerIntent: { goal: booking ? 'termin-fuellen' : 'unternehmen-zeigen', campaignDate: date.date, dateStatus: date.status },
@@ -221,9 +234,13 @@ export async function draftFromWish(input: {
     theme: art.theme,
     enrichment: {
       ...(name ? { name } : trade ? { name: `${label(trade)} (Name offen)` } : {}),
-      ...(answers.locality ? { locality: answers.locality } : {}),
+      ...(locality && locality !== detectLocality(input.prompt) ? { locality } : answers.locality ? { locality: answers.locality } : {}),
       ...(stated ? { summary: stated } : {}),
       ...(services ? { services } : {}),
+      ...(local.street ? { street: local.street } : {}),
+      ...(local.postalCode ? { postalCode: local.postalCode } : {}),
+      ...(local.telephone ? { telephone: local.telephone } : {}),
+      ...(local.openingHours ? { openingHours: local.openingHours } : {}),
     },
   });
   return {
@@ -235,6 +252,67 @@ export async function draftFromWish(input: {
     pages: renderSite(built.blueprint, { presentation: 'showcase' }),
     media: { status: 'not_configured', reason: 'Kein Bildgenerator ist in diesem Schritt autorisiert. Ein Platzhalter ist kein Salonfoto.' },
   };
+}
+
+function readLocalFacts(prompt: string, answers: Record<string, string>): { street: string | null; postalCode: string | null; telephone: string | null; openingHours: string | null } {
+  return {
+    street: cleanStreet(answers.street) ?? streetFromPrompt(prompt),
+    postalCode: cleanPostal(answers.postalCode) ?? postalFromPrompt(prompt),
+    telephone: cleanPhone(answers.telephone) ?? phoneFromPrompt(prompt),
+    openingHours: cleanHours(answers.openingHours) ?? hoursFromPrompt(prompt),
+  };
+}
+
+function localityBesidePostal(prompt: string): string | null {
+  const match = /\b\d{5}\s+([A-ZÄÖÜ][\p{L}-]+)/u.exec(prompt);
+  if (!match) return null;
+  return match[1].replace(/[.,;:!?]+$/u, '');
+}
+
+function cleanStreet(value: string | undefined): string | null {
+  const text = value?.trim() ?? '';
+  return text.length >= 3 && /\d/.test(text) ? text : null;
+}
+
+function streetFromPrompt(prompt: string): string | null {
+  const match = /((?:\p{L}+\s+)?\p{L}*?(?:straße|strasse|weg|platz|allee))\s+(\d+[a-z]?)\b/iu.exec(prompt);
+  return match ? `${match[1]} ${match[2]}` : null;
+}
+
+function cleanPostal(value: string | undefined): string | null {
+  const match = /^\d{5}$/.exec(value?.trim() ?? '');
+  return match ? match[0] : null;
+}
+
+function postalFromPrompt(prompt: string): string | null {
+  const labeled = /\b(?:PLZ|Postleitzahl)\s*(\d{5})\b/i.exec(prompt);
+  if (labeled) return labeled[1];
+  const beforePlace = /\b(\d{5})\s+[A-ZÄÖÜ]/u.exec(prompt);
+  return beforePlace ? beforePlace[1] : null;
+}
+
+function cleanPhone(value: string | undefined): string | null {
+  const text = value?.trim().replace(/\s+/g, ' ') ?? '';
+  const digits = text.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 15) return null;
+  if (!/^(\+|00|0)/.test(text.replace(/\s/g, ''))) return null;
+  return text;
+}
+
+function phoneFromPrompt(prompt: string): string | null {
+  const match = /(?:\+|00|0)[\d\s/()-]{6,}/.exec(prompt);
+  return match ? cleanPhone(match[0]) : null;
+}
+
+function cleanHours(value: string | undefined): string | null {
+  const text = value?.trim() ?? '';
+  if (text.length < 4 || text.length > 120) return null;
+  return /\b(?:Mo|Di|Mi|Do|Fr|Sa|So)\b/i.test(text) ? text : null;
+}
+
+function hoursFromPrompt(prompt: string): string | null {
+  const match = /\b(?:Mo|Di|Mi|Do|Fr|Sa|So)\b[^.]{0,48}\d{1,2}(?::\d{2})?\s*[–-]\s*\d{1,2}(?::\d{2})?/iu.exec(prompt);
+  return match ? match[0].replace(/\s+/g, ' ').trim() : null;
 }
 
 function label(value: string): string {

@@ -7,7 +7,9 @@ const JOINER = 'Erstelle eine Website für eine Schreinerei in Freiburg.';
 describe('prompt builder before the existing blueprint', () => {
   it('asks only for missing business facts and does not invent a price', () => {
     const open = assessWish(SALON, {}, 'express');
-    expect(open.questions.map((item) => item.id)).toEqual(['locality', 'companyName', 'basePrice', 'campaignDate']);
+    expect(open.questions.map((item) => item.id)).toEqual([
+      'locality', 'companyName', 'street', 'postalCode', 'telephone', 'openingHours', 'basePrice', 'campaignDate',
+    ]);
     const answered = assessWish(SALON, { companyName: 'Salon Nord', locality: 'Sonneberg', basePrice: '80 Euro' }, 'express', '2026-12-09T01:18:00.000Z', 'Europe/Berlin');
     expect(answered.questions.map((item) => item.id)).not.toContain('companyName');
     expect(answered.questions.map((item) => item.id)).not.toContain('locality');

@@ -222,6 +222,7 @@ export function buildBlock(
         content: {
           heading: 'Kontakt',
           intro: contactIntro(brief),
+          ...presentLocal(brief),
           fields: ['name', 'email', 'message'],
           legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO',
           consentText: 'Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Angaben zu.',
@@ -436,11 +437,23 @@ function contactIntro(brief: SiteBrief): string {
   return `Sie erreichen ${brief.name}${place} über dieses Formular.`;
 }
 
+function presentLocal(brief: SiteBrief): { local?: Record<string, string> } {
+  const local: Record<string, string> = {};
+  if (brief.local.street) local.street = brief.local.street;
+  if (brief.local.postalCode) local.postalCode = brief.local.postalCode;
+  if (brief.locality && (brief.local.street || brief.local.postalCode)) local.locality = brief.locality;
+  if (brief.local.telephone) local.telephone = brief.local.telephone;
+  if (brief.local.openingHours) local.openingHours = brief.local.openingHours;
+  return Object.keys(local).length > 0 ? { local } : {};
+}
+
 function pageDescription(title: string, path: string, brief: SiteBrief): string {
   if (path === '/') return brief.summary;
   if (path === '/kontakt') {
-    const place = brief.locality ? ` in ${brief.locality}` : '';
-    return `Nachricht an ${brief.name}${place} über das Formular auf dieser Seite.`;
+    const city = [brief.local.postalCode, brief.locality].filter(Boolean).join(' ');
+    const place = [brief.local.street, city].filter(Boolean).join(', ');
+    const where = place ? `, ${place}` : brief.locality ? ` in ${brief.locality}` : '';
+    return `Nachricht an ${brief.name}${where} über das Formular auf dieser Seite.`;
   }
   return brief.locality
     ? `${title} — ${brief.name} in ${brief.locality}.`

@@ -398,6 +398,7 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
     typeof content.intro === 'string' && content.intro.trim() !== ''
       ? `<p>${escapeHtml(content.intro)}</p>`
       : '',
+    renderLocalFacts(content.local),
     `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`,
     ...fields.map((field) => {
       const name = escapeHtml(field);
@@ -484,8 +485,14 @@ function contactStructuredData(blueprint: SiteBlueprint, page: SitePage, options
     '@type': blueprint.seo.structuredDataType || 'Organization',
     name: blueprint.seo.siteName,
   };
-  if (blueprint.seo.locality) {
-    organization.address = { '@type': 'PostalAddress', addressLocality: blueprint.seo.locality };
+  const address = postalAddress(blueprint.seo.locality, page);
+  if (address) organization.address = address;
+  const telephone = localValue(page, 'telephone');
+  const hours = localValue(page, 'openingHours');
+  if (telephone) organization.telephone = telephone;
+  if (hours) organization.openingHours = hours;
+  if (organization['@type'] === 'Organization' && (address?.streetAddress || telephone || hours)) {
+    organization['@type'] = 'LocalBusiness';
   }
   const data: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -507,6 +514,50 @@ function contactStructuredData(blueprint: SiteBlueprint, page: SitePage, options
 // ─────────────────────────────────────────────────────────────────────
 // Hilfsfunktionen
 // ─────────────────────────────────────────────────────────────────────
+
+function localValue(page: SitePage, key: string): string | null {
+  const form = page.blocks.find((block) => block.kind === 'contact-form');
+  const local = form?.content.local;
+  if (!local || typeof local !== 'object') return null;
+  const value = (local as Record<string, unknown>)[key];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function postalAddress(locality: string | null, page: SitePage): Record<string, unknown> | null {
+  const street = localValue(page, 'street');
+  const postal = localValue(page, 'postalCode');
+  if (!locality && !street && !postal) return null;
+  const address: Record<string, unknown> = { '@type': 'PostalAddress' };
+  if (street) address.streetAddress = street;
+  if (postal) address.postalCode = postal;
+  if (locality) address.addressLocality = locality;
+  return address;
+}
+
+function renderLocalFacts(local: unknown): string {
+  if (!local || typeof local !== 'object') return '';
+  const read = (key: string) => {
+    const value = (local as Record<string, unknown>)[key];
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const street = read('street');
+  const postal = read('postalCode');
+  const phone = read('telephone');
+  const hours = read('openingHours');
+  const city = [postal, read('locality')].filter(Boolean).join(' ');
+  const lines = [
+    street ? `<p>${escapeHtml(street)}</p>` : '',
+    city ? `<p>${escapeHtml(city)}</p>` : '',
+    phone ? `<p><a href="${escapeHtml(phoneHref(phone))}">${escapeHtml(phone)}</a></p>` : '',
+    hours ? `<p>Öffnungszeiten: ${escapeHtml(hours)}</p>` : '',
+  ].filter(Boolean);
+  return lines.length > 0 ? `<address>${lines.join('')}</address>` : '';
+}
+
+function phoneHref(phone: string): string {
+  const compact = phone.replace(/[^\d+]/g, '');
+  return compact.startsWith('+') || compact.startsWith('0') ? `tel:${compact}` : `tel:${compact}`;
+}
 
 /** Erste Überschrift der Seite wird H1, alle weiteren H2. */
 function headingTag(state: RenderState): string {

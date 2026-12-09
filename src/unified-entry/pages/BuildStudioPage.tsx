@@ -739,6 +739,9 @@ export default function BuildStudioPage() {
                 Medien nicht angebunden. Nicht live.
                 {state.intake.nameConfirmed ? '' : ' Der Firmenname ist nicht bestätigt.'}
               </p>
+              {state.intake.known.length > 0 && (
+                <p className="mt-2 text-titanium-500">{state.intake.known.join(' · ')}</p>
+              )}
               {state.intake.templateWarning && (
                 <p className="mt-2 text-amber-300">{state.intake.templateWarning}</p>
               )}

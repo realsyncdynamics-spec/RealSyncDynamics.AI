@@ -61,3 +61,25 @@
 .sync-studio-hero h1 { margin: 14px 0 16px; color: #fff; font-size: clamp(38px, 5.6vw, 72px); font-weight: 650; line-height: 1.05; letter-spacing: -.045em; }
 .sync-studio-hero p { color: #c3c0b9; font-size: clamp(13px, 1.4vw, 17px); }
 @media (max-width: 700px) { .sync-studio-hero { min-height: 360px; margin-bottom: 20px; } .sync-studio-hero__image { object-position: 52% 38%; } }
+
+/* Tools occupy their own desktop column; the workspace remains interactive. */
+.sync-side-panel--docked { position: static; flex: 0 0 300px; width: 300px; min-width: 300px; height: 100%; max-height: 100%; margin: 0; }
+.sync-side-panel--docked[hidden] { display: none; }
+.sync-side-panel--docked .sync-side-panel__surface { min-height: 0; }
+.sync-side-panel--docked header { padding: 18px; }
+.sync-side-panel--docked h2 { font-size: 17px; }
+.sync-side-panel--docked .sync-side-panel__body { padding: 18px; }
+.sync-os-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--sync-line); margin-bottom: 20px; }
+.sync-os-tabs button { padding: 12px; color: var(--sync-muted); background: transparent; font-size: 13px; cursor: pointer; }
+.sync-os-tabs button[aria-pressed='true'] { background: var(--sync-accent); color: #141414; }
+.sync-side-panel__body > [hidden] { display: none; }
+.sync-os-hint { border-top: 1px solid var(--sync-line); padding-top: 16px; }
+.sync-side-catalog { padding: 8px 0; border-top: 1px solid #303234; }
+.sync-side-catalog > summary { display: flex; justify-content: space-between; align-items: center; padding: 12px 10px; cursor: pointer; font-size: 13px; color: #d3d1cb; list-style: none; }
+.sync-side-catalog > summary::-webkit-details-marker { display: none; }
+.sync-side-catalog:not([open]) > summary svg { transform: rotate(-90deg); }
+.sync-shortcuts { display: grid; gap: 5px; padding: 6px 0 20px; }
+.sync-shortcuts .rs-side__item { min-height: 44px; padding: 10px 12px; }
+.sync-shortcuts .rs-side__item[aria-current='page'] { background: #edcc91; color: #141414; }
+.sync-shortcuts .rs-side__item[aria-current='page'] .rs-side__icon { color: #141414; }
+.sync-side-catalog > summary:focus-visible { outline: 2px solid #edcc91; outline-offset: -2px; }

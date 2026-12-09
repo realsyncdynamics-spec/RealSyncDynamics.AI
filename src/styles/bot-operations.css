@@ -2,16 +2,18 @@
 .sync-snapshot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--sync-muted); font: 10px/1.6 monospace; margin: 20px 0; }
 .sync-notice { padding: 14px 18px; border: 1px solid #6c5735; background: #211d15; color: #edcc91; font-size: 13px; margin: 16px 0; }
 .sync-notice a { text-decoration: underline; }
-.sync-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--sync-line); margin: 24px 0; }
-.sync-metrics > div { padding: 20px; border-right: 1px solid var(--sync-line); }
-.sync-metrics > div:last-child { border: 0; }
+.sync-bots { container-type: inline-size; container-name: bot-work; }
+.sync-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
+.sync-metrics > div { padding: 18px; border: 1px solid var(--sync-line); background: var(--sync-panel); }
 .sync-metrics small { font-size: 12px; color: var(--sync-muted); }
 .sync-metrics strong { display: block; font-size: 32px; font-weight: 500; margin: 10px 0; }
 .sync-metrics span { display: block; color: var(--sync-muted); font-size: 11px; line-height: 1.5; }
 .sync-view-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--sync-line); overflow-x: auto; }
 .sync-view-tabs button { white-space: nowrap; padding: 14px 0; border-bottom: 2px solid transparent; font-size: 13px; color: var(--sync-muted); background: transparent; cursor: pointer; }
 .sync-view-tabs button[aria-pressed='true'] { color: var(--sync-text); border-color: var(--sync-accent); }
-.sync-bot-row { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(120px, 1fr) minmax(160px, 1fr) 16px; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--sync-line); width: 100%; text-align: left; background: none; color: var(--sync-text); cursor: pointer; }
+.sync-bot-row, .sync-bot-columns { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(160px, 1.6fr) minmax(100px, 1fr) minmax(90px, .8fr) 16px; }
+.sync-bot-columns { gap: 20px; padding: 12px 0; color: var(--sync-muted); font-size: 11px; }
+.sync-bot-row { align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--sync-line); width: 100%; text-align: left; background: none; color: var(--sync-text); cursor: pointer; }
 .sync-bot-row:hover, .sync-appointment-row:hover { background: #1d2021; }
 .sync-bot-row strong, .sync-appointment-row strong { font-size: 13px; font-weight: 550; }
 .sync-bot-row small, .sync-appointment-row small { display: block; margin-top: 6px; color: var(--sync-muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -32,5 +34,17 @@
 .sync-check input { margin-top: 3px; accent-color: #edcc91; }
 .sync-side-panel textarea { margin-top: 12px; resize: vertical; }
 .sync-side-panel form > .sync-button { margin-top: 16px; }
-@media (max-width: 1100px) { .sync-operations-columns { grid-template-columns: 1fr; gap: 0; } .sync-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sync-metrics > div:nth-child(2) { border-right: 0; } .sync-metrics > div:nth-child(-n+2) { border-bottom: 1px solid var(--sync-line); } }
-@media (max-width: 700px) { .sync-bot-row { grid-template-columns: 1fr auto; gap: 14px; } .sync-bot-row > :nth-child(2) { grid-row: 2; } .sync-bot-row > :nth-child(3) { grid-row: 3; } .sync-bot-row > svg { grid-column: 2; grid-row: 1; } .sync-action-row, .sync-appointment-row { flex-wrap: wrap; } .sync-metrics > div { padding: 14px; } }
+@container bot-work (max-width: 900px) {
+  .sync-operations-columns { grid-template-columns: 1fr; gap: 0; }
+  .sync-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container bot-work (max-width: 760px) {
+  .sync-bot-columns { display: none; }
+  .sync-bot-row { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
+  .sync-bot-row > .sync-bot-identity { grid-column: 1; grid-row: 1; }
+  .sync-bot-row > div:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+  .sync-bot-row > div:nth-child(3) { grid-row: 3; grid-column: 1; }
+  .sync-bot-row > div:nth-child(4) { grid-row: 3; grid-column: 2; }
+  .sync-bot-row > svg { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 700px) { .sync-action-row, .sync-appointment-row { flex-wrap: wrap; } .sync-metrics > div { padding: 14px; } }

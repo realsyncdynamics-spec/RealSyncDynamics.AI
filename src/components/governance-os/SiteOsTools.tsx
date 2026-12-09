@@ -1,5 +1,6 @@
 import { useLang } from '../../i18n/useLang';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
 import { WorkspaceSidePanel } from './WorkspaceSidePanel';
 import { GovernanceAddressBar } from './GovernanceAddressBar';
 import { LangToggle } from '../handoff/LangToggle';
@@ -12,8 +13,20 @@ export function SiteOsTools({ open, onClose, onLoadUrl, onAssistant, onBrowserAg
 }) {
   const lockFor = useNavLock();
   const { t } = useLang();
-  return <WorkspaceSidePanel open={open} onClose={onClose} title="Tools & Optionen">
-    <p>Die Werkzeuge für Ihren Arbeitsbereich. Die Arbeitsfläche bleibt beim Schließen erhalten.</p>
+  const { pathname } = useLocation();
+  const [tab, setTab] = useState<'tools' | 'options'>('tools');
+  return <WorkspaceSidePanel dock open={open} onClose={onClose} title="Tools & Optionen">
+    <nav className="sync-os-tabs" aria-label="Seiten-OS-Bereiche">
+      <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}>Tools</button>
+      <button type="button" aria-pressed={tab === 'options'} onClick={() => setTab('options')}>Optionen</button>
+    </nav>
+    <div hidden={tab !== 'tools'}>
+    {pathname.startsWith('/app/bots') && <div className="sync-tool-list">
+      <Link to="/app/bots/inbox?tab=appointments" onClick={onClose}>Kalender & Terminanfragen</Link>
+      <Link to="/app/bots" onClick={onClose}>Bots konfigurieren</Link>
+      <Link to="/app/bots/whatsapp" onClick={onClose}>Kanäle & Anbindungen</Link>
+      <Link to="/app/scheduler" onClick={onClose}>Social-Planung</Link>
+    </div>}
     <div className="sync-tool-list">
       <button type="button" onClick={onAssistant}>Assistent öffnen</button>
       <button type="button" onClick={onBrowserAgent}>Browser-Agent öffnen</button>
@@ -35,12 +48,16 @@ export function SiteOsTools({ open, onClose, onLoadUrl, onAssistant, onBrowserAg
         </Link>;
       })}</div>
     </details>
-    <details><summary>Sprache, Konto & Navigation</summary>
+    </div>
+    <div hidden={tab !== 'options'}>
+    <details open><summary>Sprache, Konto & Navigation</summary>
       <div className="sync-tool-list"><LangToggle /><p>{t('shellRegion')}</p>
         <Link to="/app/billing" onClick={onClose}>Plan & Abrechnung</Link>
         <Link to="/" onClick={onClose}>Startseite</Link>
         <Link to="/pricing" onClick={onClose}>Preise</Link>
       </div>
     </details>
+    </div>
+    <p className="sync-os-hint">Seiten-OS einklappen, um mehr Arbeitsfläche zu erhalten.</p>
   </WorkspaceSidePanel>;
 }

@@ -57,6 +57,7 @@ vi.mock('../../../src/features/supabase/SupabaseAuthContext', () => ({
   }),
 }));
 
+import { useWorkspaceTools } from '../../../src/components/governance-os/WorkspaceToolsContext';
 import { GovernanceBrowserShell } from '../../../src/components/governance-os/GovernanceBrowserShell';
 
 function LocationProbe() {
@@ -64,7 +65,7 @@ function LocationProbe() {
   return <div data-testid="location">{pathname}</div>;
 }
 
-function renderShell(initial = '/app/home') {
+function renderShell(initial = '/app/home', extra?: React.ReactNode) {
   return render(
     <MemoryRouter initialEntries={[initial]}>
       <Routes>
@@ -73,6 +74,7 @@ function renderShell(initial = '/app/home') {
           element={
             <GovernanceBrowserShell>
               <LocationProbe />
+              {extra}
               <div>shell-body</div>
             </GovernanceBrowserShell>
           }
@@ -161,6 +163,30 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.click(within(panel).getByRole('link', { name: label }));
     expect(screen.getByTestId('location')).toHaveTextContent(destination);
     expect(screen.queryByRole('dialog', { name: 'Tools & Optionen' })).not.toBeInTheDocument();
+  });
+
+
+  it('trennt Tools und Optionen im gemeinsamen Seiten-OS', () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
+    const panel = screen.getByRole('dialog', { name: 'Tools & Optionen' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Optionen' }));
+    expect(within(panel).getByRole('link', { name: 'Plan & Abrechnung' })).toBeVisible();
+    expect(within(panel).queryByRole('link', { name: 'Website prüfen' })).not.toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Tools' }));
+    expect(within(panel).getByRole('link', { name: 'Website prüfen' })).toBeVisible();
+  });
+
+  it('öffnet aus einem Modul dasselbe Seiten-OS mit Bot-Werkzeugen', () => {
+    function ModuleTools() {
+      const openTools = useWorkspaceTools();
+      return <button onClick={() => openTools?.()}>Bot-Werkzeuge öffnen</button>;
+    }
+    renderShell('/app/bots', <ModuleTools />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bot-Werkzeuge öffnen' }));
+    const panel = screen.getByRole('dialog', { name: 'Tools & Optionen' });
+    expect(within(panel).getByRole('link', { name: 'Kalender & Terminanfragen' })).toHaveAttribute('href', '/app/bots/inbox?tab=appointments');
+    expect(within(panel).getByRole('link', { name: 'Kanäle & Anbindungen' })).toHaveAttribute('href', '/app/bots/whatsapp');
   });
 
   it('öffnet das Command Center mit Meta+K (Cmd)', () => {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bot as BotIcon, Plus, Inbox, CalendarClock, RefreshCw, ArrowUpRight, PanelRight, Facebook } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
+import { useWorkspaceTools } from '../../components/governance-os/WorkspaceToolsContext';
 import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
 import { createBot } from './api';
 import { loadBotOperations } from './operationsApi';
@@ -25,6 +26,7 @@ function BotsInner() {
 }
 
 function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boolean }) {
+  const openTools = useWorkspaceTools();
   const [snapshot, setSnapshot] = useState<OperationsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -64,9 +66,9 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
   }
 
   return <div className="sync-workspace sync-bots">
-    <header className="sync-page-head"><div><small className="sync-eyebrow">IHR DIGITALER BETRIEB</small><h1>Meine Bots</h1><p>Wer übernimmt was? Was steht an? Wo brauchen Sie eine Entscheidung?</p></div>
+    <header className="sync-page-head"><div><small className="sync-eyebrow">IHR DIGITALER BETRIEB</small><h1>Meine Bots</h1><p>Bots, Aufgaben und Termine im Blick.</p></div>
       <div className="sync-actions"><button className="sync-button" type="button" disabled={loading} onClick={() => setRevision((value) => value + 1)}><RefreshCw size={15} /> Aktualisieren</button>
-        <button className="sync-button" type="button" onClick={() => setPanel('tools')}><PanelRight size={16} /> Tools & Optionen</button>
+        <button className="sync-button" type="button" onClick={() => openTools ? openTools() : setPanel('tools')}><PanelRight size={16} /> Tools & Optionen</button>
         <button className="sync-button sync-button--primary" type="button" onClick={() => setPanel('create')}><Plus size={16} /> Neuer Bot</button></div>
     </header>
     {!enabled && <div className="sync-notice">Bots sind in Ihrem Plan nicht freigeschaltet. Bestehende Bots und Einrichtung bleiben sichtbar. <Link to="/app/billing">Freischaltung prüfen →</Link></div>}
@@ -76,7 +78,7 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
     {!!data?.truncated.length && <p className="sync-notice">Begrenzter Ausschnitt: {data.truncated.map((source) => SOURCE_LABEL[source]).join(', ')}. Zähler beziehen sich auf die geladenen Einträge; im Posteingang weitere Vorgänge prüfen.</p>}
     {loading ? <p role="status">Betriebsübersicht wird geladen …</p> : data && <>
       <div className="sync-metrics" aria-label="Betrieb im Überblick">
-        <Metric label="Bots eingeschaltet" value={data.bots === null ? null : data.bots.filter((bot) => bot.enabled).length} hint="Konfiguration · kein Laufzeitnachweis" />
+        <Metric label="Bots eingerichtet" value={data.bots?.length ?? null} hint="Konfiguration · kein Laufzeitnachweis" />
         <Metric label="Offene Gespräche" value={data.conversations?.length ?? null} hint="Bearbeitungsstand im Posteingang" />
         <Metric label="Termine in 7 Tagen" value={data.appointments === null ? null : upcoming.filter((item) => item.status === 'confirmed').length} hint="Intern bestätigt · Kalenderabgleich offen" />
         <Metric label="Absagen prüfen" value={data.appointments === null ? null : cancelled.length} hint="Nächste 7 Tage · Verfügbarkeit prüfen" />
@@ -85,21 +87,22 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
         {([{ id: 'overview', label: 'Übersicht' }, { id: 'appointments', label: 'Termine' }, { id: 'actions', label: 'Handlungsbedarf' }] as const).map((item) => <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)}>{item.label}</button>)}
       </nav>
       {view === 'overview' && <>
-        <section className="sync-panel"><div className="sync-section-head"><h2>Bots & Aufgaben</h2><small className="sync-eyebrow">KANAL · AUFGABE · STAND</small></div>
-          {data.bots === null ? <p>Bot-Liste nicht verfügbar.</p> : !data.bots.length ? <p>Noch keine Bots angelegt. Über „Neuer Bot“ richten Sie Ihren ersten Assistenten ein.</p> : <div className="sync-bot-list">{data.bots.map((bot) => {
+        <section className="sync-panel"><div className="sync-section-head"><h2>Bots & Aufgaben</h2><small className="sync-eyebrow">KANAL · AUFGABE · ZUSTÄNDIGKEIT · STAND</small></div>
+          {data.bots === null ? <p>Bot-Liste nicht verfügbar.</p> : !data.bots.length ? <p>Noch keine Bots angelegt. Über „Neuer Bot“ richten Sie Ihren ersten Assistenten ein.</p> : <div className="sync-bot-list"><div className="sync-bot-columns" aria-hidden="true"><span>Bot / Kanal</span><span>Aufgaben & Vorgänge</span><span>Zuständig</span><span>Stand</span><span /></div>{data.bots.map((bot) => {
             const work = botWork(bot, data);
             return <button type="button" key={bot.id} className="sync-bot-row" onClick={() => setPanel(bot)} aria-label={`${bot.name} – Details öffnen`}>
               <div className="sync-bot-identity"><span className="sync-bot-icon"><BotIcon size={20} /></span><div><strong>{bot.name}</strong><small>{CHANNEL_LABEL[bot.channel]}</small></div></div>
-              <div><span className={`sync-status ${bot.enabled ? 'sync-status--on' : ''}`}>{bot.enabled ? 'Eingeschaltet' : 'Pausiert'}</span><small>{bot.description || [bot.capabilities?.appointments && 'Terminanfragen', bot.capabilities?.orders && 'Bestellungen'].filter(Boolean).join(' · ') || 'Kundenanfragen'}</small></div>
-              <div><strong>{work.conversations ?? '—'} Gespräche offen</strong><small>{work.requests ?? '—'} Terminanfragen · {work.orders ?? '—'} Bestellungen</small></div>
+              <div><strong>{bot.description || [bot.capabilities?.appointments && 'Terminanfragen', bot.capabilities?.orders && 'Bestellungen'].filter(Boolean).join(' · ') || 'Kundenanfragen'}</strong><small>{work.conversations ?? '—'} Gespräche offen · {work.requests ?? '—'} Terminanfragen · {work.orders ?? '—'} Bestellungen</small></div>
+              <div><strong>{bot.name}</strong><small>Teamzuweisung offen</small></div>
+              <div><span className={`sync-status ${bot.enabled ? 'sync-status--on' : ''}`}>{bot.enabled ? 'Eingeschaltet' : 'Pausiert'}</span><small>Kein Live-Signal</small></div>
               <ArrowUpRight size={16} aria-hidden="true" />
             </button>;
           })}</div>}
         </section>
-        <div className="sync-operations-columns"><section className="sync-panel"><div className="sync-section-head"><h2>Als Nächstes</h2><button className="sync-button" type="button" onClick={() => setView('appointments')}>Alle Termine</button></div>
+        <div className="sync-operations-columns"><section className="sync-panel"><div className="sync-section-head"><h2>Nächste Termine</h2><button className="sync-button" type="button" onClick={() => setView('appointments')}>Alle Termine</button></div>
           <AppointmentList items={upcoming.filter((item) => item.status !== 'cancelled').slice(0, 3)} available={data.appointments !== null} botName={botName} onSelect={setPanel} />
-        </section><section className="sync-panel"><div className="sync-section-head"><h2>Ihre nächste Entscheidung</h2></div>
-          {cancelled[0] ? <><span className="sync-status sync-status--warning">Absage · {formatTime(cancelled[0].requested_at)}</span><p>Nachbesetzung prüfen. Nach dem Kalenderabgleich kann eine Facebook-Aktion helfen.</p><button className="sync-button sync-button--primary" type="button" onClick={() => setPanel(cancelled[0]!)}><Facebook size={15} /> Aktion vorbereiten</button></>
+        </section><section className="sync-panel"><div className="sync-section-head"><h2>Handlungsbedarf</h2></div>
+          {cancelled[0] ? <><span className="sync-status sync-status--warning">Absage · {formatTime(cancelled[0].requested_at)}</span><p>Nachbesetzung prüfen. Nach dem Kalenderabgleich kann eine Facebook-Aktion helfen.</p><button className="sync-button sync-button--primary" type="button" onClick={() => setPanel(cancelled[0]!)}><Facebook size={15} /> Facebook-Aktion vorbereiten</button></>
             : (requests?.length || newOrders?.length) ? <><p>{requests?.length ?? '—'} Terminanfragen und {newOrders?.length ?? '—'} neue Bestellungen warten auf Prüfung.</p><Link className="sync-button" to="/app/bots/inbox">Posteingang öffnen</Link></>
               : <p>{data.errors.length || data.truncated.length ? 'Für eine vollständige Einschätzung fehlen Daten.' : 'In den geladenen Vorgängen ist keine offene Entscheidung erkennbar.'}</p>}
         </section></div>

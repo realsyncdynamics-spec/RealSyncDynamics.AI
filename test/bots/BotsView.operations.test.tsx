@@ -41,7 +41,7 @@ describe('Meine Bots — Bedienung und Datenzustände', () => {
   it('zeigt einen Facebook-Entwurf erst nach bestätigter Kalenderprüfung', async () => {
     const appointment: BotAppointment = { id: 'a', tenant_id: 'tenant-a', bot_id: 'b', conversation_id: null, customer_name: 'Privater Name', contact: 'privat@example.com', service: 'Vertrauliche Leistung', requested_at: new Date(Date.now() + 86_400_000).toISOString(), status: 'cancelled', notes: 'Privatnotiz', created_at: '' };
     mocks.load.mockResolvedValue({ ...snapshot(), appointments: [appointment] }); renderBots();
-    fireEvent.click(await screen.findByRole('button', { name: 'Aktion vorbereiten' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Facebook-Aktion vorbereiten' }));
     expect(screen.queryByLabelText('Facebook-Entwurf')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: /Ich habe geprüft/ }));
     const draft = screen.getByLabelText('Facebook-Entwurf');

@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim
+FROM node:20-bookworm-slim
 
 # Keep the LHCI/Lighthouse version aligned with the existing desktop workflow.
 ARG LHCI_VERSION=0.14.0

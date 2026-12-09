@@ -2,7 +2,7 @@
 
 Voraussetzung: Docker Engine oder Docker Desktop, optional Docker Compose v2.
 Das Image baut die SPA mit `SKIP_PRERENDER=1` und startet Vite Preview selbst.
-Node 24 (Debian Bookworm), Chromium und LHCI 0.14.0 sind im Image enthalten.
+Node 20 wie im Repo-Build (Debian Bookworm), Chromium und LHCI 0.14.0 sind im Image enthalten.
 Die genaue Chromium- und Node-Patchversion kommt vom jeweiligen Image-Build;
 für Vergleiche dasselbe gebaute Image auf demselben Host verwenden.
 
@@ -55,9 +55,10 @@ lokal über das LHCI-Dateisystemziel, ohne öffentlichen Report-Upload.
 Vorherige Läufe bleiben erhalten; `.lighthouseci/` wird nicht eingecheckt.
 
 Gemessen werden `/`, `/pricing`, `/audit` und `/ki-bots`, jeweils zweimal.
-Die bestehenden Assertions und ihre Grenzwerte bleiben erhalten. Die Desktop-CI
+LCP ≤ 2.500 ms und CLS ≤ 0,1 sind in beiden Profilen blockierende Assertions.
+Weitere Grenzwerte stehen je Profil in der zugehörigen Konfiguration. Die Desktop-CI
 verwendet dieselbe `lighthouserc.json` und erfasst damit ebenfalls `/ki-bots`.
-`lighthouserc-mobile.json` verwendet dieselben Messziele und Assertions,
+`lighthouserc-mobile.json` verwendet dieselben Messziele,
 mit mobilem Viewport (412 × 823, DPR 1,75) und simulierter mobiler Drosselung.
 Die Desktop-Voreinstellung wird dort nicht übernommen. Es handelt sich um
 Labormessungen, nicht um Felddaten oder einen INP-Nachweis.
@@ -66,7 +67,8 @@ Der Workflow `Lighthouse Docker` baut und prüft das Image auf zwei getrennten
 Runnern (Desktop und Mobile). Beide Jobs laufen auch für Draft-PRs und behalten
 ihren Fehlerstatus. HTML, JSON und Rohdaten werden jeweils als eigenes Artefakt
 gesichert, auch nach fehlgeschlagenen Messungen. Der vorhandene Desktop-Workflow
-bleibt zusätzlich bestehen; sein Upload schließt nun `.lighthouseci/` ein.
+bleibt unverändert bestehen. Die vollständigen HTML-/JSON- und Rohreports werden
+vom separaten Docker-Workflow hochgeladen.
 
 Container-Messungen können von Messungen direkt auf dem Host abweichen. Für
 einen Vorher-nachher-Vergleich dieselbe Umgebung und Konfiguration verwenden.

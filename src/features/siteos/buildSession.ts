@@ -99,6 +99,7 @@ export interface BuildState {
     live: false;
     directionApplied: boolean;
     nameConfirmed: boolean;
+    templateWarning: string | null;
   };
 }
 
@@ -185,6 +186,7 @@ async function buildLocally(prompt: string, brand: string | null): Promise<Build
       live: false,
       directionApplied: true,
       nameConfirmed: draft.artifacts.businessBrief.nameConfirmed,
+      templateWarning: draft.artifacts.technical.templateWarning,
     },
   };
 }
@@ -199,6 +201,7 @@ function intakeFromPrompt(prompt: string, brand: string | null, directionApplied
     live: false,
     directionApplied,
     nameConfirmed: Boolean(brand),
+    templateWarning: null,
   };
 }
 

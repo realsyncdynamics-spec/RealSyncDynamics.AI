@@ -37,7 +37,7 @@ export interface ProjectArtifacts {
   contentStrategy: { inventedClaims: false; servicesFrom: 'catalog-preset' | 'customer' };
   assetPlan: { hero: string; status: 'not_configured'; authenticPhoto: false };
   interaction: { booking: 'not-connected' | 'not-requested' };
-  technical: { renderer: 'siteos-core'; scripts: false };
+  technical: { renderer: 'siteos-core'; scripts: false; templateWarning: string | null };
   backendPlan: { status: 'not-required' | 'later' };
   publishingPlan: { status: 'preview-only'; live: false };
   acceptance: readonly string[];
@@ -111,7 +111,11 @@ function confirmedName(prompt: string, answers: Record<string, string>): string 
   const answered = answers.companyName?.trim();
   if (answered) return answered;
   const marked = /(?:heißt|heisst|namens|firma)\s+[„"]([^“"]{2,80})[“"]/u.exec(prompt);
-  return marked?.[1]?.trim() ?? null;
+  if (marked?.[1]) return marked[1].trim();
+  const quoted = /[„"]([^“"]{2,80})[“"]/u.exec(prompt);
+  const value = quoted?.[1]?.trim();
+  if (!value || /prozent|rabatt|heute|uhr/i.test(value)) return null;
+  return value;
 }
 
 function discountPercent(prompt: string): number | null {
@@ -190,6 +194,11 @@ export async function draftFromWish(input: {
   const date = campaignDate(input.prompt, input.now, input.timeZone);
   const percent = discountPercent(input.prompt);
   const booking = /\btermin\b/i.test(input.prompt);
+  const templateWarning = trade === 'friseur' && industry === 'agentur'
+    ? 'Die Seitenvorlage folgt „Agentur“, weil ein Begriff so erkannt wurde. Das ist nicht die bestätigte Branche.'
+    : null;
+  const stated = statedOffer(input.prompt, trade, percent, date.date);
+  const services = statedServices(input.prompt, trade);
   const artifacts: ProjectArtifacts = {
     businessBrief: { nameConfirmed: Boolean(name), name, trade, locality },
     customerIntent: { goal: booking ? 'termin-fuellen' : 'unternehmen-zeigen', campaignDate: date.date, dateStatus: date.status },
@@ -199,7 +208,7 @@ export async function draftFromWish(input: {
     contentStrategy: { inventedClaims: false, servicesFrom: answers.services ? 'customer' : 'catalog-preset' },
     assetPlan: { hero: 'Motiv erst nach bestätigtem Unternehmen und vorhandenem Bildnachweis.', status: 'not_configured', authenticPhoto: false },
     interaction: { booking: booking ? 'not-connected' : 'not-requested' },
-    technical: { renderer: 'siteos-core', scripts: false },
+    technical: { renderer: 'siteos-core', scripts: false, templateWarning },
     backendPlan: { status: booking ? 'later' : 'not-required' },
     publishingPlan: { status: 'preview-only', live: false },
     acceptance: ['Name nur wenn bestätigt', 'kein erfundener Preis', 'kein Bild ohne Nachweis', 'keine Live-Adresse'],
@@ -210,8 +219,10 @@ export async function draftFromWish(input: {
     createdAt: input.createdAt ?? '2026-12-09T00:00:00.000Z',
     theme: art.theme,
     enrichment: {
-      ...(name ? { name } : {}),
+      ...(name ? { name } : trade ? { name: `${label(trade)} (Name offen)` } : {}),
       ...(answers.locality ? { locality: answers.locality } : {}),
+      ...(stated ? { summary: stated } : {}),
+      ...(services ? { services } : {}),
     },
   });
   return {
@@ -223,6 +234,28 @@ export async function draftFromWish(input: {
     pages: renderSite(built.blueprint, { presentation: 'showcase' }),
     media: { status: 'not_configured', reason: 'Kein Bildgenerator ist in diesem Schritt autorisiert. Ein Platzhalter ist kein Salonfoto.' },
   };
+}
+
+function label(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function statedOffer(prompt: string, trade: string | null, percent: number | null, date: string | null): string | null {
+  const parts: string[] = [];
+  if (trade) parts.push(label(trade));
+  const time = /(\d{1,2}(?::\d{2})?\s*Uhr)/i.exec(prompt);
+  if (time) parts.push(time[1].replace(/\s+/g, ' '));
+  if (date) parts.push(date);
+  if (percent !== null) parts.push(`${percent} Prozent Rabatt, Ausgangspreis nicht bestätigt`);
+  return parts.length > 0 ? `${parts.join('. ')}.` : null;
+}
+
+function statedServices(prompt: string, trade: string | null): string[] | undefined {
+  const named = ['waschen', 'schneiden', 'föhnen', 'foehnen', 'färben', 'faerben'];
+  const found = named.filter((term) => prompt.toLowerCase().includes(term)).map(label);
+  if (found.length > 0) return found;
+  if (trade && !/beratung|wartung|notdienst/i.test(prompt)) return [label(trade)];
+  return undefined;
 }
 
 export function reviseDraft(blueprint: SiteBlueprint, instruction: string): {

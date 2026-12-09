@@ -248,8 +248,11 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'services':
     case 'features': {
-      const heading = headingTag(state);
       const items = Array.isArray(content.items) ? content.items : [];
+      // Eine Überschrift ohne Belege wäre eine Behauptung. Der Block bleibt
+      // im Blueprint, damit die Prüfung ihn sehen kann, und fehlt in der Seite.
+      if (items.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? '')}</${heading}>`,
@@ -276,8 +279,9 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     }
 
     case 'team': {
-      const heading = headingTag(state);
       const members = Array.isArray(content.members) ? content.members : [];
+      if (members.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? 'Team')}</${heading}>`,
@@ -302,15 +306,14 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     }
 
     case 'faq': {
-      const heading = headingTag(state);
       const items = Array.isArray(content.items) ? content.items : [];
+      const answered = items.filter((item) => (item as { answer?: unknown }).answer);
+      if (answered.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? 'Häufige Fragen')}</${heading}>`,
-        ...items
-          // Fragen ohne Antwort werden ausgelassen statt leer gerendert.
-          .filter((item) => (item as { answer?: unknown }).answer)
-          .map((item) => {
+        ...answered.map((item) => {
             const entry = item as { question?: unknown; answer?: unknown };
             return `<details><summary>${escapeHtml(entry.question)}</summary><p>${escapeHtml(entry.answer)}</p></details>`;
           }),

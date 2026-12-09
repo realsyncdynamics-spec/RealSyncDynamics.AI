@@ -186,8 +186,9 @@ export async function draftFromWish(input: {
   const mode = input.mode ?? 'express';
   const answers = input.answers ?? {};
   const assessment = assessWish(input.prompt, answers, mode, input.now, input.timeZone);
-  const { industry } = detectIndustry(input.prompt);
   const trade = TRADE_TERMS.find((item) => input.prompt.toLowerCase().includes(item.term))?.trade ?? null;
+  const buildPrompt = trade === 'friseur' ? input.prompt.replace(/\batelier\b/gi, 'Salon') : input.prompt;
+  const { industry } = detectIndustry(buildPrompt);
   const art = directionFor(input.prompt, industry, trade);
   const name = confirmedName(input.prompt, answers);
   const locality = answers.locality?.trim() || detectLocality(input.prompt);
@@ -205,7 +206,7 @@ export async function draftFromWish(input: {
     requirements: { booking, discountPercent: percent, basePriceConfirmed: false },
     creativeBrief: { directionId: art.id, delegated: assessment.questions.some((item) => item.id === 'mood') ? [] : ['stimmung'] },
     artDirection: art,
-    contentStrategy: { inventedClaims: false, servicesFrom: answers.services ? 'customer' : 'catalog-preset' },
+    contentStrategy: { inventedClaims: false, servicesFrom: services || answers.services ? 'customer' : 'catalog-preset' },
     assetPlan: { hero: 'Motiv erst nach bestätigtem Unternehmen und vorhandenem Bildnachweis.', status: 'not_configured', authenticPhoto: false },
     interaction: { booking: booking ? 'not-connected' : 'not-requested' },
     technical: { renderer: 'siteos-core', scripts: false, templateWarning },
@@ -213,7 +214,7 @@ export async function draftFromWish(input: {
     publishingPlan: { status: 'preview-only', live: false },
     acceptance: ['Name nur wenn bestätigt', 'kein erfundener Preis', 'kein Bild ohne Nachweis', 'keine Live-Adresse'],
   };
-  const built = await buildSiteFromPrompt(input.prompt, {
+  const built = await buildSiteFromPrompt(buildPrompt, {
     locale: 'de',
     model: null,
     createdAt: input.createdAt ?? '2026-12-09T00:00:00.000Z',

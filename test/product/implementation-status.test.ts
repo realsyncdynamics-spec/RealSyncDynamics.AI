@@ -92,7 +92,7 @@ describe('implementation-status registry', () => {
     const landing = getImplementation('public-landing')!;
     expect(v3).toContain('<span>Ihre Website.</span>');
     expect(v3).toContain('<span className="lv3-h1-2">Ihr KI-Empfang.</span>');
-    expect(v3).toContain('>Website-Builder ansehen ');
+    expect(v3).toContain('Website-Builder ansehen');
     expect(v3).toContain('>Website kostenlos prüfen<');
     expect(v3).toContain('navigate(`/audit?domain=${encodeURIComponent(value)}&source=${SOURCE}`)');
     expect(v3Data).toContain("export const SOURCE = 'landing-v3';");

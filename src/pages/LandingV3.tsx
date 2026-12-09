@@ -125,7 +125,9 @@ export function LandingV3() {
               oder prüfen Sie Ihre bestehende Seite. Hier finden Sie den passenden Einstieg.
             </p>
             <div className="lv3-actions">
-              <Link className="lv3-btn lv3-btn--solid lv3-btn--lg" to={pages.href} data-hero-cta="landing-v3">Website-Builder ansehen <span aria-hidden="true">↗</span></Link>
+              <Link className="lv3-btn lv3-btn--solid lv3-btn--lg" to={pages.href} data-hero-cta="landing-v3">
+                Website-Builder ansehen
+              </Link>
               <a className="lv3-btn lv3-btn--lg" href="#start">Website kostenlos prüfen</a>
             </div>
             <p className="lv3-hero-note">Ein Konto für Ihre Projekte. Sie entscheiden, womit Sie starten.</p>

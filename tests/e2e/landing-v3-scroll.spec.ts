@@ -1,4 +1,14 @@
 import { expect, test } from '@playwright/test';
+import catalogConfig from '../../playwright.catalog.config';
+
+// Playwright hides native scrollbars in headless mode by default. Keep the
+// catalog launch flags, but expose the scrollbar this regression measures.
+test.use({
+  launchOptions: {
+    ...catalogConfig.use?.launchOptions,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  },
+});
 
 test('Startseite: Mausrad über SYNC scrollt zur Produktübersicht', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

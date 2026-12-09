@@ -732,6 +732,22 @@ export default function BuildStudioPage() {
             <LayoutTemplate size={12} className="text-[#e4cfa2]" />
             Vorschau Ihres Seitenplans · kein Live-Deploy
           </div>
+          {state.intake && (
+            <div className="mb-3 border border-titanium-800 px-4 py-3 text-sm text-titanium-300" data-testid="creative-intake">
+              <p>
+                Richtung {state.intake.directionApplied ? state.intake.directionId : 'nicht auf den gespeicherten Serverentwurf angewendet'}.
+                Medien nicht angebunden. Nicht live.
+                {state.intake.nameConfirmed ? '' : ' Der Firmenname ist nicht bestätigt.'}
+              </p>
+              {state.intake.questions.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-titanium-400">
+                  {state.intake.questions.map((question) => (
+                    <li key={question.id}>{question.ask}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="flex min-h-[70vh] flex-1 justify-center overflow-auto border border-titanium-800 bg-obsidian-900 p-3 sm:p-5">
             <div
               style={{ width: DEVICE_WIDTH[device] }}

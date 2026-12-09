@@ -65,7 +65,8 @@ jobs:
             apps/factory-worker/integration/test/compose.test.mjs \
             apps/factory-worker/integration/test/integration.test.mjs \
             apps/factory-worker/integration/test/contract-projection.test.mjs \
-            apps/factory-worker/consolidation/test/status-compat.test.mjs
+            apps/factory-worker/consolidation/test/status-compat.test.mjs \
+            apps/factory-worker/consolidation/test/release-chain.test.mjs
           do
             node --check "$file"
           done

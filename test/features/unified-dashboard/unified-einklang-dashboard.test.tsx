@@ -66,28 +66,15 @@ describe('Unified Einklang Dashboard — Katalog, Routen & Farbregel', () => {
     expect(CSS_SRC).not.toMatch(/#00b8d4|#0ea5e9|#3b82f6|#2563eb|#06b6d4|cyan/i);
   });
 
-  it('rendert Einklang-Hero, Schnellauswahl-Chips und die mittlere Live-KI-Ebene', async () => {
-    render(
-      <MemoryRouter>
-        <UnifiedEinklangWorkspace />
-      </MemoryRouter>,
-    );
-
+  it('hält die Arbeitsfläche zunächst frei und öffnet erst die gewählte Aufgabe', async () => {
+    render(<MemoryRouter><UnifiedEinklangWorkspace /></MemoryRouter>);
     expect(screen.getByText(/Alles im Einklang\./i)).toBeTruthy();
-    expect(screen.getByTestId('unified-einklang-stage')).toBeTruthy();
-
-    // Wechsel auf Gmail-Automatisierung über die Schnellwahl-Chips
-    const gmailChip = screen.getByRole('button', { name: /Gmail-Auto/i });
-    fireEvent.click(gmailChip);
-
+    expect(screen.queryByTestId('unified-einklang-stage')).toBeNull();
+    expect(screen.getByRole('link', { name: /Meine Bots/i })).toHaveAttribute('href', '/app/bots');
+    fireEvent.change(screen.getByLabelText('Werkzeug auswählen'), { target: { value: 'auto-gmail' } });
     const promptInput = screen.getByLabelText(/Was möchten Sie mit RealSync bauen oder automatisieren\?/i);
-    fireEvent.change(promptInput, {
-      target: { value: 'Gmail-Workflow für Bäckerei Hofmann mit Antwortentwurf und Freigabe' },
-    });
+    fireEvent.change(promptInput, { target: { value: 'Gmail-Workflow für Bäckerei Hofmann mit Antwortentwurf und Freigabe' } });
     fireEvent.submit(promptInput.closest('form')!);
-
-    await waitFor(() => {
-      expect(screen.getByText(/Gmail Posteingang/i)).toBeTruthy();
-    });
+    await waitFor(() => expect(screen.getByTestId('unified-einklang-stage')).toBeTruthy());
   });
 });

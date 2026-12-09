@@ -1,565 +1,94 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Bot, CalendarClock, Inbox, PanelRight, Sparkles } from 'lucide-react';
 import {
-  ArrowRight,
-  ArrowUpRight,
-  AudioLines,
-  ChevronLeft,
-  ChevronRight,
-  LayoutGrid,
-  PanelLeft,
-  Shield,
-  Sparkles,
-  Wand2,
-  Zap,
-} from 'lucide-react';
-import {
-  CANONICAL_PLATFORM_PROGRAMS,
-  EVERYDAY_AUTOMATION_PRESETS,
-  extractProjectName,
-  resolveRegistryStatus,
-  UNIFIED_CAPABILITIES,
-  type UnifiedCapabilityId,
-  type UnifiedCategory,
+  CANONICAL_PLATFORM_PROGRAMS, EVERYDAY_AUTOMATION_PRESETS, extractProjectName,
+  resolveRegistryStatus, UNIFIED_CAPABILITIES, type UnifiedCapabilityId,
 } from './unifiedCatalog';
-import { CapabilityIcon, RealSyncOrbitalMark } from './RealSyncOrbitalMark';
-import { OrbitalSingularityCanvas } from './OrbitalSingularityCanvas';
+import { CapabilityIcon } from './RealSyncOrbitalMark';
 import { UnifiedCentralStage } from './UnifiedCentralStage';
+import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
 import '../../styles/unified-einklang-dashboard.css';
+import '../../styles/workspace-layout.css';
 
-interface UnifiedEinklangWorkspaceProps {
-  /** `true` wenn innerhalb der GovernanceBrowserShell unter /app/dashboard eingebettet. */
-  embedded?: boolean;
-  tenantLabel?: string | null;
-}
+interface UnifiedEinklangWorkspaceProps { embedded?: boolean; tenantLabel?: string | null; }
 
-export function UnifiedEinklangWorkspace({
-  embedded = false,
-  tenantLabel = null,
-}: UnifiedEinklangWorkspaceProps) {
-  const [category, setCategory] = useState<UnifiedCategory>('all');
+export function UnifiedEinklangWorkspace({ embedded = false, tenantLabel = null }: UnifiedEinklangWorkspaceProps) {
   const [selectedId, setSelectedId] = useState<UnifiedCapabilityId>('landingpage');
   const [promptText, setPromptText] = useState('');
-  const [railOpen, setRailOpen] = useState(false);
-  const [autoGroup, setAutoGroup] = useState<'all' | 'gmail' | 'social' | 'voice' | 'backoffice'>('all');
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [stage, setStage] = useState<{ capabilityId: UnifiedCapabilityId; prompt: string; projectName: string; revision: number } | null>(null);
+  const stageAnchor = useRef<HTMLDivElement>(null);
+  const selectedCapability = useMemo(() => UNIFIED_CAPABILITIES.find((cap) => cap.id === selectedId) ?? UNIFIED_CAPABILITIES[0]!, [selectedId]);
+  const stageCapability = UNIFIED_CAPABILITIES.find((cap) => cap.id === stage?.capabilityId) ?? selectedCapability;
 
-  // Active execution state on the Central AI Plane
-  const [stageCapabilityId, setStageCapabilityId] = useState<UnifiedCapabilityId>('landingpage');
-  const [stagePrompt, setStagePrompt] = useState<string>(
-    UNIFIED_CAPABILITIES[0]!.starterPrompts[0]!,
-  );
-  const [stageProjectName, setStageProjectName] = useState<string>('RealSync Mittelstand');
-  const [runRevision, setRunRevision] = useState<number>(1);
-  const [starterCursor, setStarterCursor] = useState<number>(0);
-
-  const stageAnchorRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const selectedCapability = useMemo(
-    () => UNIFIED_CAPABILITIES.find((c) => c.id === selectedId) ?? UNIFIED_CAPABILITIES[0]!,
-    [selectedId],
-  );
-
-  const stageCapability = useMemo(
-    () => UNIFIED_CAPABILITIES.find((c) => c.id === stageCapabilityId) ?? UNIFIED_CAPABILITIES[0]!,
-    [stageCapabilityId],
-  );
-
-  const visibleCapabilities = useMemo(
-    () =>
-      category === 'all'
-        ? UNIFIED_CAPABILITIES
-        : UNIFIED_CAPABILITIES.filter((c) => c.category === category),
-    [category],
-  );
-
-  const filteredAutomations = useMemo(
-    () =>
-      autoGroup === 'all'
-        ? EVERYDAY_AUTOMATION_PRESETS
-        : EVERYDAY_AUTOMATION_PRESETS.filter((a) => a.group === autoGroup),
-    [autoGroup],
-  );
-
-  // Registry-backed honest status labels for the 3 signature system pills
-  const govStatus = resolveRegistryStatus('governance-runtime-core');
-  const voiceStatus = resolveRegistryStatus('channel-bots');
-  const builderStatus = resolveRegistryStatus('web-builder');
-
-  const launchOnPlane = (capId: UnifiedCapabilityId, customPrompt?: string, explicitTitle?: string) => {
-    const cap = UNIFIED_CAPABILITIES.find((c) => c.id === capId) ?? UNIFIED_CAPABILITIES[0]!;
-    const finalPrompt = (customPrompt ?? promptText).trim() || cap.starterPrompts[0]!;
-    const derivedName =
-      explicitTitle ??
-      extractProjectName(finalPrompt, tenantLabel ? tenantLabel : `RealSync · ${cap.shortLabel}`);
-
+  function launchOnPlane(capabilityId: UnifiedCapabilityId, customPrompt?: string, explicitTitle?: string) {
+    const cap = UNIFIED_CAPABILITIES.find((item) => item.id === capabilityId) ?? UNIFIED_CAPABILITIES[0]!;
+    const prompt = (customPrompt ?? promptText).trim() || cap.starterPrompts[0]!;
     setSelectedId(cap.id);
-    setStageCapabilityId(cap.id);
-    setStagePrompt(finalPrompt);
-    setStageProjectName(derivedName);
-    setRunRevision((r) => r + 1);
+    setStage((previous) => ({ capabilityId: cap.id, prompt, projectName: explicitTitle ?? extractProjectName(prompt, tenantLabel ?? `RealSync · ${cap.shortLabel}`), revision: (previous?.revision ?? 0) + 1 }));
     setPromptText('');
+    setToolsOpen(false);
+    window.setTimeout(() => stageAnchor.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }), 60);
+  }
 
-    window.setTimeout(() => {
-      stageAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-    }, 60);
-  };
+  function handleSubmit(event: FormEvent) { event.preventDefault(); if (promptText.trim()) launchOnPlane(selectedId); }
 
-  const handleMainSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    launchOnPlane(selectedId, promptText);
-  };
-
-  const cycleExampleIdea = () => {
-    const list = selectedCapability.starterPrompts;
-    const idx = starterCursor % list.length;
-    setPromptText(list[idx]!);
-    setStarterCursor((c) => c + 1);
-    inputRef.current?.focus();
-  };
-
-  const scrollToId = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  return (
-    <div
-      className={`rsu-root ${embedded ? 'rsu-root--embedded' : 'rsu-root--standalone'}`}
-      data-testid="unified-einklang-workspace"
-    >
-      {!embedded && <div className="rsu-backdrop" aria-hidden="true" />}
-
-      {/* Top Navigation Bar in Standalone Mode (Matches realsyncdynamicsai.de Screenshot) */}
-      {!embedded && (
-        <header className="rsu-topbar">
-          <div className="rsu-topbar-left">
-            <button
-              type="button"
-              className="rsu-rail-btn"
-              onClick={() => setRailOpen((v) => !v)}
-              aria-label="Programmleiste umschalten"
-              title="Was möchten Sie bauen? (Seitenleiste)"
-            >
-              <PanelLeft size={16} />
-            </button>
-            <Link to="/" className="rsu-brand">
-              <RealSyncOrbitalMark size={32} />
-              <span>realsyncdynamicsai.de</span>
-            </Link>
-          </div>
-
-          <nav className="rsu-topnav" aria-label="Dashboard-Navigation">
-            <button
-              type="button"
-              onClick={() => stageAnchorRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            >
-              System
-            </button>
-            <button type="button" onClick={() => scrollToId('rsu-quick-picker')}>
-              Produkte
-            </button>
-            <button type="button" onClick={() => scrollToId('rsu-everyday-automations')}>
-              Automatisierungen
-            </button>
-            <button type="button" onClick={() => scrollToId('rsu-platform-programs')}>
-              Alle Programme
-            </button>
-            <Link to="/app/dashboard" className="rsu-top-pill">
-              <span>Mandanten-Dashboard</span>
-              <ArrowUpRight size={13} />
-            </Link>
-          </nav>
-        </header>
-      )}
-
-      <div className="rsu-shell">
-        {/* Left Collapsible Program & Creation Rail ("an der Seite") */}
-        {!embedded && (
-          <aside
-            className={`rsu-siderail ${railOpen ? 'open' : 'closed'}`}
-            aria-label="Alle RealSync Werkzeuge & Programme"
-          >
-            <div className="rsu-siderail-head">
-              <button
-                type="button"
-                className="rsu-rail-btn"
-                onClick={() => setRailOpen((v) => !v)}
-                aria-label={railOpen ? 'Leiste einklappen' : 'Leiste ausklappen'}
-              >
-                {railOpen ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
-              </button>
-              {railOpen && <span className="rsu-mono">WAS MÖCHTEN SIE BAUEN?</span>}
-            </div>
-
-            <div className="rsu-siderail-body">
-              {(
-                [
-                  { cat: 'build', title: 'APPS & WEBSEITEN' },
-                  { cat: 'media', title: 'MEDIEN, PITCH & PRINT' },
-                  { cat: 'automation', title: 'AUTOMATISIERUNGEN' },
-                ] as const
-              ).map((grp) => (
-                <div key={grp.cat} className="rsu-rail-sec">
-                  {railOpen && <small className="rsu-rail-sec-title">{grp.title}</small>}
-                  {UNIFIED_CAPABILITIES.filter((c) => c.category === grp.cat).map((cap) => (
-                    <button
-                      key={cap.id}
-                      type="button"
-                      className={`rsu-rail-link ${selectedId === cap.id ? 'active' : ''}`}
-                      onClick={() => launchOnPlane(cap.id, cap.starterPrompts[0])}
-                      title={cap.label}
-                    >
-                      <CapabilityIcon name={cap.icon} size={15} />
-                      {railOpen && <span>{cap.shortLabel}</span>}
-                    </button>
-                  ))}
-                </div>
-              ))}
-
-              {railOpen && (
-                <div className="rsu-rail-sec">
-                  <small className="rsu-rail-sec-title">DIREKT-PROGRAMME IM REPO</small>
-                  {CANONICAL_PLATFORM_PROGRAMS.map((prog) => (
-                    <Link key={prog.id} to={prog.primaryRoute} className="rsu-rail-prog">
-                      <span>{prog.name}</span>
-                      <ArrowUpRight size={11} />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </aside>
-        )}
-
-        {/* Main Unified Dashboard Content */}
-        <div className="rsu-content">
-          {/* HERO & COMMAND LAUNCHER ("Ein System. Alles im Einklang.") */}
-          <section className="rsu-hero">
-            <p className="rsu-eyebrow">
-              {tenantLabel
-                ? `REALSYNC · ${tenantLabel.toUpperCase()} · INTELLIGENCE IN SYNC`
-                : 'REALSYNC · INTELLIGENCE IN SYNC'}
-            </p>
-
-            <OrbitalSingularityCanvas compact={embedded} />
-
-            <div className="rsu-hero-text">
-              <h1>
-                Ein System.
-                <br />
-                Alles im Einklang.
-              </h1>
-              <p>KI steuern. Anfragen verbinden. Digital wachsen.</p>
-            </div>
-
-            {/* Central Rounded Pill Prompt Input (1:1 Screenshot Design) */}
-            <form className="rsu-command-bar" onSubmit={handleMainSubmit}>
-              <div className="rsu-cmd-prefix">
-                <RealSyncOrbitalMark size={26} />
-                <span className="rsu-cmd-sep" aria-hidden="true" />
-                <span className="rsu-cmd-mode">
-                  <CapabilityIcon name={selectedCapability.icon} size={13} />
-                  <span>{selectedCapability.shortLabel}</span>
-                </span>
-              </div>
-
-              <input
-                ref={inputRef}
-                type="text"
-                value={promptText}
-                onChange={(e) => setPromptText(e.target.value)}
-                placeholder={`Was möchten Sie mit RealSync bewegen? (${selectedCapability.shortLabel}: ${selectedCapability.placeholder.slice(0, 54)}…)`}
-                aria-label="Was möchten Sie mit RealSync bauen oder automatisieren?"
-              />
-
-              <button
-                type="button"
-                className="rsu-idea-btn"
-                onClick={cycleExampleIdea}
-                title="Beispiel-Aufgabe einfügen"
-              >
-                <Wand2 size={13} />
-                <span>Beispiel</span>
-              </button>
-
-              <button
-                type="submit"
-                className="rsu-go-circle"
-                aria-label="Auf meiner KI-Ebene starten"
-                title="Jetzt auf der mittleren KI-Ebene umsetzen"
-              >
-                <ArrowRight size={17} />
-              </button>
-            </form>
-
-            {/* COMPACT GROK / CROCO QUICK-SELECTOR ("Klein drunter: Was möchten Sie bauen / machen?") */}
-            <div className="rsu-picker" id="rsu-quick-picker">
-              <div className="rsu-picker-top">
-                <span className="rsu-picker-label">Was möchten Sie bauen oder automatisieren?</span>
-                <div className="rsu-cat-filter" role="tablist" aria-label="Fähigkeits-Gruppen">
-                  {(
-                    [
-                      { id: 'all', label: 'Alles' },
-                      { id: 'build', label: 'Apps & Webseiten' },
-                      { id: 'media', label: 'Bilder, Videos, Pitch & Print' },
-                      { id: 'automation', label: 'Gmail & Automatisierungen' },
-                      { id: 'platform', label: 'Alle Programme' },
-                    ] as const
-                  ).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={category === c.id ? 'active' : ''}
-                      onClick={() => setCategory(c.id)}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rsu-chips-row">
-                {visibleCapabilities.map((cap) => {
-                  const active = cap.id === selectedId;
-                  return (
-                    <button
-                      key={cap.id}
-                      type="button"
-                      className={`rsu-chip ${active ? 'selected' : ''}`}
-                      onClick={() => {
-                        setSelectedId(cap.id);
-                        if (cap.id === 'platform-hub') {
-                          launchOnPlane('platform-hub', cap.starterPrompts[0]);
-                        }
-                      }}
-                    >
-                      <CapabilityIcon name={cap.icon} size={13} />
-                      <span>{cap.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 1-Click Starter Prompts for Immediate Live Execution */}
-              {selectedCapability.id !== 'platform-hub' && (
-                <div className="rsu-starters">
-                  <span className="rsu-starters-hint">
-                    <Sparkles size={11} /> 1-Klick-Direktstart für {selectedCapability.label}:
-                  </span>
-                  <div className="rsu-starters-row">
-                    {selectedCapability.starterPrompts.map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        className="rsu-starter-btn"
-                        onClick={() => launchOnPlane(selectedCapability.id, sp)}
-                      >
-                        <span>{sp}</span>
-                        <ArrowRight size={11} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 3 Registry-Backed System Pills from Screenshot */}
-            <div className="rsu-sys-pills">
-              <button
-                type="button"
-                className="rsu-sys-pill"
-                onClick={() => launchOnPlane('platform-hub')}
-              >
-                <Shield size={13} />
-                <span>
-                  Governance OS{govStatus ? ` · ${govStatus.label}` : ''}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="rsu-sys-pill"
-                onClick={() => launchOnPlane('auto-voice')}
-              >
-                <AudioLines size={13} />
-                <span>
-                  SYNC Voice & Bots{voiceStatus ? ` · ${voiceStatus.label}` : ''}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="rsu-sys-pill"
-                onClick={() => launchOnPlane('landingpage')}
-              >
-                <LayoutGrid size={13} />
-                <span>
-                  Builder & Studio{builderStatus ? ` · ${builderStatus.label}` : ''}
-                </span>
-              </button>
-            </div>
-          </section>
-
-          {/* CENTRAL LIVE AI EXECUTION PLANE ("Meine Ebene in der Mitte") */}
-          <div ref={stageAnchorRef} className="rsu-stage-anchor">
-            <UnifiedCentralStage
-              capability={stageCapability}
-              projectName={stageProjectName}
-              prompt={stagePrompt}
-              runRevision={runRevision}
-              onSelectCapabilityWithPrompt={(capId, nextPrompt) =>
-                launchOnPlane(capId, nextPrompt)
-              }
-            />
-          </div>
-
-          {/* 12 EVERYDAY BUSINESS AUTOMATIONS ("Bevor man etwas jeden Tag selber macht...") */}
-          <section id="rsu-everyday-automations" className="rsu-section">
-            <div className="rsu-sec-head">
-              <div>
-                <span className="rsu-mono">ALLTAGS-ENTLASTUNG FÜR UNTERNEHMEN</span>
-                <h2>Was Sie sonst jeden Tag selbst machen — bereitet die KI automatisch vor.</h2>
-                <p>
-                  Von Gmail-Vorsortierung und Steuerbelegen über Social-Media-Planung bis zum digitalen Kundenempfang: direkt auf Ihrer Ebene testen oder im jeweiligen Modul öffnen.
-                </p>
-              </div>
-              <div className="rsu-filter-pills">
-                {(
-                  [
-                    { id: 'all', label: 'Alle 12 Abläufe' },
-                    { id: 'gmail', label: 'Gmail & E-Mail' },
-                    { id: 'social', label: 'Social Media' },
-                    { id: 'voice', label: 'Empfang & Kanäle' },
-                    { id: 'backoffice', label: 'Belege, Lager & Briefing' },
-                  ] as const
-                ).map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    className={autoGroup === g.id ? 'active' : ''}
-                    onClick={() => setAutoGroup(g.id)}
-                  >
-                    {g.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="rsu-presets-grid">
-              {filteredAutomations.map((preset) => (
-                <article key={preset.id} className="rsu-preset-card">
-                  <div className="rsu-row-between">
-                    <span className="rsu-mono">{preset.groupLabel}</span>
-                    <span className="rsu-freq-tag">
-                      <Zap size={11} /> {preset.frequency}
-                    </span>
-                  </div>
-                  <h3>{preset.title}</h3>
-                  <p className="rsu-preset-sub">{preset.subtitle}</p>
-                  <div className="rsu-preset-steps">
-                    <div>
-                      <small>Auslöser</small>
-                      <span>{preset.trigger}</span>
-                    </div>
-                    <div>
-                      <small>KI-Vorbereitung</small>
-                      <span>{preset.aiExecution}</span>
-                    </div>
-                  </div>
-                  <div className="rsu-preset-foot">
-                    <Link to={preset.directRoute} className="rsu-link-inline">
-                      {preset.directRouteLabel} →
-                    </Link>
-                    <button
-                      type="button"
-                      className="rsu-launch-pill"
-                      onClick={() =>
-                        launchOnPlane(preset.capabilityId, preset.prompt, preset.title)
-                      }
-                    >
-                      <Sparkles size={12} />
-                      <span>Auf Ebene zeigen</span>
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          {/* ALL 12 CANONICAL REALSYNC REPOSITORY PROGRAMS */}
-          <section id="rsu-platform-programs" className="rsu-section">
-            <div className="rsu-sec-head">
-              <div>
-                <span className="rsu-mono">VOLLSTÄNDIGER PLATTFORM-KATALOG · REALSYNCDYNAMICS.AI</span>
-                <h2>Alles, was RealSync anbietet — gebündelt über dieses Dashboard.</h2>
-                <p>
-                  Jedes Modul Ihres Systems ist von hier aus mit einem Klick erreichbar; Statusanzeigen stammen direkt aus der zentralen Produkt-Registry.
-                </p>
-              </div>
-            </div>
-
-            <div className="rsu-hub-grid">
-              {CANONICAL_PLATFORM_PROGRAMS.map((prog) => {
-                const st = resolveRegistryStatus(prog.registryId);
-                return (
-                  <article key={prog.id} className="rsu-hub-card">
-                    <div className="rsu-row-between">
-                      <span className="rsu-mono">{prog.group}</span>
-                      {st && <span className={`rsu-st-badge st-${st.status}`}>{st.label}</span>}
-                    </div>
-                    <strong>{prog.name}</strong>
-                    <p>{prog.summary}</p>
-                    <div className="rsu-subroutes">
-                      <Link to={prog.primaryRoute} className="rsu-route-primary">
-                        Programm öffnen <ArrowUpRight size={12} />
-                      </Link>
-                      {prog.subRoutes.map((sr) => (
-                        <Link key={prog.id + sr.to + sr.label} to={sr.to} className="rsu-route-chip">
-                          {sr.label}
-                        </Link>
-                      ))}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* BOTTOM 3-COLUMN ARCHITECTURE & THÜRINGEN SIGNATURE (1:1 Screenshot Match) */}
-          <footer className="rsu-footer-arch">
-            <div className="rsu-divider" />
-            <div className="rsu-three-cols">
-              <Link to="/app/compliance" className="rsu-arch-item">
-                <Shield size={23} strokeWidth={1.5} />
-                <div>
-                  <strong>Governance OS</strong>
-                  <p>KI unter Ihrer Kontrolle.</p>
-                </div>
-              </Link>
-              <Link to="/app/bots" className="rsu-arch-item">
-                <AudioLines size={23} strokeWidth={1.5} />
-                <div>
-                  <strong>Voice Agent & Bots</strong>
-                  <p>Verbindungen, die bleiben.</p>
-                </div>
-              </Link>
-              <Link to="/build" className="rsu-arch-item">
-                <LayoutGrid size={23} strokeWidth={1.5} />
-                <div>
-                  <strong>Landingpage & App Builder</strong>
-                  <p>Ihr Auftritt. Auf den Punkt.</p>
-                </div>
-              </Link>
-            </div>
-
-            <div className="rsu-origin">
-              <span className="rsu-dash" />
-              <span>Made in Thüringen. Für den Mittelstand.</span>
-              <span className="rsu-dash" />
-            </div>
-          </footer>
-        </div>
+  return <div className={`sync-workspace rsu-root ${embedded ? 'rsu-root--embedded' : 'rsu-root--standalone'}`} data-testid="unified-einklang-workspace">
+    <header className="sync-page-head">
+      <div><small className="sync-eyebrow">{tenantLabel ?? 'SYNC & AI'} · ARBEITSBEREICH</small>
+        <h1>{embedded ? 'Was steht heute an?' : 'Alles im Einklang.'}</h1>
+        <p>Ihr Betrieb im Blick. Ein Arbeitsbereich für die nächste Aufgabe.</p>
       </div>
-    </div>
-  );
-}
+      <button type="button" className="sync-button" onClick={() => setToolsOpen(true)} aria-haspopup="dialog"><PanelRight size={16} /> Werkzeuge & Vorlagen</button>
+    </header>
 
-export default UnifiedEinklangWorkspace;
+    <nav className="sync-launch-links" aria-label="Tagesbetrieb">
+      <Link to="/app/bots"><Bot size={21} /><strong>Meine Bots</strong><span>Aufgaben, Kanäle und Bearbeitungsstand</span></Link>
+      <Link to="/app/bots/inbox?tab=appointments"><CalendarClock size={21} /><strong>Termine & Absagen</strong><span>Anfragen prüfen und Lücken nachbesetzen</span></Link>
+      <Link to="/app/bots/inbox"><Inbox size={21} /><strong>Posteingang</strong><span>Gespräche, Rückfragen und Bestellungen</span></Link>
+    </nav>
+
+    <section aria-label="Arbeitsfläche">
+      <div className="sync-section-head"><h2>{stage ? 'Ihre aktuelle Aufgabe' : 'Eine neue Aufgabe beginnen'}</h2><small className="sync-eyebrow">{stage ? 'VORSCHAU' : 'ERSTELLEN & AUTOMATISIEREN'}</small></div>
+      <form className="sync-composer" onSubmit={handleSubmit}>
+        <select className="sync-input" value={selectedId} aria-label="Werkzeug auswählen" onChange={(event) => setSelectedId(event.target.value as UnifiedCapabilityId)}>
+          {UNIFIED_CAPABILITIES.map((cap) => <option key={cap.id} value={cap.id}>{cap.shortLabel}</option>)}
+        </select>
+        <input className="sync-input" value={promptText} onChange={(event) => setPromptText(event.target.value)} placeholder={selectedCapability.placeholder}
+          aria-label="Was möchten Sie mit RealSync bauen oder automatisieren?" />
+        <button type="submit" className="sync-button sync-button--primary" disabled={!promptText.trim()}><ArrowRight size={16} /> Vorschau öffnen</button>
+      </form>
+      {!stage && <p>Wählen Sie ein Werkzeug und beschreiben Sie Ihre Aufgabe. Vorlagen und alle Programme finden Sie rechts.</p>}
+      {stage && <div ref={stageAnchor} className="rsu-stage-anchor">
+        <UnifiedCentralStage capability={stageCapability} projectName={stage.projectName} prompt={stage.prompt} runRevision={stage.revision}
+          onSelectCapabilityWithPrompt={(id, prompt) => launchOnPlane(id, prompt)} />
+      </div>}
+    </section>
+
+    <WorkspaceSidePanel open={toolsOpen} onClose={() => setToolsOpen(false)} title="Werkzeuge & Vorlagen">
+      <p>Eine Vorlage auswählen und auf der Arbeitsfläche öffnen. Alle bisherigen Programme und Abläufe bleiben hier erreichbar.</p>
+      {(['build', 'media', 'automation', 'platform'] as const).map((category) => <details key={category} open={category === 'build'}>
+        <summary>{{ build: 'Apps & Webseiten', media: 'Bilder, Video, Pitch & Print', automation: 'Automatisierungen & Bots', platform: 'Plattform' }[category]}</summary>
+        <div className="sync-tool-list">{UNIFIED_CAPABILITIES.filter((cap) => cap.category === category).map((cap) => <div key={cap.id}>
+          <button type="button" style={{ width: '100%' }} onClick={() => { setSelectedId(cap.id); setToolsOpen(false); }}><CapabilityIcon name={cap.icon} size={14} /> {cap.label}</button>
+          <div className="sync-tool-list">{cap.starterPrompts.map((prompt) => <button type="button" key={prompt} onClick={() => launchOnPlane(cap.id, prompt)}><Sparkles size={12} /> {prompt}</button>)}</div>
+        </div>)}</div>
+      </details>)}
+      <details id="rsu-everyday-automations"><summary>Alle 12 Alltags-Abläufe</summary>
+        <div className="sync-tool-list">{EVERYDAY_AUTOMATION_PRESETS.map((preset) => <div key={preset.id}>
+          <h3>{preset.title}</h3><p>{preset.subtitle}</p><small>{preset.groupLabel} · {preset.frequency}</small>
+          <p>Auslöser: {preset.trigger}<br />Vorbereitung: {preset.aiExecution}</p>
+          <button type="button" onClick={() => launchOnPlane(preset.capabilityId, preset.prompt, preset.title)}>Vorschau öffnen</button>
+          <Link to={preset.directRoute}>{preset.directRouteLabel} →</Link>
+        </div>)}</div>
+      </details>
+      <details id="rsu-platform-programs"><summary>Alle Programme</summary>
+        <div className="sync-tool-list">{CANONICAL_PLATFORM_PROGRAMS.map((program) => <div key={program.id}>
+          <Link to={program.primaryRoute}>{program.name}{program.registryId ? ` · ${resolveRegistryStatus(program.registryId)?.label ?? 'Status offen'}` : ''}</Link>
+          <div className="sync-tool-list">{program.subRoutes.map((route) => <Link key={route.to} to={route.to}>{route.label}</Link>)}</div>
+        </div>)}</div>
+      </details>
+    </WorkspaceSidePanel>
+  </div>;
+}

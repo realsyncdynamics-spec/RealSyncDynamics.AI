@@ -157,10 +157,28 @@ export function GovernanceSidebar() {
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="rs-side__brand-text">
-          <span className="rs-side__product">Governance OS</span>
+          <span className="rs-side__product">Sync &amp; AI</span>
           <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
         </span>
       </Link>
+
+      <div className="sync-shortcuts" aria-label="Arbeitsbereiche">
+        {[
+          { route: '/app/bots', label: 'Meine Bots', Icon: Bot },
+          { route: '/app/bots/inbox?tab=appointments', label: 'Termine & Absagen', Icon: CalendarClock },
+          { route: '/app/bots/inbox', label: 'Posteingang', Icon: MessagesSquare },
+          { route: '/app/studio', label: 'Erstellen', Icon: Sparkles },
+        ].map(({ route, label, Icon }) => {
+          const module = TAB_MODULES.find((item) => item.route === route.split('?')[0]);
+          const lock = lockFor({ route: route.split('?')[0]!, module });
+          return <Link key={route} to={route} className="rs-side__item"
+            aria-current={pathname === route ? 'page' : undefined}
+            title={lock.locked ? navLockTitle(label, lock) : undefined}>
+            <Icon className="rs-side__icon" aria-hidden="true" /><span>{label}</span>
+            {lock.locked && <Lock className="h-3 w-3" aria-label={navLockTitle(label, lock)} />}
+          </Link>;
+        })}
+      </div>
 
       {groups.map(({ group, shell, modules }) => {
         const isOpen = openGroups.has(group.id);

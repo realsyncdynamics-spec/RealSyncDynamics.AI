@@ -84,6 +84,8 @@ function renderShell(initial = '/app/home') {
 
 describe('GovernanceBrowserShell — Command Center', () => {
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.removeAttribute('open'); };
     vi.stubGlobal(
       'matchMedia',
       vi.fn().mockImplementation((query: string) => ({
@@ -138,6 +140,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
 
   it.each(['/app/home', '/app/evidence'])('entfernt die Website beim Modulwechsel von %s', (initial) => {
     renderShell(initial);
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
     expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
     // Modulwechsel ueber die Seitenleiste — der Weg, den der Desktop seit

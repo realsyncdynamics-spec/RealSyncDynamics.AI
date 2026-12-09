@@ -1,3 +1,4 @@
+import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -78,6 +79,7 @@ export function UnifiedCentralStage({
   runRevision,
   onSelectCapabilityWithPrompt,
 }: UnifiedCentralStageProps) {
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [tab, setTab] = useState<'live' | 'blueprint' | 'layers'>('live');
   const [device, setDevice] = useState<ViewportDevice>('desktop');
   const [progress, setProgress] = useState(12);
@@ -338,10 +340,17 @@ export function UnifiedCentralStage({
           )}
           <span className={`rsu-exec-pill ${isExecuting ? 'running' : 'done'}`}>
             <i />
-            {isExecuting ? `KI setzt live um · ${progress}%` : `Einsatzbereit · v${revisionCount}`}
+            {isExecuting ? `Vorschau wird aufgebaut · ${progress}%` : `Vorschau bereit · v${revisionCount}`}
           </span>
         </div>
 
+        <div className="sync-actions">
+          <button type="button" className="sync-button" onClick={() => setControlsOpen(true)}>Tools & Optionen</button>
+          <Link className="sync-button sync-button--primary" to={isBuildEngine ? buildStudioHandoffHref : capability.routes[0]?.to ?? '/app/modules'}>Programm öffnen</Link>
+        </div>
+      </div>
+
+      <WorkspaceSidePanel open={controlsOpen} onClose={() => setControlsOpen(false)} title="Aufgabe & Optionen">
         <div className="rsu-plane-actions">
           <div className="rsu-seg-btns" role="tablist" aria-label="Ebenen-Modus">
             <button
@@ -349,7 +358,7 @@ export function UnifiedCentralStage({
               role="tab"
               aria-selected={tab === 'live'}
               className={tab === 'live' ? 'active' : ''}
-              onClick={() => setTab('live')}
+              onClick={() => { setTab('live'); setControlsOpen(false); }}
             >
               <Eye size={13} /> Live-Ebene
             </button>
@@ -358,7 +367,7 @@ export function UnifiedCentralStage({
               role="tab"
               aria-selected={tab === 'blueprint'}
               className={tab === 'blueprint' ? 'active' : ''}
-              onClick={() => setTab('blueprint')}
+              onClick={() => { setTab('blueprint'); setControlsOpen(false); }}
             >
               <Code2 size={13} /> Architektur
             </button>
@@ -367,7 +376,7 @@ export function UnifiedCentralStage({
               role="tab"
               aria-selected={tab === 'layers'}
               className={tab === 'layers' ? 'active' : ''}
-              onClick={() => setTab('layers')}
+              onClick={() => { setTab('layers'); setControlsOpen(false); }}
             >
               <Layers size={13} /> 3 Schichten
             </button>
@@ -441,11 +450,6 @@ export function UnifiedCentralStage({
             </Link>
           ) : null}
         </div>
-      </div>
-
-      {/* Split Workspace: Left SYNC AI Co-Pilot & Steps | Right Live Observation Viewport */}
-      <div className="rsu-plane-split">
-        {/* LEFT COLUMN: KI-STEUERUNG & UMSETZUNGS-PROTOKOLL */}
         <aside className="rsu-copilot">
           <div className="rsu-copilot-top">
             <RealSyncOrbitalMark size={22} spinning={isExecuting} />
@@ -525,8 +529,10 @@ export function UnifiedCentralStage({
             </button>
           </form>
         </aside>
+      </WorkspaceSidePanel>
 
-        {/* RIGHT VIEWPORT: LIVE OBSERVATION STAGE */}
+      {/* The active result occupies the workspace; controls stay in the drawer. */}
+      <div className="rsu-plane-split">
         <div className="rsu-viewport">
           {tab === 'live' && (
             <>

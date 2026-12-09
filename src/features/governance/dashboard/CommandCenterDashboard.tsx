@@ -177,6 +177,8 @@ export function CommandCenterDashboard() {
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      <details className="sync-detail-section" data-testid="dashboard-setup-details">
+        <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />
       {activeTenantId && (
         <div className="mx-4 sm:mx-6 my-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -209,12 +211,12 @@ export function CommandCenterDashboard() {
           So sieht es eingerichtet aus: <Link to="/app/beispiel">Dashboard mit erfundenen Beispieldaten ansehen</Link>
         </p>
       )}
+      </details>
       {/* Detailansicht: das bestehende Cockpit bleibt vollständig erhalten,
           ist aber nachgelagert. Während der Einrichtung zugeklappt — sonst
           dominieren Null- und Leerzustände den ersten Eindruck. */}
       <details
         className="rs-start-details"
-        open={!activeTenantId || startModel.complete}
         data-testid="dashboard-details"
       >
         <summary>

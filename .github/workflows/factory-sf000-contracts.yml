@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - factory/sf-000-contract-consolidation-20261120
+      - factory/sf-009-closed-loop-contract
     paths:
       - .github/workflows/factory-sf000-contracts.yml
       - apps/factory-worker/consolidation/**
@@ -15,6 +16,7 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - factory/sf-006-offline-ci-20261120
+      - factory/sf-000-contract-consolidation-20261120
     paths:
       - .github/workflows/factory-sf000-contracts.yml
       - apps/factory-worker/consolidation/**
@@ -31,7 +33,7 @@ concurrency:
 
 jobs:
   offline-contracts:
-    name: Six synthetic suites (no deploy)
+    name: Seven synthetic suites (no deploy)
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -57,16 +59,18 @@ jobs:
             apps/factory-worker/integration/index.mjs \
             apps/factory-worker/integration/contract-projection.mjs \
             apps/factory-worker/consolidation/status-compat.mjs \
+            apps/factory-worker/consolidation/release-chain.mjs \
             apps/factory-worker/handoff/test/handoff.test.mjs \
             apps/factory-worker/loop/test/engine.test.mjs \
             apps/factory-worker/integration/test/compose.test.mjs \
             apps/factory-worker/integration/test/integration.test.mjs \
             apps/factory-worker/integration/test/contract-projection.test.mjs \
-            apps/factory-worker/consolidation/test/status-compat.test.mjs
+            apps/factory-worker/consolidation/test/status-compat.test.mjs \
+            apps/factory-worker/consolidation/test/release-chain.test.mjs
           do
             node --check "$file"
           done
-      - name: Execute six negative and real-module import suites
+      - name: Execute seven negative and real-module import suites
         shell: bash
         run: |
           set -euo pipefail
@@ -76,4 +80,5 @@ jobs:
             apps/factory-worker/integration/test/compose.test.mjs \
             apps/factory-worker/integration/test/integration.test.mjs \
             apps/factory-worker/consolidation/test/status-compat.test.mjs \
+            apps/factory-worker/consolidation/test/release-chain.test.mjs \
             apps/factory-worker/integration/test/contract-projection.test.mjs

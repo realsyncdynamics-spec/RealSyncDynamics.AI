@@ -239,7 +239,17 @@ function SiteOsInner() {
 
         {/* AI Builder */}
         <Card className="mb-6 border-[#333] bg-[#222]">
-          <CardHeader title="Website erzeugen" subtitle="Beschreibung eingeben — Compliance-Gerüst wird regelbasiert erzeugt." />
+          <CardHeader
+            title="Website erzeugen"
+            subtitle="Beschreibung eingeben — Compliance-Gerüst wird regelbasiert erzeugt."
+            action={
+              <Link to="/build?kind=website">
+                <Button variant="ghost" size="sm" className="text-[#d4a574]">
+                  Builder öffnen
+                </Button>
+              </Link>
+            }
+          />
           <CardBody>
             <div className="flex flex-col gap-3 sm:flex-row">
               <input

@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
-  AudioLines,
+  Bot,
   Globe,
-  LayoutGrid,
   Plus,
-  Shield,
   SlidersHorizontal,
   Terminal as TerminalIcon,
 } from 'lucide-react';
@@ -85,10 +83,6 @@ export function UnifiedEinklangWorkspace({
   const stageCapability =
     UNIFIED_CAPABILITIES.find((cap) => cap.id === stage?.capabilityId) ?? selectedCapability;
 
-  const govStatus = resolveRegistryStatus('governance-runtime-core');
-  const voiceStatus = resolveRegistryStatus('channel-bots');
-  const builderStatus = resolveRegistryStatus('web-builder');
-
   function launchOnPlane(
     capabilityId: UnifiedCapabilityId,
     customPrompt?: string,
@@ -105,7 +99,7 @@ export function UnifiedEinklangWorkspace({
       prompt,
       projectName:
         explicitTitle ??
-        extractProjectName(prompt, effectiveTenantLabel ?? `RealSync · ${cap.shortLabel}`),
+        extractProjectName(prompt, effectiveTenantLabel ?? `Sync.AI · ${cap.shortLabel}`),
       revision: (previous?.revision ?? 0) + 1,
     }));
     setPromptText('');
@@ -128,11 +122,15 @@ export function UnifiedEinklangWorkspace({
       className={`rsu-root ${embedded ? 'rsu-root--embedded' : 'rsu-root--standalone'}`}
       data-testid="unified-einklang-workspace"
     >
-      {/* ULTRA-MINIMAL TOP BAR: Brand | [ Grok · Browser · Terminal ] | Actions */}
+      {/* ULTRA-MINIMAL TOP BAR: Sync.AI | [ Grok · Browser · Terminal ] | Actions */}
       <header className="rsu-min-topbar">
-        <Link to={embedded ? '/app/dashboard' : '/'} className="rsu-min-brand" onClick={resetToCleanHome}>
-          <RealSyncOrbitalMark size={26} />
-          <span>realsyncdynamicsai.de</span>
+        <Link
+          to={embedded ? '/app/dashboard' : '/'}
+          className="rsu-min-brand"
+          onClick={resetToCleanHome}
+        >
+          <RealSyncOrbitalMark size={24} />
+          <span>Sync.AI</span>
         </Link>
 
         <nav className="rsu-top-modes" role="tablist" aria-label="Arbeitsmodus">
@@ -175,12 +173,16 @@ export function UnifiedEinklangWorkspace({
               type="button"
               className="rsu-min-btn"
               onClick={resetToCleanHome}
-              title="Zurück zur ruhigen Startebene"
+              title="Neuer Start"
             >
               <Plus size={13} />
               <span>Neu</span>
             </button>
           )}
+          <Link to="/app/bots" className="rsu-min-btn">
+            <Bot size={13} />
+            <span>Meine Bots</span>
+          </Link>
           <button
             type="button"
             className="rsu-min-btn"
@@ -195,7 +197,7 @@ export function UnifiedEinklangWorkspace({
               to={inventory.hasTenant ? '/app/dashboard' : '/welcome?next=%2Fapp%2Fdashboard'}
               className="rsu-login-pill"
             >
-              <span>{inventory.hasTenant ? effectiveTenantLabel ?? 'Workspace' : 'Login'}</span>
+              <span>{inventory.hasTenant ? 'Workspace' : 'Login'}</span>
               <ArrowUpRight size={12} />
             </Link>
           )}
@@ -236,27 +238,17 @@ export function UnifiedEinklangWorkspace({
             />
           </div>
         ) : (
-          /* CLEAN GROK HOME SCREEN — 1:1 USER'S ORBITAL DESIGN */
-          <section className="rsu-grok-home" aria-label="Grok Startebene">
+          /* PURE GROK HERO: NUR DAS FOTOREALISTISCHE WEISSE LOCH + Sync.AI */
+          <section className="rsu-grok-home" aria-label="Sync.AI Startebene">
             <div className="rsu-grok-center">
-              <p className="rsu-eyebrow">
-                {effectiveTenantLabel
-                  ? `REALSYNC · ${effectiveTenantLabel.toUpperCase()} · INTELLIGENCE IN SYNC`
-                  : 'REALSYNC · INTELLIGENCE IN SYNC'}
-              </p>
-
               <PhotorealOrbitalHero3D isExecuting={stageExecuting} compact={embedded} />
 
-              <h1 className="rsu-grok-h1">
-                Ein System.
-                <br />
-                Alles im Einklang.
+              <h1 className="rsu-sync-wordmark">
+                Sync<span>.AI</span>
               </h1>
-              <p className="rsu-grok-sub">KI steuern. Anfragen verbinden. Digital wachsen.</p>
 
-              {/* THE GROK PILL INPUT BAR */}
               <form className="rsu-grok-pill" onSubmit={handleSubmit}>
-                <RealSyncOrbitalMark size={24} />
+                <RealSyncOrbitalMark size={22} />
                 <span className="rsu-grok-sep" aria-hidden="true" />
                 <select
                   className="rsu-grok-select"
@@ -279,7 +271,7 @@ export function UnifiedEinklangWorkspace({
                   type="text"
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  placeholder="Was möchten Sie mit RealSync bewegen?"
+                  placeholder="Fragen, bauen oder automatisieren …"
                   aria-label="Was möchten Sie mit RealSync bauen oder automatisieren?"
                 />
 
@@ -293,7 +285,6 @@ export function UnifiedEinklangWorkspace({
                 </button>
               </form>
 
-              {/* ONE QUIET ROW OF TINY GROK QUICK-PILLS ("klein drunter") */}
               <div className="rsu-quiet-pills" aria-label="Schnellwahl">
                 {QUICK_GROK_PILLS.map((item) => (
                   <button
@@ -308,38 +299,6 @@ export function UnifiedEinklangWorkspace({
                     {item.label}
                   </button>
                 ))}
-              </div>
-
-              {/* 3 QUIET REGISTRY-BACKED SYSTEM PILLS FROM SCREENSHOT */}
-              <div className="rsu-status-trio">
-                <Link to="/app/compliance" className="rsu-status-pill">
-                  <Shield size={12} />
-                  <span>Governance OS{govStatus ? ` · ${govStatus.label}` : ''}</span>
-                </Link>
-                <Link to="/app/bots" className="rsu-status-pill">
-                  <AudioLines size={12} />
-                  <span>Voice Agent{voiceStatus ? ` · ${voiceStatus.label}` : ''}</span>
-                </Link>
-                <Link to="/build" className="rsu-status-pill">
-                  <LayoutGrid size={12} />
-                  <span>Builder{builderStatus ? ` · ${builderStatus.label}` : ''}</span>
-                </Link>
-                {inventory.funnel.domain && (
-                  <button
-                    type="button"
-                    className="rsu-status-pill rsu-status-pill--gold"
-                    onClick={() =>
-                      launchOnPlane(
-                        'landingpage',
-                        `Moderne Website & Landingpage für ${inventory.funnel.domain} mit klaren Leistungen und Kontaktformular.`,
-                        inventory.funnel.domain ?? undefined,
-                      )
-                    }
-                  >
-                    <Globe size={12} />
-                    <span>{inventory.funnel.domain} bauen →</span>
-                  </button>
-                )}
               </div>
 
               {inventory.hasTenant && inventory.sites.length > 0 && (
@@ -360,39 +319,6 @@ export function UnifiedEinklangWorkspace({
                 </div>
               )}
             </div>
-
-            {/* BOTTOM 3-COLUMN SIGNATURE FROM SCREENSHOT */}
-            <footer className="rsu-min-footer">
-              <div className="rsu-min-cols">
-                <Link to="/app/compliance" className="rsu-min-col">
-                  <Shield size={20} strokeWidth={1.4} />
-                  <div>
-                    <strong>Governance OS</strong>
-                    <span>KI unter Ihrer Kontrolle.</span>
-                  </div>
-                </Link>
-                <Link to="/app/bots" className="rsu-min-col">
-                  <AudioLines size={20} strokeWidth={1.4} />
-                  <div>
-                    <strong>Meine Bots &amp; Voice</strong>
-                    <span>Verbindungen, die bleiben.</span>
-                  </div>
-                </Link>
-                <Link to="/build" className="rsu-min-col">
-                  <LayoutGrid size={20} strokeWidth={1.4} />
-                  <div>
-                    <strong>Landingpage Builder</strong>
-                    <span>Ihr Auftritt. Auf den Punkt.</span>
-                  </div>
-                </Link>
-              </div>
-
-              <div className="rsu-min-origin">
-                <i />
-                <span>Made in Thüringen. Für den Mittelstand.</span>
-                <i />
-              </div>
-            </footer>
           </section>
         )}
       </main>

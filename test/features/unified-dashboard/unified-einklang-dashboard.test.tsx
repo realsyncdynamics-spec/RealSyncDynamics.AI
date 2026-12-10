@@ -126,7 +126,9 @@ describe('Minimalist Grok · Browser · Terminal Dashboard', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Alles im Einklang\./i)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sync.AI');
+    expect(screen.getByTestId('photoreal-orbital-hero-3d')).toBeTruthy();
+    expect(screen.queryByText(/Alles im Einklang/i)).toBeNull();
     expect(screen.queryByTestId('unified-einklang-stage')).toBeNull();
     expect(screen.getByRole('link', { name: /Meine Bots/i })).toHaveAttribute('href', '/app/bots');
 

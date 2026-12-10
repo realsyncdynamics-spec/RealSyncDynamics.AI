@@ -13,6 +13,8 @@ interface OnboardingState {
   openingHours: string;
   holidays: boolean;
   voiceProvider: VoiceProvider;
+  cloneVoice: boolean;
+  cloneSampleNote: string;
   consentAi: boolean;
   consentTelephony: boolean;
   consentPrivacy: boolean;
@@ -49,6 +51,8 @@ export function VoiceAgentOnboarding() {
     openingHours: 'Mo–Fr 08:00–18:00',
     holidays: true,
     voiceProvider: 'grok',
+    cloneVoice: false,
+    cloneSampleNote: '',
     consentAi: false,
     consentTelephony: false,
     consentPrivacy: false,
@@ -177,9 +181,32 @@ export function VoiceAgentOnboarding() {
                 </div>
               </button>
             </div>
-            <p className="mt-3 text-xs text-[#a3a3a3]">
-              Die Auswahl wird in der Konfiguration gespeichert. Die eigentliche Stimme (aus 28 Grok-Stimmen oder ElevenLabs-Katalog) wählen Sie im nächsten Schritt der Einrichtung.
-            </p>
+            <div className="mt-4 border-t border-[#333] pt-4">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={state.cloneVoice}
+                  onChange={(e) => update({ cloneVoice: e.target.checked })}
+                  className="mt-1 accent-[#d4a574]"
+                />
+                <span>Eigene Stimme klonen (ca. 30–60 Sekunden Sample nötig)</span>
+              </label>
+              {state.cloneVoice && (
+                <label className="mt-3 block text-sm">
+                  Hinweis zum Sample (optional)
+                  <textarea
+                    className="mt-1 w-full border border-[#444] bg-[#1a1a1a] px-3 py-2 text-white focus:border-[#d4a574] focus:outline-none"
+                    rows={2}
+                    value={state.cloneSampleNote}
+                    onChange={(e) => update({ cloneSampleNote: e.target.value })}
+                    placeholder="z. B. Aufnahme erfolgt später / Datei wird separat hochgeladen"
+                  />
+                </label>
+              )}
+              <p className="mt-3 text-xs text-[#a3a3a3]">
+                Bei aktivem Cloning wird die gewählte Anbieter-API für die Stimm-Kopie genutzt. Das Sample selbst wird nicht hier hochgeladen – nur die Absicht und ein Hinweis gespeichert.
+              </p>
+            </div>
           </div>
         )}
 
@@ -247,7 +274,7 @@ export function VoiceAgentOnboarding() {
                 <li>Branche: {INDUSTRIES.find((i) => i.id === state.industry)?.label ?? '—'}</li>
                 <li>Betrieb: {state.businessName || '—'}</li>
                 <li>Übergabe: {state.handoverContact || '—'}</li>
-                <li>Stimme: {state.voiceProvider === 'grok' ? 'Grok Voice (xAI)' : 'ElevenLabs'}</li>
+                <li>Stimme: {state.voiceProvider === 'grok' ? 'Grok Voice (xAI)' : 'ElevenLabs'}{state.cloneVoice ? ' (eigene Stimme klonen)' : ''}</li>
                 <li>Kalender: {state.calendar}</li>
                 <li>Zeiten: {state.openingHours}</li>
                 <li>Freigaben: {state.consentAi ? 'KI-Offenlegung ✓' : 'KI-Offenlegung fehlt'}</li>

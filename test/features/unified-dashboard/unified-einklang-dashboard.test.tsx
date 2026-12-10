@@ -18,6 +18,7 @@ const CSS_SRC = readFileSync('src/styles/unified-einklang-dashboard.css', 'utf8'
 const HERO3D_SRC = readFileSync('src/features/unified-dashboard/PhotorealOrbitalHero3D.tsx', 'utf8');
 const TERM_SRC = readFileSync('src/features/unified-dashboard/SyncMinimalTerminal.tsx', 'utf8');
 const BROWSER_SRC = readFileSync('src/features/unified-dashboard/MinimalBrowserSurface.tsx', 'utf8');
+const SITEOS_VIEW_SRC = readFileSync('src/features/siteos/SiteOsDashboardView.tsx', 'utf8');
 
 function routeRegisteredInApp(rawHref: string): boolean {
   const cleanPath = rawHref.split('?')[0]!.split('#')[0]!;
@@ -113,6 +114,9 @@ describe('Minimalist Grok · Browser · Terminal Dashboard', () => {
     expect(BROWSER_SRC).not.toMatch(forbiddenBlue);
     expect(HERO3D_SRC).not.toContain('Math.random(');
     expect(TERM_SRC).not.toContain('Math.random(');
+    expect(SITEOS_VIEW_SRC).not.toMatch(forbiddenBlue);
+    expect(SITEOS_VIEW_SRC).toContain('UnifiedEinklangWorkspace');
+    expect(SITEOS_VIEW_SRC).not.toContain('Websites mit eingebauter Governance');
   });
 
   it('startet minimalistisch im Grok-Orbital-Design und öffnet bei Eingabe den Grok + Browser/Terminal Split', async () => {

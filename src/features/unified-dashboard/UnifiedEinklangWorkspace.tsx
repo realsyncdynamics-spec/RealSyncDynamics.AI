@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -33,6 +33,8 @@ import '../../styles/workspace-layout.css';
 interface UnifiedEinklangWorkspaceProps {
   embedded?: boolean;
   tenantLabel?: string | null;
+  initialCapability?: UnifiedCapabilityId;
+  headerActions?: ReactNode;
 }
 
 type DashboardMode = 'grok' | 'browser' | 'terminal';
@@ -54,6 +56,8 @@ const QUICK_GROK_PILLS: readonly { id: UnifiedCapabilityId; label: string }[] = 
 export function UnifiedEinklangWorkspace({
   embedded = false,
   tenantLabel = null,
+  initialCapability = 'landingpage',
+  headerActions,
 }: UnifiedEinklangWorkspaceProps) {
   const bridge = useLiveWorkspaceBridge();
   const { inventory } = bridge;
@@ -61,7 +65,7 @@ export function UnifiedEinklangWorkspace({
 
   const [mode, setMode] = useState<DashboardMode>('grok');
   const [browserTarget, setBrowserTarget] = useState<string>('');
-  const [selectedId, setSelectedId] = useState<UnifiedCapabilityId>('landingpage');
+  const [selectedId, setSelectedId] = useState<UnifiedCapabilityId>(initialCapability);
   const [promptText, setPromptText] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [stageExecuting, setStageExecuting] = useState(false);
@@ -165,6 +169,7 @@ export function UnifiedEinklangWorkspace({
         </nav>
 
         <div className="rsu-min-right">
+          {headerActions}
           {(stage !== null || mode !== 'grok') && (
             <button
               type="button"
@@ -216,6 +221,8 @@ export function UnifiedEinklangWorkspace({
             inventory={inventory}
             embeddedInShell={embedded}
             onLaunchTask={(capId, nextPrompt, title) => launchOnPlane(capId, nextPrompt, title)}
+            onRunLiveScan={bridge.runLiveSiteScan}
+            onExecuteAgentRun={bridge.executeSiteAgentRun}
           />
         ) : mode === 'terminal' ? (
           <div className="rsu-standalone-term-wrap">
@@ -334,6 +341,24 @@ export function UnifiedEinklangWorkspace({
                   </button>
                 )}
               </div>
+
+              {inventory.hasTenant && inventory.sites.length > 0 && (
+                <div className="rsu-quiet-pills" aria-label="Gespeicherte Websites">
+                  {inventory.sites.slice(0, 4).map((site) => (
+                    <Link
+                      key={site.slug}
+                      to={`/builder/${encodeURIComponent(site.slug)}`}
+                      className="rsu-status-pill"
+                    >
+                      <Globe size={11} />
+                      <span>
+                        {site.name} · v{site.version}
+                      </span>
+                      <ArrowUpRight size={11} />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* BOTTOM 3-COLUMN SIGNATURE FROM SCREENSHOT */}

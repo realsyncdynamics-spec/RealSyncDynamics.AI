@@ -6,9 +6,16 @@ import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 import { sha256Hex } from '../../lib/provenance';
 import { registerProvenance } from '../provenance/provenanceApi';
 import {
+  approveAgentRun,
   buildSite,
   errorMessage as siteOsErrorMessage,
+  listAgentRuns,
+  listScans,
   listSites,
+  runAgent,
+  runScan,
+  type AgentRunRow,
+  type ScanRow,
   type SiteOverviewRow,
 } from '../siteos/siteOsApi';
 import { createBot, listBots, listConversations } from '../bots/api';
@@ -37,6 +44,8 @@ export interface LiveWorkspaceInventory {
   activationComplete: boolean;
   guidePercent: number | null;
   sites: SiteOverviewRow[];
+  siteScans: ScanRow[];
+  siteAgentRuns: AgentRunRow[];
   bots: Bot[];
   inboxConversationCount: number | null;
   workflows: SavedWorkflowSummary[];
@@ -54,6 +63,8 @@ export function useLiveWorkspaceBridge() {
   const [activationComplete, setActivationComplete] = useState(false);
   const [guidePercent, setGuidePercent] = useState<number | null>(null);
   const [sites, setSites] = useState<SiteOverviewRow[]>([]);
+  const [siteScans, setSiteScans] = useState<ScanRow[]>([]);
+  const [siteAgentRuns, setSiteAgentRuns] = useState<AgentRunRow[]>([]);
   const [bots, setBots] = useState<Bot[]>([]);
   const [inboxConversationCount, setInboxConversationCount] = useState<number | null>(null);
   const [workflows, setWorkflows] = useState<SavedWorkflowSummary[]>([]);
@@ -77,6 +88,8 @@ export function useLiveWorkspaceBridge() {
   const refreshInventory = useCallback(async () => {
     if (!activeTenantId || !isSupabaseConfigured()) {
       setSites([]);
+      setSiteScans([]);
+      setSiteAgentRuns([]);
       setBots([]);
       setInboxConversationCount(null);
       setWorkflows([]);
@@ -92,6 +105,8 @@ export function useLiveWorkspaceBridge() {
 
     const [
       sitesRes,
+      scansRes,
+      runsRes,
       botsRes,
       convRes,
       wfRes,
@@ -101,6 +116,8 @@ export function useLiveWorkspaceBridge() {
       guideRes,
     ] = await Promise.allSettled([
       listSites(activeTenantId),
+      listScans(activeTenantId, 8),
+      listAgentRuns(activeTenantId),
       listBots(activeTenantId),
       listConversations(activeTenantId, 50),
       sb
@@ -121,6 +138,8 @@ export function useLiveWorkspaceBridge() {
     ]);
 
     setSites(sitesRes.status === 'fulfilled' ? sitesRes.value : []);
+    setSiteScans(scansRes.status === 'fulfilled' ? scansRes.value : []);
+    setSiteAgentRuns(runsRes.status === 'fulfilled' ? runsRes.value : []);
     setBots(botsRes.status === 'fulfilled' ? botsRes.value : []);
     setInboxConversationCount(convRes.status === 'fulfilled' ? convRes.value.length : null);
 
@@ -268,6 +287,63 @@ export function useLiveWorkspaceBridge() {
     [activeTenantId],
   );
 
+  /** Führt einen echten Live-Website-Scan (`siteos/scan`) für den aktiven Mandanten aus. */
+  const runLiveSiteScan = useCallback(
+    async (
+      url: string,
+    ): Promise<{ ok: true; health: number; findingsCount: number } | { ok: false; message: string }> => {
+      if (!activeTenantId || !isSupabaseConfigured()) {
+        return { ok: false, message: 'Bitte anmelden, um einen Live-Scan im Mandanten zu speichern.' };
+      }
+      const res = await runScan({
+        tenant_id: activeTenantId,
+        url: url.trim(),
+        trigger: 'manual',
+      });
+      if (res.kind !== 'ok') {
+        return { ok: false, message: siteOsErrorMessage(res) };
+      }
+      await refreshInventory();
+      return {
+        ok: true,
+        health: res.data.scores.health,
+        findingsCount: res.data.findings.length,
+      };
+    },
+    [activeTenantId, refreshInventory],
+  );
+
+  /** Gibt einen wartenden SiteOS-Agentenlauf frei (falls nötig) und führt ihn aus. */
+  const executeSiteAgentRun = useCallback(
+    async (
+      run: AgentRunRow,
+    ): Promise<{ ok: true; note: string } | { ok: false; message: string }> => {
+      if (!activeTenantId || !isSupabaseConfigured()) {
+        return { ok: false, message: 'Kein aktiver Mandant.' };
+      }
+      if (run.status === 'awaiting_approval') {
+        const approval = await approveAgentRun(activeTenantId, run.id);
+        if (approval.kind !== 'ok') {
+          return { ok: false, message: siteOsErrorMessage(approval) };
+        }
+      }
+      const res = await runAgent(activeTenantId, run.id);
+      if (res.kind !== 'ok') {
+        return { ok: false, message: siteOsErrorMessage(res) };
+      }
+      await refreshInventory();
+      const fixed = res.data.applied?.length ?? 0;
+      return {
+        ok: true,
+        note:
+          fixed > 0
+            ? `${fixed} Befund(e) behoben und neue Version gespeichert.`
+            : 'Agentenlauf abgeschlossen.',
+      };
+    },
+    [activeTenantId, refreshInventory],
+  );
+
   const inventory: LiveWorkspaceInventory = {
     loading,
     hasTenant: Boolean(activeTenantId),
@@ -276,6 +352,8 @@ export function useLiveWorkspaceBridge() {
     activationComplete,
     guidePercent,
     sites,
+    siteScans,
+    siteAgentRuns,
     bots,
     inboxConversationCount,
     workflows,
@@ -288,6 +366,8 @@ export function useLiveWorkspaceBridge() {
     inventory,
     refreshInventory,
     saveSiteToTenant,
+    runLiveSiteScan,
+    executeSiteAgentRun,
     createBotInTenant,
     createWorkflowInTenant,
     hashAndRegisterAsset,

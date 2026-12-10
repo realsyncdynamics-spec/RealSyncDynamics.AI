@@ -5,11 +5,13 @@ import {
   ArrowUpRight,
   Globe,
   Home,
+  Radar,
   RotateCw,
   Search,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import type { AgentRunRow } from '../siteos/siteOsApi';
 import type { UnifiedCapabilityId } from './unifiedCatalog';
 import type { LiveWorkspaceInventory } from './useLiveWorkspaceBridge';
 
@@ -18,6 +20,12 @@ interface MinimalBrowserSurfaceProps {
   inventory?: LiveWorkspaceInventory;
   embeddedInShell?: boolean;
   onLaunchTask: (capId: UnifiedCapabilityId, prompt: string, title?: string) => void;
+  onRunLiveScan?: (
+    url: string,
+  ) => Promise<{ ok: true; health: number; findingsCount: number } | { ok: false; message: string }>;
+  onExecuteAgentRun?: (
+    run: AgentRunRow,
+  ) => Promise<{ ok: true; note: string } | { ok: false; message: string }>;
 }
 
 const SPEED_DIAL = [
@@ -36,6 +44,8 @@ export function MinimalBrowserSurface({
   inventory,
   embeddedInShell = false,
   onLaunchTask,
+  onRunLiveScan,
+  onExecuteAgentRun,
 }: MinimalBrowserSurfaceProps) {
   const navigate = useNavigate();
   const [address, setAddress] = useState(
@@ -44,9 +54,18 @@ export function MinimalBrowserSurface({
   const [activeDomain, setActiveDomain] = useState<string | null>(
     initialTarget || inventory?.funnel.domain || null,
   );
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanFeedback, setScanFeedback] = useState<string | null>(null);
+  const [runBusyId, setRunBusyId] = useState<string | null>(null);
+
+  const openAgentRuns =
+    inventory?.siteAgentRuns?.filter(
+      (r) => r.status === 'queued' || r.status === 'awaiting_approval',
+    ) ?? [];
 
   const handleOmniSubmit = (e: FormEvent) => {
     e.preventDefault();
+    setScanFeedback(null);
     const raw = address.trim();
     if (!raw || raw === 'realsync://start') {
       setActiveDomain(null);
@@ -54,13 +73,11 @@ export function MinimalBrowserSurface({
       return;
     }
 
-    // 1. Internal route
     if (raw.startsWith('/')) {
       navigate(raw);
       return;
     }
 
-    // 2. Domain or URL
     const looksLikeUrl =
       /^https?:\/\//i.test(raw) || (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(raw) && !raw.includes(' '));
     if (looksLikeUrl) {
@@ -71,13 +88,11 @@ export function MinimalBrowserSurface({
       return;
     }
 
-    // 3. Omnibox AI prompt -> build directly with Grok inside the Browser!
     onLaunchTask('landingpage', raw);
   };
 
   return (
     <div className="rsu-browser" data-testid="minimal-browser-surface">
-      {/* Minimalist 40px Browser Chrome */}
       <div className="rsu-browser-bar">
         <div className="rsu-browser-nav">
           <button
@@ -85,6 +100,7 @@ export function MinimalBrowserSurface({
             className="rsu-bicon"
             onClick={() => {
               setActiveDomain(null);
+              setScanFeedback(null);
               setAddress('realsync://start');
             }}
             title="Browser-Start"
@@ -123,13 +139,12 @@ export function MinimalBrowserSurface({
           </button>
         </form>
 
-        <Link to="/build" className="rsu-baction">
+        <Link to="/build?kind=website" className="rsu-baction">
           <span>Studio</span>
           <ArrowUpRight size={12} />
         </Link>
       </div>
 
-      {/* Minimalist Browser Canvas */}
       <div className="rsu-browser-canvas">
         {activeDomain ? (
           <div className="rsu-browser-target">
@@ -154,12 +169,37 @@ export function MinimalBrowserSurface({
                 <span>Mit Grok live im Browser neu bauen</span>
               </button>
 
+              {inventory?.hasTenant && onRunLiveScan && (
+                <button
+                  type="button"
+                  className="rsu-bpill"
+                  disabled={scanBusy}
+                  onClick={async () => {
+                    setScanBusy(true);
+                    setScanFeedback(null);
+                    const targetUrl = /^https?:\/\//i.test(address)
+                      ? address
+                      : `https://${activeDomain}`;
+                    const res = await onRunLiveScan(targetUrl);
+                    setScanBusy(false);
+                    setScanFeedback(
+                      res.ok
+                        ? `✓ Live-Scan gespeichert: Health ${res.health}/100 · ${res.findingsCount} Befund(e)`
+                        : res.message,
+                    );
+                  }}
+                >
+                  <Radar size={13} />
+                  <span>{scanBusy ? 'Scanne …' : 'Live-Scan im Workspace'}</span>
+                </button>
+              )}
+
               <Link
                 to={`/audit?domain=${encodeURIComponent(activeDomain)}`}
                 className="rsu-bpill"
               >
                 <ShieldCheck size={13} />
-                <span>DSGVO- &amp; Security-Scan (/audit)</span>
+                <span>Öffentlicher Check (/audit)</span>
               </Link>
 
               {embeddedInShell ? (
@@ -188,6 +228,8 @@ export function MinimalBrowserSurface({
                 </Link>
               )}
             </div>
+
+            {scanFeedback && <p className="rsu-mono">{scanFeedback}</p>}
           </div>
         ) : (
           <div className="rsu-browser-home">
@@ -208,19 +250,57 @@ export function MinimalBrowserSurface({
 
             {inventory?.hasTenant && inventory.sites.length > 0 && (
               <div className="rsu-browser-sites">
-                <span className="rsu-mono">IHRE PROJEKTE ({inventory.sites.length})</span>
+                <span className="rsu-mono">GESPEICHERTE WEBSITES ({inventory.sites.length})</span>
                 <div className="rsu-browser-sites-list">
-                  {inventory.sites.slice(0, 4).map((s) => (
-                    <Link
-                      key={s.slug}
-                      to={`/builder/${encodeURIComponent(s.slug)}`}
-                      className="rsu-bpill"
-                    >
-                      <span>{s.name}</span>
-                      <ArrowUpRight size={11} />
-                    </Link>
+                  {inventory.sites.slice(0, 6).map((s) => (
+                    <span key={s.slug} className="rsu-saved-pair">
+                      <Link
+                        to={`/builder/${encodeURIComponent(s.slug)}`}
+                        className="rsu-bpill"
+                      >
+                        <span>
+                          {s.name} · v{s.version}
+                          {s.health !== null ? ` (${s.health})` : ''}
+                        </span>
+                        <ArrowUpRight size={11} />
+                      </Link>
+                      <Link
+                        to={`/builder/${encodeURIComponent(s.slug)}/code`}
+                        className="rsu-bpill"
+                      >
+                        <span>Code</span>
+                      </Link>
+                    </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {inventory?.hasTenant && openAgentRuns.length > 0 && onExecuteAgentRun && (
+              <div className="rsu-browser-sites">
+                <span className="rsu-mono">WARTENDE SITE-AGENTEN ({openAgentRuns.length})</span>
+                <div className="rsu-browser-sites-list">
+                  {openAgentRuns.slice(0, 3).map((run) => (
+                    <button
+                      key={run.id}
+                      type="button"
+                      className="rsu-bpill"
+                      disabled={runBusyId !== null}
+                      onClick={async () => {
+                        setRunBusyId(run.id);
+                        const res = await onExecuteAgentRun(run);
+                        setRunBusyId(null);
+                        setScanFeedback(res.ok ? res.note : res.message);
+                      }}
+                    >
+                      <span>
+                        {run.agent} ·{' '}
+                        {run.status === 'awaiting_approval' ? 'Freigeben & starten' : 'Starten'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {scanFeedback && <p className="rsu-mono">{scanFeedback}</p>}
               </div>
             )}
           </div>

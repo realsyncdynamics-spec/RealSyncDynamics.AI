@@ -16,6 +16,8 @@ import DefaultWorkspace, {
 const APP_SRC = readFileSync('src/App.tsx', 'utf8');
 const CSS_SRC = readFileSync('src/styles/unified-einklang-dashboard.css', 'utf8');
 const HERO3D_SRC = readFileSync('src/features/unified-dashboard/PhotorealOrbitalHero3D.tsx', 'utf8');
+const TERM_SRC = readFileSync('src/features/unified-dashboard/SyncMinimalTerminal.tsx', 'utf8');
+const BROWSER_SRC = readFileSync('src/features/unified-dashboard/MinimalBrowserSurface.tsx', 'utf8');
 
 function routeRegisteredInApp(rawHref: string): boolean {
   const cleanPath = rawHref.split('?')[0]!.split('#')[0]!;
@@ -26,7 +28,7 @@ function routeRegisteredInApp(rawHref: string): boolean {
   return new RegExp(`path="${escaped}"`).test(APP_SRC);
 }
 
-describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & Farbregel', () => {
+describe('Minimalist Grok · Browser · Terminal Dashboard', () => {
   it('stellt den Einstieg für die lazy geladenen Studio-Routen bereit', () => {
     expect(DefaultWorkspace).toBe(UnifiedEinklangWorkspace);
   });
@@ -69,7 +71,7 @@ describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & 
     }
   });
 
-  it('referenziert für alle 9 strategischen SYNC-Produkte existierende fotorealistische 3D-Renders in public/', () => {
+  it('referenziert für alle 9 strategischen SYNC-Produkte existierende Assets in public/', () => {
     expect(STRATEGIC_SYNC_PRODUCTS.length).toBe(9);
     for (const prod of STRATEGIC_SYNC_PRODUCTS) {
       expect(
@@ -79,7 +81,7 @@ describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & 
     }
   });
 
-  it('liest jeden gesetzten registryId ehrlich aus implementation-status.ts auf', () => {
+  it('löst jeden gesetzten registryId ehrlich aus implementation-status.ts auf', () => {
     for (const cap of UNIFIED_CAPABILITIES) {
       if (cap.registryId) {
         expect(resolveRegistryStatus(cap.registryId), `Unbekannte registryId ${cap.registryId}`).not.toBeNull();
@@ -103,14 +105,17 @@ describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & 
     }
   });
 
-  it('hält die Farbregel „kein Blau/Cyan“ sowie „kein Math.random()“ in Stylesheet und 3D-Hero ein', () => {
+  it('hält die Farbregel „kein Blau/Cyan“ sowie „kein Math.random()“ in allen Dashboard-Flächen ein', () => {
     const forbiddenBlue = /#00b8d4|#0ea5e9|#3b82f6|#2563eb|#06b6d4|0x00b8d4|0x3b82f6|cyan/i;
     expect(CSS_SRC).not.toMatch(forbiddenBlue);
     expect(HERO3D_SRC).not.toMatch(forbiddenBlue);
+    expect(TERM_SRC).not.toMatch(forbiddenBlue);
+    expect(BROWSER_SRC).not.toMatch(forbiddenBlue);
     expect(HERO3D_SRC).not.toContain('Math.random(');
+    expect(TERM_SRC).not.toContain('Math.random(');
   });
 
-  it('hält die Arbeitsfläche zunächst frei, zeigt Onboarding & 9 SYNC-3D-Produkte und öffnet die gewählte Aufgabe', async () => {
+  it('startet minimalistisch im Grok-Orbital-Design und öffnet bei Eingabe den Grok + Browser/Terminal Split', async () => {
     render(
       <MemoryRouter>
         <UnifiedEinklangWorkspace />
@@ -119,9 +124,6 @@ describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & 
 
     expect(screen.getByText(/Alles im Einklang\./i)).toBeTruthy();
     expect(screen.queryByTestId('unified-einklang-stage')).toBeNull();
-    expect(screen.getByTestId('unified-onboarding-strip')).toBeTruthy();
-    expect(screen.getByText('SYNC Pages')).toBeTruthy();
-    expect(screen.getByText('SYNC CreatorSeal')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Meine Bots/i })).toHaveAttribute('href', '/app/bots');
 
     fireEvent.change(screen.getByLabelText('Werkzeug auswählen'), {
@@ -139,27 +141,27 @@ describe('Unified Einklang Dashboard — 3D Hero, Katalog, Onboarding, Routen & 
     });
   }, 15000);
 
-  it('berechnet auf der CreatorSeal-Ebene echte lokale Web-Crypto SHA-256 Prüfsummen', async () => {
+  it('wechselt nahtlos zwischen Grok, Minimal-Browser und interaktivem SYNC-Terminal (inkl. Web-Crypto SHA-256)', async () => {
     render(
       <MemoryRouter>
         <UnifiedEinklangWorkspace />
       </MemoryRouter>,
     );
 
-    fireEvent.change(screen.getByLabelText('Werkzeug auswählen'), {
-      target: { value: 'creatorseal' },
-    });
-    const promptInput = screen.getByLabelText(/Was möchten Sie mit RealSync bauen oder automatisieren\?/i);
-    fireEvent.change(promptInput, {
-      target: { value: 'Herkunftsnachweis für Angebots-PDF erstellen' },
-    });
-    fireEvent.submit(promptInput.closest('form')!);
+    // 1. Wechsel in den Minimal-Browser
+    fireEvent.click(screen.getByRole('tab', { name: /Browser/i }));
+    expect(screen.getByTestId('minimal-browser-surface')).toBeTruthy();
 
-    const sealBtn = await screen.findByText(/Aktuellen Entwurf versiegeln/i);
-    fireEvent.click(sealBtn.closest('button')!);
+    // 2. Wechsel in das Minimal-Terminal und Ausführung eines echten SHA-256 Befehls
+    fireEvent.click(screen.getByRole('tab', { name: /Terminal/i }));
+    expect(screen.getByTestId('sync-minimal-terminal')).toBeTruthy();
+
+    const termInput = screen.getByLabelText('Terminal-Befehl eingeben');
+    fireEvent.change(termInput, { target: { value: 'hash realsync' } });
+    fireEvent.submit(termInput.closest('form')!);
 
     await waitFor(() => {
-      expect(screen.getByText(/SHA-256 PRÜFSUMME \(64 HEX\)/i)).toBeTruthy();
+      expect(screen.getByText(/SHA-256 \(Web Crypto\):/i)).toBeTruthy();
     });
   }, 15000);
 });

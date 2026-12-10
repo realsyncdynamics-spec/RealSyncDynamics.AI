@@ -1,27 +1,76 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Bot, CheckCircle2, Gauge, Link2, Loader2,
-  RefreshCw, ShieldAlert, Sparkles, Radar, Settings, FolderOpen,
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Radar,
+  RefreshCw,
+  Settings,
+  Sparkles,
 } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
 import { Button } from '../../enterprise-os/components/Button';
 import { Card, CardHeader, CardBody } from '../../enterprise-os/components/Card';
+import { UnifiedEinklangWorkspace } from '../unified-dashboard/UnifiedEinklangWorkspace';
 import {
-  approveAgentRun, buildSite, errorMessage, listAgentRuns, listScans, listSites,
-  runAgent, runScan,
-  type AgentRunRow, type ScanRow, type SiteOverviewRow,
+  approveAgentRun,
+  buildSite,
+  errorMessage,
+  listAgentRuns,
+  listScans,
+  listSites,
+  runAgent,
+  runScan,
+  type AgentRunRow,
+  type ScanRow,
+  type SiteOverviewRow,
 } from './siteOsApi';
 
 /**
- * /app/siteos — Zentrales Sync-&-AI-Dashboard.
+ * /app/siteos — Integriert in das minimalistische Grok · Browser · Terminal Studio (#050506)
+ * mit ausklappbarer zentraler SiteOS-Übersicht in Graphit/Anthrazit/Bernstein.
  *
- * Übersicht über Projekte (Sites), Aufgaben (Agenten-Läufe), Verbindungszustände
- * und Aktivitäten. Nur nachgewiesene Daten. Fehlende Anbindungen zeigen klaren Zustand.
+ * Websites, Landingpages und Apps werden direkt über Grok, den Minimal-Browser
+ * (inkl. gespeicherter Mandanten-Sites, Live-Scan & Agentenläufen) und das
+ * SYNC-Terminal gesteuert; darunter liegen Projekte, Kennzahlen, Aufgaben,
+ * Verbindungszustände und Aktivitäten mit nachgewiesenen Mandantendaten.
+ * Kanonische Übergänge zu /build?kind=website und /app/siteos/modernize bleiben erhalten.
  */
 export function SiteOsDashboardView() {
-  return <AuthGate>{() => <SiteOsInner />}</AuthGate>;
+  return (
+    <AuthGate>
+      {() => (
+        <>
+          <UnifiedEinklangWorkspace
+            embedded
+            initialCapability="website"
+            headerActions={
+              <>
+                <Link to="/build?kind=website" className="rsu-min-btn">
+                  <span>Build Studio</span>
+                  <ArrowUpRight size={12} />
+                </Link>
+                <Link
+                  to="/app/siteos/modernize"
+                  data-testid="fmt-modernize-entry"
+                  className="rsu-min-btn"
+                >
+                  <span>Modernisieren</span>
+                  <ArrowUpRight size={12} />
+                </Link>
+              </>
+            }
+          />
+          <details className="sync-detail-section" data-testid="siteos-overview-details">
+            <summary>Projekte, Kennzahlen &amp; Direktaktionen (SiteOS)</summary>
+            <SiteOsInner />
+          </details>
+        </>
+      )}
+    </AuthGate>
+  );
 }
 
 function SiteOsInner() {
@@ -60,11 +109,15 @@ function SiteOsInner() {
     }
   }, [activeTenantId]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
   const onBuild = useCallback(async () => {
     if (!activeTenantId || prompt.trim() === '') return;
-    setBusy('build'); setError(null); setNotice(null);
+    setBusy('build');
+    setError(null);
+    setNotice(null);
     const result = await buildSite({ tenant_id: activeTenantId, prompt: prompt.trim() });
     if (result.kind !== 'ok') {
       setError(errorMessage(result));
@@ -83,7 +136,9 @@ function SiteOsInner() {
 
   const onScan = useCallback(async () => {
     if (!activeTenantId || scanUrl.trim() === '') return;
-    setBusy('scan'); setError(null); setNotice(null);
+    setBusy('scan');
+    setError(null);
+    setNotice(null);
     const result = await runScan({ tenant_id: activeTenantId, url: scanUrl.trim() });
     if (result.kind !== 'ok') {
       setError(errorMessage(result));
@@ -97,10 +152,16 @@ function SiteOsInner() {
 
   const onRunAgent = useCallback(async (run: AgentRunRow) => {
     if (!activeTenantId) return;
-    setBusy(run.id); setError(null); setNotice(null);
+    setBusy(run.id);
+    setError(null);
+    setNotice(null);
     if (run.status === 'awaiting_approval') {
       const approval = await approveAgentRun(activeTenantId, run.id);
-      if (approval.kind !== 'ok') { setError(errorMessage(approval)); setBusy(null); return; }
+      if (approval.kind !== 'ok') {
+        setError(errorMessage(approval));
+        setBusy(null);
+        return;
+      }
     }
     const result = await runAgent(activeTenantId, run.id);
     if (result.kind !== 'ok') setError(errorMessage(result));
@@ -117,7 +178,7 @@ function SiteOsInner() {
   const openRuns = runs.filter((r) => r.status === 'queued' || r.status === 'awaiting_approval');
 
   return (
-    <div className="min-h-screen bg-[#1a1a1a] text-[#e5e5e5]">
+    <div className="mt-4 border border-[#333] bg-[#1a1a1a] text-[#e5e5e5]">
       <div className="mx-auto max-w-6xl px-4 py-6 md:py-8">
         {/* Navigation */}
         <nav className="mb-6 flex flex-wrap items-center gap-4 text-sm">
@@ -133,7 +194,7 @@ function SiteOsInner() {
 
         <header className="mb-8">
           <p className="font-mono text-xs uppercase tracking-widest text-[#d4a574]">Zentrales Dashboard</p>
-          <h1 className="mt-1 text-2xl font-semibold text-white md:text-3xl">Sync & AI Arbeitsfläche</h1>
+          <h2 className="mt-1 text-2xl font-semibold text-white md:text-3xl">Sync &amp; AI Arbeitsfläche</h2>
           <p className="mt-2 max-w-2xl text-sm text-[#a3a3a3]">
             Projekte, Aufgaben, Verbindungen und Aktivitäten an einem Ort. Nur echte Daten.
           </p>

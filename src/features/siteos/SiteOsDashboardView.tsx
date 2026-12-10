@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, Bot, CheckCircle2, Gauge, Link2, Loader2,
-  RefreshCw, ShieldAlert, Sparkles, Radar,
+  RefreshCw, ShieldAlert, Sparkles, Radar, Settings, FolderOpen,
 } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
@@ -15,13 +15,10 @@ import {
 } from './siteOsApi';
 
 /**
- * /app/siteos — RealSync SiteOS.
+ * /app/siteos — Zentrales Sync-&-AI-Dashboard.
  *
- * Fasst die fünf Kennzahlen, die Sites, die Runtime-Scans und die
- * Agenten-Warteschlange zusammen. Die Ansicht ist bewusst schreibarm: sie
- * stößt Edge Functions an und zeigt deren Ergebnis, rechnet aber selbst
- * keine Scores — die Bewertung liegt allein in packages/siteos-core, damit
- * Dashboard und Kundenbericht nie auseinanderlaufen.
+ * Übersicht über Projekte (Sites), Aufgaben (Agenten-Läufe), Verbindungszustände
+ * und Aktivitäten. Nur nachgewiesene Daten. Fehlende Anbindungen zeigen klaren Zustand.
  */
 export function SiteOsDashboardView() {
   return <AuthGate>{() => <SiteOsInner />}</AuthGate>;
@@ -42,7 +39,10 @@ function SiteOsInner() {
   const [scanUrl, setScanUrl] = useState('');
 
   const reload = useCallback(async () => {
-    if (!activeTenantId) return;
+    if (!activeTenantId) {
+      setLoading(false);
+      return;
+    }
     try {
       const [siteRows, runRows, scanRows] = await Promise.all([
         listSites(activeTenantId),
@@ -54,7 +54,7 @@ function SiteOsInner() {
       setScans(scanRows);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError((e as Error).message || 'Daten konnten nicht geladen werden.');
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ function SiteOsInner() {
     } else {
       setNotice(
         `Version ${result.data.version} von „${result.data.slug}" angelegt — ` +
-        `${result.data.findings.length} Befund(e), Health ${result.data.scores.health}.`,
+        `${result.data.findings.length} Befund(e).`,
       );
       setPrompt('');
     }
@@ -81,34 +81,33 @@ function SiteOsInner() {
     await reload();
   }, [activeTenantId, prompt, reload]);
 
-  const onScan = useCallback(async (blueprintId?: string) => {
+  const onScan = useCallback(async () => {
     if (!activeTenantId || scanUrl.trim() === '') return;
     setBusy('scan'); setError(null); setNotice(null);
-    const result = await runScan({
-      tenant_id: activeTenantId, url: scanUrl.trim(), blueprint_id: blueprintId, trigger: 'manual',
-    });
-    if (result.kind !== 'ok') setError(errorMessage(result));
-    else setNotice(`Scan abgeschlossen — ${result.data.findings.length} Befund(e), Health ${result.data.scores.health}.`);
+    const result = await runScan({ tenant_id: activeTenantId, url: scanUrl.trim() });
+    if (result.kind !== 'ok') {
+      setError(errorMessage(result));
+    } else {
+      setNotice(`Scan abgeschlossen — ${result.data.findings.length} Befund(e).`);
+      setScanUrl('');
+    }
     setBusy(null);
     await reload();
   }, [activeTenantId, scanUrl, reload]);
 
-  const onAgent = useCallback(async (run: AgentRunRow) => {
+  const onRunAgent = useCallback(async (run: AgentRunRow) => {
     if (!activeTenantId) return;
     setBusy(run.id); setError(null); setNotice(null);
-
-    // Wartende Läufe brauchen zuerst die Freigabe, dann die Ausführung.
     if (run.status === 'awaiting_approval') {
       const approval = await approveAgentRun(activeTenantId, run.id);
       if (approval.kind !== 'ok') { setError(errorMessage(approval)); setBusy(null); return; }
     }
-
     const result = await runAgent(activeTenantId, run.id);
     if (result.kind !== 'ok') setError(errorMessage(result));
     else if (result.data.applied && result.data.applied.length > 0) {
-      setNotice(`Agent hat ${result.data.applied.length} Befund(e) behoben und eine neue Version erzeugt.`);
+      setNotice(`Agent hat ${result.data.applied.length} Befund(e) behoben.`);
     } else {
-      setNotice('Agent abgeschlossen — keine automatisch behebbaren Befunde.');
+      setNotice('Agent abgeschlossen.');
     }
     setBusy(null);
     await reload();
@@ -118,151 +117,77 @@ function SiteOsInner() {
   const openRuns = runs.filter((r) => r.status === 'queued' || r.status === 'awaiting_approval');
 
   return (
-    <div className="min-h-screen bg-obsidian-900 text-titanium-200">
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <Link to="/app" className="mb-6 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-titanium-500 hover:text-titanium-300">
-          <ArrowLeft size={14} /> Dashboard
-        </Link>
+    <div className="min-h-screen bg-[#1a1a1a] text-[#e5e5e5]">
+      <div className="mx-auto max-w-6xl px-4 py-6 md:py-8">
+        {/* Navigation */}
+        <nav className="mb-6 flex flex-wrap items-center gap-4 text-sm">
+          <Link to="/app" className="inline-flex items-center gap-1 text-[#a3a3a3] hover:text-[#d4a574]">
+            <ArrowLeft size={16} /> Übersicht
+          </Link>
+          <Link to="/app/siteos" className="font-medium text-[#d4a574]">SiteOS</Link>
+          <Link to="/app/siteos/modernize" className="text-[#a3a3a3] hover:text-[#d4a574]">Modernisieren</Link>
+          <Link to="/settings" className="ml-auto inline-flex items-center gap-1 text-[#a3a3a3] hover:text-[#d4a574]">
+            <Settings size={16} /> Einstellungen
+          </Link>
+        </nav>
 
         <header className="mb-8">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-400">RealSync SiteOS</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold text-titanium-50">Websites mit eingebauter Governance</h1>
-          <p className="mt-2 max-w-2xl text-sm text-titanium-400">
-            Jede Version wird geprüft, gehasht und im Herkunftsnachweis erfasst. Die Bewertung entsteht
-            ausschließlich aus benannten Befunden und ist damit im Audit nachvollziehbar.
+          <p className="font-mono text-xs uppercase tracking-widest text-[#d4a574]">Zentrales Dashboard</p>
+          <h1 className="mt-1 text-2xl font-semibold text-white md:text-3xl">Sync & AI Arbeitsfläche</h1>
+          <p className="mt-2 max-w-2xl text-sm text-[#a3a3a3]">
+            Projekte, Aufgaben, Verbindungen und Aktivitäten an einem Ort. Nur echte Daten.
           </p>
-          {/* Kanonischer Greenfield-Einstieg: /build entscheidet die Engine nach Projektart. */}
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              to="/build?kind=website"
-              className="inline-flex items-center gap-2 border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/15"
-            >
-              Website aus Prompt bauen
-            </Link>
-            <Link
-              to="/app/siteos/modernize"
-              className="inline-flex items-center gap-2 border border-[#00B8D4]/45 bg-[#00B8D4]/10 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#00B8D4] transition hover:border-[#00B8D4]/70 hover:bg-[#00B8D4]/15"
-              data-testid="fmt-modernize-entry"
-            >
-              Frontend modernisieren
-            </Link>
-          </div>
         </header>
 
         {error && (
-          <div role="alert" className="mb-4 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-300">
+          <div role="alert" className="mb-4 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200">
             {error}
           </div>
         )}
         {notice && (
-          <div role="status" className="mb-4 border border-cyan-900 bg-cyan-950/30 px-4 py-3 text-sm text-cyan-200">
+          <div role="status" className="mb-4 border border-[#d4a574]/40 bg-[#d4a574]/10 px-4 py-3 text-sm text-[#d4a574]">
             {notice}
           </div>
         )}
 
-        {/* ── Kennzahlen ─────────────────────────────────────────────── */}
+        {/* Kennzahlen — nur wenn Daten vorhanden */}
         <section aria-label="Kennzahlen" className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-5">
-          <ScoreTile label="Health" value={aggregate.health} icon={<Gauge size={14} />} higherIsBetter />
-          <ScoreTile label="Compliance" value={aggregate.compliance} icon={<CheckCircle2 size={14} />} higherIsBetter />
-          <ScoreTile label="Performance" value={aggregate.performance} icon={<Radar size={14} />} higherIsBetter />
-          <ScoreTile label="Risk" value={aggregate.risk} icon={<ShieldAlert size={14} />} higherIsBetter={false} />
-          <ScoreTile label="AI Risk" value={aggregate.aiRisk} icon={<Sparkles size={14} />} higherIsBetter={false} />
+          <ScoreTile label="Health" value={aggregate.health} />
+          <ScoreTile label="Compliance" value={aggregate.compliance} />
+          <ScoreTile label="Performance" value={aggregate.performance} />
+          <ScoreTile label="Risk" value={aggregate.risk} higherIsBetter={false} />
+          <ScoreTile label="AI Risk" value={aggregate.aiRisk} higherIsBetter={false} />
         </section>
 
-        {/* ── AI Builder ─────────────────────────────────────────────── */}
-        <Card className="mb-6">
+        {/* Projekte / Sites */}
+        <Card className="mb-6 border-[#333] bg-[#222]">
           <CardHeader
-            eyebrow="AI Builder"
-            title="Website aus einer Beschreibung erzeugen"
-            subtitle="Das Compliance-Gerüst entsteht regelbasiert — unabhängig davon, was ein Sprachmodell vorschlägt."
-          />
-          <CardBody>
-            <label htmlFor="siteos-prompt" className="mb-2 block font-mono text-[10px] uppercase tracking-wider text-titanium-500">
-              Beschreibung
-            </label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                id="siteos-prompt"
-                type="text"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Erstelle eine Website für einen Zahnarzt in Hamburg."
-                className="flex-1 border border-titanium-800 bg-obsidian-900 px-3 py-2 text-sm text-titanium-100 placeholder:text-titanium-600 focus:border-cyan-700 focus:outline-none"
-              />
-              <Button onClick={() => void onBuild()} disabled={busy !== null || prompt.trim() === ''}>
-                {busy === 'build' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                <span className="ml-2">Erzeugen</span>
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
-
-        {/* ── Runtime-Scan ───────────────────────────────────────────── */}
-        <Card className="mb-6">
-          <CardHeader
-            eyebrow="Runtime"
-            title="Live-Analyse"
-            subtitle="DSGVO, EU AI Act, TDDDG, Barrierefreiheit, Sicherheit, Performance, SEO und Inhalt in einem Lauf."
-          />
-          <CardBody>
-            <label htmlFor="siteos-url" className="mb-2 block font-mono text-[10px] uppercase tracking-wider text-titanium-500">
-              Adresse
-            </label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                id="siteos-url"
-                type="url"
-                value={scanUrl}
-                onChange={(e) => setScanUrl(e.target.value)}
-                placeholder="https://beispiel.de"
-                className="flex-1 border border-titanium-800 bg-obsidian-900 px-3 py-2 text-sm text-titanium-100 placeholder:text-titanium-600 focus:border-cyan-700 focus:outline-none"
-              />
-              <Button variant="secondary" onClick={() => void onScan()} disabled={busy !== null || scanUrl.trim() === ''}>
-                {busy === 'scan' ? <Loader2 size={14} className="animate-spin" /> : <Radar size={14} />}
-                <span className="ml-2">Scannen</span>
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
-
-        {/* ── Sites ──────────────────────────────────────────────────── */}
-        <Card className="mb-6">
-          <CardHeader
-            eyebrow="Sites"
-            title={`${sites.length} Site(s)`}
+            title={`Projekte (${sites.length})`}
+            subtitle="Websites und Blueprints des aktuellen Mandanten"
             action={
-              <Button variant="ghost" size="sm" onClick={() => void reload()} disabled={loading}>
-                <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-                <span className="ml-2">Aktualisieren</span>
+              <Button variant="ghost" size="sm" onClick={() => void reload()} disabled={loading} className="text-[#d4a574]">
+                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                <span className="ml-1">Aktualisieren</span>
               </Button>
             }
           />
           <CardBody className="p-0">
             {loading ? (
-              <p className="px-5 py-6 text-sm text-titanium-500">Wird geladen …</p>
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Wird geladen …</p>
+            ) : !activeTenantId ? (
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Noch nicht verbunden — kein Mandant ausgewählt.</p>
             ) : sites.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-titanium-500">
-                Noch keine Site. Beschreiben Sie oben, was entstehen soll.
-              </p>
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Noch keine Projekte. Erzeugen Sie oben eine Website.</p>
             ) : (
-              <ul className="divide-y divide-titanium-800">
+              <ul className="divide-y divide-[#333]">
                 {sites.map((site) => (
-                  <li key={site.blueprint_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-sm font-semibold text-titanium-50">{site.name}</p>
-                      <p className="mt-1 font-mono text-[10px] text-titanium-500">
-                        {site.slug} · v{site.version} · {site.status} · {site.content_sha256.slice(0, 12)}…
-                      </p>
+                  <li key={site.blueprint_id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium text-white">{site.name || site.slug}</p>
+                      <p className="text-xs text-[#a3a3a3]">{site.status} · v{site.version}</p>
                     </div>
-                    <div className="flex items-center gap-4">
-                      <MiniScore label="Health" value={site.health} />
-                      <MiniScore label="Compliance" value={site.compliance} />
-                      <SeverityChip severity={site.severity_max} />
-                      {/* Einstieg in den App Builder Workspace — die Kette
-                          dieser Site, adressiert über ihren Slug. */}
-                      <Link to={`/builder/${encodeURIComponent(site.slug)}`} className="font-mono text-[11px] text-security-400 hover:underline">
-                        Öffnen →
-                      </Link>
+                    <div className="text-xs text-[#a3a3a3]">
+                      Health: {site.health ?? '—'} · Risk: {site.risk ?? '—'}
                     </div>
                   </li>
                 ))}
@@ -271,37 +196,25 @@ function SiteOsInner() {
           </CardBody>
         </Card>
 
-        {/* ── Agenten ────────────────────────────────────────────────── */}
-        <Card className="mb-6">
-          <CardHeader
-            eyebrow="AI Agents"
-            title={`${openRuns.length} offene(r) Lauf/Läufe`}
-            subtitle="Agenten mit Freigabepflicht warten, bis sie freigegeben werden."
-          />
+        {/* Aufgaben / Agenten */}
+        <Card className="mb-6 border-[#333] bg-[#222]">
+          <CardHeader title={`Aufgaben (${openRuns.length} offen)`} subtitle="Agenten-Läufe und Freigaben" />
           <CardBody className="p-0">
-            {runs.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-titanium-500">Keine Agentenläufe.</p>
+            {loading ? (
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Wird geladen …</p>
+            ) : runs.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Keine Aufgaben. Noch nicht verbunden oder keine Läufe vorhanden.</p>
             ) : (
-              <ul className="divide-y divide-titanium-800">
-                {runs.slice(0, 12).map((run) => (
-                  <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-sm text-titanium-100">
-                        <Bot size={14} className="text-cyan-400" />
-                        {run.agent}
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">{run.status}</span>
-                      </p>
-                      <p className="mt-1 truncate font-mono text-[10px] text-titanium-500">
-                        {run.finding_codes.join(', ') || '—'}
-                      </p>
+              <ul className="divide-y divide-[#333]">
+                {runs.slice(0, 8).map((run) => (
+                  <li key={run.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm text-white">{run.agent}</p>
+                      <p className="text-xs text-[#a3a3a3]">{run.status} · {run.severity_max || '—'}</p>
                     </div>
                     {(run.status === 'queued' || run.status === 'awaiting_approval') && (
-                      <Button size="sm" variant={run.status === 'awaiting_approval' ? 'secondary' : 'primary'}
-                        onClick={() => void onAgent(run)} disabled={busy !== null}>
-                        {busy === run.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                        <span className={busy === run.id ? 'ml-2' : ''}>
-                          {run.status === 'awaiting_approval' ? 'Freigeben & ausführen' : 'Ausführen'}
-                        </span>
+                      <Button size="sm" onClick={() => void onRunAgent(run)} disabled={busy !== null} className="bg-[#d4a574] text-black hover:bg-[#e0b589]">
+                        {busy === run.id ? <Loader2 size={14} className="animate-spin" /> : 'Ausführen'}
                       </Button>
                     )}
                   </li>
@@ -311,33 +224,71 @@ function SiteOsInner() {
           </CardBody>
         </Card>
 
-        {/* ── Nachweise ──────────────────────────────────────────────── */}
-        <Card>
-          <CardHeader
-            eyebrow="Evidence"
-            title="Letzte Prüfläufe"
-            subtitle="Jeder Lauf ist über Blueprint-Hash und Herkunftskette belegt."
-          />
+        {/* Verbindungen */}
+        <Card className="mb-6 border-[#333] bg-[#222]">
+          <CardHeader title="Verbindungen" subtitle="Externe Dienste und Integrationen" />
+          <CardBody>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ConnectionStatus name="Supabase" status={activeTenantId ? 'Verbunden' : 'Noch nicht verbunden'} />
+              <ConnectionStatus name="GitHub" status="Noch nicht verbunden" />
+              <ConnectionStatus name="Stripe" status="Noch nicht verbunden" />
+              <ConnectionStatus name="Cloudflare" status="Noch nicht verbunden" />
+            </div>
+          </CardBody>
+        </Card>
+
+        {/* AI Builder */}
+        <Card className="mb-6 border-[#333] bg-[#222]">
+          <CardHeader title="Website erzeugen" subtitle="Beschreibung eingeben — Compliance-Gerüst wird regelbasiert erzeugt." />
+          <CardBody>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Erstelle eine Website für einen Zahnarzt in Hamburg."
+                className="flex-1 border border-[#444] bg-[#1a1a1a] px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#d4a574] focus:outline-none"
+              />
+              <Button onClick={() => void onBuild()} disabled={busy !== null || prompt.trim() === ''} className="bg-[#d4a574] text-black hover:bg-[#e0b589]">
+                {busy === 'build' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                <span className="ml-2">Erzeugen</span>
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+
+        {/* Runtime-Scan */}
+        <Card className="mb-6 border-[#333] bg-[#222]">
+          <CardHeader title="Live-Analyse" subtitle="Adresse scannen auf Compliance, Sicherheit, Performance." />
+          <CardBody>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="url"
+                value={scanUrl}
+                onChange={(e) => setScanUrl(e.target.value)}
+                placeholder="https://beispiel.de"
+                className="flex-1 border border-[#444] bg-[#1a1a1a] px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#d4a574] focus:outline-none"
+              />
+              <Button onClick={() => void onScan()} disabled={busy !== null || scanUrl.trim() === ''} className="border border-[#d4a574] text-[#d4a574] hover:bg-[#d4a574]/10">
+                {busy === 'scan' ? <Loader2 size={14} className="animate-spin" /> : <Radar size={14} />}
+                <span className="ml-2">Scannen</span>
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+
+        {/* Aktivitäten */}
+        <Card className="border-[#333] bg-[#222]">
+          <CardHeader title="Aktivitäten" subtitle="Letzte Scans" />
           <CardBody className="p-0">
             {scans.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-titanium-500">Noch keine Prüfläufe.</p>
+              <p className="px-5 py-6 text-sm text-[#a3a3a3]">Keine Aktivitäten. Noch nicht verbunden oder keine Scans.</p>
             ) : (
-              <ul className="divide-y divide-titanium-800">
-                {scans.map((scan) => (
-                  <li key={scan.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 truncate text-sm text-titanium-100">
-                        <Link2 size={13} className="shrink-0 text-titanium-500" />
-                        {scan.url ?? 'Blueprint-Analyse'}
-                      </p>
-                      <p className="mt-1 font-mono text-[10px] text-titanium-500">
-                        {new Date(scan.observed_at).toLocaleString('de-DE')} · {scan.scope} · {scan.trigger}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-xs text-titanium-400">{scan.finding_count} Befund(e)</span>
-                      <SeverityChip severity={scan.severity_max} />
-                    </div>
+              <ul className="divide-y divide-[#333]">
+                {scans.map((s) => (
+                  <li key={s.id} className="px-5 py-3 text-sm">
+                    <p className="text-white">{s.url || 'Blueprint-Scan'}</p>
+                    <p className="text-xs text-[#a3a3a3]">{s.finding_count} Befunde · {s.status}</p>
                   </li>
                 ))}
               </ul>
@@ -349,78 +300,35 @@ function SiteOsInner() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Darstellungshelfer
-// ─────────────────────────────────────────────────────────────────────
+function ScoreTile({ label, value, higherIsBetter = true }: { label: string; value: number | null; higherIsBetter?: boolean }) {
+  const display = value == null ? '—' : String(Math.round(value));
+  return (
+    <div className="border border-[#333] bg-[#222] p-3 text-center">
+      <p className="text-xs uppercase tracking-wider text-[#a3a3a3]">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold ${value == null ? 'text-[#666]' : higherIsBetter ? 'text-[#d4a574]' : 'text-red-400'}`}>{display}</p>
+    </div>
+  );
+}
 
-/**
- * Mittelt die Kennzahlen über alle Sites. Sites ohne Scan bleiben außen vor
- * — ein ungeprüfter Blueprint darf den Gesamtwert weder heben noch senken.
- */
-function aggregateScores(sites: SiteOverviewRow[]): {
-  health: number | null; compliance: number | null; performance: number | null;
-  risk: number | null; aiRisk: number | null;
-} {
-  const scored = sites.filter((s) => s.health !== null);
-  if (scored.length === 0) return { health: null, compliance: null, performance: null, risk: null, aiRisk: null };
+function ConnectionStatus({ name, status }: { name: string; status: string }) {
+  const connected = status === 'Verbunden';
+  return (
+    <div className="flex items-center justify-between border border-[#333] bg-[#1a1a1a] px-3 py-2 text-sm">
+      <span className="text-white">{name}</span>
+      <span className={connected ? 'text-[#d4a574]' : 'text-[#a3a3a3]'}>{status}</span>
+    </div>
+  );
+}
 
-  const mean = (pick: (s: SiteOverviewRow) => number | null): number =>
-    Math.round((scored.reduce((sum, s) => sum + (pick(s) ?? 0), 0) / scored.length) * 10) / 10;
-
+function aggregateScores(sites: SiteOverviewRow[]) {
+  const nums = (key: keyof SiteOverviewRow) =>
+    sites.map((s) => s[key]).filter((v): v is number => typeof v === 'number');
+  const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
   return {
-    health: mean((s) => s.health),
-    compliance: mean((s) => s.compliance),
-    performance: mean((s) => s.performance),
-    risk: mean((s) => s.risk),
-    aiRisk: mean((s) => s.ai_risk),
+    health: avg(nums('health')),
+    compliance: avg(nums('compliance')),
+    performance: avg(nums('performance')),
+    risk: avg(nums('risk')),
+    aiRisk: avg(nums('ai_risk')),
   };
-}
-
-function scoreColor(value: number | null, higherIsBetter: boolean): string {
-  if (value === null) return 'text-titanium-600';
-  const good = higherIsBetter ? value >= 80 : value <= 20;
-  const fair = higherIsBetter ? value >= 60 : value <= 40;
-  if (good) return 'text-emerald-400';
-  if (fair) return 'text-amber-400';
-  return 'text-red-400';
-}
-
-function ScoreTile({ label, value, icon, higherIsBetter }: {
-  label: string; value: number | null; icon: React.ReactNode; higherIsBetter: boolean;
-}) {
-  return (
-    <div className="border border-titanium-800 bg-obsidian-800/60 px-4 py-3">
-      <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-titanium-500">
-        {icon} {label}
-      </p>
-      <p className={`mt-2 font-display text-2xl font-semibold ${scoreColor(value, higherIsBetter)}`}>
-        {value === null ? '—' : value}
-      </p>
-    </div>
-  );
-}
-
-function MiniScore({ label, value }: { label: string; value: number | null }) {
-  return (
-    <div className="text-right">
-      <p className="font-mono text-[9px] uppercase tracking-wider text-titanium-600">{label}</p>
-      <p className={`font-mono text-sm ${scoreColor(value, true)}`}>{value === null ? '—' : value}</p>
-    </div>
-  );
-}
-
-const SEVERITY_LABEL: Record<string, { text: string; className: string }> = {
-  critical: { text: 'kritisch', className: 'border-red-900 text-red-300' },
-  high: { text: 'hoch', className: 'border-orange-900 text-orange-300' },
-  medium: { text: 'mittel', className: 'border-amber-900 text-amber-300' },
-  low: { text: 'gering', className: 'border-titanium-700 text-titanium-400' },
-  info: { text: 'Hinweis', className: 'border-titanium-800 text-titanium-500' },
-};
-
-function SeverityChip({ severity }: { severity: string | null }) {
-  if (severity === null) {
-    return <span className="border border-emerald-900 px-2 py-0.5 font-mono text-[10px] uppercase text-emerald-400">sauber</span>;
-  }
-  const entry = SEVERITY_LABEL[severity] ?? SEVERITY_LABEL.info;
-  return <span className={`border px-2 py-0.5 font-mono text-[10px] uppercase ${entry.className}`}>{entry.text}</span>;
 }

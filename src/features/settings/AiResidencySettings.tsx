@@ -159,6 +159,18 @@ function Inner({ session }: { session: Session }) {
           <>
             <EffectiveBadge residency={effective} overridden={overriddenByTenant} />
 
+            <div
+              role="status"
+              className="flex items-start gap-2 text-xs text-amber-300 bg-amber-950/30 border border-amber-900/50 rounded-none p-3"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                Der Modus „EU-lokal“ ist derzeit nicht verfügbar: Der lokale
+                Inferenz-Server ist außer Betrieb. Ist „EU-lokal“ aktiv, werden
+                AI-Anfragen blockiert und nicht an Cloud-Anbieter umgeleitet.
+              </span>
+            </div>
+
             <Section
               title="Persönliche Einstellung"
               subtitle="Gilt für alle AI-Aufrufe, die du in deinem Account auslöst."

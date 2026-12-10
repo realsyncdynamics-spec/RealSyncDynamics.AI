@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -9,6 +9,7 @@ import {
   Layers,
   Monitor,
   RefreshCw,
+  Save,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -36,6 +37,7 @@ import {
   UnifiedMediaAndFlowPreviews,
   type PlaneThemeState,
 } from './UnifiedMediaAndFlowPreviews';
+import type { useLiveWorkspaceBridge } from './useLiveWorkspaceBridge';
 
 export interface StageChatEntry {
   id: string;
@@ -51,6 +53,8 @@ interface UnifiedCentralStageProps {
   prompt: string;
   runRevision: number;
   onSelectCapabilityWithPrompt: (capId: UnifiedCapabilityId, nextPrompt: string) => void;
+  bridge?: ReturnType<typeof useLiveWorkspaceBridge>;
+  onExecutingChange?: (running: boolean) => void;
 }
 
 type ViewportDevice = 'desktop' | 'tablet' | 'mobile';
@@ -77,13 +81,22 @@ export function UnifiedCentralStage({
   prompt,
   runRevision,
   onSelectCapabilityWithPrompt,
+  bridge,
+  onExecutingChange,
 }: UnifiedCentralStageProps) {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<'live' | 'blueprint' | 'layers'>('live');
   const [device, setDevice] = useState<ViewportDevice>('desktop');
   const [progress, setProgress] = useState(12);
   const [isExecuting, setIsExecuting] = useState(true);
   const [revisionCount, setRevisionCount] = useState(1);
   const [refineInput, setRefineInput] = useState('');
+  const [savingSite, setSavingSite] = useState(false);
+  const [saveSiteError, setSaveSiteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onExecutingChange?.(isExecuting);
+  }, [isExecuting, onExecutingChange]);
 
   // Real siteos-core state for 'build' capabilities (Landingpage, Website, App)
   const [blueprint, setBlueprint] = useState<SiteBlueprint | null>(null);
@@ -430,10 +443,33 @@ export function UnifiedCentralStage({
           </button>
 
           {isBuildEngine ? (
-            <Link to={buildStudioHandoffHref} className="rsu-cream-cta">
-              <span>Im Build Studio öffnen</span>
-              <ArrowUpRight size={13} />
-            </Link>
+            <>
+              {bridge?.inventory.hasTenant && (
+                <button
+                  type="button"
+                  className="rsu-ghost-btn"
+                  disabled={savingSite}
+                  onClick={async () => {
+                    setSaveSiteError(null);
+                    setSavingSite(true);
+                    const res = await bridge.saveSiteToTenant(prompt);
+                    setSavingSite(false);
+                    if (res.ok) {
+                      navigate(`/builder/${encodeURIComponent(res.slug)}`);
+                    } else {
+                      setSaveSiteError(res.message);
+                    }
+                  }}
+                >
+                  <Save size={13} />
+                  <span>{savingSite ? 'Speichere …' : 'Im Workspace speichern & Editor'}</span>
+                </button>
+              )}
+              <Link to={buildStudioHandoffHref} className="rsu-cream-cta">
+                <span>Im Build Studio öffnen</span>
+                <ArrowUpRight size={13} />
+              </Link>
+            </>
           ) : capability.routes[0] ? (
             <Link to={capability.routes[0].to} className="rsu-cream-cta">
               <span>{capability.routes[0].label}</span>
@@ -583,6 +619,42 @@ export function UnifiedCentralStage({
                     )}
                   </div>
 
+                  {saveSiteError && (
+                    <div className="rsu-live-feedback">
+                      <span>{saveSiteError}</span>
+                      <Link to="/app/siteos" className="rsu-route-primary">
+                        SiteOS öffnen (/app/siteos) <ArrowUpRight size={12} />
+                      </Link>
+                    </div>
+                  )}
+
+                  {bridge?.inventory.hasTenant && bridge.inventory.sites.length > 0 && (
+                    <div className="rsu-saved-strip">
+                      <span className="rsu-mono">
+                        GESPEICHERTE SITEOS-PROJEKTE IM MANDANTEN ({bridge.inventory.sites.length})
+                      </span>
+                      <div className="rsu-saved-pills">
+                        {bridge.inventory.sites.slice(0, 4).map((s) => (
+                          <span key={s.id} className="rsu-saved-pair">
+                            <Link
+                              to={`/builder/${encodeURIComponent(s.slug)}`}
+                              className="rsu-route-chip"
+                            >
+                              <span>{s.name} (Editor)</span>
+                              <ArrowUpRight size={11} />
+                            </Link>
+                            <Link
+                              to={`/builder/${encodeURIComponent(s.slug)}/code`}
+                              className="rsu-route-chip"
+                            >
+                              <span>Code</span>
+                            </Link>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Direct routes bar */}
                   <div className="rsu-routes-strip">
                     {capability.routes.map((rt) => (
@@ -602,6 +674,10 @@ export function UnifiedCentralStage({
                     progress={progress}
                     themeState={themeState}
                     onHandOffToCapability={onSelectCapabilityWithPrompt}
+                    inventory={bridge?.inventory}
+                    onCreateBot={bridge?.createBotInTenant}
+                    onCreateWorkflow={bridge?.createWorkflowInTenant}
+                    onHashAndRegister={bridge?.hashAndRegisterAsset}
                   />
                   <div className="rsu-routes-strip">
                     {capability.routes.map((rt) => (

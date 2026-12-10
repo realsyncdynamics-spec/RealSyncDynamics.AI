@@ -16,19 +16,23 @@ import {
   MessageCircle,
   Pause,
   Play,
+  PlusCircle,
   Printer,
   RotateCw,
   Send,
   ShieldCheck,
   Sparkles,
+  Upload,
   Volume2,
   Zap,
 } from 'lucide-react';
+import { sha256Hex } from '../../lib/provenance';
 import {
   CANONICAL_PLATFORM_PROGRAMS,
   resolveRegistryStatus,
   type UnifiedCapabilityId,
 } from './unifiedCatalog';
+import type { LiveWorkspaceInventory } from './useLiveWorkspaceBridge';
 
 export interface PlaneThemeState {
   accent: 'monochrome' | 'gold' | 'cream';
@@ -45,6 +49,19 @@ interface UnifiedMediaAndFlowPreviewsProps {
   progress: number;
   themeState: PlaneThemeState;
   onHandOffToCapability: (capId: UnifiedCapabilityId, prompt: string) => void;
+  inventory?: LiveWorkspaceInventory;
+  onCreateBot?: (
+    name: string,
+    description: string,
+  ) => Promise<{ ok: true; botId: string } | { ok: false; message: string }>;
+  onCreateWorkflow?: (
+    title: string,
+    description: string,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>;
+  onHashAndRegister?: (
+    assetRef: string,
+    bytes: Uint8Array,
+  ) => Promise<{ digest: string; registered: boolean; note: string }>;
 }
 
 const ACCENT_HEX: Record<PlaneThemeState['accent'], string> = {
@@ -60,6 +77,10 @@ export function UnifiedMediaAndFlowPreviews({
   progress,
   themeState,
   onHandOffToCapability,
+  inventory,
+  onCreateBot,
+  onCreateWorkflow,
+  onHashAndRegister,
 }: UnifiedMediaAndFlowPreviewsProps) {
   const accent = ACCENT_HEX[themeState.accent];
 
@@ -85,6 +106,25 @@ export function UnifiedMediaAndFlowPreviews({
   const [simNode, setSimNode] = useState(0);
   const [simDone, setSimDone] = useState(false);
   const [approvalGateOn, setApprovalGateOn] = useState(themeState.requireApproval);
+
+  // Live CreatorSeal Web-Crypto SHA-256 state
+  const [sealRef, setSealRef] = useState(() =>
+    projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'realsync-asset',
+  );
+  const [sealDigest, setSealDigest] = useState('');
+  const [sealNote, setSealNote] = useState('');
+  const [sealBusy, setSealBusy] = useState(false);
+  const [copiedDigest, setCopiedDigest] = useState(false);
+
+  // Live workspace persistence state (Bots / Workflows)
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [createdBotId, setCreatedBotId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSaveFeedback(null);
+    setCreatedBotId(null);
+  }, [capabilityId, projectName]);
 
   useEffect(() => {
     setApprovalGateOn(themeState.requireApproval);
@@ -661,7 +701,111 @@ export function UnifiedMediaAndFlowPreviews({
     );
   }
 
-  // ── 6. PLATFORM HUB (ALL CANONICAL REPO PROGRAMS) ─────────────────────────
+  // ── 6. CREATORSEAL (REAL WEB-CRYPTO SHA-256 + PROVENANCE REGISTER) ────────
+  if (capabilityId === 'creatorseal') {
+    const runHash = async (labelRef: string, bytes: Uint8Array) => {
+      setSealBusy(true);
+      try {
+        if (onHashAndRegister) {
+          const res = await onHashAndRegister(labelRef || 'realsync-asset', bytes);
+          setSealDigest(res.digest);
+          setSealNote(res.note);
+        } else {
+          const digest = await sha256Hex(bytes);
+          setSealDigest(digest);
+          setSealNote('SHA-256 lokal im Browser per Web Crypto berechnet.');
+        }
+      } finally {
+        setSealBusy(false);
+      }
+    };
+
+    return (
+      <div className="rsu-creatorseal-box">
+        <div className="rsu-row-between">
+          <span className="rsu-mono" style={{ color: accent }}>
+            <ShieldCheck size={13} /> SYNC CREATORSEAL · LOKALER WEB-CRYPTO SHA-256 NACHWEIS
+          </span>
+          <span className="rsu-mono">DATEI VERLÄSST DAS GERÄT NICHT</span>
+        </div>
+
+        <p className="rsu-seal-desc">
+          Berechnen Sie direkt hier auf Ihrer Ebene die kryptografische SHA-256 Prüfsumme einer beliebigen Datei oder Ihres aktuellen KI-Entwurfs und erfassen Sie den Nachweis in Ihrer Mandanten-Beweiskette.
+        </p>
+
+        <div className="rsu-seal-controls">
+          <label className="rsu-seal-field">
+            <span className="rsu-mono">ASSET-KENNUNG</span>
+            <input
+              type="text"
+              value={sealRef}
+              onChange={(e) => setSealRef(e.target.value)}
+              placeholder="z.B. angebot-2026-q4.pdf"
+            />
+          </label>
+
+          <label className="rsu-ghost-btn rsu-file-label">
+            <Upload size={13} />
+            <span>Datei lokal per SHA-256 hashen</span>
+            <input
+              type="file"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const nextRef = f.name || sealRef;
+                setSealRef(nextRef);
+                const buf = new Uint8Array(await f.arrayBuffer());
+                await runHash(nextRef, buf);
+              }}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="rsu-primary-btn"
+            style={{ background: accent, color: '#050506' }}
+            disabled={sealBusy}
+            onClick={() => {
+              const payload = new TextEncoder().encode(`${projectName}\n${prompt}`);
+              void runHash(sealRef || 'entwurf-spezifikation', payload);
+            }}
+          >
+            <ShieldCheck size={13} />
+            <span>{sealBusy ? 'Berechne SHA-256 …' : 'Aktuellen Entwurf versiegeln'}</span>
+          </button>
+        </div>
+
+        {sealDigest && (
+          <div className="rsu-seal-result" style={{ borderColor: accent }}>
+            <div className="rsu-row-between">
+              <span className="rsu-mono" style={{ color: accent }}>SHA-256 PRÜFSUMME (64 HEX)</span>
+              <button
+                type="button"
+                className="rsu-ghost-btn"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(sealDigest);
+                  setCopiedDigest(true);
+                  window.setTimeout(() => setCopiedDigest(false), 1800);
+                }}
+              >
+                {copiedDigest ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copiedDigest ? 'Kopiert' : 'Hash kopieren'}</span>
+              </button>
+            </div>
+            <code className="rsu-seal-hash">{sealDigest}</code>
+            <div className="rsu-row-between">
+              <small>{sealNote}</small>
+              <Link to="/app/provenance" className="rsu-route-primary">
+                Provenance-Register (/app/provenance) <ArrowUpRight size={12} />
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── 7. PLATFORM HUB (ALL CANONICAL REPO PROGRAMS) ─────────────────────────
   if (capabilityId === 'platform-hub') {
     return (
       <div className="rsu-hub-grid">
@@ -798,6 +942,58 @@ export function UnifiedMediaAndFlowPreviews({
             <Lock size={12} />
             <span>{approvalGateOn ? 'Mit Freigabeschritt' : 'Direkt-Durchlauf'}</span>
           </button>
+          {capabilityId === 'auto-voice' ? (
+            inventory?.hasTenant && onCreateBot ? (
+              <button
+                type="button"
+                className="rsu-ghost-btn"
+                disabled={saveBusy}
+                onClick={async () => {
+                  setSaveBusy(true);
+                  const res = await onCreateBot(`Empfang · ${projectName}`, prompt);
+                  setSaveBusy(false);
+                  if (res.ok) {
+                    setCreatedBotId(res.botId);
+                    setSaveFeedback('Empfangs-Bot wurde in Ihrem Mandanten angelegt.');
+                  } else {
+                    setSaveFeedback(res.message);
+                  }
+                }}
+              >
+                <PlusCircle size={12} />
+                <span>{saveBusy ? 'Lege Bot an …' : 'Bot im Workspace anlegen'}</span>
+              </button>
+            ) : (
+              <Link to="/welcome?next=%2Fapp%2Fbots" className="rsu-ghost-btn">
+                <PlusCircle size={12} />
+                <span>Im Workspace speichern</span>
+              </Link>
+            )
+          ) : inventory?.hasTenant && onCreateWorkflow ? (
+            <button
+              type="button"
+              className="rsu-ghost-btn"
+              disabled={saveBusy}
+              onClick={async () => {
+                setSaveBusy(true);
+                const res = await onCreateWorkflow(projectName, prompt);
+                setSaveBusy(false);
+                setSaveFeedback(
+                  res.ok
+                    ? 'Workflow-Entwurf wurde in public.workflows gespeichert.'
+                    : res.message,
+                );
+              }}
+            >
+              <PlusCircle size={12} />
+              <span>{saveBusy ? 'Speichere …' : 'Workflow im Workspace speichern'}</span>
+            </button>
+          ) : (
+            <Link to="/welcome?next=%2Fapp%2Fworkflows" className="rsu-ghost-btn">
+              <PlusCircle size={12} />
+              <span>Im Workspace speichern</span>
+            </Link>
+          )}
           <button
             type="button"
             className="rsu-primary-btn"
@@ -813,6 +1009,21 @@ export function UnifiedMediaAndFlowPreviews({
           </button>
         </div>
       </div>
+
+      {saveFeedback && (
+        <div className="rsu-live-feedback">
+          <span>{saveFeedback}</span>
+          {createdBotId ? (
+            <Link to={`/app/bots/${createdBotId}`} className="rsu-route-primary">
+              Bot konfigurieren (/app/bots/{createdBotId.slice(0, 8)}…) <ArrowUpRight size={12} />
+            </Link>
+          ) : (
+            <Link to={wf.openTo} className="rsu-route-primary">
+              Jetzt öffnen <ArrowUpRight size={12} />
+            </Link>
+          )}
+        </div>
+      )}
 
       <div className="rsu-nodes-row">
         {nodes.map((n, idx) => {
@@ -866,6 +1077,39 @@ export function UnifiedMediaAndFlowPreviews({
           </div>
         </div>
       </div>
+
+      {inventory?.hasTenant && capabilityId === 'auto-voice' && inventory.bots.length > 0 && (
+        <div className="rsu-saved-strip">
+          <span className="rsu-mono">
+             AKTIVE BOTS IM MANDANTEN ({inventory.bots.length})
+            {inventory.inboxConversationCount !== null
+              ? ` · POSTEINGANG: ${inventory.inboxConversationCount}`
+              : ''}
+          </span>
+          <div className="rsu-saved-pills">
+            {inventory.bots.slice(0, 4).map((b) => (
+              <Link key={b.id} to={`/app/bots/${b.id}`} className="rsu-route-chip">
+                <span>{b.name}</span>
+                <ArrowUpRight size={11} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {inventory?.hasTenant && capabilityId !== 'auto-voice' && inventory.workflows.length > 0 && (
+        <div className="rsu-saved-strip">
+          <span className="rsu-mono">GESPEICHERTE WORKFLOWS IM MANDANTEN ({inventory.workflows.length})</span>
+          <div className="rsu-saved-pills">
+            {inventory.workflows.slice(0, 4).map((w) => (
+              <Link key={w.id} to="/app/workflows" className="rsu-route-chip">
+                <span>{w.title}</span>
+                <ArrowUpRight size={11} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

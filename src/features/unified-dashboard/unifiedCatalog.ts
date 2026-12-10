@@ -16,6 +16,7 @@ export type UnifiedCapabilityId =
   | 'video'
   | 'flyer'
   | 'instagram'
+  | 'creatorseal'
   | 'auto-gmail'
   | 'auto-social'
   | 'auto-voice'
@@ -54,6 +55,21 @@ export interface UnifiedCapability {
   routes: readonly LinkedPlatformRoute[];
 }
 
+export interface StrategicSyncProduct {
+  id: string;
+  priority: 'P1' | 'P2' | 'P3' | 'P4' | 'P0';
+  name: string;
+  role: string;
+  artSrc: string;
+  registryId: string | null;
+  noteRegistryId?: string;
+  planeCapability: UnifiedCapabilityId;
+  planeStarterPrompt: string;
+  primaryRoute: string;
+  primaryRouteLabel: string;
+  builtModules: readonly { label: string; to: string }[];
+}
+
 export interface EverydayAutomationPreset {
   id: string;
   title: string;
@@ -90,15 +106,188 @@ export function resolveRegistryStatus(
   return { status: entry.status, label: STATUS_LABEL[entry.status] };
 }
 
+/**
+ * Die 9 strategischen SYNC-Produkte mit fotorealistischen 3D- Produkt-Renders
+ * (`/landing-v3/products/*.png`), sortiert nach Founder-Entscheid K6 (`docs/PRODUCT_FOCUS.md`):
+ *   P1 SYNC Pages → P2 SYNC Voice → P3 App Builder / Workflow / Agent OS API →
+ *   P4 SYNC Ads → Insights / CreatorSeal → P0 SYNC Compliance (Governance-Unterbau).
+ */
+export const STRATEGIC_SYNC_PRODUCTS: readonly StrategicSyncProduct[] = [
+  {
+    id: 'pages',
+    priority: 'P1',
+    name: 'SYNC Pages',
+    role: 'Erstes Verkaufsprodukt: Geführte Landingpages & Websites mit Live-Vorschau, Editor & Governance-Prüfung.',
+    artSrc: '/landing-v3/products/pages.png',
+    registryId: 'web-builder',
+    planeCapability: 'landingpage',
+    planeStarterPrompt:
+      'Hochwertige Landingpage für einen regionalen Fachbetrieb in Thüringen mit klaren Leistungen, Referenzen und Direkt-Anfrageformular.',
+    primaryRoute: '/app/siteos',
+    primaryRouteLabel: 'SiteOS öffnen',
+    builtModules: [
+      { label: 'Build Studio', to: '/build?kind=landing' },
+      { label: 'Modernisieren', to: '/app/siteos/modernize' },
+      { label: '3D-Vorlage', to: '/demo/3d-landingpage' },
+    ],
+  },
+  {
+    id: 'bots',
+    priority: 'P2',
+    name: 'SYNC Voice & Bots',
+    role: 'AI Receptionist: Kundenanfragen entgegennehmen, Kontakt & Terminwunsch erfassen und ans Team übergeben.',
+    artSrc: '/landing-v3/products/bots.png',
+    registryId: 'channel-bots',
+    noteRegistryId: 'voice-telephony',
+    planeCapability: 'auto-voice',
+    planeStarterPrompt:
+      'Digitaler Empfangs-Assistent: Anfragen annehmen, Kontaktdaten & Terminwunsch strukturiert aufnehmen und im Bot-Posteingang ans Team übergeben.',
+    primaryRoute: '/app/bots',
+    primaryRouteLabel: 'Bots & Empfang',
+    builtModules: [
+      { label: 'Posteingang', to: '/app/bots/inbox' },
+      { label: 'WhatsApp', to: '/app/bots/whatsapp' },
+      { label: 'Chat-Test', to: '/chatbot/start' },
+      { label: 'Voice-Sessions', to: '/app/voice' },
+    ],
+  },
+  {
+    id: 'app-builder',
+    priority: 'P3',
+    name: 'SYNC App Builder',
+    role: 'Anwendungen, Kundenportale & Oberflächen entwerfen — mit Visuellem Puck-Workspace & Bolt Code-Workbench.',
+    artSrc: '/landing-v3/products/app-builder.png',
+    registryId: 'web-builder',
+    planeCapability: 'app',
+    planeStarterPrompt:
+      'Web-Anwendung für ein Kunden- und Auftragsportal mit Statusübersicht, Terminwunsch und Dokumentenbereich im dunklen Design.',
+    primaryRoute: '/build?kind=web_app',
+    primaryRouteLabel: 'App Builder',
+    builtModules: [
+      { label: 'Code-Workbench', to: '/builder/studio/code' },
+      { label: 'Visueller Editor', to: '/builder/studio' },
+    ],
+  },
+  {
+    id: 'workflow',
+    priority: 'P3',
+    name: 'SYNC Workflow',
+    role: 'Wiederkehrende Unternehmensabläufe (Gmail, Angebote, Zeitpläne & Webhooks) mit Freigabeschritten steuern.',
+    artSrc: '/landing-v3/products/workflow.png',
+    registryId: 'automation-n8n',
+    planeCapability: 'auto-gmail',
+    planeStarterPrompt:
+      'Gmail-Unternehmens-Workflow: Eingehende Kundenanfragen klassifizieren, Antwortentwurf vorbereiten und im Freigabe-Gate vorlegen.',
+    primaryRoute: '/app/workflows',
+    primaryRouteLabel: 'Workflows öffnen',
+    builtModules: [
+      { label: 'Skills', to: '/app/automations' },
+      { label: 'Scheduler', to: '/app/scheduler' },
+      { label: 'Konnektoren', to: '/app/connectors' },
+      { label: 'Webhooks', to: '/app/webhooks' },
+    ],
+  },
+  {
+    id: 'agent-api',
+    priority: 'P3',
+    name: 'SYNC Agent OS API',
+    role: 'Kontrollierte Agentenausführung, API-Schlüssel, Token-Verbrauch und Server-Assistent Kodee.',
+    artSrc: '/landing-v3/products/agent-api.png',
+    registryId: null,
+    planeCapability: 'auto-scheduler',
+    planeStarterPrompt:
+      'Tägliches Agenten- & System-Briefing: Offene Läufe, API-Status, Freigaben und Befunde geordnet zusammenstellen.',
+    primaryRoute: '/app/agents',
+    primaryRouteLabel: 'Agenten-Zentrale',
+    builtModules: [
+      { label: 'API-Keys', to: '/app/keys' },
+      { label: 'Kodee', to: '/kodee' },
+      { label: 'Kosten', to: '/app/costs' },
+      { label: 'API-Doku', to: '/api-docs' },
+    ],
+  },
+  {
+    id: 'ads',
+    priority: 'P4',
+    name: 'SYNC Ads & Creative',
+    role: 'Werbebilder, Videos, Pitchdecks, Druck-Flyer & Instagram-Carousels vorbereiten — Freigabe bleibt bei Ihnen.',
+    artSrc: '/landing-v3/products/ads.png',
+    registryId: 'creative-studio',
+    planeCapability: 'instagram',
+    planeStarterPrompt:
+      '4-teiliger Instagram-Carousel-Beitrag mit starkem Hook, Markenrahmen, Beitragstext und Übergabe in den Wochenplaner.',
+    primaryRoute: '/dashboard-studio',
+    primaryRouteLabel: 'Creative Ebene',
+    builtModules: [
+      { label: 'SEO & Marketing', to: '/app/seo-marketing-dashboard' },
+      { label: 'Warteliste Ads', to: '/warteliste?interest=ads&source=dashboard' },
+    ],
+  },
+  {
+    id: 'insights',
+    priority: 'P3',
+    name: 'SYNC Insights',
+    role: 'Website-Sicherheit, Datenschutz, SEO-Sichtbarkeit und Claude-Code-Setups analysieren.',
+    artSrc: '/landing-v3/products/insights.png',
+    registryId: 'cloud-code-optimizer',
+    planeCapability: 'website',
+    planeStarterPrompt:
+      'Unternehmenswebsite mit sauberer SEO-Struktur, klaren Leistungsseiten, Barrierefreiheit und schnellen Ladezeiten entwerfen.',
+    primaryRoute: '/claude-code-optimizer',
+    primaryRouteLabel: 'Optimizer starten',
+    builtModules: [
+      { label: 'Website-Check', to: '/audit' },
+      { label: 'Scans', to: '/app/scans' },
+      { label: 'Analytics', to: '/app/analytics' },
+    ],
+  },
+  {
+    id: 'creatorseal',
+    priority: 'P4',
+    name: 'SYNC CreatorSeal',
+    role: 'Lokale Web-Crypto SHA-256 Prüfsummen, Chain-of-Custody & technische Herkunftsnachweise für Dateien.',
+    artSrc: '/landing-v3/products/creatorseal.png',
+    registryId: null,
+    planeCapability: 'creatorseal',
+    planeStarterPrompt:
+      'Herkunftsnachweis & SHA-256 Prüfsumme für digitale Unternehmens-Assets lokal im Browser berechnen und im Register erfassen.',
+    primaryRoute: '/app/provenance',
+    primaryRouteLabel: 'Provenance öffnen',
+    builtModules: [
+      { label: 'Evidence Vault', to: '/app/evidence' },
+      { label: 'Beweiskette', to: '/app/governance/evidence' },
+    ],
+  },
+  {
+    id: 'governance',
+    priority: 'P0',
+    name: 'SYNC Compliance (Governance OS)',
+    role: 'Verpflichtende Kontrollschicht unter allen Produkten: KI-Register, Freigaben, Risiken & DSGVO-Dokumente.',
+    artSrc: '/landing-v3/products/governance.png',
+    registryId: 'governance-runtime-core',
+    planeCapability: 'auto-scheduler',
+    planeStarterPrompt:
+      'Governance- & Dokumenten-Ablauf: Website-Befunde, KI-Register, Freigaben und VVT/AVV/TOM-Dokumente abgleichen.',
+    primaryRoute: '/app/compliance',
+    primaryRouteLabel: 'Compliance öffnen',
+    builtModules: [
+      { label: 'Activation (4 Schritte)', to: '/app/activation' },
+      { label: 'KI-Register', to: '/app/ai-systems' },
+      { label: 'Freigaben', to: '/app/approvals' },
+      { label: 'Dokumente (DSE/AVV/VVT)', to: '/app/documents' },
+    ],
+  },
+];
+
 export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
   {
     id: 'landingpage',
-    label: 'Landingpage (SYNC Pages)',
+    label: 'Landingpage (SYNC Pages · P1)',
     shortLabel: 'Landingpage',
     category: 'build',
     icon: 'LayoutTemplate',
     registryId: 'web-builder',
-    tagline: 'Echte Live-Synthese über siteos-core inkl. Sandbox-Vorschau, Anfrageformular & Pflichtseiten-Prüfung.',
+    tagline: 'Echte Live-Synthese über siteos-core inkl. Sandbox-Vorschau, Mandanten-Speicherung & Editor-Übergabe.',
     placeholder: 'z.B. Moderne Landingpage für Elektro-Meisterbetrieb in Erfurt mit Notdienst, Leistungen und Terminformular …',
     starterPrompts: [
       'Hochwertige Landingpage für einen Fachbetrieb für Wärmepumpen in Thüringen. Dunkel, klar, mit Leistungen, Referenzen und Anfrageformular.',
@@ -115,12 +304,12 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 1, title: 'Branche, Nutzenversprechen & Struktur ableiten', detail: 'siteos-core analysiert Beschreibung und wählt passende Sektionen.', layer: 'studio' },
       { step: 2, title: 'Sektionen, Typografie & Farb-Tokens synthetisieren', detail: 'Deterministischer Blueprint wird aufgebaut und gerendert.', layer: 'studio' },
       { step: 3, title: 'Kontaktformular & Anfragen-Kanal vorbereiten', detail: 'Formularstruktur für Mandanten-Posteingang einbetten.', layer: 'automation' },
-      { step: 4, title: 'Governance OS · Pflichtangaben & Befunde prüfen', detail: 'Barrierefreiheit, Impressum/Datenschutz-Hinweise und CSP-Sandbox prüfen.', layer: 'governance' },
-      { step: 5, title: 'Echte HTML-Vorschau live auf Ihrer Ebene bereit', detail: 'Direkt im Sandbox-Rahmen bedienbar oder im Editor weiterbearbeiten.', layer: 'studio' },
+      { step: 4, title: 'Governance OS · Pflichtangaben & Befunde prüfen', detail: '8 Dimensionen (DSGVO, AI Act, TDDDG, A11y, Security, SEO) bewerten.', layer: 'governance' },
+      { step: 5, title: 'Live-Vorschau bereit & im Workspace speicherbar', detail: 'Direkt testen oder als Mandanten-Projekt in /builder/:slug öffnen.', layer: 'studio' },
     ],
     routes: [
       { label: 'Im Vollbild-Builder (/build) öffnen', to: '/build?kind=landing', registryId: 'web-builder' },
-      { label: 'SYNC Pages Übersicht (/app/siteos)', to: '/app/siteos', registryId: 'web-builder' },
+      { label: 'SiteOS Projekte (/app/siteos)', to: '/app/siteos', registryId: 'web-builder' },
       { label: 'Bestehende Website modernisieren', to: '/app/siteos/modernize' },
     ],
   },
@@ -131,7 +320,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
     category: 'build',
     icon: 'Globe',
     registryId: 'web-builder',
-    tagline: 'Mehrseitiger Unternehmensauftritt mit Leistungen, Referenzen, Team & DSGVO-Prüfung.',
+    tagline: 'Mehrseitiger Unternehmensauftritt mit Leistungen, Referenzen, Team & 8-Dimensionen-Prüfung.',
     placeholder: 'z.B. Unternehmenswebseite für Architekturbüro mit Projekten, Team, Leistungen und Terminvereinbarung …',
     starterPrompts: [
       'Hochwertige Website für ein Architekturbüro in Weimar. Dunkel, minimalistisch, viel Weißraum. Projekte, Team, Leistungen und Kontaktformular.',
@@ -149,22 +338,22 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 2, title: 'Inhalte & Gestaltung über siteos-core bauen', detail: 'Vollständiges HTML/CSS-Dokument deterministisch erzeugen.', layer: 'studio' },
       { step: 3, title: 'Anfrage- & Rückrufwege einbinden', detail: 'Übergabe an Posteingang und Website-Verwaltung vorbereiten.', layer: 'automation' },
       { step: 4, title: 'Governance OS · Sicherheits- & DSGVO-Befunde', detail: 'Keine Drittland-Skripte in der Vorschau, isolierte Sandbox.', layer: 'governance' },
-      { step: 5, title: 'Webseiten-Entwurf live auf Ihrer Ebene', detail: 'Desktop, Tablet & Mobil direkt umschalten oder im Editor öffnen.', layer: 'studio' },
+      { step: 5, title: 'Webseiten-Entwurf live auf Ihrer Ebene', detail: 'Desktop, Tablet & Mobil direkt umschalten oder im Editor speichern.', layer: 'studio' },
     ],
     routes: [
       { label: 'Im Website-Builder öffnen', to: '/build?kind=website', registryId: 'web-builder' },
-      { label: '3D-Landingpage Vorlage ansehen', to: '/demo/3d-landingpage' },
-      { label: 'Websites & Scans (/app/websites)', to: '/app/websites' },
+      { label: '3D-Landingpage Vorlage', to: '/demo/3d-landingpage' },
+      { label: 'Domains & Scans (/app/websites)', to: '/app/websites' },
     ],
   },
   {
     id: 'app',
-    label: 'App bauen (SYNC App Builder)',
+    label: 'App bauen (SYNC App Builder · P3)',
     shortLabel: 'App',
     category: 'build',
     icon: 'AppWindow',
     registryId: 'web-builder',
-    tagline: 'Web-Anwendungen, Kundenportale & interne Dashboards entwerfen und in die Code-Workbench übergeben.',
+    tagline: 'Web-Anwendungen, Kundenportale & interne Dashboards entwerfen und in die Bolt Code-Workbench übergeben.',
     placeholder: 'z.B. Kundenportal-App für Sanitärunternehmen mit Auftragsstatus, Terminwahl und Dokumentenablage …',
     starterPrompts: [
       'Web-Anwendung für ein Handwerks-Kundenportal mit Auftragsübersicht, Statusanzeige, Terminbuchung und Rückruf-Anfrage.',
@@ -182,12 +371,112 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 2, title: 'Oberflächen-Entwurf für Vorschau kompilieren', detail: 'Erster bedienbarer Entwurf wird im Sandbox-Rahmen aufgebaut.', layer: 'studio' },
       { step: 3, title: 'Workflow- & Webhook-Schnittstellen markieren', detail: 'Ereignisse für E-Mail, Bots und Freigaben vorbereiten.', layer: 'automation' },
       { step: 4, title: 'Governance OS · Mandanten- & Pfadschutz', detail: 'Isolierte Ausführung und dokumentierter Prüfpfad.', layer: 'governance' },
-      { step: 5, title: 'App-Entwurf bereit — Übergabe an Code-Workbench möglich', detail: 'Direkt in /build oder /builder/:slug/code weiterentwickeln.', layer: 'studio' },
+      { step: 5, title: 'App-Entwurf bereit — Übergabe an Code-Workbench', detail: 'Direkt in /build?kind=web_app oder /builder/:slug/code öffnen.', layer: 'studio' },
     ],
     routes: [
       { label: 'App im Build Studio (/build?kind=web_app)', to: '/build?kind=web_app', registryId: 'web-builder' },
       { label: 'Bolt Code-Workbench (/builder/studio/code)', to: '/builder/studio/code' },
-      { label: 'Visueller Workspace (/builder/studio)', to: '/builder/studio' },
+      { label: 'Visueller Puck-Workspace (/builder/studio)', to: '/builder/studio' },
+    ],
+  },
+  {
+    id: 'auto-voice',
+    label: 'SYNC Voice & KI-Bots (P2)',
+    shortLabel: 'Voice & Bots',
+    category: 'automation',
+    icon: 'AudioLines',
+    registryId: 'channel-bots',
+    tagline: 'AI Receptionist: Anfrage annehmen → Kontakt & Terminwunsch erfassen → an Mitarbeitende übergeben.',
+    placeholder: 'z.B. Empfangs-Assistent für unseren Betrieb: Anliegen & Rückrufwunsch erfassen und ins Team übergeben …',
+    starterPrompts: [
+      'Digitaler Empfangs-Assistent für unseren Betrieb: Häufige Fragen aus bestätigter Wissensbasis beantworten, Terminwunsch erfassen und ans Team übergeben.',
+      'Website- & WhatsApp-Anfragebot für Kanzlei oder Praxis: Anliegen strukturiert aufnehmen, Rückrufbitte priorisieren und im Posteingang ablegen.',
+      'Branchen-Empfangsvorlage für Handwerk & Service: Störungsmeldung von regulärer Angebotsanfrage trennen und zuständige Person informieren.',
+    ],
+    quickRefinements: [
+      'Übergabe an Menschen bei Unsicherheit erzwingen',
+      'Klare KI-Kennzeichnung in Begrüßung setzen',
+      'Rückrufliste im Bot-Posteingang priorisieren',
+      'WhatsApp-Kanal-Vorbereitung einbinden',
+    ],
+    phases: [
+      { step: 1, title: 'Eingangskanal & KI-Transparenz festlegen', detail: 'Klare Vorstellung als KI-Assistent (Art. 50 EU AI Act).', layer: 'governance' },
+      { step: 2, title: 'Bestätigte Wissensbasis & Branchenvorlage binden', detail: 'Handwerk, Praxis, Kanzlei, KFZ, Gastronomie oder Hausverwaltung (K5).', layer: 'studio' },
+      { step: 3, title: 'Kontakt-, Terminwunsch- & Rückruf-Erfassung', detail: 'Terminwunsch klar getrennt von bestätigter Buchung aufnehmen.', layer: 'automation' },
+      { step: 4, title: 'Governance OS · Menschliche Übergabe sichern', detail: 'Strukturierte Übergabe in /app/bots/inbox; kein Raten.', layer: 'governance' },
+      { step: 5, title: 'Bot direkt im Mandanten anlegbar & testbereit', detail: 'Echten Bot in public.bots speichern oder im Chat testen.', layer: 'automation' },
+    ],
+    routes: [
+      { label: 'KI-Bots verwalten (/app/bots)', to: '/app/bots', registryId: 'channel-bots' },
+      { label: 'Bot-Posteingang (/app/bots/inbox)', to: '/app/bots/inbox' },
+      { label: 'WhatsApp-Kanäle (/app/bots/whatsapp)', to: '/app/bots/whatsapp' },
+      { label: 'Chat-Assistent testen (/chatbot/start)', to: '/chatbot/start', registryId: 'channel-bots' },
+    ],
+  },
+  {
+    id: 'auto-gmail',
+    label: 'Gmail- & E-Mail-Automatisierung',
+    shortLabel: 'Gmail-Auto',
+    category: 'automation',
+    icon: 'MailCheck',
+    registryId: 'automation-n8n',
+    tagline: 'E-Mails per Google OAuth strukturieren, Antwortentwürfe vorbereiten und als echten Workflow speichern.',
+    placeholder: 'z.B. Eingehende Kundenmails in Gmail nach Anfrage, Rechnung & Termin sortieren und Antwortentwurf vorbereiten …',
+    starterPrompts: [
+      'Gmail-Unternehmens-Workflow: Eingehende E-Mails automatisch in Labels (Anfrage, Rechnung, Termin, Info) sortieren, Antwortentwurf vorbereiten und vor Versand zur Freigabe vorlegen.',
+      'Rechnungs-Eingang aus Gmail: E-Mails mit Rechnungsanhang erkennen, sauber kennzeichnen und für die Steuerbeleg-Ablage (/finance) vorbereiten.',
+      'Angebots-Nachfass-Erinnerung: Offene Angebots-Threads prüfen und nach 4 Werktagen ohne Rückmeldung einen freundlichen Entwurf vorlegen.',
+    ],
+    quickRefinements: [
+      'Freigabe-Gate vor jedem Versand erzwingen',
+      '5-Minuten-Prüfintervall einstellen',
+      'Rechnungs-Mails an Finanz-Ablage koppeln',
+      'Tägliche Morgen-Übersicht um 07:30 ergänzen',
+    ],
+    phases: [
+      { step: 1, title: 'Gmail-OAuth-Auslöser & Label-Regeln anlegen', detail: 'Google OAuth 2.0 (keine Passwörter im Klartext), 5-Minuten-Intervall.', layer: 'automation' },
+      { step: 2, title: 'KI-Klassifizierung & Antwort-Vorbereitung', detail: 'Unterscheidet Kundenanfragen, Belege, Termine und Newsletter.', layer: 'studio' },
+      { step: 3, title: 'Folgeaktionen (Entwurf, Label, Beleg-Hinweis) verknüpfen', detail: 'Verbindet Postfach mit /app/workflows, /finance und /app/approvals.', layer: 'automation' },
+      { step: 4, title: 'Governance OS · Vier-Augen-Freigabe & Prüfpfad', detail: 'Entwürfe bleiben unter Ihrer Kontrolle; jeder Lauf wird protokolliert.', layer: 'governance' },
+      { step: 5, title: 'Gmail-Workflow bereit & in public.workflows speicherbar', detail: 'Probelauf simulieren oder direkt im Mandanten speichern.', layer: 'automation' },
+    ],
+    routes: [
+      { label: 'Workflows (/app/workflows)', to: '/app/workflows', registryId: 'automation-n8n' },
+      { label: 'Konnektoren (/app/connectors)', to: '/app/connectors' },
+      { label: 'Freigaben (/app/approvals)', to: '/app/approvals' },
+    ],
+  },
+  {
+    id: 'auto-social',
+    label: 'Social-Media-Automatisierung',
+    shortLabel: 'Social-Auto',
+    category: 'automation',
+    icon: 'CalendarClock',
+    registryId: 'automation-n8n',
+    tagline: 'Wöchentliche Themenplanung, Beitragsentwürfe mit Freigabeschritt & strukturierte Kanal-Ausspielung.',
+    placeholder: 'z.B. Jeden Montag 3 Beitragsentwürfe für Instagram & LinkedIn vorbereiten und nach Freigabe einplanen …',
+    starterPrompts: [
+      'Wöchentlicher Social-Media-Ablauf: Jeden Montag Themen aus unseren Leistungen aufbereiten, Bild- & Textentwürfe erstellen und nach meiner Freigabe einplanen.',
+      'Projekt-zu-Social-Ablauf: Aus jedem abgeschlossenen Kundenprojekt strukturiert einen Referenzbeitrag für Instagram und LinkedIn vorbereiten.',
+      'Kommentar- & Anfrage-Übergabe: Wiederkehrende Fragen aus Social-Kanälen erfassen und geordnet in den Bot-Posteingang leiten.',
+    ],
+    quickRefinements: [
+      'Montag-08:00-Uhr-Zeitplan setzen',
+      'Pflicht-Freigabe vor Veröffentlichung aktivieren',
+      'CreatorSeal-Nachweis an Visuals hängen',
+      'Webhook-Benachrichtigung ergänzen',
+    ],
+    phases: [
+      { step: 1, title: 'Zeitplan-Trigger (Scheduler) konfigurieren', detail: 'Wiederkehrender Wochentakt ohne manuelles Anstupsen.', layer: 'automation' },
+      { step: 2, title: 'Beitrags- & Visual-Entwürfe generieren', detail: 'Plattformgerechte Formate für Feed, Story und Fachnetzwerk.', layer: 'studio' },
+      { step: 3, title: 'Freigabe-Warteschlange & Kanal-Übergabe verdrahten', detail: 'Kein ungeprüfter Autopost — 1-Klick-Freigabe im Dashboard.', layer: 'governance' },
+      { step: 4, title: 'Governance OS · Marken- & Transparenzregeln', detail: 'Dokumentierte Freigabe im Prüfpfad.', layer: 'governance' },
+      { step: 5, title: 'Social-Workflow bereit & speicherbar', detail: 'Probelauf starten oder direkt in /app/workflows anlegen.', layer: 'automation' },
+    ],
+    routes: [
+      { label: 'Scheduler (/app/scheduler)', to: '/app/scheduler' },
+      { label: 'Workflows (/app/workflows)', to: '/app/workflows', registryId: 'automation-n8n' },
+      { label: 'Webhooks (/app/webhooks)', to: '/app/webhooks' },
     ],
   },
   {
@@ -229,7 +518,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
     category: 'media',
     icon: 'Image',
     registryId: 'creative-studio',
-    tagline: 'Marken-Visuals, Hero-Grafiken & Werbemotive entwerfen inkl. Master-Prompt & CreatorSeal-Übergabe.',
+    tagline: 'Marken-Visuals, Hero-Grafiken & Werbemotive entwerfen inkl. Master-Prompt & CreatorSeal-Hash.',
     placeholder: 'z.B. Minimalistisches Marken-Key-Visual auf dunklem Obsidian mit feinen Lichtringen für unsere Startseite …',
     starterPrompts: [
       'Minimalistisches Marken-Key-Visual im dunklen Obsidian-Stil mit konzentrischen Licht-Orbits und warmem Gold-Akzent für unseren Webauftritt.',
@@ -246,12 +535,12 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 1, title: 'Bildkomposition, Licht & Perspektive festlegen', detail: 'Seitenverhältnis, Kontrast und Markenwirkung strukturieren.', layer: 'studio' },
       { step: 2, title: 'Vektor- & Studio-Komposition auf der Ebene aufbauen', detail: 'Mehrstufige Vorschau + kopierfertiger Bild-Masterprompt.', layer: 'studio' },
       { step: 3, title: 'Format-Varianten für Web, Flyer & Social ableiten', detail: '16:9 Hero, 4:5 Feed und 1:1 Kachel harmonisieren.', layer: 'automation' },
-      { step: 4, title: 'CreatorSeal · Herkunftsnachweis & KI-Kennzeichnung', detail: 'Vorbereitung für Prüfsumme und Nachweis-Register.', layer: 'governance' },
+      { step: 4, title: 'CreatorSeal · SHA-256 Herkunftsnachweis vorbereiten', detail: 'Lokale Web-Crypto Prüfsumme direkt berechenbar.', layer: 'governance' },
       { step: 5, title: 'Visual-Entwurf & Prompt bereit', detail: 'Varianten vergleichen oder im Provenance-Register erfassen.', layer: 'studio' },
     ],
     routes: [
       { label: 'CreatorSeal Nachweis (/app/provenance)', to: '/app/provenance' },
-      { label: 'SYNC Ads Warteliste & Info', to: '/warteliste?interest=ads&source=unified-dashboard' },
+      { label: 'SYNC Ads Info', to: '/warteliste?interest=ads&source=unified-dashboard' },
     ],
   },
   {
@@ -351,103 +640,28 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
     ],
   },
   {
-    id: 'auto-gmail',
-    label: 'Gmail- & E-Mail-Automatisierung',
-    shortLabel: 'Gmail-Auto',
-    category: 'automation',
-    icon: 'MailCheck',
-    registryId: 'automation-n8n',
-    tagline: 'E-Mails nach Absender & Anliegen strukturieren, Antwortentwürfe vorbereiten und Freigaben steuern.',
-    placeholder: 'z.B. Eingehende Kundenmails in Gmail automatisch nach Anfrage, Rechnung & Support sortieren und Antwortentwurf vorbereiten …',
+    id: 'creatorseal',
+    label: 'CreatorSeal (SHA-256 Nachweis)',
+    shortLabel: 'CreatorSeal',
+    category: 'media',
+    icon: 'ShieldCheck',
+    registryId: null,
+    tagline: 'Echter lokaler Web-Crypto SHA-256 Datei- & Inhalts-Hash direkt auf Ihrer Ebene + Chain-of-Custody.',
+    placeholder: 'z.B. Asset-Kennung vergeben und Datei lokal im Browser per SHA-256 versiegeln …',
     starterPrompts: [
-      'Gmail-Unternehmens-Workflow: Eingehende E-Mails automatisch in Labels (Anfrage, Rechnung, Termin, Info) sortieren, Antwortentwurf vorbereiten und vor Versand zur Freigabe vorlegen.',
-      'Rechnungs-Eingang aus Gmail: E-Mails mit Rechnungsanhang erkennen, sauber kennzeichnen und für die Steuerbeleg-Ablage vorbereiten.',
-      'Angebots-Nachfass-Erinnerung: Offene Angebots-Threads prüfen und nach 4 Werktagen ohne Rückmeldung einen freundlichen Entwurf vorlegen.',
+      'Herkunftsnachweis für Kampagnen-Grafik oder Angebots-PDF erstellen: Datei lokal per Web Crypto hashen und im Mandanten-Register erfassen.',
     ],
     quickRefinements: [
-      'Freigabe-Gate vor jedem Versand erzwingen',
-      '5-Minuten-Prüfintervall einstellen',
-      'Rechnungs-Mails an Finanz-Ablage koppeln',
-      'Tägliche Morgen-Übersicht um 07:30 ergänzen',
+      'Wechsle Akzent auf warmes Gold',
     ],
     phases: [
-      { step: 1, title: 'Gmail-OAuth-Auslöser & Label-Regeln anlegen', detail: 'Basiert auf dem RealSync Gmail-Organizer-Muster (OAuth 2.0, keine Passwörter).', layer: 'automation' },
-      { step: 2, title: 'KI-Klassifizierung & Antwort-Vorbereitung', detail: 'Unterscheidet Kundenanfragen, Belege, Termine und Newsletter.', layer: 'studio' },
-      { step: 3, title: 'Folgeaktionen (Entwurf, Label, Beleg-Hinweis) verknüpfen', detail: 'Verbindet Postfach mit Workflows, Finanzen und Freigaben.', layer: 'automation' },
-      { step: 4, title: 'Governance OS · Vier-Augen-Freigabe & Prüfpfad', detail: 'Entwürfe bleiben unter Ihrer Kontrolle; jeder Lauf wird protokolliert.', layer: 'governance' },
-      { step: 5, title: 'Gmail-Automatisierung auf der Ebene testbereit', detail: 'Simulieren Sie rechts live einen E-Mail-Durchlauf Schritt für Schritt.', layer: 'automation' },
+      { step: 1, title: 'Lokale Web-Crypto-Engine bereitstellen', detail: 'Datei verlässt das Gerät nicht — Berechnung erfolgt per crypto.subtle.digest.', layer: 'governance' },
+      { step: 2, title: 'SHA-256 Digest & Asset-Referenz koppeln', detail: 'Eindeutiger kryptografischer Fingerabdruck über den Dateiinhalt.', layer: 'studio' },
+      { step: 3, title: 'Chain-of-Custody im Mandanten registrieren', detail: 'Übergabe an provenanceApi (registerProvenance / verifyProvenance).', layer: 'governance' },
     ],
     routes: [
-      { label: 'Workflows öffnen (/app/workflows)', to: '/app/workflows', registryId: 'automation-n8n' },
-      { label: 'Anbindungen (/app/connectors)', to: '/app/connectors' },
-      { label: 'Freigaben (/app/approvals)', to: '/app/approvals' },
-    ],
-  },
-  {
-    id: 'auto-social',
-    label: 'Social-Media-Automatisierung',
-    shortLabel: 'Social-Auto',
-    category: 'automation',
-    icon: 'CalendarClock',
-    registryId: 'automation-n8n',
-    tagline: 'Wöchentliche Themenplanung, Beitragsentwürfe mit Freigabeschritt & strukturierte Kanal-Ausspielung.',
-    placeholder: 'z.B. Jeden Montag 3 Beitragsentwürfe für Instagram & LinkedIn vorbereiten und nach meiner Freigabe einplanen …',
-    starterPrompts: [
-      'Wöchentlicher Social-Media-Ablauf: Jeden Montag Themen aus unseren Leistungen aufbereiten, Bild- & Textentwürfe erstellen und nach meiner Freigabe einplanen.',
-      'Projekt-zu-Social-Ablauf: Aus jedem abgeschlossenen Kundenprojekt strukturiert einen Referenzbeitrag für Instagram und LinkedIn vorbereiten.',
-      'Kommentar- & Anfrage-Übergabe: Wiederkehrende Fragen aus Social-Kanälen erfassen und geordnet in den Bot-Posteingang leiten.',
-    ],
-    quickRefinements: [
-      'Montag-08:00-Uhr-Zeitplan setzen',
-      'Pflicht-Freigabe vor Veröffentlichung aktivieren',
-      'CreatorSeal-Nachweis an Visuals hängen',
-      'Webhook-Benachrichtigung ergänzen',
-    ],
-    phases: [
-      { step: 1, title: 'Zeitplan-Trigger (Scheduler) konfigurieren', detail: 'Wiederkehrender Wochentakt ohne manuelles Anstupsen.', layer: 'automation' },
-      { step: 2, title: 'Beitrags- & Visual-Entwürfe generieren', detail: 'Plattformgerechte Formate für Feed, Story und Fachnetzwerk.', layer: 'studio' },
-      { step: 3, title: 'Freigabe-Warteschlange & Kanal-Übergabe verdrahten', detail: 'Kein ungeprüfter Autopost — 1-Klick-Freigabe im Dashboard.', layer: 'governance' },
-      { step: 4, title: 'Governance OS · Marken- & Transparenzregeln', detail: 'Dokumentierte Freigabe im Prüfpfad.', layer: 'governance' },
-      { step: 5, title: 'Social-Workflow bereit zur Live-Simulation', detail: 'Starten Sie rechts den Probelauf durch alle 5 Stationen.', layer: 'automation' },
-    ],
-    routes: [
-      { label: 'Scheduler (/app/scheduler)', to: '/app/scheduler' },
-      { label: 'Workflows (/app/workflows)', to: '/app/workflows', registryId: 'automation-n8n' },
-      { label: 'Webhooks (/app/webhooks)', to: '/app/webhooks' },
-    ],
-  },
-  {
-    id: 'auto-voice',
-    label: 'SYNC Voice & KI-Bots',
-    shortLabel: 'Voice & Bots',
-    category: 'automation',
-    icon: 'AudioLines',
-    registryId: 'channel-bots',
-    tagline: 'Kundenanfragen im Chat, WhatsApp & Empfang entgegennehmen, strukturieren und ans Team übergeben.',
-    placeholder: 'z.B. Empfangs-Assistent für Kundenanfragen: Anliegen & Rückrufwunsch erfassen und geordnet ans Team übergeben …',
-    starterPrompts: [
-      'Digitaler Empfangs-Assistent für unseren Betrieb: Häufige Fragen aus bestätigter Wissensbasis beantworten, Terminwunsch erfassen und ans Team übergeben.',
-      'Website- & WhatsApp-Anfragebot für Kanzlei oder Praxis: Anliegen strukturiert aufnehmen, Rückrufbitte priorisieren und im Posteingang ablegen.',
-      'Branchen-Empfangsvorlage für Handwerk & Service: Störungsmeldung von regulärer Angebotsanfrage trennen und zuständige Person benachrichtigen.',
-    ],
-    quickRefinements: [
-      'Übergabe an Menschen bei Unsicherheit erzwingen',
-      'Klare KI-Kennzeichnung in Begrüßung setzen',
-      'Rückrufliste im Bot-Posteingang priorisieren',
-      'WhatsApp-Kanal-Vorbereitung einbinden',
-    ],
-    phases: [
-      { step: 1, title: 'Eingangskanal & KI-Begrüßung festlegen', detail: 'Klare Vorstellung als KI-Assistent (EU AI Act Transparenz).', layer: 'governance' },
-      { step: 2, title: 'Bestätigte Wissensbasis & Fragenkatalog binden', detail: 'Antwortet ausschließlich auf Basis freigegebener Betriebsdaten.', layer: 'studio' },
-      { step: 3, title: 'Kontakt-, Terminwunsch- & Rückruf-Erfassung', detail: 'Strukturierte Übergabe in den zentralen Bot-Posteingang.', layer: 'automation' },
-      { step: 4, title: 'Governance OS · Eskalations- & Übergaberegel', detail: 'Termine erst nach Buchung bestätigen, sonst an Mitarbeitende übergeben.', layer: 'governance' },
-      { step: 5, title: 'Empfangs-Ablauf auf Ihrer Ebene simulierbar', detail: 'Testen Sie den Anfrage-Durchlauf oder öffnen Sie die Bot-Verwaltung.', layer: 'automation' },
-    ],
-    routes: [
-      { label: 'KI-Bots verwalten (/app/bots)', to: '/app/bots', registryId: 'channel-bots' },
-      { label: 'Bot-Posteingang (/app/bots/inbox)', to: '/app/bots/inbox' },
-      { label: 'Voice Übersicht (/app/voice)', to: '/app/voice', registryId: 'voice-telephony' },
-      { label: 'Chat-Assistent testen (/chatbot/start)', to: '/chatbot/start', registryId: 'channel-bots' },
+      { label: 'Vollständiges Provenance-Modul (/app/provenance)', to: '/app/provenance' },
+      { label: 'Evidence Vault (/app/evidence)', to: '/app/evidence' },
     ],
   },
   {
@@ -478,8 +692,8 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 5, title: 'Betriebs- & Beleg-Workflow einsatzbereit', detail: 'Direkt in Finanzen (/finance) oder Lager (/operations) öffnen.', layer: 'automation' },
     ],
     routes: [
-      { label: 'Finanzen & Steuerbelege (/finance)', to: '/finance', registryId: 'finance-tax-evidence' },
-      { label: 'Warenwirtschaft & Lager (/operations)', to: '/operations', registryId: 'operations-inventory' },
+      { label: 'Finanzen & Steuerbelege (/finance)', to: '/finance' },
+      { label: 'Warenwirtschaft & Lager (/operations)', to: '/operations' },
       { label: 'Mein Betrieb (/app/betrieb)', to: '/app/betrieb' },
     ],
   },
@@ -490,7 +704,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
     category: 'automation',
     icon: 'Sparkles',
     registryId: 'governance-runtime-core',
-    tagline: 'Morgen-Briefing, DSGVO-Website-Check, Dokumenten-Generierung & Meeting-Auswertung kombinieren.',
+    tagline: 'Morgen-Briefing, DSGVO-Website-Check, Dokumenten-Generierung (DSE/AVV/VVT/TOM) & Meeting-Skills.',
     placeholder: 'z.B. Jeden Morgen offene Freigaben, neue Website-Befunde, Anfragen und anstehende Aufgaben bündeln …',
     starterPrompts: [
       'Tägliches Geschäftsführer-Briefing um 07:30 Uhr: Neue Kundenanfragen, offene Freigaben, aktuelle Website-Befunde und heutige Prioritäten kompakt zusammenfassen.',
@@ -512,21 +726,22 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
     ],
     routes: [
       { label: 'Automatisierungs-Skills (/app/automations)', to: '/app/automations' },
+      { label: 'DSGVO-Dokumente (/app/documents)', to: '/app/documents' },
       { label: 'Zeitplaner (/app/scheduler)', to: '/app/scheduler' },
       { label: 'Kostenloser Website-Scan (/audit)', to: '/audit' },
     ],
   },
   {
     id: 'platform-hub',
-    label: 'Alle RealSync Programme',
-    shortLabel: 'Alle Programme',
+    label: 'Alle gebauten Module',
+    shortLabel: 'Alle Module',
     category: 'platform',
     icon: 'Layers',
     registryId: 'governance-runtime-core',
-    tagline: 'Direkter Zugriff auf alle Module im Repository: Governance OS, Optimizer, Agent OS API, Kodee, Tools.',
+    tagline: 'Direkter Zugriff auf alle fertig gebauten Module im Repository: Onboarding, Builder, Bots, Compliance, Betrieb.',
     placeholder: 'Beschreiben Sie Ihr Ziel — SYNC öffnet oder baut das passende Modul direkt auf Ihrer Ebene …',
     starterPrompts: [
-      'Zeige mir den kompletten Überblick über Governance OS, KI-Register, Freigaben und Nachweis-Ablage für unser Unternehmen.',
+      'Zeige mir den kompletten Überblick über alle gebauten RealSync-Module, Onboarding-Schritte, KI-Register und Nachweis-Ablage.',
     ],
     quickRefinements: [
       'Mach das Farbschema dunkel.',
@@ -538,9 +753,9 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 3, title: 'Direktstart bereit', detail: 'Wählen Sie jedes Programm direkt aus dem Katalog oder der linken Leiste.', layer: 'studio' },
     ],
     routes: [
-      { label: 'Alle Module (/app/modules)', to: '/app/modules' },
-      { label: 'Claude Code Optimizer (/claude-code-optimizer)', to: '/claude-code-optimizer', registryId: 'cloud-code-optimizer' },
-      { label: 'Kodee System-Assistent (/kodee)', to: '/kodee', registryId: 'kodee' },
+      { label: 'Modul-Hub (/app/modules)', to: '/app/modules' },
+      { label: 'Governance Activation (/app/activation)', to: '/app/activation' },
+      { label: 'Einrichtungs-Guide (/app/start)', to: '/app/start' },
     ],
   },
 ];
@@ -593,8 +808,8 @@ export const EVERYDAY_AUTOMATION_PRESETS: readonly EverydayAutomationPreset[] = 
   },
   {
     id: 'daily-reception-bot',
-    title: 'Digitaler Empfang für Website-Chat & WhatsApp-Anfragen',
-    subtitle: 'Nimmt Kundenfragen rund um die Uhr auf, beantwortet Standardfragen und übergibt Rückrufe ans Team.',
+    title: 'Digitaler Empfang (AI Receptionist · P2) für Chat & WhatsApp',
+    subtitle: 'Nimmt Kundenfragen rund um die Uhr auf, erfasst Terminwünsche und übergibt geordnet ans Team.',
     group: 'voice',
     groupLabel: 'Empfang & Bots',
     frequency: 'Rund um die Uhr',
@@ -668,18 +883,18 @@ export const EVERYDAY_AUTOMATION_PRESETS: readonly EverydayAutomationPreset[] = 
   },
   {
     id: 'daily-docs-bundle',
-    title: 'Pflichtdokumente-Generator (Datenschutz, AVV, VVT, TOM)',
-    subtitle: 'Aus vorhandenen Befunden und Unternehmensangaben strukturierte Dokumententwürfe ableiten.',
+    title: 'Pflichtdokumente-Generator (DSE, AVV, VVT, TOM)',
+    subtitle: 'Aus vorhandenen Befunden und Unternehmensangaben strukturierte Dokumententwürfe generieren.',
     group: 'backoffice',
     groupLabel: 'Finanzen & Belege',
     frequency: 'Bei neuem Tool / Dienstleister',
-    trigger: 'Dokumenten Skill (`dokumenten-skill`)',
-    aiExecution: 'Übernimmt Unternehmens- und Scan-Kontext und erzeugt abgestimmte Entwürfe für VVT, AVV, TOM und Datenschutzerklärung.',
+    trigger: 'Dokumentengenerator (`/app/documents`)',
+    aiExecution: 'Erzeugt über generate-document abgestimmte Entwürfe für Datenschutzerklärung, AVV, VVT und TOM im Mandanten.',
     capabilityId: 'auto-scheduler',
     prompt: 'Dokumenten-Workflow: Aus unseren Unternehmensangaben und Scan-Befunden strukturierte Entwürfe für VVT, AVV und TOM vorbereiten.',
-    directRoute: '/dokumente-bundle',
-    directRouteLabel: 'Dokumente-Bundle öffnen',
-    connectors: ['Dokumenten Skill', 'VVT-Wizard', 'AVV-Generator'],
+    directRoute: '/app/documents',
+    directRouteLabel: 'Dokumentengenerator öffnen',
+    connectors: ['generate-document', 'VVT-Wizard', 'AVV-Generator'],
   },
   {
     id: 'daily-inventory-watch',
@@ -728,16 +943,25 @@ export const EVERYDAY_AUTOMATION_PRESETS: readonly EverydayAutomationPreset[] = 
   },
 ];
 
-/**
- * Vollständiges Verzeichnis aller echten Plattform-Programme im RealSyncDynamics.AI Repository —
- * alles direkt aus diesem einen Dashboard heraus erreichbar.
- */
 export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = [
   {
+    id: 'onboarding-activation',
+    name: 'Onboarding & Governance Activation (4 Schritte)',
+    group: 'GOVERN',
+    summary: 'Kanonischer Start nach Login: Organisation, Frameworks, KI-Setup, Scan-Übernahme und Go-Live.',
+    primaryRoute: '/app/activation',
+    registryId: 'governance-activation',
+    subRoutes: [
+      { label: 'Einrichtungs-Guide', to: '/app/start' },
+      { label: 'Login / Welcome', to: '/welcome' },
+      { label: 'Beispiel-Workspace', to: '/app/beispiel' },
+    ],
+  },
+  {
     id: 'sync-pages',
-    name: 'SYNC Pages (Landingpages & Websites)',
+    name: 'SYNC Pages (P1 · Landingpages & Websites)',
     group: 'BUILD',
-    summary: 'Websites & Landingpages aus Beschreibung entwerfen, modernisieren und veröffentlichen.',
+    summary: 'Websites & Landingpages aus Beschreibung entwerfen, im Puck-Editor bearbeiten, modernisieren & prüfen.',
     primaryRoute: '/app/siteos',
     registryId: 'web-builder',
     subRoutes: [
@@ -747,10 +971,24 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     ],
   },
   {
+    id: 'sync-voice',
+    name: 'SYNC Voice & KI-Bots (P2 · AI Receptionist)',
+    group: 'AUTOMATE',
+    summary: 'Empfangs-Bots anlegen, WhatsApp-Kanäle, Anfragen-/Termin-Posteingang und Chat-Assistent nutzen.',
+    primaryRoute: '/app/bots',
+    registryId: 'channel-bots',
+    subRoutes: [
+      { label: 'Bot-Inbox', to: '/app/bots/inbox' },
+      { label: 'WhatsApp', to: '/app/bots/whatsapp' },
+      { label: 'Chat-Start', to: '/chatbot/start' },
+      { label: 'Voice-Sessions', to: '/app/voice' },
+    ],
+  },
+  {
     id: 'sync-app-builder',
-    name: 'SYNC App Builder & Code-Workbench',
+    name: 'SYNC App Builder & Bolt Code-Workbench (P3)',
     group: 'BUILD',
-    summary: 'Web-Apps, Dashboards und Code-Projekte mit Visuellem Editor und Bolt-Workbench bauen.',
+    summary: 'Web-Apps, Dashboards und Code-Projekte mit Visuellem Workspace (/builder/:slug) und Code-Workbench bauen.',
     primaryRoute: '/build?kind=web_app',
     registryId: 'web-builder',
     subRoutes: [
@@ -760,23 +998,10 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     ],
   },
   {
-    id: 'sync-voice',
-    name: 'SYNC Voice & KI-Bots',
-    group: 'AUTOMATE',
-    summary: 'Chat-Assistenten, WhatsApp-Kanäle, Rückrufliste und Empfangs-Vorlagen verwalten.',
-    primaryRoute: '/app/bots',
-    registryId: 'channel-bots',
-    subRoutes: [
-      { label: 'Bot-Inbox', to: '/app/bots/inbox' },
-      { label: 'WhatsApp', to: '/app/bots/whatsapp' },
-      { label: 'Voice-Sessions', to: '/app/voice' },
-    ],
-  },
-  {
     id: 'sync-workflow',
-    name: 'SYNC Workflow, Gmail & Automations-Skills',
+    name: 'SYNC Workflow, Gmail & Automations-Skills (P3)',
     group: 'AUTOMATE',
-    summary: 'Visuelle Workflows, Zeitpläne, Webhooks, Konnektoren und vordefinierte Skills.',
+    summary: 'Mandanten-Workflows (public.workflows), Zeitpläne, Webhooks, Konnektoren und Self-Service-Skills.',
     primaryRoute: '/app/workflows',
     registryId: 'automation-n8n',
     subRoutes: [
@@ -788,9 +1013,9 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
   },
   {
     id: 'sync-ads-media',
-    name: 'SYNC Ads & Creative Studio',
+    name: 'SYNC Ads & Creative Studio (P4)',
     group: 'GROW',
-    summary: 'Bilder, Videos, Pitchdecks, Flyer und Social-Beiträge direkt auf der KI-Ebene entwerfen.',
+    summary: 'Bilder, Videos, Pitchdecks, Druck-Flyer und Instagram-Carousels direkt auf der KI-Ebene vorbereiten.',
     primaryRoute: '/dashboard-studio',
     registryId: 'creative-studio',
     subRoutes: [
@@ -802,26 +1027,26 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     id: 'sync-insights',
     name: 'SYNC Insights & Claude Code Optimizer',
     group: 'GROW',
-    summary: 'Websites, SEO-Sichtbarkeit und Claude-Code-Setups analysieren und optimieren.',
+    summary: 'Öffentlicher DSGVO-Website-Scan (/audit), SEO-Sichtbarkeit und Claude-Code-Kostenoptimierung.',
     primaryRoute: '/claude-code-optimizer',
     registryId: 'cloud-code-optimizer',
     subRoutes: [
       { label: 'Website-Scan', to: '/audit' },
-      { label: 'SEO-Dashboard', to: '/app/seo-marketing-dashboard' },
+      { label: 'Mandanten-Scans', to: '/app/scans' },
       { label: 'Analytics', to: '/app/analytics' },
     ],
   },
   {
     id: 'governance-os',
-    name: 'Governance OS & SYNC Compliance',
+    name: 'Governance OS & SYNC Compliance (P0)',
     group: 'GOVERN',
-    summary: 'Verpflichtende Kontrollschicht: KI-Register, Risiken, Freigaben, Policy-Packs & DSGVO-Dokumente.',
+    summary: 'KI-Register, AI-Act-Einstufung, Freigaben, Policy-Gates, DSGVO-Dokumentengenerator & ISO 42001 Hub.',
     primaryRoute: '/app/compliance',
     registryId: 'governance-runtime-core',
     subRoutes: [
       { label: 'KI-Systeme', to: '/app/ai-systems' },
       { label: 'Freigaben', to: '/app/approvals' },
-      { label: 'Dokumente (VVT/AVV)', to: '/app/documents' },
+      { label: 'Dokumente (DSE/AVV/VVT)', to: '/app/documents' },
       { label: 'ISO 42001 Hub', to: '/app/governance/iso42001-hub' },
     ],
   },
@@ -829,7 +1054,7 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     id: 'creatorseal',
     name: 'SYNC CreatorSeal & Evidence Vault',
     group: 'GOVERN',
-    summary: 'Herkunft digitaler Inhalte dokumentieren, Prüfsummen und hash-verkettete Nachweise führen.',
+    summary: 'Lokale Web-Crypto SHA-256 Prüfsummen, Chain-of-Custody, Bündel-Prüfung und hash-verkettete Nachweise.',
     primaryRoute: '/app/provenance',
     registryId: null,
     subRoutes: [
@@ -856,11 +1081,11 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     id: 'operations-lager',
     name: 'Mein Betrieb & Warenwirtschaft (Lager)',
     group: 'OPERATIONS',
-    summary: 'Artikel, Bestände, Lagerbewegungen, Lieferanten, Standorte und Barcodes verwalten.',
-    primaryRoute: '/operations',
+    summary: 'Mein Betrieb (Seiten, Bots & Eingänge) sowie Artikel, Bestände, Lieferanten und Barcodes.',
+    primaryRoute: '/app/betrieb',
     registryId: null,
     subRoutes: [
-      { label: 'Mein Betrieb', to: '/app/betrieb' },
+      { label: 'Operations Cockpit', to: '/operations' },
       { label: 'Artikel & Bestand', to: '/operations/inventory' },
       { label: 'Lieferanten', to: '/operations/suppliers' },
       { label: 'Barcodes', to: '/operations/barcodes' },
@@ -868,30 +1093,16 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
   },
   {
     id: 'finance-tax',
-    name: 'Finanzen & Steuerbelege',
+    name: 'Finanzen, Steuerbelege & Freie Tools',
     group: 'OPERATIONS',
-    summary: 'Belege sammeln, Steuerjahre gliedern, Fristen überwachen und Export-Pakete schnüren.',
+    summary: 'Steuerbelege & Jahresordner (/finance) sowie sofort nutzbare DSGVO-/AI-Act-Generatoren (/tools).',
     primaryRoute: '/finance',
     registryId: null,
     subRoutes: [
       { label: 'Belege', to: '/finance/documents' },
-      { label: 'Nachweise', to: '/finance/tax-evidence' },
       { label: 'Fristen', to: '/finance/reminders' },
       { label: 'Exporte', to: '/finance/exports' },
-    ],
-  },
-  {
-    id: 'free-tools-legal',
-    name: 'Legal RAG & Compliance-Werkzeuge',
-    group: 'GOVERN',
-    summary: 'Sofort nutzbare Generatoren & Rechner: AVV, VVT, TOM, DSFA, AI-Act-Klassifikator, Cookie-Scanner.',
-    primaryRoute: '/tools',
-    registryId: null,
-    subRoutes: [
-      { label: 'Legal RAG', to: '/app/legal-rag' },
-      { label: 'AVV-Generator', to: '/avv-generator' },
-      { label: 'VVT-Wizard', to: '/vvt-wizard' },
-      { label: 'AI-Act-Check', to: '/ai-act-klassifikator' },
+      { label: 'Alle Tools (/tools)', to: '/tools' },
     ],
   },
 ];

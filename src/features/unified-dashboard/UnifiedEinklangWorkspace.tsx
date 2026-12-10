@@ -4,8 +4,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   AudioLines,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Globe,
   LayoutGrid,
   PanelLeft,
   Shield,
@@ -18,13 +20,15 @@ import {
   EVERYDAY_AUTOMATION_PRESETS,
   extractProjectName,
   resolveRegistryStatus,
+  STRATEGIC_SYNC_PRODUCTS,
   UNIFIED_CAPABILITIES,
   type UnifiedCapabilityId,
   type UnifiedCategory,
 } from './unifiedCatalog';
 import { CapabilityIcon, RealSyncOrbitalMark } from './RealSyncOrbitalMark';
-import { OrbitalSingularityCanvas } from './OrbitalSingularityCanvas';
+import { PhotorealOrbitalHero3D } from './PhotorealOrbitalHero3D';
 import { UnifiedCentralStage } from './UnifiedCentralStage';
+import { useLiveWorkspaceBridge } from './useLiveWorkspaceBridge';
 import '../../styles/unified-einklang-dashboard.css';
 
 interface UnifiedEinklangWorkspaceProps {
@@ -37,11 +41,16 @@ export function UnifiedEinklangWorkspace({
   embedded = false,
   tenantLabel = null,
 }: UnifiedEinklangWorkspaceProps) {
+  const bridge = useLiveWorkspaceBridge();
+  const { inventory } = bridge;
+  const effectiveTenantLabel = tenantLabel ?? inventory.tenantName;
+
   const [category, setCategory] = useState<UnifiedCategory>('all');
   const [selectedId, setSelectedId] = useState<UnifiedCapabilityId>('landingpage');
   const [promptText, setPromptText] = useState('');
   const [railOpen, setRailOpen] = useState(false);
   const [autoGroup, setAutoGroup] = useState<'all' | 'gmail' | 'social' | 'voice' | 'backoffice'>('all');
+  const [stageExecuting, setStageExecuting] = useState(true);
 
   // Active execution state on the Central AI Plane
   const [stageCapabilityId, setStageCapabilityId] = useState<UnifiedCapabilityId>('landingpage');
@@ -91,7 +100,10 @@ export function UnifiedEinklangWorkspace({
     const finalPrompt = (customPrompt ?? promptText).trim() || cap.starterPrompts[0]!;
     const derivedName =
       explicitTitle ??
-      extractProjectName(finalPrompt, tenantLabel ? tenantLabel : `RealSync · ${cap.shortLabel}`);
+      extractProjectName(
+        finalPrompt,
+        effectiveTenantLabel ? effectiveTenantLabel : `RealSync · ${cap.shortLabel}`,
+      );
 
     setSelectedId(cap.id);
     setStageCapabilityId(cap.id);
@@ -151,11 +163,11 @@ export function UnifiedEinklangWorkspace({
           <nav className="rsu-topnav" aria-label="Dashboard-Navigation">
             <button
               type="button"
-              onClick={() => stageAnchorRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => stageAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth' })}
             >
               System
             </button>
-            <button type="button" onClick={() => scrollToId('rsu-quick-picker')}>
+            <button type="button" onClick={() => scrollToId('rsu-sync-3d-products')}>
               Produkte
             </button>
             <button type="button" onClick={() => scrollToId('rsu-everyday-automations')}>
@@ -164,10 +176,17 @@ export function UnifiedEinklangWorkspace({
             <button type="button" onClick={() => scrollToId('rsu-platform-programs')}>
               Alle Programme
             </button>
-            <Link to="/app/dashboard" className="rsu-top-pill">
-              <span>Mandanten-Dashboard</span>
-              <ArrowUpRight size={13} />
-            </Link>
+            {inventory.hasTenant ? (
+              <Link to="/app/dashboard" className="rsu-top-pill">
+                <span>{effectiveTenantLabel ?? 'Mandanten-Dashboard'}</span>
+                <ArrowUpRight size={13} />
+              </Link>
+            ) : (
+              <Link to="/welcome?next=%2Fapp%2Fdashboard" className="rsu-top-pill">
+                <span>Login</span>
+                <ArrowUpRight size={13} />
+              </Link>
+            )}
           </nav>
         </header>
       )}
@@ -236,12 +255,12 @@ export function UnifiedEinklangWorkspace({
           {/* HERO & COMMAND LAUNCHER ("Ein System. Alles im Einklang.") */}
           <section className="rsu-hero">
             <p className="rsu-eyebrow">
-              {tenantLabel
-                ? `REALSYNC · ${tenantLabel.toUpperCase()} · INTELLIGENCE IN SYNC`
+              {effectiveTenantLabel
+                ? `REALSYNC · ${effectiveTenantLabel.toUpperCase()} · INTELLIGENCE IN SYNC`
                 : 'REALSYNC · INTELLIGENCE IN SYNC'}
             </p>
 
-            <OrbitalSingularityCanvas compact={embedded} />
+            <PhotorealOrbitalHero3D isExecuting={stageExecuting} compact={embedded} />
 
             <div className="rsu-hero-text">
               <h1>
@@ -396,6 +415,96 @@ export function UnifiedEinklangWorkspace({
                 </span>
               </button>
             </div>
+
+            {/* LANDING / AUDIT SCAN-HANDOFF + ONBOARDING & LIVE WORKSPACE STRIP */}
+            <div className="rsu-onboarding-strip" data-testid="unified-onboarding-strip">
+              {inventory.funnel.domain && (
+                <div className="rsu-funnel-banner">
+                  <div className="rsu-funnel-info">
+                    <Globe size={14} />
+                    <span>
+                      Übernommene Domain aus Website-Check: <strong>{inventory.funnel.domain}</strong>
+                    </span>
+                  </div>
+                  <div className="rsu-funnel-actions">
+                    <button
+                      type="button"
+                      className="rsu-launch-pill"
+                      onClick={() =>
+                        launchOnPlane(
+                          'landingpage',
+                          `Moderne, DSGVO-orientierte Website & Landingpage für ${inventory.funnel.domain} mit klaren Leistungen, Vertrauenssignalen und Direkt-Kontaktformular.`,
+                          inventory.funnel.domain ?? undefined,
+                        )
+                      }
+                    >
+                      <Sparkles size={12} />
+                      <span>Für {inventory.funnel.domain} auf KI-Ebene bauen</span>
+                    </button>
+                    <Link
+                      to={`/app/siteos/modernize?domain=${encodeURIComponent(inventory.funnel.domain)}`}
+                      className="rsu-route-chip"
+                    >
+                      <span>Modernisieren</span>
+                      <ArrowUpRight size={11} />
+                    </Link>
+                    <Link to="/app/activation" className="rsu-route-chip">
+                      <span>In Activation übernehmen</span>
+                      <ArrowUpRight size={11} />
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              <div className="rsu-journey-bar" aria-label="Onboarding und verbundene Module">
+                <Link to="/audit" className="rsu-journey-step">
+                  <span className="rsu-mono">01 · CHECK</span>
+                  <strong>Website-Scan (/audit)</strong>
+                </Link>
+                <Link to="/app/activation" className="rsu-journey-step">
+                  <span className="rsu-mono">
+                    02 · ONBOARDING {inventory.activationComplete ? '· AKTIV' : ''}
+                  </span>
+                  <strong>
+                    {inventory.activationComplete && <CheckCircle2 size={12} />}
+                    Governance Activation
+                  </strong>
+                </Link>
+                <Link to="/app/start" className="rsu-journey-step">
+                  <span className="rsu-mono">
+                    03 · EINRICHTUNG
+                    {inventory.guidePercent !== null ? ` · ${inventory.guidePercent}%` : ''}
+                  </span>
+                  <strong>Workspace-Guide (/app/start)</strong>
+                </Link>
+                <Link to="/app/siteos" className="rsu-journey-step">
+                  <span className="rsu-mono">P1 · SYNC PAGES</span>
+                  <strong>
+                    {inventory.hasTenant ? `${inventory.sites.length} Projekte` : 'SiteOS & Editor'}
+                  </strong>
+                </Link>
+                <Link to="/app/bots" className="rsu-journey-step">
+                  <span className="rsu-mono">P2 · SYNC VOICE & BOTS</span>
+                  <strong>
+                    {inventory.hasTenant ? `${inventory.bots.length} Bots & Inbox` : 'Empfang & Inbox'}
+                  </strong>
+                </Link>
+                <Link to="/app/workflows" className="rsu-journey-step">
+                  <span className="rsu-mono">P3 · WORKFLOWS</span>
+                  <strong>
+                    {inventory.hasTenant ? `${inventory.workflows.length} Abläufe` : 'Automationen'}
+                  </strong>
+                </Link>
+                <Link to="/app/documents" className="rsu-journey-step">
+                  <span className="rsu-mono">P0 · DSGVO-DOCS</span>
+                  <strong>
+                    {inventory.hasTenant && inventory.generatedDocCount !== null
+                      ? `${inventory.generatedDocCount} Dokumente`
+                      : 'DSE · AVV · VVT · TOM'}
+                  </strong>
+                </Link>
+              </div>
+            </div>
           </section>
 
           {/* CENTRAL LIVE AI EXECUTION PLANE ("Meine Ebene in der Mitte") */}
@@ -405,11 +514,81 @@ export function UnifiedEinklangWorkspace({
               projectName={stageProjectName}
               prompt={stagePrompt}
               runRevision={runRevision}
+              bridge={bridge}
+              onExecutingChange={setStageExecuting}
               onSelectCapabilityWithPrompt={(capId, nextPrompt) =>
                 launchOnPlane(capId, nextPrompt)
               }
             />
           </div>
+
+          {/* 9 STRATEGIC SYNC PRODUCTS WITH PHOTOREALISTIC 3D RENDERS (K6 PRIORITY ORDER) */}
+          <section id="rsu-sync-3d-products" className="rsu-section">
+            <div className="rsu-sec-head">
+              <div>
+                <span className="rsu-mono">STRATEGISCHE PRODUKTARCHITEKTUR · P1 → P2 → P3 → P4 → P0</span>
+                <h2>Alle 9 SYNC-Produkte — direkt verknüpft mit Ihrer KI-Ebene & den gebauten Modulen.</h2>
+                <p>
+                  Geordnet nach Ihrem Produktfokus: von <strong>SYNC Pages (P1)</strong> und <strong>SYNC Voice & Bots (P2)</strong> über App Builder, Workflows und CreatorSeal bis zur verpflichtenden Kontrollschicht <strong>Governance OS (P0)</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="rsu-strategic-grid">
+              {STRATEGIC_SYNC_PRODUCTS.map((prod) => {
+                const st = resolveRegistryStatus(prod.registryId);
+                const noteSt = resolveRegistryStatus(prod.noteRegistryId);
+                return (
+                  <article key={prod.id} className="rsu-prod3d-card">
+                    <div className="rsu-prod3d-visual">
+                      <img src={prod.artSrc} alt={prod.name} loading="lazy" />
+                      <div className="rsu-prod3d-badges">
+                        <span className={`rsu-prio-tag prio-${prod.priority.toLowerCase()}`}>
+                          {prod.priority}
+                        </span>
+                        {st && <span className={`rsu-st-badge st-${st.status}`}>{st.label}</span>}
+                        {noteSt && (
+                          <span className={`rsu-st-badge st-${noteSt.status}`}>
+                            Telefonie: {noteSt.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="rsu-prod3d-body">
+                      <h3>{prod.name}</h3>
+                      <p>{prod.role}</p>
+
+                      <div className="rsu-prod3d-modules">
+                        {prod.builtModules.map((m) => (
+                          <Link key={prod.id + m.to} to={m.to} className="rsu-route-chip">
+                            <span>{m.label}</span>
+                            <ArrowUpRight size={11} />
+                          </Link>
+                        ))}
+                      </div>
+
+                      <div className="rsu-prod3d-foot">
+                        <Link to={prod.primaryRoute} className="rsu-link-inline">
+                          {prod.primaryRouteLabel} →
+                        </Link>
+                        <button
+                          type="button"
+                          className="rsu-launch-pill"
+                          onClick={() =>
+                            launchOnPlane(prod.planeCapability, prod.planeStarterPrompt, prod.name)
+                          }
+                        >
+                          <Sparkles size={12} />
+                          <span>Auf KI-Ebene starten</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
 
           {/* 12 EVERYDAY BUSINESS AUTOMATIONS ("Bevor man etwas jeden Tag selber macht...") */}
           <section id="rsu-everyday-automations" className="rsu-section">

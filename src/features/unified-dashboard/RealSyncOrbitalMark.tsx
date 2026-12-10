@@ -12,6 +12,7 @@ import {
   Presentation,
   Receipt,
   Share2,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 
@@ -105,6 +106,8 @@ export function CapabilityIcon({
       return <AudioLines size={size} className={className} />;
     case 'Receipt':
       return <Receipt size={size} className={className} />;
+    case 'ShieldCheck':
+      return <ShieldCheck size={size} className={className} />;
     case 'Layers':
       return <Layers size={size} className={className} />;
     default:

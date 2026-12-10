@@ -297,6 +297,29 @@
   display: block;
 }
 
+/* Photorealistic 3D WebGL PBR Hero Stage */
+.rsu-hero3d-stage {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  height: 248px;
+  margin: -0.25rem auto -1.25rem;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000000 52%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000000 52%, transparent 100%);
+}
+
+.rsu-hero3d-stage--compact {
+  height: 176px;
+  margin: -0.35rem auto -0.95rem;
+}
+
+.rsu-webgl-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
 .rsu-hero-text h1 {
   font-size: clamp(2.15rem, 4.3vw, 3.65rem);
   font-weight: 600;
@@ -1929,6 +1952,292 @@
   background: rgba(255, 255, 255, 0.18);
 }
 
+/* Onboarding, Scan-Handoff & Live Workspace Strip */
+.rsu-onboarding-strip {
+  width: 100%;
+  max-width: 1120px;
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.rsu-funnel-banner {
+  padding: 0.68rem 1rem;
+  border: 1px solid rgba(228, 207, 162, 0.36);
+  background: linear-gradient(90deg, rgba(228, 207, 162, 0.09) 0%, rgba(14, 15, 19, 0.92) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.rsu-funnel-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--rsu-cream);
+}
+
+.rsu-funnel-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.rsu-journey-bar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+  text-align: left;
+}
+
+.rsu-journey-step {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 12, 16, 0.84);
+  text-decoration: none;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.rsu-journey-step:hover {
+  border-color: rgba(228, 207, 162, 0.42);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.rsu-journey-step strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 9 Strategic SYNC Products with Photorealistic 3D Renders */
+.rsu-strategic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.rsu-prod3d-card {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(15, 16, 20, 0.94) 0%, rgba(8, 9, 12, 0.98) 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.rsu-prod3d-card:hover {
+  border-color: rgba(228, 207, 162, 0.42);
+  transform: translateY(-2px);
+}
+
+.rsu-prod3d-visual {
+  position: relative;
+  height: 168px;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.07) 0%, #050506 78%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.rsu-prod3d-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.94;
+  transition: transform 0.35s ease;
+}
+
+.rsu-prod3d-card:hover .rsu-prod3d-visual img {
+  transform: scale(1.04);
+}
+
+.rsu-prod3d-badges {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.65rem;
+  right: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rsu-prio-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 0.16rem 0.48rem;
+  background: rgba(5, 5, 6, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.rsu-prio-tag.prio-p1,
+.rsu-prio-tag.prio-p0 {
+  border-color: rgba(228, 207, 162, 0.55);
+  color: var(--rsu-gold);
+}
+
+.rsu-prod3d-body {
+  padding: 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+  flex: 1;
+}
+
+.rsu-prod3d-body h3 {
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.rsu-prod3d-body p {
+  font-size: 0.78rem;
+  color: var(--rsu-muted);
+  line-height: 1.48;
+}
+
+.rsu-prod3d-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rsu-prod3d-foot {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* CreatorSeal Live Web-Crypto SHA-256 Box & Live Persistence Strips */
+.rsu-creatorseal-box {
+  padding: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(9, 10, 13, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rsu-seal-desc {
+  font-size: 0.8rem;
+  color: var(--rsu-muted);
+  line-height: 1.5;
+}
+
+.rsu-seal-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.rsu-seal-field {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.rsu-seal-field input {
+  padding: 0.45rem 0.68rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #050506;
+  color: #ffffff;
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.rsu-file-label {
+  cursor: pointer;
+  position: relative;
+}
+
+.rsu-file-label input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rsu-seal-result {
+  padding: 0.85rem;
+  border: 1px solid;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rsu-seal-hash {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: #ffffff;
+  word-break: break-all;
+  padding: 0.48rem 0.6rem;
+  background: #050506;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.rsu-live-feedback {
+  padding: 0.58rem 0.85rem;
+  border: 1px solid rgba(228, 207, 162, 0.35);
+  background: rgba(228, 207, 162, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.77rem;
+}
+
+.rsu-saved-strip {
+  padding: 0.62rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.rsu-saved-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.rsu-saved-pair {
+  display: inline-flex;
+  gap: 2px;
+}
+
 /* Responsive */
 @media (max-width: 1100px) {
   .rsu-plane-split {
@@ -1939,8 +2248,12 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   }
   .rsu-presets-grid,
-  .rsu-hub-grid {
+  .rsu-hub-grid,
+  .rsu-strategic-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rsu-journey-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .rsu-ig-grid,
   .rsu-io-grid,
@@ -1961,6 +2274,8 @@
   }
   .rsu-presets-grid,
   .rsu-hub-grid,
+  .rsu-strategic-grid,
+  .rsu-journey-bar,
   .rsu-three-cols {
     grid-template-columns: 1fr;
   }

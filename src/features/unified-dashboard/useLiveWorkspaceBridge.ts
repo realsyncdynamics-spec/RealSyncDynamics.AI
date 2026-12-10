@@ -258,10 +258,11 @@ export function useLiveWorkspaceBridge() {
           note: `Im Mandanten registriert (Seq. ${r.data.seq} · Event-Hash ${r.data.event_hash.slice(0, 14)}…).`,
         };
       }
+      const errNote = 'message' in r && r.message ? r.message : r.kind;
       return {
         digest,
         registered: false,
-        note: `SHA-256 berechnet (${r.message || r.kind}). Öffnen Sie /app/provenance für Details.`,
+        note: `SHA-256 berechnet (${errNote}). Öffnen Sie /app/provenance für Details.`,
       };
     },
     [activeTenantId],

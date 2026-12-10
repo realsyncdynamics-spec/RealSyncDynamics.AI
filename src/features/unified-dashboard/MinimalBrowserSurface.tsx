@@ -212,7 +212,7 @@ export function MinimalBrowserSurface({
                 <div className="rsu-browser-sites-list">
                   {inventory.sites.slice(0, 4).map((s) => (
                     <Link
-                      key={s.id}
+                      key={s.slug}
                       to={`/builder/${encodeURIComponent(s.slug)}`}
                       className="rsu-bpill"
                     >

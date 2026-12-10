@@ -38,6 +38,10 @@ test('reject skipped, reordered, foreign, duplicate and malformed evidence',()=>
   assert.throws(()=>projectReleaseChain(identity,[{...t[0],evidenceSha256:'invalid'}]),/chain_receipt_invalid/);
   assert.throws(()=>projectReleaseChain(identity,[{...t[0],extra:true}]),/chain_receipt_invalid/);
   assert.throws(()=>projectReleaseChain(identity,[t[0],{...t[1],atMs:0}]),/chain_receipt_invalid/);
+  const hiddenExtra=Object.defineProperty({...t[0]},'hidden',{value:true});
+  assert.throws(()=>projectReleaseChain(identity,[hiddenExtra]),/chain_receipt_invalid/);
+  const symbolExtra={...t[0],[Symbol('extra')]:true};
+  assert.throws(()=>projectReleaseChain(identity,[symbolExtra]),/chain_receipt_invalid/);
 });
 test('budget and optimistic version fail closed',()=>{
   const t=trace();

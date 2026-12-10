@@ -15,8 +15,9 @@ const cents = x => Number.isSafeInteger(x) && x >= 0;
 const require = (condition, reason) => { if (!condition) throw Error(reason); };
 const shape = (x, keys) => x !== null && typeof x === 'object' &&
   (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null) &&
-  Object.keys(x).length === keys.length &&
-  keys.every(k => Object.hasOwn(Object.getOwnPropertyDescriptor(x,k) ?? {},'value'));
+  Reflect.ownKeys(x).length === keys.length &&
+  keys.every(k => Object.hasOwn(x,k) &&
+    Object.hasOwn(Object.getOwnPropertyDescriptor(x,k) ?? {},'value'));
 const identityKeys = ['tenantId','jobId','repository','branch','baseCommitSha','maxCostCents'];
 const identityValid = x => shape(x,identityKeys) && id(x.tenantId) && id(x.jobId) &&
   x.repository === 'realsyncdynamics-spec/RealSyncDynamics.AI' &&

@@ -84,6 +84,7 @@ export function VoiceAgentOnboarding() {
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1 text-xs">
         {STEPS.map((s) => (
           <button
+            type="button"
             key={s.id}
             onClick={() => setStep(s.id)}
             className={`flex shrink-0 items-center gap-1 rounded px-2 py-1 ${
@@ -103,6 +104,7 @@ export function VoiceAgentOnboarding() {
             <div className="grid gap-2 sm:grid-cols-2">
               {INDUSTRIES.map((ind) => (
                 <button
+                  type="button"
                   key={ind.id}
                   onClick={() => update({ industry: ind.id, package: ind.level === 'Elevated' ? 'elevated' : 'standard' })}
                   className={`border p-3 text-left text-sm ${
@@ -144,7 +146,7 @@ export function VoiceAgentOnboarding() {
               <select
                 className="mt-1 w-full border border-[#444] bg-[#1a1a1a] px-3 py-2 text-white focus:border-[#d4a574] focus:outline-none"
                 value={state.calendar}
-                onChange={(e) => update({ calendar: e.target.value as any })}
+                onChange={(e) => update({ calendar: e.target.value as OnboardingState['calendar'] })}
               >
                 <option value="google">Google Kalender (empfohlen)</option>
                 <option value="outlook">Outlook / Microsoft 365</option>
@@ -159,6 +161,7 @@ export function VoiceAgentOnboarding() {
             <p className="mb-3 text-sm text-[#a3a3a3]">Welche Stimme soll Ihr Assistent nutzen? (Sie zahlen – Sie entscheiden)</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <button
+                type="button"
                 onClick={() => update({ voiceProvider: 'grok' })}
                 className={`border p-4 text-left ${
                   state.voiceProvider === 'grok'
@@ -172,6 +175,7 @@ export function VoiceAgentOnboarding() {
                 </div>
               </button>
               <button
+                type="button"
                 onClick={() => update({ voiceProvider: 'elevenlabs' })}
                 className={`border p-4 text-left ${
                   state.voiceProvider === 'elevenlabs'
@@ -234,7 +238,7 @@ export function VoiceAgentOnboarding() {
                     />
                   </label>
                   <p className="text-xs text-[#a3a3a3]">
-                    Die eigentliche API-Anbindung läuft serverseitig über die bestehende Edge Function 
+                    Die eigentliche API-Anbindung läuft serverseitig über die bestehende Edge Function
                     <code className="text-[#d4a574]"> provision-voice-agent</code> (EU-Residenz, API-Key als Secret).
                   </p>
                 </div>
@@ -320,6 +324,7 @@ export function VoiceAgentOnboarding() {
                 : 'Nicht bereit – KI-Offenlegung fehlt noch.'}
             </div>
             <button
+              type="button"
               disabled={!state.consentAi}
               className="bg-[#d4a574] px-4 py-2 text-sm font-medium text-black disabled:opacity-40"
               onClick={() => {
@@ -340,6 +345,7 @@ export function VoiceAgentOnboarding() {
 
       <div className="mt-6 flex justify-between">
         <button
+          type="button"
           onClick={() => setStep((s) => Math.max(1, s - 1))}
           disabled={step === 1}
           className="flex items-center gap-1 text-sm text-[#a3a3a3] disabled:opacity-40"
@@ -348,6 +354,7 @@ export function VoiceAgentOnboarding() {
         </button>
         {step < 6 && (
           <button
+            type="button"
             onClick={() => setStep((s) => s + 1)}
             disabled={!canNext()}
             className="flex items-center gap-1 bg-[#d4a574] px-4 py-2 text-sm font-medium text-black disabled:opacity-40"

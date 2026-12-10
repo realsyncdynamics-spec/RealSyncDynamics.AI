@@ -32,13 +32,13 @@ import { decideNavLock } from '../../../components/governance-os/navAccess';
 import { navLockTitle } from '../../../components/governance-os/useNavLock';
 import { useLang } from '../../../i18n/useLang';
 import { tenantDisplayName } from './dashboardSignals';
-import { VoiceAgentOnboarding } from '../../dashboard/voice-onboarding/VoiceAgentOnboarding';
 import { BrowserRuntimePanel } from './BrowserRuntimePanel';
 import { OsControlStrip } from './OsControlStrip';
 import { RuntimeEventsFeed } from './RuntimeEventsFeed';
 import { CustomerStartPanel } from './CustomerStartPanel';
 import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
+import { VoiceAgentOnboarding } from '../../dashboard/voice-onboarding/VoiceAgentOnboarding';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
 import './sample-workspace.css';
 
@@ -62,6 +62,9 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 export function CommandCenterDashboard() {
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
+  // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
+  // Quelle wie RouteEntitlementGate und die Sidebar. Plan nur Legacy-Fallback,
+  // für /app/policy-packs nicht relevant (Route steht im Register).
   const packsLock = decideNavLock(
     { route: '/app/policy-packs', keys: ['policy.packs'] },
     { loading: tenantLoading, available: entitlements != null, hasFeature },
@@ -69,17 +72,26 @@ export function CommandCenterDashboard() {
   );
   const packsLockTitle = packsLock.locked ? navLockTitle('Policy Packs', packsLock) : null;
   const { lang } = useLang();
+  // Live-Plan für den Post-Checkout-Banner (sonst bliebe er ewig „Sync ausstehend“).
   const { tier, loading: entitlementsLoading } = useEntitlements();
   const rawTenantName = tenants.find((t) => t.tenantId === activeTenantId)?.name ?? null;
+  // DE: „Workspace von …“ statt englischem Genitiv aus dem Signup-Trigger.
   const tenantName = rawTenantName === null ? null : tenantDisplayName(rawTenantName, lang);
   const [data, setData] = useState<CockpitData | null>(null);
+  // Zu welchem Mandanten gehören die geladenen Cockpit-Daten? Beim Wechsel
+  // rendert React einmal mit neuem activeTenantId, aber noch alten `data` —
+  // Effekte laufen erst danach. Ohne diese Zuordnung zeigte die OS-Kachelreihe
+  // in diesem einen Frame die Zahlen des vorigen Mandanten unter dem neuen.
   const [dataTenantId, setDataTenantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bootstrapSteps, setBootstrapSteps] = useState<BootstrapStep[]>([]);
+  // Dieselben Fakten wie die Bootstrap-Schritte — speisen die Kunden-Startansicht.
   const [facts, setFacts] = useState<WorkspaceFacts>(UNKNOWN_FACTS);
   const trial = useTrialStatus();
   const [complianceKpi, setComplianceKpi] = useState<ComplianceKpiRow>(EMPTY_COMPLIANCE_KPI_ROW);
+  // „Erneut laden“: erhöht den Schlüssel und lädt ALLE Dashboard-Quellen neu
+  // (Cockpit, KPI-Zeile, Übersicht, Workspace-Schritte) — kein Seiten-Reload.
   const [reloadKey, setReloadKey] = useState(0);
   const retry = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -103,6 +115,8 @@ export function CommandCenterDashboard() {
     return () => { cancelled = true; };
   }, [activeTenantId, reloadKey, dataVersion]);
 
+  // Trend · Findings · Incidents (24h) — eigene Quelle, ein Fehler hier darf
+  // den Score nicht blockieren; Fallback bleibt „keine Messung“.
   useEffect(() => {
     let cancelled = false;
     setComplianceKpi(EMPTY_COMPLIANCE_KPI_ROW);
@@ -120,6 +134,8 @@ export function CommandCenterDashboard() {
       setFacts(UNKNOWN_FACTS);
       return;
     }
+    // Kein Zurücksetzen bei Neuladen/Datenänderung: Die Startansicht soll nicht
+    // flackern. Mandantenwechsel deckt `tenantFacts` ab.
     void (async () => {
       const [websites, scans, activation] = await Promise.all([
         listWebsitesForTenant(activeTenantId).then((rows) => rows.length).catch(() => null),
@@ -142,6 +158,8 @@ export function CommandCenterDashboard() {
     return () => { cancelled = true; };
   }, [activeTenantId, reloadKey, dataVersion]);
 
+  // Nur Daten des aktiven Mandanten zählen (siehe dataTenantId): Beim Wechsel
+  // rendert React einmal mit neuem Mandanten, aber noch alten Fakten.
   const tenantData = dataTenantId === activeTenantId ? data : null;
   const tenantFacts = facts.tenantId === activeTenantId ? facts : UNKNOWN_FACTS;
   const startFacts = useMemo(
@@ -157,6 +175,8 @@ export function CommandCenterDashboard() {
 
   return (
     <>
+      {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
+          den Assistenten der Shell (rechts oben ausklappbar). */}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
@@ -171,6 +191,9 @@ export function CommandCenterDashboard() {
           <Link to="/app/start" className="shrink-0 inline-flex justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Einrichtung öffnen</Link>
         </div>
       )}
+      {/* Kunden-Startansicht: eine Botschaft, ein nächster Schritt, Fortschritt,
+          drei Kernbereiche, Ergebnisse, weitere Module. Testphase/Zahlung
+          stehen dort als eine Zeile im Fortschritt (statt TrialBanner). */}
       {activeTenantId && (
         <CustomerStartPanel
           tenantName={tenantName}
@@ -181,12 +204,19 @@ export function CommandCenterDashboard() {
           data={tenantData}
         />
       )}
+      {/* WP-4: Während der Einrichtung zeigt die Beispielansicht, wie das
+          Dashboard mit Daten aussieht — ohne Beispieldaten im Mandanten.
+          Erst bei einem nachweislich offenen Schritt, sonst blitzte der
+          Hinweis bei eingerichteten Workspaces während des Ladens auf. */}
       {activeTenantId && startModel.steps.some((step) => step.state === 'open') && (
         <p className="rs-sample-entry" data-testid="sample-entry">
           So sieht es eingerichtet aus: <Link to="/app/beispiel">Dashboard mit erfundenen Beispieldaten ansehen</Link>
         </p>
       )}
       </details>
+      {/* Detailansicht: das bestehende Cockpit bleibt vollständig erhalten,
+          ist aber nachgelagert. Während der Einrichtung zugeklappt — sonst
+          dominieren Null- und Leerzustände den ersten Eindruck. */}
       <details
         className="rs-start-details"
         data-testid="dashboard-details"
@@ -197,6 +227,8 @@ export function CommandCenterDashboard() {
             Score-Herleitung, Rahmenwerke, Agenten, Browser-Runtime und Compliance-Lage im Detail.
           </span>
         </summary>
+        {/* Handoff v2 §6: Übersicht im Entwurfsraster — dieselben Cockpit-Daten
+            (Score, Maßnahmen, Evidenz) plus Inventar/Policies/Connectoren. */}
         <HandoffOverview
           activeTenantId={activeTenantId}
           data={data}
@@ -205,6 +237,16 @@ export function CommandCenterDashboard() {
           onRetry={retry}
           reloadKey={reloadKey}
         />
+        {/* WP4: Kontrollschicht sichtbar machen — KI-Inventar, Bots/Agenten,
+            Residualrisiko, Freigaben, Evidence. Liest Risiko und Evidence aus
+            denselben Cockpit-Daten wie die Übersicht (kein zweiter RPC).
+
+            Zwei Vorkehrungen gegen falsch zugeordnete Zahlen beim
+            Mandantenwechsel: `key` setzt die mandanteneigenen Zähler der Reihe
+            synchron zurück (statt erst im Effekt nach dem ersten Render), und
+            `data` wird nur durchgegeben, solange es zum aktiven Mandanten
+            gehört. Ohne beides zeigte die Reihe in genau einem Frame die Zahlen
+            des vorigen Mandanten unter dem neuen. */}
         <OsControlStrip
           key={activeTenantId ?? 'no-tenant'}
           activeTenantId={activeTenantId}
@@ -214,6 +256,7 @@ export function CommandCenterDashboard() {
           reloadKey={reloadKey}
           dataVersion={dataVersion}
         />
+        {/* Letzte Governance-Entscheidungen aus workspace_events (nur lesend). */}
         <RuntimeEventsFeed
           key={`events-${activeTenantId ?? 'no-tenant'}`}
           activeTenantId={activeTenantId}

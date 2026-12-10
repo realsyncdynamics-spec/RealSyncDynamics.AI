@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Mic, Building2, Clock, ShieldCheck, CheckCircle2, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Mic, Building2, Clock, ShieldCheck, CheckCircle2, ChevronRight, ChevronLeft, Volume2 } from 'lucide-react';
 
 type Industry = 'trades' | 'butcher' | 'auto_repair' | 'gastronomy' | 'property' | 'law' | 'medical' | 'tax';
+type VoiceProvider = 'grok' | 'elevenlabs';
 
 interface OnboardingState {
   industry: Industry | null;
@@ -11,6 +12,7 @@ interface OnboardingState {
   calendar: 'google' | 'outlook' | 'none';
   openingHours: string;
   holidays: boolean;
+  voiceProvider: VoiceProvider;
   consentAi: boolean;
   consentTelephony: boolean;
   consentPrivacy: boolean;
@@ -30,9 +32,10 @@ const INDUSTRIES: { id: Industry; label: string; level: string }[] = [
 const STEPS = [
   { id: 1, title: 'Branche', icon: Building2 },
   { id: 2, title: 'Betriebsdaten', icon: Mic },
-  { id: 3, title: 'Öffnungszeiten', icon: Clock },
-  { id: 4, title: 'Freigaben', icon: ShieldCheck },
-  { id: 5, title: 'Prüfung', icon: CheckCircle2 },
+  { id: 3, title: 'Stimme', icon: Volume2 },
+  { id: 4, title: 'Öffnungszeiten', icon: Clock },
+  { id: 5, title: 'Freigaben', icon: ShieldCheck },
+  { id: 6, title: 'Prüfung', icon: CheckCircle2 },
 ];
 
 export function VoiceAgentOnboarding() {
@@ -45,6 +48,7 @@ export function VoiceAgentOnboarding() {
     calendar: 'google',
     openingHours: 'Mo–Fr 08:00–18:00',
     holidays: true,
+    voiceProvider: 'grok',
     consentAi: false,
     consentTelephony: false,
     consentPrivacy: false,
@@ -55,7 +59,7 @@ export function VoiceAgentOnboarding() {
   const canNext = () => {
     if (step === 1) return !!state.industry;
     if (step === 2) return state.businessName.trim() && state.handoverContact.trim();
-    if (step === 4) return state.consentAi;
+    if (step === 5) return state.consentAi;
     return true;
   };
 
@@ -65,7 +69,7 @@ export function VoiceAgentOnboarding() {
         <Mic className="text-[#d4a574]" size={20} />
         <div>
           <h2 className="text-lg font-semibold text-white">Voice Agent einrichten</h2>
-          <p className="text-xs text-[#a3a3a3]">Fragenkatalog – in 5 Schritten selbst konfigurieren</p>
+          <p className="text-xs text-[#a3a3a3]">Fragenkatalog – der Kunde entscheidet über die Stimme</p>
         </div>
       </div>
 
@@ -143,6 +147,43 @@ export function VoiceAgentOnboarding() {
         )}
 
         {step === 3 && (
+          <div>
+            <p className="mb-3 text-sm text-[#a3a3a3]">Welche Stimme soll Ihr Assistent nutzen? (Sie zahlen – Sie entscheiden)</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                onClick={() => update({ voiceProvider: 'grok' })}
+                className={`border p-4 text-left ${
+                  state.voiceProvider === 'grok'
+                    ? 'border-[#d4a574] bg-[#d4a574]/10'
+                    : 'border-[#333] bg-[#222] hover:border-[#555]'
+                }`}
+              >
+                <div className="font-medium text-white">Grok Voice (xAI)</div>
+                <div className="mt-1 text-xs text-[#a3a3a3]">
+                  Speech-to-Speech, niedrige Latenz, 28 Stimmen, günstiger Preis. Ideal für Telefonassistenten.
+                </div>
+              </button>
+              <button
+                onClick={() => update({ voiceProvider: 'elevenlabs' })}
+                className={`border p-4 text-left ${
+                  state.voiceProvider === 'elevenlabs'
+                    ? 'border-[#d4a574] bg-[#d4a574]/10'
+                    : 'border-[#333] bg-[#222] hover:border-[#555]'
+                }`}
+              >
+                <div className="font-medium text-white">ElevenLabs</div>
+                <div className="mt-1 text-xs text-[#a3a3a3]">
+                  Höchste Stimmqualität, starkes Voice Cloning, 70+ Sprachen. Ideal für maximale Natürlichkeit.
+                </div>
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-[#a3a3a3]">
+              Die Auswahl wird in der Konfiguration gespeichert. Die eigentliche Stimme (aus 28 Grok-Stimmen oder ElevenLabs-Katalog) wählen Sie im nächsten Schritt der Einrichtung.
+            </p>
+          </div>
+        )}
+
+        {step === 4 && (
           <div className="space-y-3">
             <label className="block text-sm">
               Öffnungszeiten (Termine nur innerhalb dieser Zeiten)
@@ -165,7 +206,7 @@ export function VoiceAgentOnboarding() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <div className="space-y-3">
             <p className="text-sm text-[#a3a3a3]">Pflichtfreigaben (Fail-Closed – ohne Häkchen kein Start)</p>
             <label className="flex items-start gap-2 text-sm">
@@ -198,7 +239,7 @@ export function VoiceAgentOnboarding() {
           </div>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <div className="space-y-4">
             <div className="border border-[#333] bg-[#222] p-4">
               <p className="text-sm font-medium text-white">Zusammenfassung</p>
@@ -206,6 +247,7 @@ export function VoiceAgentOnboarding() {
                 <li>Branche: {INDUSTRIES.find((i) => i.id === state.industry)?.label ?? '—'}</li>
                 <li>Betrieb: {state.businessName || '—'}</li>
                 <li>Übergabe: {state.handoverContact || '—'}</li>
+                <li>Stimme: {state.voiceProvider === 'grok' ? 'Grok Voice (xAI)' : 'ElevenLabs'}</li>
                 <li>Kalender: {state.calendar}</li>
                 <li>Zeiten: {state.openingHours}</li>
                 <li>Freigaben: {state.consentAi ? 'KI-Offenlegung ✓' : 'KI-Offenlegung fehlt'}</li>
@@ -243,7 +285,7 @@ export function VoiceAgentOnboarding() {
         >
           <ChevronLeft size={16} /> Zurück
         </button>
-        {step < 5 && (
+        {step < 6 && (
           <button
             onClick={() => setStep((s) => s + 1)}
             disabled={!canNext()}

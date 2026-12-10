@@ -15,6 +15,8 @@ interface OnboardingState {
   voiceProvider: VoiceProvider;
   cloneVoice: boolean;
   cloneSampleNote: string;
+  elevenLabsVoiceId: string;
+  elevenLabsAgentName: string;
   consentAi: boolean;
   consentTelephony: boolean;
   consentPrivacy: boolean;
@@ -53,6 +55,8 @@ export function VoiceAgentOnboarding() {
     voiceProvider: 'grok',
     cloneVoice: false,
     cloneSampleNote: '',
+    elevenLabsVoiceId: '',
+    elevenLabsAgentName: '',
     consentAi: false,
     consentTelephony: false,
     consentPrivacy: false,
@@ -178,6 +182,8 @@ export function VoiceAgentOnboarding() {
                 <div className="font-medium text-white">ElevenLabs</div>
                 <div className="mt-1 text-xs text-[#a3a3a3]">
                   Höchste Stimmqualität, starkes Voice Cloning, 70+ Sprachen. Ideal für maximale Natürlichkeit.
+                  <br />
+                  <span className="text-[#d4a574]">API-Integration vorhanden (Edge Function).</span>
                 </div>
               </button>
             </div>
@@ -206,6 +212,33 @@ export function VoiceAgentOnboarding() {
               <p className="mt-3 text-xs text-[#a3a3a3]">
                 Bei aktivem Cloning wird die gewählte Anbieter-API für die Stimm-Kopie genutzt. Das Sample selbst wird nicht hier hochgeladen – nur die Absicht und ein Hinweis gespeichert.
               </p>
+              {state.voiceProvider === 'elevenlabs' && (
+                <div className="mt-4 space-y-3 border-t border-[#333] pt-4">
+                  <p className="text-xs font-medium text-[#d4a574]">ElevenLabs API – optionale Angaben</p>
+                  <label className="block text-sm">
+                    Voice-ID (falls bereits vorhanden)
+                    <input
+                      className="mt-1 w-full border border-[#444] bg-[#1a1a1a] px-3 py-2 text-white focus:border-[#d4a574] focus:outline-none"
+                      value={state.elevenLabsVoiceId}
+                      onChange={(e) => update({ elevenLabsVoiceId: e.target.value })}
+                      placeholder="z. B. aus dem ElevenLabs Voice Library"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    Agenten-Name (für die Bereitstellung)
+                    <input
+                      className="mt-1 w-full border border-[#444] bg-[#1a1a1a] px-3 py-2 text-white focus:border-[#d4a574] focus:outline-none"
+                      value={state.elevenLabsAgentName}
+                      onChange={(e) => update({ elevenLabsAgentName: e.target.value })}
+                      placeholder="Standard: Betriebsname + Voice Agent"
+                    />
+                  </label>
+                  <p className="text-xs text-[#a3a3a3]">
+                    Die eigentliche API-Anbindung läuft serverseitig über die bestehende Edge Function 
+                    <code className="text-[#d4a574]"> provision-voice-agent</code> (EU-Residenz, API-Key als Secret).
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -275,6 +308,7 @@ export function VoiceAgentOnboarding() {
                 <li>Betrieb: {state.businessName || '—'}</li>
                 <li>Übergabe: {state.handoverContact || '—'}</li>
                 <li>Stimme: {state.voiceProvider === 'grok' ? 'Grok Voice (xAI)' : 'ElevenLabs'}{state.cloneVoice ? ' (eigene Stimme klonen)' : ''}</li>
+                {state.voiceProvider === 'elevenlabs' && state.elevenLabsVoiceId && <li>ElevenLabs Voice-ID: {state.elevenLabsVoiceId}</li>}
                 <li>Kalender: {state.calendar}</li>
                 <li>Zeiten: {state.openingHours}</li>
                 <li>Freigaben: {state.consentAi ? 'KI-Offenlegung ✓' : 'KI-Offenlegung fehlt'}</li>

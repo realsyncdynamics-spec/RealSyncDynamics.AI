@@ -252,7 +252,7 @@ export const STRATEGIC_SYNC_PRODUCTS: readonly StrategicSyncProduct[] = [
     planeStarterPrompt:
       'Herkunftsnachweis & SHA-256 Prüfsumme für digitale Unternehmens-Assets lokal im Browser berechnen und im Register erfassen.',
     primaryRoute: '/app/provenance',
-    primaryRouteLabel: 'Provenance öffnen',
+    primaryRouteLabel: 'Herkunftsnachweis öffnen',
     builtModules: [
       { label: 'Evidence Vault', to: '/app/evidence' },
       { label: 'Beweiskette', to: '/app/governance/evidence' },
@@ -536,7 +536,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 2, title: 'Vektor- & Studio-Komposition auf der Ebene aufbauen', detail: 'Mehrstufige Vorschau + kopierfertiger Bild-Masterprompt.', layer: 'studio' },
       { step: 3, title: 'Format-Varianten für Web, Flyer & Social ableiten', detail: '16:9 Hero, 4:5 Feed und 1:1 Kachel harmonisieren.', layer: 'automation' },
       { step: 4, title: 'CreatorSeal · SHA-256 Herkunftsnachweis vorbereiten', detail: 'Lokale Web-Crypto Prüfsumme direkt berechenbar.', layer: 'governance' },
-      { step: 5, title: 'Visual-Entwurf & Prompt bereit', detail: 'Varianten vergleichen oder im Provenance-Register erfassen.', layer: 'studio' },
+      { step: 5, title: 'Visual-Entwurf & Prompt bereit', detail: 'Varianten vergleichen oder als Herkunftsnachweis erfassen.', layer: 'studio' },
     ],
     routes: [
       { label: 'CreatorSeal Nachweis (/app/provenance)', to: '/app/provenance' },
@@ -571,7 +571,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 5, title: 'Video-Storyboard & Live-Player abspielbereit', detail: 'Direkt auf der Ebene abspielen oder Szenen einzeln anspringen.', layer: 'studio' },
     ],
     routes: [
-      { label: 'CreatorSeal Provenance (/app/provenance)', to: '/app/provenance' },
+      { label: 'CreatorSeal Herkunftsnachweis (/app/provenance)', to: '/app/provenance' },
       { label: 'Workflow-Planer (/app/scheduler)', to: '/app/scheduler' },
     ],
   },
@@ -660,7 +660,7 @@ export const UNIFIED_CAPABILITIES: readonly UnifiedCapability[] = [
       { step: 3, title: 'Chain-of-Custody im Mandanten registrieren', detail: 'Übergabe an provenanceApi (registerProvenance / verifyProvenance).', layer: 'governance' },
     ],
     routes: [
-      { label: 'Vollständiges Provenance-Modul (/app/provenance)', to: '/app/provenance' },
+      { label: 'Vollständiger Herkunftsnachweis (/app/provenance)', to: '/app/provenance' },
       { label: 'Evidence Vault (/app/evidence)', to: '/app/evidence' },
     ],
   },
@@ -1060,7 +1060,7 @@ export const CANONICAL_PLATFORM_PROGRAMS: readonly CanonicalPlatformProgram[] = 
     subRoutes: [
       { label: 'Evidence Vault', to: '/app/evidence' },
       { label: 'Beweiskette', to: '/app/governance/evidence' },
-      { label: 'Audit-Trail', to: '/app/governance/audit-trail' },
+      { label: 'Prüfpfad', to: '/app/governance/audit-trail' },
     ],
   },
   {

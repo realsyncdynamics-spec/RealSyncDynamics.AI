@@ -796,7 +796,7 @@ export function UnifiedMediaAndFlowPreviews({
             <div className="rsu-row-between">
               <small>{sealNote}</small>
               <Link to="/app/provenance" className="rsu-route-primary">
-                Provenance-Register (/app/provenance) <ArrowUpRight size={12} />
+                Herkunftsnachweis (/app/provenance) <ArrowUpRight size={12} />
               </Link>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
   Presentation,
   Receipt,
   Share2,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 
@@ -42,7 +43,8 @@ export function RealSyncOrbitalMark({
         rx="20"
         ry="8.2"
         transform="rotate(-31 24 24)"
-        stroke="rgba(255, 255, 255, 0.9)"
+        stroke="currentColor"
+        strokeOpacity="0.9"
         strokeWidth="1.45"
       />
       <ellipse
@@ -51,7 +53,8 @@ export function RealSyncOrbitalMark({
         rx="15.5"
         ry="6.1"
         transform="rotate(-14 24 24)"
-        stroke="rgba(255, 255, 255, 0.52)"
+        stroke="currentColor"
+        strokeOpacity="0.52"
         strokeWidth="1.1"
       />
       <ellipse
@@ -60,13 +63,14 @@ export function RealSyncOrbitalMark({
         rx="12.5"
         ry="5.2"
         transform="rotate(-52 24 24)"
-        stroke="rgba(255, 255, 255, 0.34)"
+        stroke="currentColor"
+        strokeOpacity="0.34"
         strokeWidth="0.95"
       />
-      <circle cx="38.2" cy="15.4" r="1.4" fill="#FFFFFF" />
-      <circle cx="10.8" cy="31.8" r="1.1" fill="rgba(255,255,255,0.75)" />
-      <circle cx="24" cy="24" r="4.6" fill="rgba(255, 255, 255, 0.22)" />
-      <circle cx="24" cy="24" r="2.7" fill="#FFFFFF" />
+      <circle cx="38.2" cy="15.4" r="1.4" fill="currentColor" />
+      <circle cx="10.8" cy="31.8" r="1.1" fill="currentColor" fillOpacity="0.75" />
+      <circle cx="24" cy="24" r="4.6" fill="currentColor" fillOpacity="0.22" />
+      <circle cx="24" cy="24" r="2.7" fill="currentColor" />
     </svg>
   );
 }
@@ -105,6 +109,8 @@ export function CapabilityIcon({
       return <AudioLines size={size} className={className} />;
     case 'Receipt':
       return <Receipt size={size} className={className} />;
+    case 'ShieldCheck':
+      return <ShieldCheck size={size} className={className} />;
     case 'Layers':
       return <Layers size={size} className={className} />;
     default:

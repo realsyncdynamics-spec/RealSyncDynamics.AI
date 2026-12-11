@@ -6,7 +6,7 @@
 // and /app/modules.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
 import { useEntitlements } from '../../../core/billing/useEntitlements';
@@ -39,6 +39,7 @@ import { CustomerStartPanel } from './CustomerStartPanel';
 import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
+import { DashboardCalendarView } from '../../bots/DashboardCalendarView';
 import './sample-workspace.css';
 
 interface WorkspaceFacts {
@@ -59,6 +60,7 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
+  const [searchParams] = useSearchParams();
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -172,11 +174,15 @@ export function CommandCenterDashboard() {
   );
   const startModel = useMemo(() => computeStartPanel(startFacts), [startFacts]);
 
+  if (searchParams.get('view') === 'calendar') {
+    return activeTenantId ? <DashboardCalendarView key={activeTenantId} tenantId={activeTenantId} /> : <section className="sync-workspace"><h1>Kalender</h1><p>{tenantLoading ? 'Arbeitsbereich wird geladen …' : 'Wählen Sie einen Arbeitsbereich aus.'}</p><Link to="/app/dashboard">Zur Übersicht</Link></section>;
+  }
+
   return (
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
-      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} headerActions={<Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link>} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />

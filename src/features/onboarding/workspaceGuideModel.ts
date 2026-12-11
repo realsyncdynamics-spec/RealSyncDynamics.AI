@@ -22,13 +22,21 @@ export interface WorkspaceFocusOption {
   status: 'implementiert' | 'zu prüfen';
 }
 
+/**
+ * Produktwahl im Onboarding. Reihenfolge und Namen wie der Produktkatalog der
+ * Startseite (verbindliche Produktstruktur, Owner 06.12.2026): KI-Bots, App Builder,
+ * Governance OS, Claude Code Optimizer — gleichwertig und einzeln nutzbar.
+ * Die IDs bleiben unverändert, weil die gewählte Ausrichtung gespeichert ist.
+ * Landingpage (Website-Modus des App Builders) und Bild & Video bleiben als
+ * Erweiterungen wählbar. Ziele sind die vorhandenen Produktfunktionen.
+ */
 export const FOCUS_OPTIONS: WorkspaceFocusOption[] = [
-  { id: 'governance', title: 'Governance & Audit', detail: 'KI-Systeme, Risiken und Nachweise einrichten.', href: '/app/activation', status: 'implementiert' },
-  { id: 'voice', title: 'Voice-Agent', detail: 'Bestehendes Voice-Backend und Angebotsweg prüfen.', href: '/app/voice', status: 'zu prüfen' },
-  { id: 'builder', title: 'App-Builder', detail: 'Builder-Funktionen im Modulbereich prüfen.', href: '/app/modules', status: 'zu prüfen' },
+  { id: 'voice', title: 'KI-Bots & Voice-Agenten', detail: 'Chat-Assistenten einrichten; Telefonie ist in Vorbereitung.', href: '/app/bots', status: 'zu prüfen' },
+  { id: 'builder', title: 'App Builder', detail: 'Idee beschreiben und einen ersten Website- oder Anwendungsentwurf erstellen.', href: '/build?kind=web_app', status: 'zu prüfen' },
+  { id: 'governance', title: 'Governance OS', detail: 'KI-Systeme, Risiken und Nachweise einrichten.', href: '/app/activation', status: 'implementiert' },
+  { id: 'optimizer', title: 'Claude Code Optimizer', detail: 'Website-Adresse prüfen und Befunde abarbeiten.', href: '/claude-code-optimizer/scan', status: 'zu prüfen' },
+  { id: 'landing', title: 'Landingpage (App Builder)', detail: 'Website-Modus des App Builders.', href: '/build?kind=landing', status: 'zu prüfen' },
   { id: 'creative', title: 'Bild & Video', detail: 'Verfügbare KI-Werkzeuge prüfen, keine automatische Freigabe.', href: '/tools', status: 'zu prüfen' },
-  { id: 'landing', title: 'Landingpage-Designer', detail: 'Vorlagen und bestehende Werkzeuge prüfen.', href: '/app/modules', status: 'zu prüfen' },
-  { id: 'optimizer', title: 'Cloud-Code-Optimizer', detail: 'Bestehenden Optimizer-Einstieg öffnen.', href: '/claude-code-optimizer', status: 'zu prüfen' },
 ];
 
 export function workspaceGuideSteps(

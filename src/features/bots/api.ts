@@ -6,6 +6,7 @@
 // (Service-Role) geschrieben und hier nur gelesen.
 
 import { getSupabase } from '../../lib/supabase';
+import { canChangeOrderStatus } from './orderWorkspaceModel';
 import type {
   Bot, BotConversation, BotMessage, BotAppointment, BotOrder,
   CreateBotArgs, UpdateBotArgs, WhatsAppChannel, CreateWhatsAppChannelArgs,
@@ -116,14 +117,21 @@ export async function setAppointmentStatus(
   if (error) throw new Error(`setAppointmentStatus: ${error.message}`);
 }
 
+/** Compare-and-set: no false success on stale rows or RLS-denied updates. */
 export async function setOrderStatus(
-  tenant_id: string, order_id: string, status: BotOrder['status'],
+  tenant_id: string, order_id: string, status: BotOrder['status'], expectedStatus: BotOrder['status'],
 ): Promise<void> {
+  if (!tenant_id || !order_id || !canChangeOrderStatus(expectedStatus, status)) {
+    throw new Error('Bestellstatus kann nicht geändert werden.');
+  }
   const sb = getSupabase();
-  const { error } = await sb
+  const { data, error } = await sb
     .from('bot_orders').update({ status })
-    .eq('tenant_id', tenant_id).eq('id', order_id);
-  if (error) throw new Error(`setOrderStatus: ${error.message}`);
+    .eq('tenant_id', tenant_id).eq('id', order_id).eq('status', expectedStatus)
+    .select('id, tenant_id, status').maybeSingle();
+  if (error || !data || data.id !== order_id || data.tenant_id !== tenant_id || data.status !== status) {
+    throw new Error('Statusänderung nicht bestätigt. Bitte Bestellung neu laden und Berechtigung prüfen.');
+  }
 }
 
 // ── WhatsApp-Kanäle ────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@
 // Der Endpunkt `siteos/builder` ruft ausschließlich diese Funktion auf
 // und persistiert deren Ergebnis.
 
+import { readGalleryBrief } from './render/gallery.ts';
 import { canonicalHash, sha256Hex } from './canonical.ts';
 import { mergeBrief, parseBrief, type BriefEnrichment, type SiteBrief } from './blueprint/brief.ts';
 import { synthesizeBlueprint } from './blueprint/synthesize.ts';
@@ -38,7 +39,8 @@ export interface BuildResult {
 }
 
 export async function buildSiteFromPrompt(prompt: string, options: BuildOptions = {}): Promise<BuildResult> {
-  const base = parseBrief(prompt, options.locale ?? 'de');
+  const { brief: input, preset } = readGalleryBrief(prompt);
+  const base = parseBrief(input, options.locale ?? 'de');
   const brief = options.enrichment ? mergeBrief(base, options.enrichment) : base;
 
   const synthesized = synthesizeBlueprint(brief, {
@@ -58,9 +60,17 @@ export async function buildSiteFromPrompt(prompt: string, options: BuildOptions 
   // Beides läuft über dieselbe Verfeinerung wie jede spätere Änderung. Ein
   // Prompt kann damit nichts erreichen, was ein Kunde später nicht auch
   // sagen könnte — und nichts, was das Compliance-Profil umgeht.
-  let blueprint = refineBlueprint(synthesized, prompt).blueprint;
-  for (const request of deriveRequests(prompt)) {
+  let blueprint = refineBlueprint(synthesized, input).blueprint;
+  for (const request of deriveRequests(input)) {
     blueprint = refineBlueprint(blueprint, request).blueprint;
+  }
+
+  if (preset) {
+    blueprint.theme = { ...blueprint.theme, mode: 'dark', surface: preset.surface,
+      accent: preset.accent, foreground: '#faf8f4',
+      fontDisplay: preset.serif ? 'Georgia, serif' : 'system-ui, sans-serif' };
+    const hero = blueprint.pages.find(page => page.path === '/')?.blocks.find(block => block.kind === 'hero');
+    if (hero) hero.content = { ...hero.content, headline: preset.headline };
   }
 
   const blueprintSha256 = await canonicalHash(blueprint);

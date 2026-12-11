@@ -70,7 +70,7 @@ export async function buildSiteFromPrompt(prompt: string, options: BuildOptions 
       accent: preset.accent, foreground: '#faf8f4',
       fontDisplay: preset.serif ? 'Georgia, serif' : 'system-ui, sans-serif' };
     const hero = blueprint.pages.find(page => page.path === '/')?.blocks.find(block => block.kind === 'hero');
-    if (hero) hero.content = { ...hero.content, headline: preset.headline };
+    if (hero) hero.content = { ...hero.content, headline: preset.headline, galleryArtwork: preset.id };
   }
 
   const blueprintSha256 = await canonicalHash(blueprint);

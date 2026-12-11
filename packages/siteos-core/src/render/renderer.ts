@@ -25,6 +25,8 @@
 
 import type { SiteBlock, SiteBlueprint, SitePage } from '../types.ts';
 import { attr, escapeHtml, jsonLdPayload, safeUrl } from './escape.ts';
+import { galleryPreset } from './gallery.ts';
+import { galleryArtwork } from './galleryArtwork.ts';
 import { renderThemeCss } from './theme.ts';
 import { renderPresentationCss, type PresentationLevel } from './presentation.ts';
 import { AI_IMAGE_LABEL, DIGITAL_SOURCE_TYPE_TRAINED, cleanGeneratedMedia } from '../blueprint/media.ts';
@@ -227,6 +229,8 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     case 'hero': {
       const heading = headingTag(state);
       const media = content.media as { kind?: unknown; alt?: unknown; ratio?: unknown } | undefined;
+      const example = media?.kind === 'placeholder' && typeof content.galleryArtwork === 'string'
+        ? galleryPreset(content.galleryArtwork) : undefined;
       const cta = content.primaryCta as { label?: unknown; href?: unknown } | undefined;
       const ctaHref = cta ? safeUrl(cta.href) : null;
 
@@ -240,7 +244,9 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
         `<section id="${id}"${attr('data-emphasis', heroEmphasis(content.emphasis))}>`,
         `<${heading}>${escapeHtml(content.headline ?? blueprint.name)}</${heading}>`,
         content.subline ? `<p>${escapeHtml(content.subline)}</p>` : '',
-        renderHeroMedia(media),
+        example
+          ? `<figure data-ai-generated="true" data-ratio="1:1"><img src="${galleryArtwork[example.id]}" width="300" height="300" alt="${escapeHtml(example.description)}"><figcaption data-ai-label>KI-generiertes Vorlagenmotiv · ${escapeHtml(example.name)}</figcaption></figure>`
+          : renderHeroMedia(media),
         ctaHref ? `<a href="${ctaHref}">${escapeHtml(cta?.label ?? 'Kontakt')}</a>` : '',
         '</section>',
       ].filter((l) => l !== '').join('\n');
@@ -516,3 +522,4 @@ function legalHeading(ref: unknown): string {
 function heroEmphasis(value: unknown): string | undefined {
   return value === 'tall' || value === 'compact' ? value : undefined;
 }
+

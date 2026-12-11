@@ -47,6 +47,7 @@ import { resolveAuditContext } from '../../core/onboarding/funnelContext';
 import {
   applyInstruction,
   clear as clearBuildSession,
+  load as loadBuildSession,
   resumeBuild,
   startBuild,
   type BuildState,
@@ -205,6 +206,7 @@ export default function BuildStudioPage() {
   const [draft, setDraft] = useState(
     (params.get('prompt') ?? (preset ? `Landingpage für ${preset.industry}. ${preset.description}` : '')) || (auditContext.domain ? `Neue Website für ${auditContext.domain}. ` : ''),
   );
+  const [confirmReplacement, setConfirmReplacement] = useState(false);
   const [brand, setBrand] = useState('');
   const urlKind = params.get('kind');
   const [kind, setKind] = useState<BuildProjectKind>(() => parseBuildKind(urlKind));
@@ -360,6 +362,11 @@ export default function BuildStudioPage() {
       setError('Bitte beschreiben Sie in einem Satz, was entstehen soll.');
       return;
     }
+    if (preset && loadBuildSession() && !confirmReplacement) {
+      setError('Ein Entwurf ist auf diesem Gerät vorgemerkt. Ein neuer Entwurf ersetzt den bisherigen Schnellzugriff.');
+      setConfirmReplacement(true);
+      return;
+    }
     setLog([]);
     void run(async () => {
       const result = await startBuild(preset ? galleryBrief(preset, text) : text, brand);
@@ -448,7 +455,7 @@ export default function BuildStudioPage() {
             <aside className="mt-5 border border-titanium-700 p-4">
               <img src={`/gallery/${preset.id}.webp`} width="120" height="120" alt="" />
               <strong>Ausgewählt: {preset.name}</strong>
-              <p>{preset.headline} · Farbwelt, Schrift und Startüberschrift werden übernommen. Das Bild dient als Gestaltungsmuster.</p>
+              <p>{preset.headline} · Farbwelt, Schrift, Startüberschrift und das gekennzeichnete Vorlagenmotiv werden übernommen.</p>
               <Link to={`/landingpages?vorlage=${preset.id}`}>Zurück zur Auswahl</Link>
             </aside>
           )}
@@ -528,7 +535,7 @@ export default function BuildStudioPage() {
               type="submit"
               className={`w-full px-6 py-3.5 text-sm font-semibold uppercase tracking-wider transition-colors ${OS_CREAM_BTN}`}
             >
-              {opensCode ? 'Code-Builder öffnen' : 'Entwurf erzeugen'}
+              {opensCode ? 'Code-Builder öffnen' : confirmReplacement ? 'Neuen Entwurf ausdrücklich starten' : 'Entwurf erzeugen'}
             </button>
           </form>
 

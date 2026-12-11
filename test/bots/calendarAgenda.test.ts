@@ -37,4 +37,16 @@ describe('Dashboard-Terminagenda', () => {
     expect(days[2]!.date).toBe('2026-03-30');
     expect(days[2]!.appointments[0]?.id).toBe('dst');
   });
+  it('sortiert beide Instanzen der wiederholten Herbststunde korrekt', () => {
+    const days = buildCalendarAgenda([
+      row('second', '2026-10-25T01:30:00Z'), row('first', '2026-10-25T00:30:00Z'),
+    ], Date.parse('2026-10-24T12:00:00Z'));
+    expect(days[1]!.date).toBe('2026-10-25');
+    expect(days.flatMap(day => day.appointments.map(item => item.id))).toEqual(['first', 'second']);
+  });
+  it('erzeugt bei leeren Daten keine Terminobjekte', () => {
+    const days = buildCalendarAgenda([], Date.parse('2026-12-11T12:00:00Z'), 'Europe/Berlin', 30);
+    expect(days).toHaveLength(30);
+    expect(days.flatMap(day => day.appointments)).toEqual([]);
+  });
 });

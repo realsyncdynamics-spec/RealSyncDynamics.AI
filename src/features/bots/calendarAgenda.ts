@@ -10,11 +10,11 @@ export function calendarDayKey(value: number, timeZone = 'Europe/Berlin'): strin
 }
 
 export function buildCalendarAgenda(
-  appointments: readonly BotAppointment[], now: number, timeZone = 'Europe/Berlin',
+  appointments: readonly BotAppointment[], now: number, timeZone = 'Europe/Berlin', dayCount: 1 | 7 | 30 = 7,
 ): { date: string; appointments: BotAppointment[] }[] {
   const start = calendarDayKey(now, timeZone);
   const utc = Date.parse(start + 'T00:00:00Z');
-  const days = Array.from({ length: 7 }, (_, index) => ({
+  const days = Array.from({ length: dayCount }, (_, index) => ({
     date: new Date(utc + index * 86_400_000).toISOString().slice(0, 10),
     appointments: [] as BotAppointment[],
   }));

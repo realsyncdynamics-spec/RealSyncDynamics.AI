@@ -29,12 +29,15 @@ export function DashboardCalendarView({ tenantId }: { tenantId: string }) {
       if (cancelled || pending) return;
       pending = true;
       setLoading(true);
+      setNow(Date.now());
       try {
         const next = await loadBotOperations(tenantId);
         if (!cancelled) {
-          setSnapshot(next);
           setNow(Date.now());
           setFailed(next.appointments === null);
+          // Keep the last complete agenda and its original timestamp on a
+          // partial source failure, just as on a rejected refresh.
+          if (next.appointments !== null) setSnapshot(next);
         }
       } catch {
         if (!cancelled) setFailed(true);

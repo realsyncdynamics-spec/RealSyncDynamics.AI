@@ -47,3 +47,10 @@ Eingabe: "Heute von 16 bis 18 Uhr ist ein Termin frei. Mach eine Instagram- und 
 
 ## Abnahme
 2 isolierte Mandanten, echte Persistenz nach Reload, direkte API-Negativtests, 40 parallele Buchungsversuche auf einen Slot exakt ein Erfolg, Request-ID idempotent, DST/Zeitzone, abgelaufene Links, Konflikte, Kalenderausfall, fehlendes OAuth, Freigabestaleness, Budgetlimit, Mobil/Tastatur. Vollständige Kundenreise ab Landingpage. Keine echten Kundendaten in Tests.
+
+## REA-04a — Arbeitsnachweis Kalenderagenda (11.12.2026)
+- Kalender innerhalb des bestehenden CommandCenterDashboard über `?view=calendar`; keine neue Hauptdashboard-Route.
+- Lesende Agenda aus `loadBotOperations`, Zeitraum heute / 7 / 30 Tage, Statusfilter, explizite Mandantenfilterung und Rückkehr zur bestehenden Terminbearbeitung. Keine Verfügbarkeits- oder Buchungsbehauptung. Europe/Berlin als vorläufige feste Anzeigezone, später Mandanteneinstellung.
+- `calendarAgenda.ts` Blob `301c2e61ceeb5d8e96f87fad4a451f55fdbf98a9`: isolierte Ausführung des exakt per Git-Blob-Hash abgeglichenen TS-Moduls unter Node 22.16.0 mit `node --experimental-strip-types --test`: 5/5 bestanden (Sortierung, lokale Zeitgrenzen, 1/7/30 Tage, Sommer-/Winterzeit, leere Daten). Fünf entsprechende Vitest-Fälle im Branch hinterlegt. Kein vollständiger Projekt-Typecheck, Vitest-Lauf, React-Browser-E2E oder Live-Nachweis; Prüfung TEILWEISE.
+- `appointments` mit starts_at/ends_at und `bot_appointments` mit requested_at sind unterschiedliche vorhandene Quellen. Nicht zusammenzählen oder automatisch synchronisieren. `appointment-book` speichert Anfragen, kein atomarer Slot-Claim. Vor verbindlicher Buchung: Quellvertrag, Security-Review, isolierte Datenbank und konkurrierende Buchungstests.
+- Mindestens 25 offene PRs bei GitHub-Abfrage; WIP-Stopp (>20) gemäß .github/PR_TRIAGE_POLICY.md. Kein neuer Feature-PR, Merge oder Deployment; Branch bleibt erhalten. REA-Subagent nicht tatsächlich gestartet. Keine Kundendaten gelesen oder geändert.

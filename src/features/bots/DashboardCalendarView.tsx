@@ -20,6 +20,8 @@ export function DashboardCalendarView({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(Date.now);
+  const [dayCount, setDayCount] = useState<1 | 7 | 30>(7);
+  const [statusFilter, setStatusFilter] = useState<'all' | BotAppointment['status']>('all');
   useEffect(() => {
     let cancelled = false;
     let pending = false;
@@ -54,12 +56,13 @@ export function DashboardCalendarView({ tenantId }: { tenantId: string }) {
     };
   }, [tenantId, revision]);
   const data = snapshot?.tenantId === tenantId ? snapshot : null;
-  const rows = data?.appointments ?? null;
-  const days = rows === null ? [] : buildCalendarAgenda(rows, now, ZONE);
+  const rows = data?.appointments?.filter(row => row.tenant_id === tenantId) ?? null;
+  const filtered = rows?.filter(row => statusFilter === 'all' || row.status === statusFilter) ?? null;
+  const days = filtered === null ? [] : buildCalendarAgenda(filtered, now, ZONE, dayCount);
   const noTime = rows?.filter(row => row.status === 'requested' && row.requested_at === null).length ?? 0;
   return <section className="sync-workspace sync-bots" aria-label="Kalender" data-testid="dashboard-calendar">
     <header className="sync-page-head">
-      <div><small className="sync-eyebrow">IHR DIGITALER BETRIEB</small><h1>Kalender</h1><p>Gespeicherte Bot-Termine ab jetzt, für sieben Kalendertage.</p></div>
+      <div><small className="sync-eyebrow">IHR DIGITALER BETRIEB</small><h1>Kalender</h1><p>Gespeicherte Bot-Termine ab jetzt, für den gewählten Zeitraum.</p></div>
       <div className="sync-actions">
         <Link className="sync-button" to="/app/dashboard">Zur Übersicht</Link>
         <button className="sync-button" type="button" disabled={loading} onClick={() => setRevision(value => value + 1)}>Aktualisieren</button>
@@ -67,13 +70,26 @@ export function DashboardCalendarView({ tenantId }: { tenantId: string }) {
       </div>
     </header>
     <p className="sync-notice">Terminagenda aus vorhandenen Bot-Daten. Keine Verfügbarkeitsprüfung oder externe Kalendersynchronisation. Leere Tage sind kein Nachweis freier Kapazität. Zeitzone: Europe/Berlin.</p>
+    <nav className="sync-view-tabs" aria-label="Zeitraum">
+      {([1, 7, 30] as const).map(count => <button key={count} type="button" aria-pressed={dayCount === count} onClick={() => setDayCount(count)}>{count === 1 ? 'Heute' : count === 7 ? '7 Tage' : '30 Tage'}</button>)}
+    </nav>
+    <label htmlFor="calendar-status-filter">Terminstatus</label>
+    <select id="calendar-status-filter" className="sync-input" value={statusFilter} onChange={event => {
+      const next = event.target.value;
+      if (next === 'all' || next === 'requested' || next === 'confirmed' || next === 'cancelled') setStatusFilter(next);
+    }}>
+      <option value="all">Alle Status</option>
+      <option value="requested">Terminanfragen</option>
+      <option value="confirmed">Intern bestätigt</option>
+      <option value="cancelled">Abgesagt</option>
+    </select>
     {loading && <p role="status">Termine werden geladen …</p>}
     {failed && <p role="alert" className="sync-notice">Termindaten konnten nicht vollständig geladen werden. {rows !== null ? 'Letzte Momentaufnahme, möglicherweise veraltet.' : 'Keine verlässliche Anzeige verfügbar.'}</p>}
     {data?.truncated.includes('appointments') && <p className="sync-notice">Begrenzte Momentaufnahme; weitere Einträge im Posteingang prüfen.</p>}
     {data && rows !== null && <p className="sync-snapshot">Geladen: {new Date(data.loadedAt).toLocaleString('de-DE', { timeZone: ZONE })}</p>}
     {days.map(day => <section key={day.date} className="sync-panel" aria-label={dayFormat.format(new Date(day.date + 'T12:00:00Z'))}>
       <h2>{dayFormat.format(new Date(day.date + 'T12:00:00Z'))}</h2>
-      {day.appointments.length === 0 ? <p>Keine Termine im geladenen Ausschnitt.</p> : <ul>
+      {day.appointments.length === 0 ? <p>Keine passenden Termine im geladenen Ausschnitt.</p> : <ul>
         {day.appointments.map(item => <li className="sync-action-row" key={item.id}>
           <div><strong>{timeFormat.format(new Date(item.requested_at!))} Uhr · {item.service || 'Leistung offen'}</strong>
           <p>{data?.bots?.find(bot => bot.id === item.bot_id)?.name ?? 'Bot-Zuordnung offen'}</p></div>

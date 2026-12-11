@@ -24,6 +24,13 @@ describe('Dashboard-Terminagenda', () => {
     expect(days[1]!.appointments.map(item => item.id)).toEqual(['midnight']);
     expect(days.flatMap(day => day.appointments)).toHaveLength(3);
   });
+  it('grenzt Heute, 7 und 30 Tage nach lokalen Datumsgrenzen ab', () => {
+    const now = Date.parse('2026-12-11T12:00:00Z');
+    const rows = [row('today', '2026-12-11T22:59:00Z'), row('tomorrow', '2026-12-11T23:00:00Z'), row('later', '2026-12-28T10:00:00Z')];
+    expect(buildCalendarAgenda(rows, now, 'Europe/Berlin', 1).flatMap(day => day.appointments.map(item => item.id))).toEqual(['today']);
+    expect(buildCalendarAgenda(rows, now, 'Europe/Berlin', 7).flatMap(day => day.appointments.map(item => item.id))).toEqual(['today', 'tomorrow']);
+    expect(buildCalendarAgenda(rows, now, 'Europe/Berlin', 30).flatMap(day => day.appointments.map(item => item.id))).toEqual(['today', 'tomorrow', 'later']);
+  });
   it('behält lokale Kalendertage bei Sommerzeitwechsel', () => {
     const days = buildCalendarAgenda([row('dst', '2026-03-29T22:15:00Z')], Date.parse('2026-03-28T12:00:00Z'));
     expect(days[1]!.date).toBe('2026-03-29');

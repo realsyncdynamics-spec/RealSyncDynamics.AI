@@ -330,9 +330,9 @@ export function UnifiedEinklangWorkspace({
         onClose={() => setToolsOpen(false)}
         title="Module & Vorlagen"
       >
-        <DashboardModuleSearch onSelectTool={(id) => {
+        <DashboardModuleSearch toolSelectionBlocked={stage !== null} onSelectTool={(id) => {
+          if (stage !== null) return;
           setSelectedId(id);
-          setStage(null);
           setStageExecuting(false);
           setMode('grok');
           setToolsOpen(false);

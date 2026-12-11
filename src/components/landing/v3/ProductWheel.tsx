@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { dashboardProductHref } from '../../../product/dashboardProductEntry';
 import {
   hasOwnProductPage, NO_PAGE_NOTE, PRODUCTS, productCtaLabel, productNote, productStatus, type V3Product,
 } from './landingV3Data';
@@ -100,6 +101,7 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
   const current = PRODUCTS[active]!;
   const st = productStatus(current);
   const note = productNote(current);
+  const workspaceHref = dashboardProductHref(current.key);
 
   const select = (i: number, focus = false) => {
     const n = (i + PRODUCTS.length) % PRODUCTS.length;
@@ -165,6 +167,7 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
         <Link to={current.href} className="lv3-btn" data-testid="v3-product-cta">
           {productCtaLabel(current)} <span aria-hidden="true">&nbsp;→</span>
         </Link>
+        {workspaceHref && <p className="lv3-fine"><Link to={workspaceHref} data-testid="v3-product-workspace-cta">Produkt im Dashboard ansehen</Link> · Anmeldung erforderlich; die angezeigte Verfügbarkeit bleibt maßgeblich.</p>}
       </article>
     </div>
   );

@@ -15,6 +15,8 @@ export type DirectoryEntry = {
 export const DAILY_WORKSPACE_LINKS: readonly DirectoryEntry[] = [
   { id: 'daily-business', kind: 'route', label: 'Mein Betrieb', detail: 'Gespeicherte Seiten, Bots und Eingänge', keywords: 'unternehmen betrieb projekte', to: '/app/betrieb' },
   { id: 'daily-calendar', kind: 'route', label: 'Kalender', detail: 'Bot-Terminagenda; keine Kapazitätsprüfung', keywords: 'termine terminbuchung öffnungszeiten buchung', to: '/app/dashboard?view=calendar' },
+  { id: 'daily-orders', kind: 'route', label: 'Bestellungen', detail: 'Gespeicherte Bot-Aufträge, Lieferung und Abholung verwalten', keywords: 'restaurant gastronomie pizza speisen auftrag bestellung', to: '/app/dashboard?view=orders' },
+  { id: 'daily-whatsapp', kind: 'route', label: 'WhatsApp-Kanäle', detail: 'Vorhandene Geschäftsnummern und Bot-Zuordnung konfigurieren', keywords: 'nachrichten kommunikation whatsapp business', to: '/app/bots/whatsapp' },
   { id: 'daily-inbox', kind: 'route', label: 'Posteingang', detail: 'Bot-Anfragen, Termine und Aufträge', keywords: 'kunden anfragen termine nachrichten', to: '/app/bots/inbox' },
   { id: 'daily-bots', kind: 'route', label: 'Meine Bots', detail: 'Vorhandene Bot-Verwaltung und Konfiguration', keywords: 'telefon voice assistent öffnungszeiten', to: '/app/bots' },
   { id: 'daily-sites', kind: 'route', label: 'Meine Websites', detail: 'SiteOS-Projekte bearbeiten', keywords: 'landingpage webseiten builder', to: '/app/siteos' },

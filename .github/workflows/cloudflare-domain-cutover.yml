@@ -5,9 +5,9 @@ name: Cloudflare Domain Cutover (one-shot)
 # realsyncdynamics-ai, ersetzt die alten GitHub-Pages-DNS-Records durch einen
 # proxied CNAME auf <projekt>.pages.dev und purged den Zonen-Cache.
 #
-# Nutzt die bereits vorhandenen Repo-Secrets CLOUDFLARE_API_TOKEN /
-# CLOUDFLARE_ACCOUNT_ID (dieselben, mit denen Pages erfolgreich deployt).
-# Laeuft automatisch beim Push dieser Datei + manuell via workflow_dispatch.
+# Nutzt das Environment-Secret CLOUDFLARE_CUTOVER_API_TOKEN (in `production`)
+# und das Repo-Secret CLOUDFLARE_ACCOUNT_ID — siehe Job-Kommentar unten.
+# Laeuft nur manuell via workflow_dispatch.
 #
 # Idempotent & defensiv: loescht NUR Apex/www-Records, die auf GitHub Pages
 # (185.199.108-111.153) bzw. github.io/pages.dev zeigen. MX, TXT/SPF und andere
@@ -15,12 +15,12 @@ name: Cloudflare Domain Cutover (one-shot)
 # DNS-Rechten nicht hart fehl, sondern berichtet, was das Token kann.
 # ─────────────────────────────────────────────────────────────────────────
 
-# ⚠️ Erfordert ein CLOUDFLARE_API_TOKEN (Scopes: Pages:Edit, Zone DNS:Edit,
-# Cache Purge:Purge, Zone:Read) als Repository-Secret. Stand 2026-06-25 ist
-# dieses Secret in Actions NICHT gesetzt (Live-Deploys laufen ueber Cloudflares
-# Git-Integration, die kein Repo-Secret braucht). Daher laeuft dieser Workflow
-# NUR manuell (workflow_dispatch) — kein Auto-Trigger, damit kein Dauer-Rot.
+# ⚠️ Erfordert CLOUDFLARE_CUTOVER_API_TOKEN (Scopes: Pages:Edit, Zone DNS:Edit,
+# Cache Purge:Purge, Zone:Read) als Environment-Secret in `production`. Stand
+# 2026-11-30 ist es NICHT gesetzt. Daher laeuft dieser Workflow NUR manuell
+# (workflow_dispatch) — kein Auto-Trigger, damit kein Dauer-Rot.
 # Sobald das Secret gesetzt ist: Actions → "Cloudflare Domain Cutover" → Run.
+# Nach dem Lauf den Cutover-Token in Cloudflare loeschen und das Secret entfernen.
 on:
   workflow_dispatch:
 
@@ -38,7 +38,13 @@ jobs:
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production
     env:
-      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Eigener Token nur für diesen Lauf (30.11.2026): Environment-Secret
+      # CLOUDFLARE_CUTOVER_API_TOKEN in `production` mit Pages Bearbeiten,
+      # DNS Bearbeiten, Zone Lesen und Cache Purge für realsyncdynamicsai.de.
+      # Kein anderer Workflow referenziert ihn, reguläre Deploys erhalten diese
+      # Rechte also nie. Kein Rückfall auf CLOUDFLARE_API_TOKEN: fehlt der
+      # Cutover-Token, bricht der Preflight ab (fail-closed).
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_CUTOVER_API_TOKEN }}
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       PROJECT: realsyncdynamics-ai
       APEX: realsyncdynamicsai.de
@@ -48,7 +54,7 @@ jobs:
       - name: Preflight — Credentials & Token-Scopes
         run: |
           set -u
-          [ -z "${CF_API_TOKEN:-}" ] && { echo "::error::CLOUDFLARE_API_TOKEN fehlt"; exit 1; }
+          [ -z "${CF_API_TOKEN:-}" ] && { echo "::error::CLOUDFLARE_CUTOVER_API_TOKEN fehlt (Environment-Secret in production)"; exit 1; }
           [ -z "${CF_ACCOUNT_ID:-}" ] && { echo "::error::CLOUDFLARE_ACCOUNT_ID fehlt"; exit 1; }
           echo "## Token-Verify" >> "$GITHUB_STEP_SUMMARY"
           curl -sS -H "Authorization: Bearer $CF_API_TOKEN" "$API/user/tokens/verify" \

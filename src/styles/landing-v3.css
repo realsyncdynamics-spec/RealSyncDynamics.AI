@@ -14,8 +14,9 @@
   --lv3-line-strong: #c7cfde;
   --lv3-focus: #1e5aff;
   --lv3-danger: #b42318;
-  --lv3-radius: 8px;
-  --lv3-radius-lg: 16px;
+  /* Hard-Edge-DNA (AGENTS.md): 90°-Kanten, keine Rundungen. */
+  --lv3-radius: 0;
+  --lv3-radius-lg: 0;
   --lv3-pad-x: clamp(16px, 5vw, 72px);
   background: var(--lv3-bg-0);
   color: var(--lv3-fg-1);
@@ -96,7 +97,7 @@
 
 
 .lv3-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; color: var(--lv3-fg-2); }
-.lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 999px; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
+.lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 0; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
 
 .lv3-section { display: flex; flex-direction: column; gap: 20px; padding: clamp(56px, 8vw, 112px) var(--lv3-pad-x); border-top: 1px solid var(--lv3-line); }
 .lv3-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px clamp(24px, 6vw, 96px); align-items: start; }

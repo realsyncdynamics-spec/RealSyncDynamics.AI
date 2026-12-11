@@ -6,6 +6,10 @@ for (const width of [390, 768, 1143]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/landingpages');
     await expect(page.locator('[data-title]')).toContainText('Praxis Lumen');
+    await page.getByRole('button', { name: 'Beauty', exact: true }).click();
+    await expect(page.locator('.rg-card:visible')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Alle', exact: true }).click();
+    await expect(page.locator('.rg-card:visible')).toHaveCount(9);
     for (const id of ['aurum', 'ignite']) {
       await page.locator(`[data-detail="${id}"]`).click();
       const dialog = page.getByRole('dialog');

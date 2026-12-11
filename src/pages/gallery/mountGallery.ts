@@ -19,14 +19,19 @@ export function mountGallery(root: HTMLElement) {
   root.innerHTML = `
     <header class="rg-nav"><a href="/landingpage-builder">← Landingpage Builder</a><h1>3D-Vorlagen</h1></header>
     <main>
+      <div class="rg-intro rg-wrap"><h2>Landingpages, die man anfassen möchte.</h2><p>Probieren Sie die Motive aus und gestalten Sie Ihre eigene Seite im Builder.</p><a href="#vorlagen">Vorlagen ansehen ↓</a></div>
       <section class="rg-stage" aria-label="Räumliche Vorlagenauswahl">
         ${galleryPresets.map(p => `<button type="button" class="rg-slide" data-pick="${p.id}" aria-label="${p.name} auswählen">${motif(p)}</button>`).join('')}
       </section>
       <nav class="rg-band" aria-label="Vorlagen">${galleryPresets.map(p => `<button data-pick="${p.id}">${p.name}</button>`).join('')}</nav>
       <div class="rg-wrap">
         <div class="rg-choice"><span aria-live="polite" data-title></span><a data-start>Mit dieser Vorlage starten →</a></div>
+        <section id="vorlagen" aria-labelledby="rg-showroom"><h2 id="rg-showroom">Neun Welten. Eine davon wird Ihre.</h2>
+          <div class="rg-filter" role="group" aria-label="Nach Branche filtern"><button data-filter="alle" aria-pressed="true">Alle</button>
+          ${galleryPresets.map(p => `<button data-filter="${p.id}" aria-pressed="false">${p.industry}</button>`).join('')}</div>
+        </section>
         <section class="rg-grid" aria-label="Branchenvorlagen">
-          ${galleryPresets.slice(0,6).map(p=>`<button data-detail="${p.id}" class="rg-card"><span class="rg-frame">${motif(p)}</span><span class="rg-info"><small>${p.industry}</small><b>${p.name}</b><span>${p.description}</span></span></button>`).join('')}
+          ${[...galleryPresets.slice(6).reverse(), ...galleryPresets.slice(0,6)].map(p=>`<button data-detail="${p.id}" class="rg-card"><span class="rg-frame">${motif(p)}</span><span class="rg-info"><small>${p.industry}</small><b>${p.name}</b><span>${p.description}</span></span></button>`).join('')}
         </section>
         <section class="rg-layers"><div><small>So entsteht Ihre Seite</small><h2>Vier Ebenen. Ein Erlebnis.</h2><p>Entdecken Sie am Werkstattmotiv, wie sich die Ebenen ergänzen.</p>
           ${layers.map(([name,desc],i)=>`<button data-layer="${i}"><small>0${i+1}</small><span><b>${name}</b>${desc}</span></button>`).join('')}
@@ -77,6 +82,14 @@ export function mountGallery(root: HTMLElement) {
   function click(event: MouseEvent) {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button) return;
+    if (button.dataset.filter) {
+      for (const card of root.querySelectorAll<HTMLButtonElement>('.rg-card')) {
+        card.hidden = button.dataset.filter !== 'alle' && card.dataset.detail !== button.dataset.filter;
+      }
+      for (const filter of root.querySelectorAll<HTMLButtonElement>('[data-filter]')) {
+        filter.setAttribute('aria-pressed', String(filter === button));
+      }
+    }
     if (button.dataset.layer) setLayer(button.dataset.layer);
     const p = galleryPreset(button.dataset.pick ?? button.dataset.detail ?? null);
     if (!p) return;

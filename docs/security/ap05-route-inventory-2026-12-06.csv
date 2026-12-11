@@ -1,0 +1,547 @@
+route_basis,datei,zeile_basis,router_wrapper,views,quellkandidaten,einordnung,grenze
+/demo-landing,src/App.tsx,522,,DemoLandingPage,src/pages/DemoLandingPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-login,src/App.tsx,523,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-app,src/App.tsx,524,ProtectedRoute,DemoGovernanceDashboard,src/pages/DemoGovernanceDashboard,Anderer Wrapper im Router: ProtectedRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-tour,src/App.tsx,534,,"DemoTourProvider,DemoTourStartPage",",src/pages/DemoTourStartPage",Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-tour/signup,src/App.tsx,535,,"DemoTourProvider,DemoTourSignupPage",",src/pages/DemoTourSignupPage",Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-tour/checkout,src/App.tsx,536,,"DemoTourProvider,DemoTourCheckoutPage",",src/pages/DemoTourCheckoutPage",Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo-tour/dashboard,src/App.tsx,537,,"DemoTourProvider,DemoTourDashboard",",src/pages/DemoTourDashboard",Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/,src/App.tsx,553,,LandingV3,src/pages/LandingV3,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/telefonassistent,src/App.tsx,554,,TelefonassistentLanding,src/pages/products/KiBotsLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ki-bots,src/App.tsx,555,,TelefonassistentLanding,src/pages/products/KiBotsLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/landingpage-builder,src/App.tsx,556,,ProductLanding,src/pages/products/ProductLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app-builder,src/App.tsx,557,,ProductLanding,src/pages/products/ProductLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-os,src/App.tsx,558,,ProductLanding,src/pages/products/ProductLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/landing-v7,src/App.tsx,559,,LandingV7,src/pages/LandingV7,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/startseite-v3,src/App.tsx,560,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo/3d-landingpage,src/App.tsx,561,,Demo3DLandingPage,src/pages/Demo3DLandingPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/landing-v6,src/App.tsx,562,,LandingV6,src/pages/LandingV6,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/landing-v5,src/App.tsx,563,,LandingV5,src/pages/LandingV5,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/landing-v4,src/App.tsx,564,,LandingV4,src/pages/LandingV4,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/landing-v2,src/App.tsx,565,,LandingV2,src/pages/LandingV2,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/governance-ai,src/App.tsx,566,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/titan,src/App.tsx,567,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/ledger,src/App.tsx,568,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/design/tribunal,src/App.tsx,569,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-runtime-layer,src/App.tsx,570,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/scan,src/App.tsx,576,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/scan/start,src/App.tsx,579,,ScanStartPage,src/pages/product-entry-points/ScanStartPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/chatbot/start,src/App.tsx,580,,ChatbotStartPage,src/pages/product-entry-points/ChatbotStartPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/phonebot/start,src/App.tsx,581,,PhonebotStartPage,src/pages/product-entry-points/PhonebotStartPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/voice/checkout/:offerId,src/App.tsx,582,,VoiceCheckoutPage,src/pages/VoiceCheckoutPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/aetheros,src/App.tsx,583,,AetherOSLandingRoute,src/pages/AetherOSLandingRoute,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/preview,src/App.tsx,584,,PublicWorkspacePreview,src/pages/PublicWorkspacePreview,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/landing,src/App.tsx,585,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/landingpages,src/App.tsx,586,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/landing-uebersicht,src/App.tsx,587,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/realsync-landing,src/App.tsx,588,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/enterprise-konfigurator,src/App.tsx,589,,EnterpriseKonfigurator,src/pages/EnterpriseKonfigurator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-browser,src/App.tsx,590,,GovernanceBrowserPage,src/pages/GovernanceBrowserPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/runtime,src/App.tsx,591,,RuntimePage,src/pages/RuntimePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/monitoring,src/App.tsx,592,,MonitoringPage,src/pages/MonitoringPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance,src/App.tsx,593,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/agents,src/App.tsx,594,,AgentsPage,src/pages/AgentsPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/evidence,src/App.tsx,595,,EvidencePage,src/pages/EvidencePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/digitale-souveraenitaet,src/App.tsx,596,,DigitalSovereignty,src/pages/DigitalSovereignty,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/digital-sovereignty,src/App.tsx,597,,DigitalSovereignty,src/pages/DigitalSovereignty,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-score,src/App.tsx,598,,GovernanceScorePage,src/pages/GovernanceScorePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-complexity-score,src/App.tsx,599,,GovernanceScorePage,src/pages/GovernanceScorePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act,src/App.tsx,600,,AiActPage,src/pages/AiActPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-governance,src/App.tsx,601,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/preise,src/App.tsx,604,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/preise/,src/App.tsx,605,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/produkt,src/App.tsx,606,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/loesungen,src/App.tsx,607,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/demo,src/App.tsx,608,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-dsgvo-bot,src/App.tsx,609,,AiDsgvoBotPage,src/pages/AiDsgvoBotPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/warteliste,src/App.tsx,613,,WaitlistLanding,src/pages/WaitlistLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/waitlist,src/App.tsx,614,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/docs,src/App.tsx,615,,DocsRuntimePage,src/pages/DocsRuntimePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/agencies,src/App.tsx,616,,AgenciesLanding,src/pages/AgenciesLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/audit,src/App.tsx,617,,AuditLanding,src/pages/AuditLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/check,src/App.tsx,618,,NeedsCheckPage,src/pages/NeedsCheckPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/check/ergebnisse,src/App.tsx,619,,NeedsCheckSavedPage,src/pages/NeedsCheckSavedPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/check/ergebnisse/:id,src/App.tsx,620,,NeedsCheckSavedPage,src/pages/NeedsCheckSavedPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer,src/App.tsx,622,,OptimizerLanding,src/pages/optimizer/OptimizerLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/scan,src/App.tsx,623,,OptimizerScan,src/pages/optimizer/OptimizerScan,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/scanning,src/App.tsx,624,,OptimizerScanning,src/pages/optimizer/OptimizerScanning,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/results,src/App.tsx,625,,OptimizerResults,src/pages/optimizer/OptimizerResults,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/auth,src/App.tsx,626,,OptimizerAuth,src/pages/optimizer/OptimizerAuth,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/auth/verify,src/App.tsx,627,,OptimizerVerify,src/pages/optimizer/OptimizerVerify,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/pricing,src/App.tsx,628,,OptimizerPricing,src/pages/optimizer/OptimizerPricing,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/dashboard,src/App.tsx,629,,OptimizerDashboard,src/pages/optimizer/OptimizerDashboard,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/checkout,src/App.tsx,630,,OptimizerCheckout,src/pages/optimizer/OptimizerCheckout,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/optimizing,src/App.tsx,631,,OptimizerOptimizing,src/pages/optimizer/OptimizerOptimizing,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/optimizer/complete,src/App.tsx,632,,OptimizerComplete,src/pages/optimizer/OptimizerComplete,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/automations,src/App.tsx,633,,AutomationsLanding,src/pages/AutomationsLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/cookie-scanner,src/App.tsx,634,,CookieScanner,src/pages/CookieScanner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/cookie-scanner,src/App.tsx,635,,CookieScanner,src/pages/CookieScanner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/consent-timing,src/App.tsx,637,,ConsentTimingAnalysis,src/pages/ConsentTimingAnalysis,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/consent-timing,src/App.tsx,638,,ConsentTimingAnalysis,src/pages/ConsentTimingAnalysis,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dokumente-bundle,src/App.tsx,639,,DokumenteBundle,src/pages/DokumenteBundle,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/dokumente-bundle,src/App.tsx,640,,DokumenteBundle,src/pages/DokumenteBundle,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-workflows,src/App.tsx,641,,AiActWorkflows,src/pages/AiActWorkflows,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/ai-act-workflows,src/App.tsx,642,,AiActWorkflows,src/pages/AiActWorkflows,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/fuer-saas,src/App.tsx,643,,SaasLanding,src/pages/niche/SaasLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/fuer-agenturen,src/App.tsx,644,,AgenturenLanding,src/pages/niche/AgenturenLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/fuer-praxen,src/App.tsx,645,,PraxenLanding,src/pages/niche/PraxenLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/agenturen,src/App.tsx,647,,AgenturenConversionLanding,src/pages/niche/AgenturenConversionLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/kanzleien,src/App.tsx,648,,KanzleienLanding,src/pages/niche/KanzleienLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/arztpraxen,src/App.tsx,649,,ArztpraxenLanding,src/pages/niche/ArztpraxenLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/wordpress-dsgvo,src/App.tsx,650,,WordpressDsgvoLanding,src/pages/niche/WordpressDsgvoLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/chatgpt-dsgvo,src/App.tsx,651,,ChatgptDsgvoLanding,src/pages/niche/ChatgptDsgvoLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/shopify-dsgvo,src/App.tsx,652,,ShopifyDsgvoLanding,src/pages/niche/ShopifyDsgvoLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/audit/share/:token,src/App.tsx,653,,AuditShare,src/pages/AuditShare,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/audit/result/:auditId,src/App.tsx,654,,AuditResultPage,src/pages/AuditResultPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/onboarding,src/App.tsx,657,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/onboarding/:scanId,src/App.tsx,658,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/recommendation/:scanId,src/App.tsx,659,,GovernanceRecommendation,src/pages/GovernanceRecommendation,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dsgvo-ki-checkliste,src/App.tsx,660,,DsgvoKiChecklist,src/pages/DsgvoKiChecklist,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-faq,src/App.tsx,661,,AiActFaq,src/pages/AiActFaq,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/schrems-ii-erklaert,src/App.tsx,662,,SchremsIIErklaert,src/pages/SchremsIIErklaert,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/onboarding-erklaert,src/App.tsx,663,,OnboardingErklaert,src/pages/OnboardingErklaert,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ki-governance-in-5-schritten,src/App.tsx,664,,KiGovernanceFuenfSchritte,src/pages/KiGovernanceFuenfSchritte,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/evidence-runtime,src/App.tsx,665,,EvidenceRuntime,src/pages/EvidenceRuntime,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/bait-marisk-compliance-guide,src/App.tsx,666,,BaitMaRiskGuide,src/pages/BaitMaRiskGuide,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/newsletter/confirm,src/App.tsx,667,,NewsletterConfirm,src/pages/NewsletterConfirm,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/case-studies,src/App.tsx,668,,CaseStudies,src/pages/CaseStudies,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ressourcen,src/App.tsx,669,,Resources,src/pages/Resources,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/resources,src/App.tsx,670,,Resources,src/pages/Resources,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/blog,src/App.tsx,671,,Blog,src/pages/Blog,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/roadmap,src/App.tsx,672,,Roadmap,src/pages/Roadmap,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-runtime,src/App.tsx,673,,GovernanceRuntimePage,src/pages/GovernanceRuntimePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/docs/governance,src/App.tsx,674,,GovernanceDocs,src/pages/GovernanceDocs,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/fix-paket,src/App.tsx,675,,FixPaket,src/pages/FixPaket,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/pre-consent-tracking,src/App.tsx,676,,PreConsentTracking,src/pages/seo/PreConsentTracking,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/google-analytics-consent,src/App.tsx,677,,GoogleAnalyticsConsent,src/pages/seo/GoogleAnalyticsConsent,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/continuous-compliance,src/App.tsx,678,,ContinuousCompliance,src/pages/seo/ContinuousCompliance,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-readiness,src/App.tsx,679,,AiActReadiness,src/pages/seo/AiActReadiness,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/resources/matomo-dsgvo-konfiguration,src/App.tsx,680,,MatomoDsgvoKonfiguration,src/pages/seo/MatomoDsgvoKonfiguration,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/cookie-consent-sdk,src/App.tsx,681,,CookieConsentSdk,src/pages/CookieConsentSdk,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/audit-pro,src/App.tsx,685,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dsgvo-tool-vergleich,src/App.tsx,686,,DsgvoToolVergleich,src/pages/DsgvoToolVergleich,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/contact-sales,src/App.tsx,687,,ContactSales,src/pages/ContactSales,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/frontend-builder,src/App.tsx,688,,FrontendBuilderLanding,src/pages/frontend-builder/FrontendBuilderLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/kontakt,src/App.tsx,689,,KontaktPage,src/pages/KontaktPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unternehmen,src/App.tsx,691,,CompanyLanding,src/pages/CompanyLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/contact,src/App.tsx,692,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/enterprise,src/App.tsx,693,,EnterpriseLanding,src/pages/EnterpriseLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/enterprise-ai-os,src/App.tsx,695,,EnterpriseAiOs,src/pages/EnterpriseAiOs,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/enterprise-ai-os/founding-access,src/App.tsx,696,,EnterpriseAiOsFoundingAccess,src/pages/EnterpriseAiOsFoundingAccess,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard/enterprise-ai-os,src/App.tsx,697,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/command-center,src/App.tsx,700,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-command-center,src/App.tsx,701,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/command-center/showcase,src/App.tsx,702,,AiCommandCenterShowcase,src/pages/AiCommandCenterShowcase,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard/enterprise-ai-os/discovery,src/App.tsx,703,SuperAdminRoute,EnterpriseAiOsDiscovery,src/pages/EnterpriseAiOsDiscovery,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/checkout/success,src/App.tsx,705,,CheckoutSuccess,src/pages/CheckoutSuccess,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/welcome,src/App.tsx,706,,Welcome,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/setup,src/App.tsx,707,,Welcome,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/setup-assistant,src/App.tsx,709,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools,src/App.tsx,711,,ToolsHub,src/pages/ToolsHub,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/claude-code-optimizer,src/App.tsx,714,,OptimizerOverview,src/pages/claude-code-optimizer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/claude-code-optimizer/scan,src/App.tsx,715,,OptimizerScan,src/pages/optimizer/OptimizerScan,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/claude-code-optimizer/ergebnis,src/App.tsx,716,,OptimizerResult,src/pages/claude-code-optimizer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/claude-code-optimizer/anmelden,src/App.tsx,717,,OptimizerSignup,src/pages/claude-code-optimizer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/claude-code-optimizer/bericht,src/App.tsx,718,,OptimizerReport,src/pages/claude-code-optimizer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/cloud-code-optimizer,src/App.tsx,719,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/branchen,src/App.tsx,721,,Branchen,src/pages/Branchen,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/branchen/:slug,src/App.tsx,722,,IndustryDetail,src/pages/branchen/IndustryDetail,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/healthtech,src/App.tsx,723,,HealthTechLanding,src/pages/HealthTechLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/handwerk-website,src/App.tsx,725,,KmuWebsiteLanding,src/pages/KmuWebsiteLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/kmu-website,src/App.tsx,726,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal-tech,src/App.tsx,727,,LegalTechLanding,src/pages/LegalTechLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/onetrust-alternative,src/App.tsx,729,,OneTrustAlternative,src/pages/OneTrustAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/fintech,src/App.tsx,730,,FinTechLanding,src/pages/FinTechLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/oeffentliche-verwaltung,src/App.tsx,731,,PublicSectorLanding,src/pages/PublicSectorLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/behoerden,src/App.tsx,732,,PublicSectorLanding,src/pages/PublicSectorLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/usercentrics-alternative,src/App.tsx,733,,UsercentricsAlternative,src/pages/UsercentricsAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dataguard-alternative,src/App.tsx,734,,DataGuardAlternative,src/pages/DataGuardAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/borlabs-alternative,src/App.tsx,735,,BorlabsAlternative,src/pages/BorlabsAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/cookiebot-alternative,src/App.tsx,736,,CookiebotAlternative,src/pages/CookiebotAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/proliance-alternative,src/App.tsx,737,,ProlianceAlternative,src/pages/ProlianceAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/caralegal-alternative,src/App.tsx,738,,CaralegalAlternative,src/pages/CaralegalAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/versicherungen,src/App.tsx,740,,InsuranceLanding,src/pages/InsuranceLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/insurance,src/App.tsx,741,,InsuranceLanding,src/pages/InsuranceLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ecommerce,src/App.tsx,742,,EcommerceLanding,src/pages/EcommerceLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/online-shops,src/App.tsx,743,,EcommerceLanding,src/pages/EcommerceLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/about,src/App.tsx,745,,About,src/pages/About,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/manifest,src/App.tsx,746,,Manifest,src/pages/Manifest,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/skills,src/App.tsx,747,,SkillsPage,src/pages/SkillsPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ueber-uns,src/App.tsx,748,,About,src/pages/About,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/press,src/App.tsx,749,,Press,src/pages/Press,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/presse,src/App.tsx,750,,Press,src/pages/Press,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/security,src/App.tsx,751,,Security,src/pages/Security,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/trust,src/App.tsx,752,,Trust,src/pages/Trust,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/pilot-readiness,src/App.tsx,753,,PilotReadiness,src/pages/PilotReadiness,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/integrations/shopify,src/App.tsx,754,,ShopifyIntegrationPage,src/pages/integrations/Shopify,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/integrations/stripe/callback,src/App.tsx,755,,StripeOAuthCallback,src/pages/integrations/StripeOAuthCallback,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/shopify/success,src/App.tsx,756,,ShopifySuccessPage,src/pages/integrations/ShopifySuccess,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/shopify/error,src/App.tsx,757,,ShopifyErrorPage,src/pages/integrations/ShopifyError,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/settings/integrations/telegram,src/App.tsx,758,"AppGate,GovernanceBrowserShell",TelegramIntegrationPage,src/pages/integrations/TelegramIntegration,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/developers,src/App.tsx,759,,Developers,src/pages/Developers,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-governance,src/App.tsx,760,,AiActGovernancePage,src/pages/content/AiActGovernancePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/agent-governance,src/App.tsx,761,,AgentGovernancePage,src/pages/content/AgentGovernancePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-graph,src/App.tsx,762,,GovernanceGraphPage,src/pages/content/GovernanceGraphPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/evidence-vault,src/App.tsx,763,,EvidenceVaultPage,src/pages/content/EvidenceVaultPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/policy-engine,src/App.tsx,764,,PolicyEnginePage,src/pages/content/PolicyEnginePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/deployment-governance,src/App.tsx,765,,DeploymentGovernancePage,src/pages/content/DeploymentGovernancePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/status,src/App.tsx,766,,Status,src/pages/Status,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/sicherheit,src/App.tsx,767,,Security,src/pages/Security,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/faq,src/App.tsx,768,,Faq,src/pages/Faq,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/haeufige-fragen,src/App.tsx,769,,Faq,src/pages/Faq,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/changelog,src/App.tsx,770,,Changelog,src/pages/Changelog,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/release-notes,src/App.tsx,771,,Changelog,src/pages/Changelog,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/saas-anbieter,src/App.tsx,772,,SaasAnbieterLanding,src/pages/SaasAnbieterLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/saas-providers,src/App.tsx,773,,SaasAnbieterLanding,src/pages/SaasAnbieterLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/marktanalyse,src/App.tsx,774,,Marktanalyse,src/pages/Marktanalyse,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/market-analysis,src/App.tsx,775,,Marktanalyse,src/pages/Marktanalyse,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/bildung,src/App.tsx,777,,EducationLanding,src/pages/EducationLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/education,src/App.tsx,778,,EducationLanding,src/pages/EducationLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/schulen,src/App.tsx,779,,EducationLanding,src/pages/EducationLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/hr-software,src/App.tsx,780,,HrSoftwareLanding,src/pages/HrSoftwareLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/personalwesen,src/App.tsx,781,,HrSoftwareLanding,src/pages/HrSoftwareLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legaltech,src/App.tsx,787,,LegalTechLanding,src/pages/LegalTechLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/publicsector,src/App.tsx,788,,PublicSectorLanding,src/pages/PublicSectorLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/public-sector,src/App.tsx,789,,PublicSectorLanding,src/pages/PublicSectorLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/hr,src/App.tsx,790,,HrSoftwareLanding,src/pages/HrSoftwareLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/iubenda-alternative,src/App.tsx,792,,IubendaAlternative,src/pages/IubendaAlternative,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/api,src/App.tsx,794,,ApiDocs,src/pages/ApiDocs,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/api-docs,src/App.tsx,795,,ApiDocs,src/pages/ApiDocs,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/integrations,src/App.tsx,796,,Integrations,src/pages/Integrations,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/integrationen,src/App.tsx,797,,Integrations,src/pages/Integrations,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/steuerberater,src/App.tsx,798,,SteuerberaterLanding,src/pages/SteuerberaterLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/steuerkanzlei,src/App.tsx,799,,SteuerberaterLanding,src/pages/SteuerberaterLanding,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/bait-compliance,src/App.tsx,805,,BaitCompliance,src/pages/seo/BaitCompliance,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/marisk-audit,src/App.tsx,806,,MariskAudit,src/pages/seo/MariskAudit,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/eu-ai-act-check,src/App.tsx,807,,EuAiActCheck,src/pages/seo/EuAiActCheck,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-betreiberpflichten,src/App.tsx,808,,AiActBetreiberpflichten,src/pages/seo/AiActBetreiberpflichten,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-betreiberpflichten/selbstcheck,src/App.tsx,809,,AiActBetreiberSelbstcheck,src/pages/seo/AiActBetreiberSelbstcheck,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/cookie-compliance,src/App.tsx,810,,CookieCompliance,src/pages/seo/CookieCompliance,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/avv-generator,src/App.tsx,812,,AvvGenerator,src/pages/AvvGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/avv-generator,src/App.tsx,813,,AvvGenerator,src/pages/AvvGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/vvt-wizard,src/App.tsx,814,,VvtWizard,src/pages/VvtWizard,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/vvt-wizard,src/App.tsx,815,,VvtWizard,src/pages/VvtWizard,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/ai-act-klassifikator,src/App.tsx,816,,AiActClassifier,src/pages/AiActClassifier,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/ai-act-classifier,src/App.tsx,817,,AiActClassifier,src/pages/AiActClassifier,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tom-generator,src/App.tsx,818,,TomGenerator,src/pages/TomGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/tom-generator,src/App.tsx,819,,TomGenerator,src/pages/TomGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/datenpanne-meldung,src/App.tsx,820,,MeldepflichtTimer,src/pages/MeldepflichtTimer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/meldepflicht-timer,src/App.tsx,821,,MeldepflichtTimer,src/pages/MeldepflichtTimer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/datenschutz-generator,src/App.tsx,822,,DatenschutzGenerator,src/pages/DatenschutzGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/datenschutz-generator,src/App.tsx,823,,DatenschutzGenerator,src/pages/DatenschutzGenerator,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dsfa-wizard,src/App.tsx,824,,DsfaWizard,src/pages/DsfaWizard,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/dsfa-wizard,src/App.tsx,825,,DsfaWizard,src/pages/DsfaWizard,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/busseld-rechner,src/App.tsx,826,,BusseldRechner,src/pages/BusseldRechner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tools/busseld-rechner,src/App.tsx,827,,BusseldRechner,src/pages/BusseldRechner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/bussgeld-rechner,src/App.tsx,831,,BusseldRechner,src/pages/BusseldRechner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/bussgeldrechner,src/App.tsx,832,,BusseldRechner,src/pages/BusseldRechner,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/meldepflicht-timer,src/App.tsx,833,,MeldepflichtTimer,src/pages/MeldepflichtTimer,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/partners,src/App.tsx,835,,PartnersPage,src/pages/PartnersPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/partner-programm,src/App.tsx,836,,PartnersPage,src/pages/PartnersPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dsb-partner,src/App.tsx,837,,PartnersPage,src/pages/PartnersPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app,src/App.tsx,847,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/mein-geschaeft,src/App.tsx,855,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/simple,src/App.tsx,856,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/intelligence,src/App.tsx,857,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/risk,src/App.tsx,859,"AppGate,GovernanceBrowserShell,ProtectedRoute",RiskDashboard,src/pages/RiskDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/dashboard,src/App.tsx,861,"AppGate,GovernanceBrowserShell",DashboardRouter,src/features/governance/dashboard/DashboardRouter,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/beispiel,src/App.tsx,863,"AppGate,GovernanceBrowserShell",SampleWorkspacePage,src/features/governance/dashboard/SampleWorkspacePage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/voice,src/App.tsx,864,"AppGate,GovernanceBrowserShell",VoiceRouter,src/features/governance/voice/VoiceRouter,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/voice/:sessionId,src/App.tsx,865,"AppGate,GovernanceBrowserShell",VoiceRouter,src/features/governance/voice/VoiceRouter,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/assistant,src/App.tsx,866,"AppGate,GovernanceBrowserShell",GovernanceAiRoute,src/features/governance/dashboard/GovernanceAiRoute,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/cockpit,src/App.tsx,867,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/cockpit/brief,src/App.tsx,868,AppGate,CeoBriefPrintView,src/features/governance/cockpit/CeoBriefPrintView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/seo-marketing-dashboard,src/App.tsx,869,"AppGate,GovernanceBrowserShell",SEOMarketingDashboard,src/features/seo-marketing-dashboard/SEOMarketingDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/marketplace,src/App.tsx,872,"AppGate,GovernanceBrowserShell",MarketplaceView,src/features/market/MarketplaceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/overview,src/App.tsx,873,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/modules,src/App.tsx,874,"AppGate,GovernanceBrowserShell",ModulesHubView,src/features/modules/ModulesHubView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/local-ai/onboarding,src/App.tsx,875,"AppGate,GovernanceBrowserShell",LocalAiOnboardingView,src/features/local-ai/LocalAiOnboardingView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/local-ai,src/App.tsx,876,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/start,src/App.tsx,877,"AppGate,GovernanceBrowserShell",WorkspaceGuide,src/features/onboarding/WorkspaceGuide,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/activation,src/App.tsx,878,"AppGate,GovernanceBrowserShell",GovernanceActivationView,src/features/activation/GovernanceActivationView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/home,src/App.tsx,879,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/company,src/App.tsx,880,"AppGate,GovernanceBrowserShell",CompanyView,src/features/company/CompanyView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/websites,src/App.tsx,881,"AppGate,GovernanceBrowserShell",WebsiteGovernanceView,src/features/governance/websites/WebsiteGovernanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/ai-register,src/App.tsx,886,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/dsgvo-directory,src/App.tsx,889,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/ai-act-assessment,src/App.tsx,890,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/industrial-ot,src/App.tsx,891,"AppGate,GovernanceBrowserShell",IndustrialOtWizardView,src/features/governance/IndustrialOtWizardView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/memory,src/App.tsx,892,"AppGate,GovernanceBrowserShell",MemoryGovernanceView,src/features/governance/MemoryGovernanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/nis2-incidents,src/App.tsx,896,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso27001,src/App.tsx,897,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-hub,src/App.tsx,898,"AppGate,GovernanceBrowserShell",Iso42001CertificationHubView,src/features/governance/Iso42001CertificationHubView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001,src/App.tsx,899,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-readiness,src/App.tsx,900,"AppGate,GovernanceBrowserShell",CertificationReadinessDashboard,src/features/governance/CertificationReadinessDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-library,src/App.tsx,901,"AppGate,GovernanceBrowserShell",Iso42001ControlsLibraryView,src/features/governance/Iso42001ControlsLibraryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-auditors,src/App.tsx,902,"AppGate,GovernanceBrowserShell",AuditorEngagementView,src/features/governance/AuditorEngagementView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-reports,src/App.tsx,903,"AppGate,GovernanceBrowserShell",CertificationReportGeneratorView,src/features/governance/CertificationReportGeneratorView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-evidence,src/App.tsx,904,"AppGate,GovernanceBrowserShell",Iso42001EvidenceVaultView,src/features/governance/Iso42001EvidenceVaultView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-gaps,src/App.tsx,905,"AppGate,GovernanceBrowserShell",Iso42001GapAnalysisView,src/features/governance/Iso42001GapAnalysisView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-remediation,src/App.tsx,906,"AppGate,GovernanceBrowserShell",Iso42001RemediationWorkflowView,src/features/governance/Iso42001RemediationWorkflowView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001-maintenance,src/App.tsx,907,"AppGate,GovernanceBrowserShell",Iso42001MaintenanceView,src/features/governance/Iso42001MaintenanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso42001/:controlId,src/App.tsx,908,"AppGate,GovernanceBrowserShell",Iso42001ControlDetailView,src/features/governance/Iso42001ControlDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/gaps,src/App.tsx,909,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/evidence-vault-advanced,src/App.tsx,910,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/remediation-plans,src/App.tsx,911,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/audit-reports,src/App.tsx,912,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/api-keys,src/App.tsx,913,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/recommendation,src/App.tsx,914,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/frameworks,src/App.tsx,916,"AppGate,GovernanceBrowserShell",ComplianceFrameworkSelector,src/features/governance/dashboard/ComplianceFrameworkSelector,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso-42001-hub,src/App.tsx,917,"AppGate,GovernanceBrowserShell",Iso42001ComplianceHub,src/features/governance/dashboard/Iso42001ComplianceHub,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/iso-control-library,src/App.tsx,919,"AppGate,GovernanceBrowserShell",IsoControlLibraryView,src/features/governance/IsoControlLibraryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/report-builder,src/App.tsx,920,"AppGate,GovernanceBrowserShell",ReportBuilderView,src/features/governance/reporting/AdvancedReportingView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/compliance-roadmap,src/App.tsx,921,"AppGate,GovernanceBrowserShell",ComplianceRoadmapView,src/features/governance/ComplianceRoadmapView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/custom-framework-builder,src/App.tsx,923,"AppGate,GovernanceBrowserShell",CustomFrameworkBuilderView,src/features/governance/frameworks/CustomFrameworkBuilder,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/custom-frameworks,src/App.tsx,924,"AppGate,GovernanceBrowserShell",CustomFrameworkView,src/features/governance/CustomFrameworkView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/integrations,src/App.tsx,929,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/compliance-analytics,src/App.tsx,931,"AppGate,GovernanceBrowserShell",ComplianceAnalyticsView,src/features/governance/ComplianceAnalyticsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/bulk-operations,src/App.tsx,932,"AppGate,GovernanceBrowserShell",BulkOperationsView,src/features/governance/BulkOperationsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/compliance-calendar,src/App.tsx,933,"AppGate,GovernanceBrowserShell",ComplianceCalendarView,src/features/governance/ComplianceCalendarView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/audit-trail,src/App.tsx,934,"AppGate,GovernanceBrowserShell",AuditTrailView,src/features/governance/AuditTrailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/team-collaboration,src/App.tsx,935,"AppGate,GovernanceBrowserShell",GovernanceTeamView,src/features/governance/GovernanceTeamView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/ai-systems,src/App.tsx,936,"AppGate,GovernanceBrowserShell",AiSystemRegistryView,src/features/governance/ai-registry/AiSystemRegistryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/ai-systems/agents,src/App.tsx,937,"AppGate,GovernanceBrowserShell",AgentRegistryView,src/features/governance/agents/AgentRegistryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/ai-systems/:id,src/App.tsx,938,"AppGate,GovernanceBrowserShell",AiSystemDetailView,src/features/governance/ai-registry/AiSystemDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/automations,src/App.tsx,939,"AppGate,GovernanceBrowserShell",AutomationSkillsView,src/features/automations/AutomationSkillsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/provenance,src/App.tsx,940,"AppGate,GovernanceBrowserShell",ProvenanceView,src/features/provenance/ProvenanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bulk,src/App.tsx,941,"AppGate,GovernanceBrowserShell",BulkJobsView,src/features/bulk/BulkJobsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/scheduler,src/App.tsx,942,"AppGate,GovernanceBrowserShell",SchedulerView,src/features/scheduler/SchedulerView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/evidence-vault,src/App.tsx,943,"AppGate,GovernanceBrowserShell",EvidenceVaultAdvancedView,src/features/evidence-vault/EvidenceVaultAdvancedView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/policy-packs,src/App.tsx,944,"AppGate,GovernanceBrowserShell","EnforcementPanel,PolicyPacksView","src/features/governance/handoff/EnforcementPanel,src/features/policy-packs/PolicyPacksView",AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/siteos,src/App.tsx,945,"AppGate,GovernanceBrowserShell",SiteOsDashboardView,src/features/siteos/SiteOsDashboardView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/siteos/builder,src/App.tsx,947,AppGate,LegacySiteOsBuilderRedirect,,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/siteos/modernize,src/App.tsx,948,"AppGate,GovernanceBrowserShell",FmtModernizeWizard,src/features/siteos/fmt/FmtModernizeWizard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/siteos/modernize/:projectId,src/App.tsx,949,"AppGate,GovernanceBrowserShell",FmtModernizeWizard,src/features/siteos/fmt/FmtModernizeWizard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/siteos/claim,src/App.tsx,951,"AppGate,GovernanceBrowserShell",SiteOsClaimView,src/features/siteos/SiteOsClaimView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/betrieb,src/App.tsx,952,"AppGate,GovernanceBrowserShell",MeinBetriebView,src/features/betrieb/MeinBetriebView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bots,src/App.tsx,953,"AppGate,GovernanceBrowserShell",BotsView,src/features/bots/BotsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bots/inbox,src/App.tsx,954,"AppGate,GovernanceBrowserShell",BotInboxView,src/features/bots/BotInboxView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bots/whatsapp,src/App.tsx,955,"AppGate,GovernanceBrowserShell",WhatsAppChannelsView,src/features/bots/WhatsAppChannelsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bots/:botId,src/App.tsx,956,"AppGate,GovernanceBrowserShell",BotBuilderView,src/features/bots/BotBuilderView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/monitoring/legacy,src/App.tsx,957,"AppGate,GovernanceBrowserShell",MonitoringSurface,src/pages/MonitoringPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/security-signals,src/App.tsx,958,"AppGate,GovernanceBrowserShell",SecuritySignalsView,src/features/governance/security-signals/SecuritySignalsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/legal-rag,src/App.tsx,959,"AppGate,GovernanceBrowserShell",LegalRagView,src/features/legal-rag/LegalRagView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/workflows,src/App.tsx,960,"AppGate,GovernanceBrowserShell",WorkflowsView,src/features/workflows/WorkflowsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/risks,src/App.tsx,961,"AppGate,GovernanceBrowserShell",RiskCenterView,src/features/governance/risks/RiskCenterView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/compliance,src/App.tsx,962,"AppGate,GovernanceBrowserShell",GovernanceComplianceReportView,src/features/governance/ComplianceReportView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/evidence,src/App.tsx,963,"AppGate,GovernanceBrowserShell","EvidenceChainPanel,EvidenceVaultView","src/features/governance/handoff/EvidenceChainPanel,src/features/governance/evidence/EvidenceVaultView",AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/evidence/auditor,src/App.tsx,964,"AppGate,GovernanceBrowserShell,RequireAal2",GovernanceAuditorConsoleView,src/features/governance/AuditorConsoleView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/monitoring,src/App.tsx,965,"AppGate,GovernanceBrowserShell",MonitoringRuntimeView,src/features/governance/monitoring/MonitoringRuntimeView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/ambient-ai,src/App.tsx,966,"AppGate,GovernanceBrowserShell",AmbientAiGovernanceView,src/features/governance/ambient/AmbientAiGovernanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/vendors,src/App.tsx,967,"AppGate,GovernanceBrowserShell",GovernanceVendorInventoryView,src/features/governance/VendorInventoryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/vendor-exposure,src/App.tsx,968,"AppGate,GovernanceBrowserShell",VendorExposureView,src/features/governance/VendorExposureView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/reports,src/App.tsx,969,"AppGate,GovernanceBrowserShell","ReportsGrid,GovernanceComplianceReportView","src/features/governance/handoff/ReportsGrid,src/features/governance/ComplianceReportView",AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/dpia,src/App.tsx,970,"AppGate,GovernanceBrowserShell",GovernanceDpiasView,src/features/governance/DpiasView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/dsr,src/App.tsx,971,"AppGate,GovernanceBrowserShell",GovernanceDsrTrackerView,src/features/governance/DsrTrackerView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/incidents,src/App.tsx,972,"AppGate,GovernanceBrowserShell",GovernanceIncidentsView,src/features/governance/IncidentsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/actions,src/App.tsx,973,"AppGate,GovernanceBrowserShell",ActionCenterView,src/features/governance/ActionCenterView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/remediation,src/App.tsx,974,"AppGate,GovernanceBrowserShell",RemediationPlansView,src/features/governance/remediation/RemediationPlansView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/remediation/:planId,src/App.tsx,975,"AppGate,GovernanceBrowserShell",RemediationPlanDetailView,src/features/governance/remediation/RemediationPlanDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/keys,src/App.tsx,976,"AppGate,GovernanceBrowserShell",GovernanceKeysView,src/features/governance/KeysView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/vvt,src/App.tsx,977,"AppGate,GovernanceBrowserShell",RuntimeVvtView,src/features/governance/vvt/RuntimeVvtView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/webhooks,src/App.tsx,978,"AppGate,GovernanceBrowserShell",GovernanceWebhooksView,src/features/governance/webhooks/WebhooksView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/terminal,src/App.tsx,979,"AppGate,GovernanceBrowserShell",GovernanceTerminalView,src/features/governance/terminal/TerminalSessionDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/onboarding,src/App.tsx,980,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/mappings,src/App.tsx,981,"AppGate,GovernanceBrowserShell",GovernanceMappingsView,src/features/governance/MappingsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/events/:eventId,src/App.tsx,982,"AppGate,GovernanceBrowserShell",GovernanceEventDetailView,src/features/governance/EventDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/assets/:assetId,src/App.tsx,983,"AppGate,GovernanceBrowserShell",GovernanceAssetDetailView,src/features/governance/AssetDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/approvals,src/App.tsx,984,"AppGate,GovernanceBrowserShell",GovernanceApprovalsView,src/features/governance/ApprovalsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin-log,src/App.tsx,985,"AppGate,GovernanceBrowserShell",GovernanceAdminLogView,src/features/governance/AdminLogView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/gates,src/App.tsx,986,"AppGate,GovernanceBrowserShell",GovernanceApprovalGatesView,src/features/governance/ApprovalGatesView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance,src/App.tsx,987,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/start,src/App.tsx,988,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/evidence,src/App.tsx,989,"AppGate,GovernanceBrowserShell",GovernanceEvidenceIntegrityView,src/features/governance/EvidenceIntegrityView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/connectors,src/App.tsx,990,"AppGate,GovernanceBrowserShell",GovernanceConnectorRegistryView,src/features/governance/ConnectorRegistryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/microsoft365,src/App.tsx,991,"AppGate,GovernanceBrowserShell",GovernanceMicrosoft365View,src/features/governance/Microsoft365View,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/shadow,src/App.tsx,992,"AppGate,GovernanceBrowserShell",GovernanceShadowReadinessView,src/features/governance/ShadowReadinessView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/governance/router,src/App.tsx,993,"AppGate,GovernanceBrowserShell",GovernanceRouterView,src/features/governance/GovernanceRouterView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/policies/templates,src/App.tsx,994,"AppGate,GovernanceBrowserShell",GovernancePolicyTemplatesView,src/features/governance/PolicyTemplatesView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/connectors,src/App.tsx,995,"AppGate,GovernanceBrowserShell",GovernanceConnectorsView,src/features/governance/ConnectorsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/costs,src/App.tsx,996,"AppGate,GovernanceBrowserShell",GovernanceCostTrackingView,src/features/governance/CostTrackingView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/scans,src/App.tsx,997,"AppGate,GovernanceBrowserShell",GovernanceScansListView,src/features/governance/scans/ScansListView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/scans/:scanId,src/App.tsx,998,"AppGate,GovernanceBrowserShell",GovernanceScanDetailView,src/features/governance/scans/ScanDetailView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/risk-inventory,src/App.tsx,999,"AppGate,GovernanceBrowserShell",AiActRiskInventoryView,src/features/governance/AiActRiskInventoryView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/alerts,src/App.tsx,1000,"AppGate,GovernanceBrowserShell",GovernanceAlertsView,src/features/governance/AlertsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/monitoring/dashboard,src/App.tsx,1001,"AppGate,GovernanceBrowserShell",ComplianceMonitoringDashboard,src/features/governance/ComplianceMonitoringDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/monitoring/rules,src/App.tsx,1002,"AppGate,GovernanceBrowserShell,RequireAal2",ComplianceAlertRulesView,src/features/governance/ComplianceAlertRulesView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/optimize,src/App.tsx,1003,"AppGate,GovernanceBrowserShell",OptimizationView,src/features/governance/OptimizationView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/billing,src/App.tsx,1004,"AppGate,GovernanceBrowserShell,RequireAal2",BillingView,src/features/billing/BillingView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/datasets,src/App.tsx,1005,"AppGate,GovernanceBrowserShell",AiActDataGovernanceView,src/features/governance/data-governance/AiActDataGovernanceView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/analytics,src/App.tsx,1006,"AppGate,GovernanceBrowserShell","Suspense,DashboardAnalyticsView",",src/features/governance/analytics/DashboardAnalyticsView",AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/monitoring/sources,src/App.tsx,1007,"AppGate,GovernanceBrowserShell",MonitoringSourcesView,src/features/governance/MonitoringSourcesView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/team,src/App.tsx,1008,"AppGate,GovernanceBrowserShell,RequireAal2",TenantAdminConsole,src/features/tenants/TenantAdminConsole,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/settings/team,src/App.tsx,1009,"AppGate,GovernanceBrowserShell,RequireAal2",TenantAdminConsole,src/features/tenants/TenantAdminConsole,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin,src/App.tsx,1012,"AppGate,GovernanceBrowserShell",AdminDashboard,src/features/admin/pages/AdminDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin/members,src/App.tsx,1013,"AppGate,GovernanceBrowserShell",AdminMembersPage,src/features/admin/pages/AdminMembersPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin/settings,src/App.tsx,1014,"AppGate,GovernanceBrowserShell",AdminSettingsPage,src/features/admin/pages/AdminSettingsPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin/billing,src/App.tsx,1015,"AppGate,GovernanceBrowserShell",AdminBillingPage,src/features/admin/pages/AdminBillingPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin/api-keys,src/App.tsx,1016,"AppGate,GovernanceBrowserShell",AdminAPIKeysPage,src/features/admin/pages/AdminAPIKeysPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/admin/audit,src/App.tsx,1017,"AppGate,GovernanceBrowserShell",AdminAuditPage,src/features/admin/pages/AdminAuditPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/command-center,src/App.tsx,1018,AppGate,CommandCenterView,src/features/command-center/CommandCenterView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/agents,src/App.tsx,1019,"AppGate,GovernanceBrowserShell",GovernanceAgentsCenterView,src/features/governance/agents/AgentsCenterView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/documents,src/App.tsx,1020,"AppGate,GovernanceBrowserShell",GovernanceDocumentsView,src/features/governance/documents/DocumentsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/audit,src/App.tsx,1021,"AppGate,GovernanceBrowserShell",GovernanceAuditExportView,src/features/governance/audit/AuditExportView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/settings,src/App.tsx,1022,"AppGate,GovernanceBrowserShell",SettingsView,src/features/settings/SettingsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/settings/billing,src/App.tsx,1025,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/agents/automation,src/App.tsx,1029,"AppGate,GovernanceBrowserShell",AutomationAgentPage,src/features/agents/AutomationAgentPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/agents/support,src/App.tsx,1030,"AppGate,GovernanceBrowserShell",SupportAgentPage,src/features/agents/SupportAgentPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/agents/susi,src/App.tsx,1031,"AppGate,GovernanceBrowserShell",CallAgentSusiPage,src/features/agents/CallAgentSusiPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/agents/screenshot,src/App.tsx,1032,"AppGate,GovernanceBrowserShell",ScreenshotAgentPage,src/features/agents/ScreenshotAgentPage,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/assistant,src/App.tsx,1039,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard,src/App.tsx,1040,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard/business,src/App.tsx,1041,SuperAdminRoute,BusinessDashboard,src/pages/BusinessDashboard,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard/audit,src/App.tsx,1042,SuperAdminRoute,AuditDashboardView,src/features/audit/AuditDashboardView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/dashboard/agents,src/App.tsx,1043,SuperAdminRoute,AgentOsAdminPage,src/features/agent-os-admin/AgentOsAdminPage,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/business,src/App.tsx,1044,SuperAdminRoute,BusinessDashboard,src/pages/BusinessDashboard,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/kodee,src/App.tsx,1050,AppGate,KodeeView,src/features/kodee/KodeeView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/kodee/connections,src/App.tsx,1051,,ConnectionsView,src/features/kodee/connections/ConnectionsView,Interner AuthGate nachverfolgt,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/billing/usage,src/App.tsx,1052,RequireAal2,UsageView,src/features/billing/UsageView,Anderer Wrapper im Router: RequireAal2,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/pricing,src/App.tsx,1053,,PricingPage,src/features/billing/PricingPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/pricing/whatsapp,src/App.tsx,1054,,WhatsAppPricingPage,src/pages/WhatsAppPricingPage,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/pricing/:slug,src/App.tsx,1056,,PricingDetailPageWrapper,src/pages/pricing/PricingDetailPage,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/features,src/App.tsx,1058,,Features,src/pages/Features,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/features/:slug,src/App.tsx,1059,,FeatureDetailPageWrapper,src/pages/pricing/FeatureDetailPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/checkout/cancelled,src/App.tsx,1064,,CheckoutCancelledPage,src/features/billing/CheckoutCancelledPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/checkout,src/App.tsx,1066,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/checkout/:planKey,src/App.tsx,1067,,CheckoutPage,src/features/billing/CheckoutPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance-os-pricing,src/App.tsx,1070,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/solutions/saas,src/App.tsx,1071,,SaaSSolution,src/pages/solutions/SaaSSolution,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/solutions/agencies,src/App.tsx,1072,,AgenciesSolution,src/pages/solutions/AgenciesSolution,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tenant/invites,src/App.tsx,1073,RequireAal2,InvitesView,src/features/tenants/InvitesView,Anderer Wrapper im Router: RequireAal2,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/tenant/invite/:token,src/App.tsx,1074,,AcceptInviteView,src/features/tenants/AcceptInviteView,Interner AuthGate nachverfolgt,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/admin,src/App.tsx,1077,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/keys,src/App.tsx,1078,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/vvt,src/App.tsx,1079,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/agents,src/App.tsx,1080,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/webhooks,src/App.tsx,1081,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/onboarding,src/App.tsx,1082,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/mappings,src/App.tsx,1083,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/events/:eventId,src/App.tsx,1084,,ParamRedirect,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/assets/:assetId,src/App.tsx,1085,,ParamRedirect,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/approvals,src/App.tsx,1086,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/admin-log,src/App.tsx,1087,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/policies/templates,src/App.tsx,1088,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/reports,src/App.tsx,1089,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/dpias,src/App.tsx,1090,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/dsr,src/App.tsx,1091,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/incidents,src/App.tsx,1092,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/connectors,src/App.tsx,1093,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/vendors,src/App.tsx,1094,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/remediation,src/App.tsx,1095,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/remediation/:planId,src/App.tsx,1096,,ParamRedirect,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/costs,src/App.tsx,1097,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/auditor,src/App.tsx,1098,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/scans,src/App.tsx,1099,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/scans/:scanId,src/App.tsx,1100,,ParamRedirect,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/risk-inventory,src/App.tsx,1101,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations,src/App.tsx,1105,,OperationsDashboardView,src/features/operations/OperationsDashboardView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/inventory,src/App.tsx,1106,,OperationsItemsView,src/features/operations/InventoryItemsView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/items,src/App.tsx,1107,,OperationsItemsView,src/features/operations/InventoryItemsView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/stock-movements,src/App.tsx,1108,,OperationsStockMovements,src/features/operations/StockMovementsView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/suppliers,src/App.tsx,1109,,OperationsSuppliersView,src/features/operations/SuppliersView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/locations,src/App.tsx,1110,,OperationsLocationsView,src/features/operations/LocationsView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/barcodes,src/App.tsx,1111,,OperationsBarcodesView,src/features/operations/BarcodesView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/operations/reports,src/App.tsx,1112,,OperationsReportsView,src/features/operations/OperationsReportsView,OperationsShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance,src/App.tsx,1116,,FinanceDashboard,src/features/finance/FinanceDashboard,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/tax-evidence,src/App.tsx,1117,,TaxEvidenceView,src/features/finance/TaxEvidenceView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/documents,src/App.tsx,1118,,TaxDocumentsView,src/features/finance/TaxDocumentsView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/year/:year,src/App.tsx,1119,,TaxYearView,src/features/finance/TaxYearView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/exports,src/App.tsx,1120,,TaxExportsView,src/features/finance/TaxExportsView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/reminders,src/App.tsx,1121,,TaxRemindersView,src/features/finance/TaxRemindersView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/finance/reviews,src/App.tsx,1122,,TaxReviewsView,src/features/finance/TaxReviewsView,FinanceShell mit AuthGate; Parent-Effekte/API separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings,src/App.tsx,1124,"AppGate,GovernanceBrowserShell",SettingsView,src/features/settings/SettingsView,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/ai-residency,src/App.tsx,1125,"AppGate,GovernanceBrowserShell",AiResidencySettings,src/features/settings/AiResidencySettings,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/security,src/App.tsx,1126,"AppGate,GovernanceBrowserShell",SecuritySettings,src/features/settings/SecuritySettings,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/team,src/App.tsx,1127,"AppGate,GovernanceBrowserShell,RequireAal2",TenantAdminConsole,src/features/tenants/TenantAdminConsole,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/account,src/App.tsx,1128,"AppGate,GovernanceBrowserShell",AccountSettings,src/features/settings/AccountSettings,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/api-keys,src/App.tsx,1129,"AppGate,GovernanceBrowserShell",ApiKeysSettings,src/features/settings/ApiKeysSettings,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/settings/branding,src/App.tsx,1130,"AppGate,GovernanceBrowserShell,RequireAal2",BrandingSettings,src/features/settings/BrandingSettings,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/setup,src/App.tsx,1131,"AppGate,GovernanceBrowserShell",ApiSetupWizard,src/features/api/ApiSetupWizard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/docs,src/App.tsx,1132,"AppGate,GovernanceBrowserShell",ApiDocumentation,src/features/api/ApiDocumentation,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/monitoring,src/App.tsx,1133,"AppGate,GovernanceBrowserShell",ApiMonitoringDashboard,src/features/api/ApiMonitoringDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/monitoring-advanced,src/App.tsx,1134,"AppGate,GovernanceBrowserShell",AdvancedMonitoringDashboard,src/features/api/AdvancedMonitoringDashboard,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/email-templates,src/App.tsx,1135,"AppGate,GovernanceBrowserShell",EmailTemplateManager,src/features/api/EmailTemplateManager,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/webhook-retry,src/App.tsx,1136,"AppGate,GovernanceBrowserShell",WebhookRetryManagement,src/features/api/WebhookRetryManagement,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/webhook-tester,src/App.tsx,1137,"AppGate,GovernanceBrowserShell",WebhookTester,src/features/api/WebhookTester,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/api/rate-limiting,src/App.tsx,1138,"AppGate,GovernanceBrowserShell",RateLimitingAnalytics,src/features/api/RateLimitingAnalytics,AppGate im Router,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/workflows,src/App.tsx,1139,,WorkflowsView,src/features/workflows/WorkflowsView,Interner AuthGate; in diesem Draft zentraler Login/Workflow-Alias,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/market-gaps,src/App.tsx,1140,,MarketGapsView,src/features/market/MarketGapsView,Interner AuthGate; in diesem Draft zentraler Login/Workflow-Alias,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/outreach,src/App.tsx,1141,,OutreachView,src/features/outreach/OutreachView,Interner AuthGate; in diesem Draft zentraler Login/Workflow-Alias,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin,src/App.tsx,1143,SuperAdminRoute,SuperAdminDashboard,src/features/admin/SuperAdminDashboard,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/analytics,src/App.tsx,1144,SuperAdminRoute,AnalyticsView,src/features/analytics/AnalyticsView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/leads,src/App.tsx,1145,SuperAdminRoute,LeadsView,src/features/admin/LeadsView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/beta-feedback,src/App.tsx,1146,SuperAdminRoute,BetaFeedbackView,src/features/admin/BetaFeedbackView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/leads,src/App.tsx,1149,,LeadsView,src/features/admin/LeadsView,Interner AuthGate nachverfolgt,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/system,src/App.tsx,1150,SuperAdminRoute,SystemHealthView,src/features/admin/SystemHealthView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/ai-os,src/App.tsx,1152,SuperAdminRoute,AiOsCommandCenter,src/features/ai-os/AiOsCommandCenter,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/ai-os/:section,src/App.tsx,1153,SuperAdminRoute,AiOsCommandCenter,src/features/ai-os/AiOsCommandCenter,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/social,src/App.tsx,1154,SuperAdminRoute,AdminSocialPreviewPage,src/features/admin/social/SocialPreviewPage,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/customers,src/App.tsx,1155,SuperAdminRoute,CustomersView,src/features/admin/CustomersView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/billing,src/App.tsx,1156,SuperAdminRoute,ConversionBillingView,src/features/admin/billing/ConversionBillingView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/compliance,src/App.tsx,1157,SuperAdminRoute,ComplianceGovernanceView,src/features/admin/compliance/ComplianceGovernanceView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/onboarding,src/App.tsx,1158,SuperAdminRoute,OnboardingView,src/features/admin/OnboardingView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/admin/rebuilds,src/App.tsx,1159,SuperAdminRoute,RebuildsView,src/features/admin/RebuildsView,Anderer Wrapper im Router: SuperAdminRoute,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/privacy,src/App.tsx,1161,,PrivacyPolicy,src/features/legal/PrivacyPolicy,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/sub-processors,src/App.tsx,1162,,SubProcessors,src/features/legal/SubProcessors,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/impressum,src/App.tsx,1163,,Impressum,src/features/legal/Impressum,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/impressum,src/App.tsx,1164,,Impressum,src/features/legal/Impressum,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/datenschutz,src/App.tsx,1165,,PrivacyPolicy,src/features/legal/PrivacyPolicy,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/datenschutz,src/App.tsx,1166,,PrivacyPolicy,src/features/legal/PrivacyPolicy,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/avv,src/App.tsx,1167,,AVVTemplate,src/features/legal/AVVTemplate,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/avv,src/App.tsx,1168,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/terms,src/App.tsx,1169,,LegalTerms,src/features/legal/LegalTerms,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/agb,src/App.tsx,1170,,LegalTerms,src/features/legal/LegalTerms,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/widerruf,src/App.tsx,1171,,Widerrufsbelehrung,src/features/legal/Widerrufsbelehrung,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/widerruf,src/App.tsx,1172,,Widerrufsbelehrung,src/features/legal/Widerrufsbelehrung,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/widerrufsbelehrung,src/App.tsx,1173,,Widerrufsbelehrung,src/features/legal/Widerrufsbelehrung,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/compliance-matrix,src/App.tsx,1174,,ComplianceMatrix,src/features/legal/ComplianceMatrix,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/legal/methodology,src/App.tsx,1175,,LegalMethodology,src/features/legal/LegalMethodology,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/methodik,src/App.tsx,1176,,LegalMethodology,src/features/legal/LegalMethodology,Öffentliche Rechts-/Informationsseite; Aliasvorschlag im Bericht,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/grenzen,src/App.tsx,1177,,Limits,src/pages/Limits,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/limits,src/App.tsx,1178,,Limits,src/pages/Limits,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/login,src/App.tsx,1182,,LoginPage,src/pages/LoginPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/signin,src/App.tsx,1183,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/signup,src/App.tsx,1184,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/register,src/App.tsx,1185,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/auth,src/App.tsx,1186,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/auth/login,src/App.tsx,1187,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/auth/register,src/App.tsx,1188,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/account,src/App.tsx,1189,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/activate,src/App.tsx,1190,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/billing,src/App.tsx,1193,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/logout,src/App.tsx,1194,,LogoutPage,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/signout,src/App.tsx,1195,,LogoutPage,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/home,src/App.tsx,1197,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/governance/dashboard,src/App.tsx,1198,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/domain-check,src/App.tsx,1199,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/domain-checker,src/App.tsx,1200,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/websites,src/App.tsx,1201,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os,src/App.tsx,1206,,EnterpriseLandingPage,src/enterprise-os/pages/LandingPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/pricing,src/App.tsx,1208,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/audit,src/App.tsx,1209,,EnterpriseAuditLandingPage,src/enterprise-os/pages/AuditLandingPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/ai-act,src/App.tsx,1210,,EnterpriseAiGovernancePage,src/enterprise-os/pages/AiGovernancePage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/agencies,src/App.tsx,1211,,EnterpriseAgenciesPage,src/enterprise-os/pages/AgenciesPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/login,src/App.tsx,1212,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/signup,src/App.tsx,1213,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/checkout,src/App.tsx,1214,,EnterpriseCheckoutEntryPage,src/enterprise-os/pages/CheckoutEntryPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/welcome,src/App.tsx,1215,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/datenschutz,src/App.tsx,1216,,EnterpriseDatenschutzPage,src/enterprise-os/pages/LegalPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/os/impressum,src/App.tsx,1217,,EnterpriseImpressumPage,src/enterprise-os/pages/LegalPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/builder,src/App.tsx,1239,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/app/bauen,src/App.tsx,1240,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry,src/App.tsx,1241,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/build,src/App.tsx,1242,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/build,src/App.tsx,1243,,BuildStudioPage,src/unified-entry/pages/BuildStudioPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/scan,src/App.tsx,1246,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/entscheidung,src/App.tsx,1247,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/preview,src/App.tsx,1248,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/transformation,src/App.tsx,1249,,SiteOsBuilderPage,src/unified-entry/pages/PreviewSelectionPage,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/builder/:slug/code,src/App.tsx,1253,,BoltCodeBuilderPage,src/features/app-builder/BoltCodeBuilderPage,Eigene Authentifizierungsprüfung nachverfolgt,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/builder/:slug,src/App.tsx,1254,,AppBuilderWorkspacePage,src/features/siteos/workspace/AppBuilderWorkspacePage,Eigene Authentifizierungsprüfung nachverfolgt,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/trial-offer,src/App.tsx,1255,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/register,src/App.tsx,1256,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/onboarding,src/App.tsx,1257,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/unified-entry/success,src/App.tsx,1258,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/flow,src/App.tsx,1261,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+/flow/*,src/App.tsx,1262,,,,Weiterleitung; Schutz des Ziels separat,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis
+*,src/App.tsx,1265,,NotFoundPage,,Öffentliche/sonstige Fläche; Datenzugriffe nicht vertieft abgenommen,Statischer Basisstand; kein allgemeiner Laufzeit-/RLS-Nachweis

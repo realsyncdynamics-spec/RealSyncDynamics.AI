@@ -186,7 +186,7 @@ function BotBuilderInner({ activeTenantId, botId }: { activeTenantId: string; bo
         {loading || !bot ? (
           <p className="font-mono text-xs text-titanium-500">{loading ? 'Lade Bot…' : 'Kein Bot verfügbar.'}</p>
         ) : (
-          <>
+          <fieldset disabled={saving} className="min-w-0 space-y-5 border-0 p-0" aria-label="Bot-Konfiguration">
             <Card>
               <CardHeader title="Grunddaten" eyebrow="Konfiguration" />
               <CardBody className="space-y-4">
@@ -453,7 +453,7 @@ function BotBuilderInner({ activeTenantId, botId }: { activeTenantId: string; bo
             <div className="flex justify-end pt-2">
               <Button variant="danger" onClick={handleDelete}><Trash2 className="h-3.5 w-3.5" /> Bot löschen</Button>
             </div>
-          </>
+          </fieldset>
         )}
       </div>
     </div>

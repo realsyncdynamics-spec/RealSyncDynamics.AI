@@ -41,6 +41,7 @@ import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
 import { DashboardCalendarView } from '../../bots/DashboardCalendarView';
+import { OrdersPane } from '../../bots/BotInboxView';
 import { parseDashboardProduct } from '../../../product/dashboardProductEntry';
 import { STRATEGIC_SYNC_PRODUCTS, resolveRegistryStatus } from '../../unified-dashboard/unifiedCatalog';
 import './sample-workspace.css';
@@ -180,6 +181,22 @@ export function CommandCenterDashboard() {
   );
   const startModel = useMemo(() => computeStartPanel(startFacts), [startFacts]);
 
+  if (searchParams.get('view') === 'orders') {
+    // Same registered bot entitlement as the existing inbox route; no independent grant.
+    const requirement = requirementForPath('/app/bots/inbox');
+    const allowed = Boolean(activeTenantId && !tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed);
+    if (allowed && activeTenantId) return <section className="sync-workspace" data-testid="dashboard-orders">
+      <header className="sync-page-head"><div><h1>Bestellungen</h1><p>Aufträge aus den vorhandenen Bot-Kanälen verwalten.</p></div><Link className="sync-button" to="/app/dashboard">Zur Übersicht</Link></header>
+      <OrdersPane key={activeTenantId} tenantId={activeTenantId} />
+      <p>Separate Küchen-, Fahrer-, Zahlungs- und Lieferstatus sind noch nicht angebunden.</p>
+      <Link to="/app/bots/inbox">Zum bestehenden Bot-Posteingang</Link>
+    </section>;
+    return <section className="sync-workspace" data-testid="dashboard-orders-unavailable">
+      <h1>Bestellungen</h1><p role="status">{tenantLoading ? 'Berechtigungen werden geladen …' : !activeTenantId ? 'Wählen Sie einen Arbeitsbereich aus.' : !entitlements || !requirement ? 'Berechtigungen konnten nicht geprüft werden.' : 'Für die Bestellübersicht ist die Bot-Freischaltung erforderlich.'}</p>
+      <Link to="/app/dashboard">Zur Übersicht</Link>{' · '}<Link to="/app/bots">Bot-Verwaltung und Freischaltung</Link>
+    </section>;
+  }
+
   if (searchParams.get('view') === 'calendar') {
     // The query view lives under /app/dashboard, not the existing /app/bots route gate.
     // Reuse the registered bot requirement; never fetch bot appointments before access is known.
@@ -211,7 +228,7 @@ export function CommandCenterDashboard() {
           </div>
         </section>
       )}
-      <UnifiedEinklangWorkspace key={productIntent ?? 'home'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link>} />
+      <UnifiedEinklangWorkspace key={productIntent ?? 'home'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<><Link className="rsu-min-btn" to="/app/dashboard?view=orders">Bestellungen</Link><Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link></>} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />

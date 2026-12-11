@@ -1,0 +1,109 @@
+name: Automated Code Review
+
+# Posts a structured review comment on PRs targeting main.
+# Complements CodeQL (security) and CI (tests/lint).
+# Does not replace human review — surfaces checklist + diff summary.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+concurrency:
+  group: auto-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate review comment
+        id: review
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                per_page: 100,
+              }
+            );
+
+            const changed = files.map(f => `- \`${f.filename}\` (${f.status}, +${f.additions}/-${f.deletions})`).join('\n');
+            const hasSecurity = files.some(f =>
+              /auth|security|rls|evidence|hash|policy|governance|ai.?act|dsgvo|gdpr/i.test(f.filename)
+            );
+            const hasFrontend = files.some(f => /\.(tsx|jsx|css)$/.test(f.filename) && f.filename.startsWith('src/'));
+            const hasBackend = files.some(f =>
+              f.filename.startsWith('supabase/') || f.filename.startsWith('platform/') || f.filename.endsWith('.sql')
+            );
+
+            const body = `## Automated Code Review
+
+**PR:** #${pr.number} — ${pr.title}
+**Author:** @${pr.user.login}
+**Files changed:** ${files.length}
+
+### Changed files
+${changed || '_no files_'}
+
+### Checklist
+- [ ] CI green (lint, unit, build)
+- [ ] CodeQL / security findings reviewed
+- [ ] No secrets or credentials committed
+- [ ] RLS / tenant isolation preserved (if DB/schema touched)
+- [ ] Evidence / audit-log integrity maintained (if governance paths touched)
+${hasSecurity ? '- [ ] Security/governance-sensitive change — extra scrutiny required' : ''}
+${hasFrontend ? '- [ ] UI/UX consistent with Command Center design system' : ''}
+${hasBackend ? '- [ ] Backend / migration backward-compatible' : ''}
+- [ ] Tests updated or added for new behavior
+- [ ] Documentation / comments updated if public behavior changed
+
+> This is an automated checklist. It does not replace human review.
+`;
+
+            // Find existing review comment to update instead of spamming
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                per_page: 100,
+              }
+            );
+            const existing = comments.find(c =>
+              c.user?.type === 'Bot' && c.body?.includes('## Automated Code Review')
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body,
+              });
+            }
+
+            core.info('Review comment posted/updated.');

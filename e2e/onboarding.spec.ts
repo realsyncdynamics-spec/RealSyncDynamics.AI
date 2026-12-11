@@ -101,3 +101,10 @@ test.describe('Landing → Dashboard: protected product entry', () => {
     await expect(page.getByTestId('dashboard-calendar')).toHaveCount(0);
   });
 });
+
+test('retains the dashboard order intent without exposing orders to a guest', async ({ page }) => {
+  const target = '/app/dashboard?view=orders';
+  await page.goto(target);
+  await expect(page).toHaveURL(url => url.pathname === '/welcome' && url.searchParams.get('next') === target);
+  await expect(page.getByTestId('shared-order-workspace')).toHaveCount(0);
+});

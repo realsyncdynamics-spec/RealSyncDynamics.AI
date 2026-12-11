@@ -29,6 +29,7 @@ import { ComplianceStatusView } from './ComplianceStatusDashboard';
 import { DashboardExecuteStrip } from './DashboardExecuteStrip';
 import { HandoffOverview } from '../handoff/HandoffOverview';
 import { decideNavLock } from '../../../components/governance-os/navAccess';
+import { decideAccess, requirementForPath } from '../../../core/access/featureAccess';
 import { navLockTitle } from '../../../components/governance-os/useNavLock';
 import { useLang } from '../../../i18n/useLang';
 import { tenantDisplayName } from './dashboardSignals';
@@ -180,7 +181,16 @@ export function CommandCenterDashboard() {
   const startModel = useMemo(() => computeStartPanel(startFacts), [startFacts]);
 
   if (searchParams.get('view') === 'calendar') {
-    return activeTenantId ? <DashboardCalendarView key={activeTenantId} tenantId={activeTenantId} /> : <section className="sync-workspace"><h1>Kalender</h1><p>{tenantLoading ? 'Arbeitsbereich wird geladen …' : 'Wählen Sie einen Arbeitsbereich aus.'}</p><Link to="/app/dashboard">Zur Übersicht</Link></section>;
+    // The query view lives under /app/dashboard, not the existing /app/bots route gate.
+    // Reuse the registered bot requirement; never fetch bot appointments before access is known.
+    const requirement = requirementForPath('/app/bots');
+    const allowed = Boolean(activeTenantId && !tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed);
+    if (allowed && activeTenantId) return <DashboardCalendarView key={activeTenantId} tenantId={activeTenantId} />;
+    return <section className="sync-workspace" data-testid="dashboard-calendar-unavailable">
+      <h1>Kalender</h1>
+      <p role="status">{tenantLoading ? 'Berechtigungen werden geladen …' : !activeTenantId ? 'Wählen Sie einen Arbeitsbereich aus.' : !entitlements || !requirement ? 'Berechtigungen konnten nicht geprüft werden.' : 'Für die Bot-Terminagenda ist die Bot-Freischaltung erforderlich.'}</p>
+      <Link to="/app/dashboard">Zur Übersicht</Link>{' · '}<Link to="/app/bots">Bot-Verwaltung und Freischaltung</Link>
+    </section>;
   }
 
   return (

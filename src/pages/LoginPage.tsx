@@ -15,6 +15,7 @@ import { BrandWordmark } from '../components/handoff/BrandWordmark';
 import { LangToggle } from '../components/handoff/LangToggle';
 import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
+import { rememberPostAuthTarget } from '../lib/post-auth-target';
 import { safeInternalPath } from '../lib/safeInternalPath';
 import { useLang } from '../i18n/useLang';
 
@@ -83,6 +84,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
+      rememberPostAuthTarget(welcomePath);
       const { error: otpErr } = await getSupabase().auth.signInWithOtp({
         email: address,
         options: { emailRedirectTo: `${window.location.origin}${welcomePath}` },

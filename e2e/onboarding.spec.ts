@@ -82,3 +82,22 @@ test.describe('WP10 — Kanonischer Onboarding-Pfad: Scan → Registrierung → 
     await expect(page).toHaveURL(/\/welcome\?next=%2Fapp%2Fdashboard$/);
   });
 });
+
+/** Product intent survives the unauthenticated entry; no purchase or tool runs. */
+test.describe('Landing → Dashboard: protected product entry', () => {
+  for (const product of ['pages', 'app-builder', 'bots', 'ads', 'insights', 'creatorseal', 'governance', 'workflow', 'agent-api']) {
+    test(`retains product intent for ${product}`, async ({ page }) => {
+      const target = '/app/dashboard?product=' + product;
+      await page.goto(target);
+      await expect(page).toHaveURL(url => url.pathname === '/welcome' && url.searchParams.get('next') === target);
+      await expect(page.locator('input[type="email"]').first()).toBeVisible();
+    });
+  }
+
+  test('retains calendar entry without exposing appointments to a guest', async ({ page }) => {
+    const target = '/app/dashboard?view=calendar';
+    await page.goto(target);
+    await expect(page).toHaveURL(url => url.pathname === '/welcome' && url.searchParams.get('next') === target);
+    await expect(page.getByTestId('dashboard-calendar')).toHaveCount(0);
+  });
+});

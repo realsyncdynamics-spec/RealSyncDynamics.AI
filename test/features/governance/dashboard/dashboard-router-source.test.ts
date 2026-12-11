@@ -32,4 +32,14 @@ describe('DashboardRouter — gemeinsames App Studio mit Compliance-Details', ()
     expect(line).toContain('<AppGate>');
     expect(line).toContain('GovernanceAiRoute');
   });
+
+  it('uses the existing bot entitlement before mounting the calendar query view', () => {
+    const start = command.indexOf("if (searchParams.get('view') === 'calendar')");
+    expect(start).toBeGreaterThan(-1);
+    const branch = command.slice(start, command.indexOf('  return (', start));
+    expect(branch).toContain("requirementForPath('/app/bots')");
+    expect(branch).toContain('!tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed');
+    expect(branch).toContain('if (allowed && activeTenantId) return <DashboardCalendarView');
+    expect(branch).toContain('dashboard-calendar-unavailable');
+  });
 });

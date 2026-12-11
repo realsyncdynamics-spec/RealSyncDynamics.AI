@@ -40,6 +40,8 @@ import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
 import { DashboardCalendarView } from '../../bots/DashboardCalendarView';
+import { parseDashboardProduct } from '../../../product/dashboardProductEntry';
+import { STRATEGIC_SYNC_PRODUCTS, resolveRegistryStatus } from '../../unified-dashboard/unifiedCatalog';
 import './sample-workspace.css';
 
 interface WorkspaceFacts {
@@ -61,6 +63,9 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 
 export function CommandCenterDashboard() {
   const [searchParams] = useSearchParams();
+  const productIntent = parseDashboardProduct(searchParams.get('product'));
+  const entryProduct = STRATEGIC_SYNC_PRODUCTS.find(product => product.id === productIntent);
+  const entryStatus = resolveRegistryStatus(entryProduct?.registryId);
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -182,7 +187,21 @@ export function CommandCenterDashboard() {
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
-      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} headerActions={<Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link>} />
+      {entryProduct && (
+        <section className="sync-workspace" aria-label="Gewähltes Produkt" data-testid="dashboard-product-entry">
+          <div className="sync-panel">
+            <h2>{entryProduct.name}</h2>
+            <p>{entryProduct.role}</p>
+            <p role="status">{entryStatus ? entryStatus.label : 'Produktstatus nicht bestätigt'} · Keine automatische Aktivierung oder kostenpflichtige Ausführung.</p>
+            <div className="sync-actions">
+              <Link className="sync-button" to={entryProduct.primaryRoute}>{entryProduct.primaryRouteLabel}</Link>
+              <Link className="sync-button" to="/app/dashboard">Alle Produkte</Link>
+            </div>
+            <ul>{entryProduct.builtModules.map(module => <li key={module.to}><Link to={module.to}>{module.label}</Link></li>)}</ul>
+          </div>
+        </section>
+      )}
+      <UnifiedEinklangWorkspace key={productIntent ?? 'home'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link>} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />

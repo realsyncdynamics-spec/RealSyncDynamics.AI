@@ -13,6 +13,7 @@ import { claimPendingAudit } from '../core/onboarding/claimAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
 import { markTimeToFirstEvidenceStart } from '../lib/marketingAnalytics';
+import { COMPANY } from '../config/company';
 
 /**
  * /welcome — Canonical auth gate (OTP + OAuth) and post-checkout setup wizard.
@@ -32,7 +33,7 @@ export function Welcome() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const sessionId = params.get('session');
-  const product = params.get('product') ?? 'RealSync Dynamics';
+  const product = params.get('product') ?? COMPANY.companyName;
   /** Post-checkout wizard only when Stripe success handed us a session id. */
   const isPostCheckoutWizard = Boolean(sessionId);
   const resumeNext = safeInternalPath(params.get('next'));

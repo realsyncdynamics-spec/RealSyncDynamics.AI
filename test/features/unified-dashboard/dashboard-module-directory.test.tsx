@@ -41,7 +41,7 @@ describe('Dashboard module directory', () => {
     render(<MemoryRouter><DashboardModuleSearch onSelectTool={select} onNavigate={navigate} /></MemoryRouter>);
     expect(screen.getByRole('link', { name: /Kalender/ })).toHaveAttribute('href', '/app/dashboard?view=calendar');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'video' } });
-    fireEvent.click(screen.getByRole('button', { name: /Werkzeug auswählen/ }));
+    fireEvent.click(screen.getByTestId('module-tool-video'));
     expect(select).toHaveBeenCalledWith('video');
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -49,7 +49,7 @@ describe('Dashboard module directory', () => {
     const select = vi.fn();
     render(<MemoryRouter><DashboardModuleSearch toolSelectionBlocked onSelectTool={select} onNavigate={vi.fn()} /></MemoryRouter>);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'video' } });
-    const button = screen.getByRole('button', { name: /Werkzeug auswählen/ });
+    const button = screen.getByTestId('module-tool-video');
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(select).not.toHaveBeenCalled();

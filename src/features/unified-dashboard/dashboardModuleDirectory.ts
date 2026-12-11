@@ -18,6 +18,7 @@ export const DAILY_WORKSPACE_LINKS: readonly DirectoryEntry[] = [
   { id: 'daily-orders', kind: 'route', label: 'Bestellungen', detail: 'Gespeicherte Bot-Aufträge, Lieferung und Abholung verwalten', keywords: 'restaurant gastronomie pizza speisen auftrag bestellung', to: '/app/dashboard?view=orders' },
   { id: 'daily-whatsapp', kind: 'route', label: 'WhatsApp-Kanäle', detail: 'Vorhandene Geschäftsnummern und Bot-Zuordnung konfigurieren', keywords: 'nachrichten kommunikation whatsapp business', to: '/app/bots/whatsapp' },
   { id: 'daily-inbox', kind: 'route', label: 'Posteingang', detail: 'Bot-Anfragen, Termine und Aufträge', keywords: 'kunden anfragen termine nachrichten', to: '/app/bots/inbox' },
+  { id: 'daily-voice', kind: 'route', label: 'Voice Agent · Gespräche', detail: 'Gesprächsprüfpfad; Agenten individuell unter Meine Bots konfigurieren', keywords: 'telefonie rufnummer stimme voice agent', to: '/app/voice' },
   { id: 'daily-bots', kind: 'route', label: 'Meine Bots', detail: 'Vorhandene Bot-Verwaltung und Konfiguration', keywords: 'telefon voice assistent öffnungszeiten', to: '/app/bots' },
   { id: 'daily-sites', kind: 'route', label: 'Meine Websites', detail: 'SiteOS-Projekte bearbeiten', keywords: 'landingpage webseiten builder', to: '/app/siteos' },
   { id: 'daily-costs', kind: 'route', label: 'KI-Nutzung & Kosten', detail: 'Vorhandene Kostenübersicht; kein buchbares Guthaben', keywords: 'token credits verbrauch budget wallet', to: '/app/costs' },

@@ -12,7 +12,7 @@ vi.mock('../../../src/components/landing/v3/SyncHeroStage', () => ({ SyncHeroSta
 vi.mock('../../../src/features/siteos/siteOsApi', () => ({ listSites: mocks.sites, listScans: mocks.scans, buildSite: mocks.build, runScan: mocks.scan, errorMessage: () => 'Keine Freischaltung' }));
 import { LandingWorkspaceDashboard } from '../../../src/features/unified-dashboard/LandingWorkspaceDashboard';
 
-const view = (tenantId = 'tenant-a') => <MemoryRouter><LandingWorkspaceDashboard key={tenantId} tenantLabel="Testbetrieb" /></MemoryRouter>;
+const view = (tenantId = 'tenant-a', entry = '/app/dashboard?product=pages') => <MemoryRouter initialEntries={[entry]}><LandingWorkspaceDashboard key={tenantId} tenantLabel="Testbetrieb" /></MemoryRouter>;
 beforeEach(() => {
   vi.resetAllMocks(); mocks.tenant = 'tenant-a'; mocks.allowed = true;
   mocks.sites.mockResolvedValue([]); mocks.scans.mockResolvedValue([]);
@@ -20,13 +20,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Arbeitsfläche aus der Landingpage', () => {
+  it('zeigt auf der Startfläche neun Produkte, aber noch keine Bearbeitungsformulare', async () => {
+    render(view('tenant-a', '/app/dashboard'));
+    await act(async () => {});
+    expect(screen.getAllByRole('tab')).toHaveLength(9);
+    expect(screen.queryByLabelText('Was möchten Sie erstellen?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Ihre Website')).not.toBeInTheDocument();
+    expect(mocks.sites).not.toHaveBeenCalled();
+    expect(mocks.scans).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Arbeitsbereich öffnen/ }));
+    expect(screen.getByLabelText('Was möchten Sie erstellen?')).toBeInTheDocument();
+  });
   it('wählt Produkte ohne Generierung und behält einen ungespeicherten Website-Entwurf', async () => {
     render(view()); await act(async () => {});
     fireEvent.change(screen.getByLabelText('Was möchten Sie erstellen?'), { target: { value: 'Eine individuelle Praxiswebsite' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Voice' }));
-    expect(screen.getByRole('tab', { name: 'Voice' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByLabelText('Was möchten Sie erstellen?')).toHaveValue('Eine individuelle Praxiswebsite');
+    fireEvent.change(screen.getByLabelText('Produkt wechseln'), { target: { value: 'bots' } });
+    expect(screen.queryByLabelText('Was möchten Sie erstellen?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Ihre Website')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Chat-Assistent/ })).toHaveAttribute('href', '/app/bots');
+    fireEvent.change(screen.getByLabelText('Produkt wechseln'), { target: { value: 'pages' } });
+    expect(screen.getByLabelText('Was möchten Sie erstellen?')).toHaveValue('Eine individuelle Praxiswebsite');
     expect(mocks.build).not.toHaveBeenCalled(); expect(mocks.scan).not.toHaveBeenCalled();
   });
   it('speichert einen Website-Entwurf über den vorhandenen Backend-Pfad und öffnet genau dessen Projekt', async () => {
@@ -40,7 +53,7 @@ describe('Arbeitsfläche aus der Landingpage', () => {
   });
   it('zeigt tatsächliche Scanbefunde und erfindet bei einem Backendfehler kein erfolgreiches Ergebnis', async () => {
     mocks.scan.mockResolvedValueOnce({ kind: 'payment_required' });
-    render(view()); await act(async () => {});
+    render(view('tenant-a', '/app/dashboard?product=insights')); await act(async () => {});
     fireEvent.change(screen.getByLabelText('Ihre Website'), { target: { value: 'praxis.de' } });
     fireEvent.click(screen.getByRole('button', { name: 'Website jetzt prüfen' }));
     await act(async () => {});
@@ -57,13 +70,14 @@ describe('Arbeitsfläche aus der Landingpage', () => {
     render(view()); await act(async () => {});
     expect(mocks.sites).not.toHaveBeenCalled(); expect(mocks.scans).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Entwurf erstellen & öffnen' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Produkt wechseln'), { target: { value: 'insights' } });
     expect(screen.getByRole('button', { name: 'Website jetzt prüfen' })).toBeDisabled();
   });
   it('überschreibt ein gerade erhaltenes Scanergebnis nicht mit einer älteren Listenabfrage', async () => {
     let resolveList!: (value: unknown[]) => void;
     mocks.scans.mockImplementationOnce(() => new Promise(value => { resolveList = value; }));
     mocks.scan.mockResolvedValue({ kind: 'ok', data: { scan_id: 'new-scan', url: 'https://praxis.de/', findings: [] } });
-    render(view());
+    render(view('tenant-a', '/app/dashboard?product=insights'));
     fireEvent.change(screen.getByLabelText('Ihre Website'), { target: { value: 'praxis.de' } });
     fireEvent.click(screen.getByRole('button', { name: 'Website jetzt prüfen' }));
     await act(async () => {});

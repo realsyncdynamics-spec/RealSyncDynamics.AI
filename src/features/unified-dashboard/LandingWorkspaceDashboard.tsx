@@ -10,7 +10,7 @@ import {
   buildSite, errorMessage, listScans, listSites, runScan,
   type ScanRow, type SiteOverviewRow,
 } from '../siteos/siteOsApi';
-import { LANDING_WORKSPACE_TOOLS, WORKSPACE_JOURNEY, workspaceWebsiteUrl, type WorkspaceTool } from './landingWorkspaceModel';
+import { LANDING_WORKSPACE_TOOLS, workspaceWebsiteUrl, type WorkspaceTool } from './landingWorkspaceModel';
 import '../../styles/landing-v3.css';
 import '../../styles/landing-workspace-dashboard.css';
 
@@ -29,9 +29,12 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
   const { activeTenantId, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const selectedProduct = parseDashboardProduct(params.get('product')) ?? 'pages';
-  const active = PRODUCTS.findIndex(product => product.key === selectedProduct);
-  const current = PRODUCTS[active]!;
+  const selectedProduct = parseDashboardProduct(params.get('product'));
+  const [active, setActive] = useState(0);
+  const current = PRODUCTS.find(product => product.key === selectedProduct) ?? PRODUCTS[active]!;
+  const showPages = selectedProduct === 'pages';
+  const showScan = selectedProduct === 'insights' || selectedProduct === 'governance';
+  const showSiteData = showPages || showScan;
   const [wave, setWave] = useState(0);
   const [query, setQuery] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -50,13 +53,16 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
   const builderRef = useRef<HTMLTextAreaElement>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
+  const activeProductRef = useRef(selectedProduct);
+  useEffect(() => { activeProductRef.current = selectedProduct; }, [selectedProduct]);
+  const pendingFocus = useRef<'build' | 'scan' | null>(null);
   // Parent keys this component by tenant. On unmount, late requests must not
   // navigate or render results in the newly selected workspace.
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const canUseSites = Boolean(activeTenantId && !tenantLoading && entitlements && hasFeature('siteos.builder'));
 
   const refresh = useCallback(async () => {
-    if (!activeTenantId || !canUseSites || refreshPending.current) return;
+    if (!activeTenantId || !canUseSites || !showSiteData || refreshPending.current) return;
     const revision = ++refreshRevision.current;
     refreshPending.current = true;
     setRefreshing(true);
@@ -73,7 +79,7 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
       refreshPending.current = false;
       if (alive.current && revision === refreshRevision.current) setRefreshing(false);
     }
-  }, [activeTenantId, canUseSites]);
+  }, [activeTenantId, canUseSites, showSiteData]);
 
   useEffect(() => {
     void refresh();
@@ -83,17 +89,34 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
   }, [refresh]);
 
   const data = canUseSites && snapshot?.tenantId === activeTenantId ? snapshot : null;
-  const selectProduct = (index: number) => {
-    const product = PRODUCTS[index];
-    if (!product) return;
-    setParams(previous => { const next = new URLSearchParams(previous); next.set('product', product.key); next.delete('view'); return next; });
-    setWave(value => value + 1);
+  const openProduct = (product: DashboardProductId | null) => {
+    setQuery('');
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (product === null) next.delete('product');
+      else next.set('product', product);
+      next.delete('view');
+      return next;
+    });
   };
   const focusAction = (action: 'build' | 'scan') => {
     const field = action === 'build' ? builderRef.current : scanRef.current;
-    field?.scrollIntoView?.({ block: 'center', behavior: 'auto' });
-    field?.focus();
+    if (!field) {
+      pendingFocus.current = action;
+      openProduct(action === 'build' ? 'pages' : 'insights');
+      return;
+    }
+    field.scrollIntoView?.({ block: 'center', behavior: 'auto' });
+    field.focus();
   };
+  useEffect(() => {
+    const action = pendingFocus.current;
+    const field = action === 'build' ? builderRef.current : action === 'scan' ? scanRef.current : null;
+    if (!field) return;
+    pendingFocus.current = null;
+    field.scrollIntoView?.({ block: 'center', behavior: 'auto' });
+    field.focus();
+  }, [selectedProduct]);
 
   async function createSite(event: FormEvent) {
     event.preventDefault();
@@ -104,7 +127,8 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
       const result = await buildSite({ tenant_id: activeTenantId, prompt: prompt.trim() });
       if (!alive.current) return;
       if (result.kind !== 'ok') { setBuildError(errorMessage(result)); return; }
-      navigate('/builder/' + encodeURIComponent(result.data.slug));
+      // A user who switched products should not be pulled into the editor.
+      if (activeProductRef.current === 'pages') navigate('/builder/' + encodeURIComponent(result.data.slug));
     } catch { if (alive.current) setBuildError('Der Entwurf konnte nicht gespeichert werden. Bitte erneut versuchen.'); }
     finally { operation.current = false; if (alive.current) setBusy(null); }
   }
@@ -139,20 +163,24 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
     finally { operation.current = false; if (alive.current) setBusy(null); }
   }
 
-  const tools = LANDING_WORKSPACE_TOOLS[selectedProduct];
+  const tools = selectedProduct ? LANDING_WORKSPACE_TOOLS[selectedProduct] : [];
+  const primaryTools = tools.filter(tool => tool.kind !== 'planned').slice(0, 2);
+  const moreTools = tools.filter(tool => !primaryTools.includes(tool));
   const searchResults = query.trim() ? PRODUCTS.flatMap(product => LANDING_WORKSPACE_TOOLS[product.key as DashboardProductId]
     .filter(tool => (product.name + ' ' + tool.label + ' ' + tool.detail).toLocaleLowerCase('de-DE').includes(query.trim().toLocaleLowerCase('de-DE')))
     .map(tool => ({ product: product.name, tool }))) : [];
 
   return <div className="lv3 sync-workbench" data-testid="landing-workspace-dashboard">
     <nav className="sw-topbar" aria-label="Arbeitsbereich">
-      <a className="lv3-brand" href="#workspace-home">Sync &amp; AI <span>Arbeitsbereich</span></a>
-      <a href="#workspace-products">Produkte</a><a href="#workspace-projects">Projekte</a>
+      <button className="lv3-btn" type="button" onClick={() => openProduct(null)}>Produktübersicht</button>
+      {selectedProduct && <label className="sw-search"><span className="sw-sr-only">Produkt wechseln</span><select className="lv3-input" value={selectedProduct} onChange={event => openProduct(parseDashboardProduct(event.target.value))}>
+        {PRODUCTS.map(product => <option key={product.key} value={product.key}>{product.name}</option>)}
+      </select></label>}
       <Link to="/app/dashboard?view=calendar"><CalendarDays size={15} /> Kalender</Link>
       <Link to="/app/bots/inbox"><Inbox size={15} /> Posteingang</Link>
     </nav>
 
-    <section className="sw-hero" id="workspace-home" aria-labelledby="sw-heading">
+    {!selectedProduct && <><section className="sw-hero" id="workspace-home" aria-labelledby="sw-heading">
       <div className="sw-hero-copy">
         <p className="lv3-eyebrow">Hallo, ich bin SYNC – Ihr KI-Assistent.</p>
         <h1 className="lv3-h1" id="sw-heading"><span>Ihre Ideen.</span><span className="lv3-h1-2">Ihre Arbeitsfläche.</span></h1>
@@ -172,16 +200,25 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
 
     <section className="sw-section" id="workspace-products" aria-labelledby="sw-products-heading">
       <div className="sw-section-head"><div><p className="lv3-eyebrow">Neun SYNC-Produkte · Ihr Dashboard</p><h2 className="lv3-h2" id="sw-products-heading">Was möchten Sie tun?</h2></div><label className="sw-search"><Search size={16} aria-hidden="true" /><span className="sw-sr-only">Werkzeuge suchen</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Werkzeug suchen …" /></label></div>
-      {query.trim() ? <div className="sw-search-results"><p role="status">{searchResults.length} passende Werkzeuge</p><div className="sw-tools">{searchResults.map(({ product, tool }) => <div key={product + tool.label}><small>{product}</small><Tool tool={tool} onAction={focusAction} /></div>)}</div></div> : <ProductWheel active={active} onSelect={selectProduct} renderDetail={product => <>
+      {query.trim() ? <div className="sw-search-results"><p role="status">{searchResults.length} passende Werkzeuge</p><div className="sw-tools">{searchResults.map(({ product, tool }) => <div key={product + tool.label}><small>{product}</small><Tool tool={tool} onAction={focusAction} /></div>)}</div></div> : <ProductWheel active={active} onSelect={index => { setActive(index); setWave(value => value + 1); }} renderDetail={product => <>
         <span className="lv3-meta">{product.section}<span className="lv3-pill">{productStatus(product)?.label ?? 'Status nicht bestätigt'}</span></span>
         <h3 className="lv3-wheel-title">{product.name}</h3><p className="lv3-wheel-short">{product.short}</p>
         {productNote(product) && <p className="lv3-fine">{productNote(product)}</p>}
-        <div className="sw-tools" data-testid="dashboard-product-tools">{tools.map(tool => <Tool key={tool.label} tool={tool} onAction={focusAction} />)}</div>
-        <p className="lv3-fine">Werkzeuge öffnen Ihre vorhandenen Arbeitsbereiche. Freischaltung, Verbindung und Freigabe werden dort geprüft.</p>
+        <button className="lv3-btn lv3-btn--solid" type="button" onClick={() => openProduct(parseDashboardProduct(product.key))}>Arbeitsbereich öffnen <ArrowRight size={16} /></button>
       </>} />}
-    </section>
+    </section></>}
 
-    <section className="sw-section sw-create" aria-labelledby="sw-create-heading">
+    {selectedProduct && <section className="sw-section" aria-labelledby="sw-active-product">
+      <p className="lv3-eyebrow">{productStatus(current)?.label ?? 'Status nicht bestätigt'}</p>
+      <h1 className="lv3-h2" id="sw-active-product">{current.name}</h1>
+      <p>{current.short}</p>
+      <div className="sw-tools" data-testid="dashboard-product-tools">{primaryTools.map(tool => <Tool key={tool.label} tool={tool} onAction={focusAction} />)}</div>
+      {moreTools.length > 0 && <details key={selectedProduct}><summary>Weitere Werkzeuge</summary>
+        <div className="sw-tools">{moreTools.map(tool => <Tool key={tool.label} tool={tool} onAction={focusAction} />)}</div>
+      </details>}
+    </section>}
+
+    {showPages && <section className="sw-section sw-create" aria-labelledby="sw-create-heading">
       <div><p className="lv3-eyebrow">Von Ihrer Idee zum Entwurf</p><h2 className="lv3-h2" id="sw-create-heading">Eine Beschreibung.<br />Ihr nächstes Projekt.</h2><p>Beschreiben Sie Ihren Betrieb, das Ziel und die gewünschten Inhalte. Ihr Website-Entwurf wird gespeichert und im Editor geöffnet.</p><Link className="sw-text-link" to="/build?kind=web_app">Eine App statt einer Website erstellen <ArrowRight size={16} /></Link></div>
       <form className="sw-project-form" onSubmit={createSite}>
         <label htmlFor="sw-project-prompt">Was möchten Sie erstellen?</label>
@@ -192,14 +229,9 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
         <p className="lv3-fine">Verbrauch richtet sich nach Ihrem Tarif. Der Entwurf wird nicht automatisch veröffentlicht.</p>
         {!canUseSites && <p className="lv3-fine">{tenantLoading ? 'Freischaltung wird geprüft …' : 'Arbeitsbereich und Builder-Freischaltung erforderlich.'} <Link to="/app/siteos">Zugang prüfen</Link></p>}
       </form>
-    </section>
+    </section>}
 
-    <section className="sw-section" aria-labelledby="sw-journey-heading">
-      <p className="lv3-eyebrow">Ihr nächster Schritt</p><h2 className="lv3-h2" id="sw-journey-heading">Vom Check zum Betrieb.</h2>
-      <ol className="sw-journey">{WORKSPACE_JOURNEY.map((step, index) => <li key={step.label}>{'to' in step ? <Link to={step.to}><small>{String(index + 1).padStart(2, '0')}</small><strong>{step.label}</strong><span>{step.detail}</span><ArrowUpRight size={16} /></Link> : <button type="button" onClick={() => step.action === 'scan' ? focusAction('scan') : resultsRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' })}><small>{String(index + 1).padStart(2, '0')}</small><strong>{step.label}</strong><span>{step.detail}</span><ArrowRight size={16} /></button>}</li>)}</ol>
-    </section>
-
-    <section className="sw-section sw-scan" aria-labelledby="sw-scan-heading">
+    {showScan && <><section className="sw-section sw-scan" aria-labelledby="sw-scan-heading">
       <div><p className="lv3-eyebrow">Website-Check</p><h2 className="lv3-h2" id="sw-scan-heading">Wo steht<br />Ihre Website?</h2><p>Website prüfen und mit den tatsächlichen Befunden weiterarbeiten.</p></div>
       <form className="sw-scan-form" onSubmit={scanWebsite}><label htmlFor="sw-domain">Ihre Website</label><input ref={scanRef} className="lv3-input" id="sw-domain" value={domain} onChange={event => setDomain(event.target.value)} placeholder="ihr-betrieb.de" disabled={busy !== null} required maxLength={2048} autoComplete="url" />
         <button className="lv3-btn lv3-btn--solid" type="submit" disabled={!canUseSites || busy !== null}>{busy === 'scan' ? 'Website wird geprüft …' : 'Website jetzt prüfen'}<ArrowRight size={16} /></button>
@@ -210,23 +242,26 @@ export function LandingWorkspaceDashboard({ tenantLabel }: { tenantLabel: string
     </section>
 
     {notice && <p className="sw-notice" role="status"><Check size={18} aria-hidden="true" />{notice}</p>}
-    <section className="sw-section" id="workspace-projects" aria-labelledby="sw-projects-heading">
-      <div className="sw-section-head"><div><p className="lv3-eyebrow">Gespeichert in Ihrem Arbeitsbereich</p><h2 className="lv3-h2" id="sw-projects-heading">Ihre Projekte.</h2></div><button type="button" className="lv3-btn" onClick={() => void refresh()} disabled={!canUseSites || refreshing}><RefreshCw size={15} />{refreshing ? 'Wird geladen …' : 'Aktualisieren'}</button></div>
-      {refreshFailed && <p role="alert" className="sw-notice">Projekte oder Prüfungen konnten nicht vollständig geladen werden. Fehlende Daten werden nicht als leere Ergebnisse gewertet.</p>}
-      {!canUseSites ? <p>Wählen Sie einen Arbeitsbereich mit Builder-Zugang, um Ihre gespeicherten Websites und Prüfungen zu laden. <Link to="/app/siteos">Builder-Zugang prüfen</Link></p>
-        : !data ? <p role="status">Projekte werden geladen …</p> : data.sites === null ? <p>Website-Projekte konnten nicht geladen werden. Bitte erneut aktualisieren.</p>
-        : !data.sites.length ? <div className="sw-empty"><FolderOpen size={24} aria-hidden="true" /><strong>Platz für Ihre erste Website.</strong><p>Erstellen Sie oben einen Entwurf oder öffnen Sie ein vorhandenes Modul.</p><button className="lv3-btn" type="button" onClick={() => focusAction('build')}>Website entwerfen <ArrowRight size={16} /></button></div>
-        : <div className="sw-projects">{data.sites.map(site => <Link className="sw-project" to={'/builder/' + encodeURIComponent(site.slug)} key={site.slug}><FolderOpen size={20} /><strong>{site.name || site.slug}</strong><span>Version {site.version} · {{ draft: 'Entwurf', approved: 'Freigegeben', deployed: 'Veröffentlicht', archived: 'Archiviert' }[site.status] ?? site.status}</span><span>Im Editor öffnen <ArrowUpRight size={14} /></span></Link>)}</div>}
-      {data && <p className="lv3-fine">Geladen: {new Date(data.loadedAt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}</p>}
-    </section>
-
     <section className="sw-section" ref={resultsRef} aria-labelledby="sw-results-heading">
+      {refreshFailed && <p role="alert" className="sw-notice">Projekte oder Prüfungen konnten nicht vollständig geladen werden.</p>}
       <p className="lv3-eyebrow">Ergebnisse Ihres Website-Checks</p><h2 className="lv3-h2" id="sw-results-heading">Ihre Website-Prüfungen.</h2>
       {!canUseSites ? <p>Gespeicherte Prüfungen werden nach Auswahl eines Arbeitsbereichs mit Builder-Zugang geladen.</p>
         : !data ? <p>Prüfungen werden geladen …</p> : data.scans === null ? <p>Prüfungen konnten nicht geladen werden. Bitte erneut aktualisieren.</p>
         : !data.scans.length ? <p>Noch keine gespeicherten Prüfungen. Starten Sie oben den Website-Check.</p>
         : <div className="sw-results">{data.scans.map(scan => <details className="sw-result" key={scan.id}><summary><span><strong>{scan.url ?? 'Projektprüfung'}</strong><small>{new Date(scan.observed_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })} · {scan.status}</small></span><span>{scan.finding_count} Befunde</span></summary><div>{scan.findings?.length ? <ul>{scan.findings.map((finding, index) => <li key={index}><strong>{finding.title}</strong><small>{finding.code} · {finding.severity}</small><p>{finding.remediation}</p></li>)}</ul> : <p>In diesem Ergebnis sind keine einzelnen Befunde hinterlegt. Das ist keine Garantie für Fehlerfreiheit oder Rechtskonformität.</p>}</div></details>)}</div>}
     </section>
+
+    </>}
+
+    {showPages && <section className="sw-section" id="workspace-projects" aria-labelledby="sw-projects-heading">
+      <div className="sw-section-head"><div><p className="lv3-eyebrow">Gespeichert in Ihrem Arbeitsbereich</p><h2 className="lv3-h2" id="sw-projects-heading">Ihre Projekte.</h2></div><button type="button" className="lv3-btn" onClick={() => void refresh()} disabled={!canUseSites || refreshing}><RefreshCw size={15} />{refreshing ? 'Wird geladen …' : 'Aktualisieren'}</button></div>
+      {refreshFailed && <p role="alert" className="sw-notice">Projekte oder Prüfungen konnten nicht vollständig geladen werden. Fehlende Daten werden nicht als leere Ergebnisse gewertet.</p>}
+      {!canUseSites ? <p>Wählen Sie einen Arbeitsbereich mit Builder-Zugang, um Ihre gespeicherten Websites zu laden. <Link to="/app/siteos">Builder-Zugang prüfen</Link></p>
+        : !data ? <p role="status">Projekte werden geladen …</p> : data.sites === null ? <p>Website-Projekte konnten nicht geladen werden. Bitte erneut aktualisieren.</p>
+        : !data.sites.length ? <div className="sw-empty"><FolderOpen size={24} aria-hidden="true" /><strong>Platz für Ihre erste Website.</strong><p>Erstellen Sie oben einen Entwurf oder öffnen Sie ein vorhandenes Modul.</p><button className="lv3-btn" type="button" onClick={() => focusAction('build')}>Website entwerfen <ArrowRight size={16} /></button></div>
+        : <div className="sw-projects">{data.sites.map(site => <Link className="sw-project" to={'/builder/' + encodeURIComponent(site.slug)} key={site.slug}><FolderOpen size={20} /><strong>{site.name || site.slug}</strong><span>Version {site.version} · {{ draft: 'Entwurf', approved: 'Freigegeben', deployed: 'Veröffentlicht', archived: 'Archiviert' }[site.status] ?? site.status}</span><span>Im Editor öffnen <ArrowUpRight size={14} /></span></Link>)}</div>}
+      {data && <p className="lv3-fine">Geladen: {new Date(data.loadedAt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}</p>}
+    </section>}
 
     <footer className="sw-governance"><ShieldCheck size={23} aria-hidden="true" /><div><strong>Die Kontrollschicht läuft mit.</strong><p>Berechtigungen, Freigaben und Nachweise bleiben in Ihren bestehenden Arbeitsbereichen.</p></div><Link className="lv3-btn" to="/app/compliance">Governance OS öffnen <ArrowUpRight size={16} /></Link><Link to="/app/incidents">Vorfälle</Link><Link to="/app/connectors">Verbindungen</Link></footer>
   </div>;

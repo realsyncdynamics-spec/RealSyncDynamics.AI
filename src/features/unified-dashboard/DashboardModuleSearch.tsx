@@ -19,7 +19,7 @@ export function DashboardModuleSearch({ onSelectTool, onNavigate, toolSelectionB
     <div className="sync-tool-list">
       {results.map(entry => entry.kind === 'route'
         ? <Link key={entry.id} to={entry.to} onClick={onNavigate}><strong>{entry.label}</strong><small>{entry.detail} · {directoryRouteLabel(entry.to)}</small></Link>
-        : <button key={entry.id} type="button" disabled={toolSelectionBlocked} onClick={() => onSelectTool(entry.capability)}><strong>{entry.label}</strong><small>{entry.detail} · Werkzeug auswählen, noch nicht ausführen</small></button>)}
+        : <button key={entry.id} type="button" data-testid={'module-tool-' + entry.capability} disabled={toolSelectionBlocked} onClick={() => onSelectTool(entry.capability)}><strong>{entry.label}</strong><small>{entry.detail} · Werkzeug auswählen, noch nicht ausführen</small></button>)}
     </div>
     {!results.length && <p>Keine passenden Werkzeuge. Andere Suchbegriffe verwenden.</p>}
     <p>Die Navigation erteilt keine Berechtigung und löst keine Buchung aus. CRM und kaufbare KI-Kontingente sind noch nicht vollständig implementiert.</p>

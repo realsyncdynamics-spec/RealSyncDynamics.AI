@@ -3,7 +3,7 @@
 > **Automatisch erzeugt** von `scripts/generate-edge-function-inventory.mjs` — nicht von Hand editieren.
 > Neu erzeugen: `node scripts/generate-edge-function-inventory.mjs`. Grundlage: PLAN_100 #15/#16.
 >
-> Grundwahrheit „in Produktion": `src/config/production-edge-functions.ts` (Messung 2026-12-02T08:21Z, vom Drift-Guard gehuetet).
+> Grundwahrheit „in Produktion": `src/config/production-edge-functions.ts` (Messung 2026-12-12, vom Drift-Guard gehuetet).
 > Erreichbarkeit: Referenz-Scan ueber `src/`, `supabase/config.toml`, `supabase/migrations/` und Function-zu-Function-Calls.
 > **Scope:** statischer Repo-Scan, kein Laufzeit-Healthcheck. Produktiv verwaltete Runtime-Crons koennen ausserhalb der Migrationen liegen; aktueller Snapshot: [Runtime-Beobachtungen](./EDGE_FUNCTIONS_RUNTIME_OBSERVATIONS.md).
 
@@ -12,23 +12,23 @@
 | Status | Anzahl | Bedeutung |
 |---|---:|---|
 | AKTIV | 155 | Deployt **und** mit mindestens einem Caller/Trigger im Repo (invoke/fetch/cron/function-call/public) |
-| DEPLOYT-OHNE-CALLER | 44 | Deployt, aber kein Code-Caller im Repo gefunden → Pruef-Kandidat fuer #16 (nicht automatisch „tot") |
-| REPO-ONLY (nicht deployt) | 7 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
+| DEPLOYT-OHNE-CALLER | 36 | Deployt, aber kein Code-Caller im Repo gefunden → Pruef-Kandidat fuer #16 (nicht automatisch „tot") |
+| REPO-ONLY (nicht deployt) | 15 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
 | DRIFT: deployt ohne Quelle | 0 | In Prod-Liste, aber kein Verzeichnis (sollte 0 sein — sonst Drift-Guard) |
-| **Summe** | **206** | Vereinigung aus Prod-Liste (199) und Verzeichnissen (206) |
+| **Summe** | **206** | Vereinigung aus Prod-Liste (191) und Verzeichnissen (206) |
 
 ### Einordnung
 
-- ⚠️ Repo und Produktion weichen ab (7 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
+- ⚠️ Repo und Produktion weichen ab (15 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
 - **Grenze der Repo-Sicht:** Cron-Jobs, die nur in der Produktions-DB angelegt wurden (nicht in `supabase/migrations/`), externe Webhook-Ziele und manuelle Aufrufe sind hier unsichtbar. Vor #16 deshalb `cron.job`, die Aufruf-Logs und die Webhook-Konfiguration der Anbieter gegenpruefen.
-- Das einzige verbleibende „tot?"-Signal ist **DEPLOYT-OHNE-CALLER** (44): deployt, aber im Repo ruft nichts sie auf. Das ist die Arbeitsliste fuer #16 — **nicht** eine Loeschfreigabe. Vor jeder Deprecation gilt weiterhin: fetch- *und* invoke-bewusst gegenpruefen, Out-of-band-/Admin-Nutzung ausschliessen.
+- Das einzige verbleibende „tot?"-Signal ist **DEPLOYT-OHNE-CALLER** (36): deployt, aber im Repo ruft nichts sie auf. Das ist die Arbeitsliste fuer #16 — **nicht** eine Loeschfreigabe. Vor jeder Deprecation gilt weiterhin: fetch- *und* invoke-bewusst gegenpruefen, Out-of-band-/Admin-Nutzung ausschliessen.
 - Alle oeffentlichen Functions (`verify_jwt=false`, z. B. Webhooks von Stripe/Shopify/Telegram) tragen den Trigger `public/webhook` und zaehlen damit als AKTIV, auch ohne internen Caller.
 
-## #16 Pruef-Kandidaten — deployt, aber kein interner Caller (44)
+## #16 Pruef-Kandidaten — deployt, aber kein interner Caller (36)
 
 > **Kein Loeschbefund.** „Kein Caller" heisst: im Repo (`src/`, `config.toml`, Migrationen, Function-zu-Function) ruft nichts diese Function auf. Extern erreichbare APIs (z. B. `api-audit`, OAuth-Endpunkte) und Out-of-band-/Admin-Tools (z. B. `mfa-admin-reset`) sind legitim ohne internen Caller. Pro Function verifizieren, bevor an Deprecation (#16) gedacht wird.
 
-**Aufschluesselung nach Spur:** kein interner Caller/Trigger: 40 · nur Tests/e2e: 2 · in config.toml deklariert: 2
+**Aufschluesselung nach Spur:** kein interner Caller/Trigger: 32 · nur Tests/e2e: 2 · in config.toml deklariert: 2
 
 | Function | Cluster | Einzige Spur |
 |---|---|---|
@@ -44,18 +44,12 @@
 | `compliance-alert-trigger` | Compliance/NIS2 | kein interner Caller/Trigger |
 | `compliance-remediation-execute` | Compliance/NIS2 | kein interner Caller/Trigger |
 | `nis2-deadline-calculator` | Compliance/NIS2 | kein interner Caller/Trigger |
-| `evidence-r2` | Evidence | kein interner Caller/Trigger |
 | `governance-agents-list` | Governance-OS | in config.toml deklariert |
-| `governance-audit-report-gen` | Governance-OS | kein interner Caller/Trigger |
-| `governance-evidence-handler` | Governance-OS | kein interner Caller/Trigger |
-| `governance-gap-analyzer` | Governance-OS | kein interner Caller/Trigger |
 | `governance-risk-escalate` | Governance-OS | in config.toml deklariert |
-| `governance-workflow-intake` | Governance-OS | kein interner Caller/Trigger |
 | `api-gateway` | Health/Ops | kein interner Caller/Trigger |
 | `mcp-api-key-manager` | Integrationen | kein interner Caller/Trigger |
 | `oauth2-apps` | Integrationen | kein interner Caller/Trigger |
 | `oauth2-token` | Integrationen | kein interner Caller/Trigger |
-| `seed-integrations` | Integrationen | kein interner Caller/Trigger |
 | `c2pa-manifest-generate` | Legal/RAG/Provenance | kein interner Caller/Trigger |
 | `email-delivery-webhook` | Notify/Webhook | kein interner Caller/Trigger |
 | `pitch-deck-pdf` | Report/PDF/Doc | kein interner Caller/Trigger |
@@ -65,11 +59,9 @@
 | `schedule-data-syncs` | Scheduler/Jobs | kein interner Caller/Trigger |
 | `social-publisher-worker` | Social | kein interner Caller/Trigger |
 | `email-notify-send` | Sonstige | kein interner Caller/Trigger |
-| `notify-terminal-event` | Sonstige | kein interner Caller/Trigger |
 | `onboarding-orchestrator` | Sonstige | kein interner Caller/Trigger |
 | `partner-provision-tenant` | Sonstige | kein interner Caller/Trigger |
 | `plans` | Sonstige | kein interner Caller/Trigger |
-| `report-generator` | Sonstige | kein interner Caller/Trigger |
 | `skills` | Sonstige | kein interner Caller/Trigger |
 | `api-webhook-deliver` | Webhook-Zustellung | kein interner Caller/Trigger |
 | `webhook-dispatcher` | Webhook-Zustellung | kein interner Caller/Trigger |
@@ -77,14 +69,22 @@
 | `cloudflare-deployer` | Website/Betrieb | kein interner Caller/Trigger |
 | `hostinger-agent-brief` | Website/Betrieb | kein interner Caller/Trigger |
 
-## REPO-ONLY — im Repo, nicht in der Prod-Liste (7)
+## REPO-ONLY — im Repo, nicht in der Prod-Liste (15)
 
 | Function | Cluster | Erreichbarkeit |
 |---|---|---|
 | `audit-share-get` | Scanner/Audit | public/webhook |
 | `checkout-voice-agent` | Billing/Stripe | frontend-invoke |
+| `evidence-r2` | Evidence | — |
+| `governance-audit-report-gen` | Governance-OS | — |
+| `governance-evidence-handler` | Governance-OS | — |
+| `governance-gap-analyzer` | Governance-OS | — |
+| `governance-workflow-intake` | Governance-OS | — |
+| `notify-terminal-event` | Sonstige | — |
 | `platform-intelligence-orchestrator` | Sonstige | — |
 | `public-platform-stats` | Sonstige | public/webhook |
+| `report-generator` | Sonstige | — |
+| `seed-integrations` | Integrationen | — |
 | `workspace-approvals` | Sonstige | public/webhook |
 | `workspace-events` | Sonstige | public/webhook |
 | `workspace-execute` | Sonstige | public/webhook |
@@ -129,7 +129,7 @@
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
-| `ai-gateway` | AKTIV | frontend-fetch, frontend-wrapper, function-call |
+| `ai-gateway` | AKTIV | frontend-invoke, frontend-fetch, frontend-wrapper, function-call |
 | `ai-invoke` | AKTIV | frontend-invoke, frontend-fetch |
 | `ai-os-control` | AKTIV | frontend-invoke |
 | `classify-document` | AKTIV | frontend-invoke |
@@ -189,7 +189,7 @@
 |---|---|---|
 | `evidence-anchor` | AKTIV | frontend-invoke |
 | `evidence-export` | AKTIV | frontend-invoke |
-| `evidence-r2` | DEPLOYT-OHNE-CALLER | — |
+| `evidence-r2` | REPO-ONLY (nicht deployt) | — |
 | `evidence-vault` | AKTIV | frontend-invoke |
 | `evidence-vault-export` | AKTIV | frontend-invoke, frontend-fetch |
 
@@ -210,15 +210,15 @@
 | `governance-analytics-aggregator` | AKTIV | public/webhook |
 | `governance-analytics-export` | AKTIV | frontend-invoke |
 | `governance-approvals` | AKTIV | frontend-invoke, public/webhook |
-| `governance-audit-report-gen` | DEPLOYT-OHNE-CALLER | — |
+| `governance-audit-report-gen` | REPO-ONLY (nicht deployt) | — |
 | `governance-connectors` | AKTIV | frontend-invoke, public/webhook |
 | `governance-deadline-monitor` | AKTIV | cron, public/webhook |
 | `governance-decide` | AKTIV | public/webhook |
 | `governance-dpias` | AKTIV | frontend-invoke, public/webhook |
 | `governance-dsr` | AKTIV | frontend-invoke, public/webhook |
 | `governance-erasure-sweeper` | AKTIV | cron, public/webhook |
-| `governance-evidence-handler` | DEPLOYT-OHNE-CALLER | — |
-| `governance-gap-analyzer` | DEPLOYT-OHNE-CALLER | — |
+| `governance-evidence-handler` | REPO-ONLY (nicht deployt) | — |
+| `governance-gap-analyzer` | REPO-ONLY (nicht deployt) | — |
 | `governance-incidents` | AKTIV | frontend-invoke, public/webhook |
 | `governance-ingest` | AKTIV | frontend-fetch, cron, function-call, public/webhook |
 | `governance-keys` | AKTIV | frontend-invoke, frontend-fetch, public/webhook |
@@ -232,7 +232,7 @@
 | `governance-score-calculator` | AKTIV | cron, public/webhook |
 | `governance-vendors` | AKTIV | frontend-invoke, public/webhook |
 | `governance-webhooks` | AKTIV | frontend-invoke, frontend-fetch, public/webhook |
-| `governance-workflow-intake` | DEPLOYT-OHNE-CALLER | — |
+| `governance-workflow-intake` | REPO-ONLY (nicht deployt) | — |
 
 ### Health/Ops (4)
 
@@ -252,7 +252,7 @@
 | `microsoft365-connect` | AKTIV | frontend-invoke |
 | `oauth2-apps` | DEPLOYT-OHNE-CALLER | — |
 | `oauth2-token` | DEPLOYT-OHNE-CALLER | — |
-| `seed-integrations` | DEPLOYT-OHNE-CALLER | — |
+| `seed-integrations` | REPO-ONLY (nicht deployt) | — |
 
 ### ISO 42001/Zertifizierung (6)
 
@@ -389,7 +389,7 @@
 | `create-trial-subscription` | AKTIV | frontend-wrapper |
 | `email-notify-send` | DEPLOYT-OHNE-CALLER | — |
 | `log-tool-run` | AKTIV | frontend-fetch |
-| `notify-terminal-event` | DEPLOYT-OHNE-CALLER | — |
+| `notify-terminal-event` | REPO-ONLY (nicht deployt) | — |
 | `onboarding-orchestrator` | DEPLOYT-OHNE-CALLER | — |
 | `optimize-analyze` | AKTIV | frontend-invoke |
 | `optimize-execute` | AKTIV | frontend-invoke |
@@ -398,7 +398,7 @@
 | `plans` | DEPLOYT-OHNE-CALLER | — |
 | `platform-intelligence-orchestrator` | REPO-ONLY (nicht deployt) | — |
 | `public-platform-stats` | REPO-ONLY (nicht deployt) | public/webhook |
-| `report-generator` | DEPLOYT-OHNE-CALLER | — |
+| `report-generator` | REPO-ONLY (nicht deployt) | — |
 | `save-company-profile` | AKTIV | frontend-wrapper |
 | `siteos` | AKTIV | frontend-invoke, frontend-wrapper |
 | `skills` | DEPLOYT-OHNE-CALLER | — |
@@ -431,4 +431,4 @@
 
 ---
 
-_Erzeugt am 2026-12-05 · 206 Functions · 155 AKTIV · 44 ohne Caller._
+_Erzeugt am 2026-12-12 · 206 Functions · 155 AKTIV · 36 ohne Caller._

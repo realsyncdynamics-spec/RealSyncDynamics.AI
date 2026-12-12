@@ -96,7 +96,12 @@ export interface ScanResponse {
 }
 
 export type SiteOsError =
-  | { kind: 'forbidden' }
+  /**
+   * 403. `message` trägt — nur bei den Pfaden über `mapErrorDetailed` — die
+   * Server-Meldung, damit z. B. „siteos.publish fehlt" (Upsell) von „fremder
+   * Mandant" unterschieden werden kann. Angezeigt wird sie nicht.
+   */
+  | { kind: 'forbidden'; code?: string; message?: string }
   | { kind: 'payment_required'; message: string }
   | { kind: 'bad_request'; message: string }
   | { kind: 'unreachable'; message: string }
@@ -162,6 +167,19 @@ export function errorMessage(e: SiteOsError): string {
  */
 async function mapErrorDetailed(error: unknown): Promise<SiteOsError> {
   const context = (error as { context?: Response }).context;
+  if (context?.status === 403) {
+    // Code und Meldung aus dem Body mitnehmen — die Entscheidung bleibt beim
+    // Server, der Builder unterscheidet damit nur Upsell von Zugriffsfehler.
+    try {
+      const body = await context.clone().json() as { error?: { code?: string; message?: string } };
+      const code = typeof body?.error?.code === 'string' ? body.error.code : undefined;
+      const message = typeof body?.error?.message === 'string' ? body.error.message : undefined;
+      if (code || message) return { kind: 'forbidden', code, message };
+    } catch {
+      // Kein lesbarer Body — dann bleibt es beim unspezifischen 403.
+    }
+    return { kind: 'forbidden' };
+  }
   if (context?.status !== 404) return mapError(error);
 
   let code: string | null = null;

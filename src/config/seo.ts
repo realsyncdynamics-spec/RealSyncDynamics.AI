@@ -295,11 +295,11 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
   // Titel und Beschreibung folgen der Startseite v3 (H1 „Ihre Ideen. In Bewegung.“,
   // Websites, KI-Agenten und Automatisierungen mit mitlaufender Kontrollschicht).
   '/': {
-    title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | RealSync Dynamics AI',
+    title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
     description:
       'Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen. Berechtigungen, Regeln und Nachweise laufen mit. Einstieg mit dem kostenlosen Website-Check.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Ihre Ideen. In Bewegung. – RealSync Dynamics AI',
+    ogTitle: 'Ihre Ideen. In Bewegung. – Sync & AI',
     ogDescription:
       'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb – mit Kontrollschicht für Berechtigungen, Regeln und Nachweise. Betrieben in der EU.',
     jsonLd: HOME_JSONLD,

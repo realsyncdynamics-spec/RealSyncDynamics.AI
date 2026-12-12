@@ -464,7 +464,7 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     status: 'preview',
     group: 'channels',
     description:
-      'Two-pane Studio unter /build (App Builder + Frontend Designer). Create/Claim plan-gated (limit.sites / siteos.builder); Publish-Berechtigung ab Starter. Publish Controller gebaut (Gate → Cloudflare-Vorschau → Produktion nur mit Owner/Admin-GO); eigene Domain, DNS und Rollback fehlen. Produktstatus bleibt Preview.',
+      'Two-pane Studio unter /build (App Builder + Frontend Designer). Create/Claim plan-gated (limit.sites / siteos.builder); Publish-Berechtigung ab Starter. Publish Controller gebaut (Gate → Cloudflare-Vorschau → Produktion nur mit Owner/Admin-GO); eigene Domain und DNS fehlen. Rückkehr zu einer der letzten 5 Production-Versionen (Owner/Admin, serverseitig, Cloudflare-Rollback) ist im Code (P1-04), aber nicht bereitgestellt und nicht produktiv verifiziert. Produktstatus bleibt Preview.',
     route: '/build',
     evidence: [
       'src/unified-entry/pages/BuildStudioPage.tsx',
@@ -474,6 +474,7 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'src/config/public-nav.ts',
       'shared/pricing.ts',
       'supabase/functions/siteos/site-entitlements.ts',
+      'supabase/functions/siteos/production-rollback.ts',
     ],
     showOnRoadmap: true,
   },

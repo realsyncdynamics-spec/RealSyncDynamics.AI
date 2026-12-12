@@ -52,6 +52,7 @@ import {
   type AgentRunRow, type CustodyEventRow, type EvaluationRow, type PublishPreviewResponse, type PublishProductionResponse, type StoredBlueprintRow,
 } from '../siteOsApi';
 import { toPageEdit, type PuckPageData } from '../editor/blueprintPuckAdapter';
+import { ProductionVersionsPanel } from './ProductionVersionsPanel';
 import type { HeroImageGenerator } from '../editor/HeroImageField';
 import {
   AssistantPanel, ConsolePanel, GovernancePanel, GovernanceStatusChip, HistoryPanel, ProblemsPanel, ProjectNav,
@@ -714,6 +715,25 @@ export default function AppBuilderWorkspacePage(): ReactElement {
         )
       )}
       {rightTab === 'problems' && <ProblemsPanel findings={findings} gate={gate} />}
+      {rightTab === 'governance' && activeTenantId && stored.project_id && (
+        <div className="mb-5">
+          <ProductionVersionsPanel
+            tenantId={activeTenantId}
+            blueprintId={stored.id}
+            refreshKey={liveDeployment?.deployment_id ?? null}
+            onRolledBack={(result) => {
+              log(
+                'ok',
+                result.already_current
+                  ? `Production unverändert: ${result.production.deployment_id} ist bereits live.`
+                  : `Production zurückgesetzt auf ${result.production.artifact_sha256.slice(0, 12)}…`,
+              );
+              setLiveDeployment(null);
+              void loadGovernance(activeTenantId, stored.blueprint.slug);
+            }}
+          />
+        </div>
+      )}
       {rightTab === 'governance' && <GovernancePanel stored={stored} local={localBlueprint} evaluations={evaluations} custody={custody} agentRuns={agentRuns} assetRef={assetRef} />}
     </div>
   );

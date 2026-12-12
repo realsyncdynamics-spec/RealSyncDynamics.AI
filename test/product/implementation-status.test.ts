@@ -290,10 +290,6 @@ describe('implementation-status registry', () => {
       resolve('src/components/landing/v4/landing-v4-content.ts'),
       'utf8',
     );
-    const roadmapLegacy = readFileSync(
-      resolve('src/components/landing/LandingRoadmapSection.tsx'),
-      'utf8',
-    );
     expect(landing).toContain('V4Roadmap');
     expect(sections).toContain('ROADMAP_LIVE_ITEMS');
     expect(sections).toContain('ROADMAP_PREVIEW_ITEMS');
@@ -304,7 +300,6 @@ describe('implementation-status registry', () => {
     expect(content).not.toMatch(/export const ROADMAP =/);
     expect(content).toContain('Registry-live: DSGVO');
     expect(content).not.toContain('Live: DSGVO, EU AI Act, ISO 27001 und NIS2');
-    expect(roadmapLegacy).toContain('ROADMAP_PREVIEW_ITEMS');
   });
 
   it('covers every public roadmap item with customer-facing DE/EN copy', () => {

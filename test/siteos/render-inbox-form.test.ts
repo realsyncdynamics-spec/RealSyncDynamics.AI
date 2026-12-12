@@ -127,6 +127,21 @@ describe('renderForm mit Anfragen-Eingang', () => {
     expect(injected).not.toContain('"><script>');
   });
 
+  it('R9 nonce als UUID, Widget-Reset gezielt je Formular (Siteverify-Vertrag)', () => {
+    const bp = blueprint();
+    const page = pageWithForm(bp);
+    const html = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '0x4AAAAAAAtestKey' } });
+    // Siteverify verlangt idempotency_key als UUID → nonce als UUID v4 (mit Fallback ohne randomUUID).
+    expect(html).toContain('crypto.randomUUID');
+    expect(html).toContain('a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;');
+    // Kein globales reset() ohne Kennung mehr: das würde auf Seiten mit mehreren Formularen das erste Widget treffen.
+    expect(html).not.toContain('window.turnstile.reset();');
+    expect(html).toContain('box.setAttribute("data-ts-id",String(wid))');
+    expect(html).toContain('window.turnstile.reset(id)');
+    // Erfolg und Fehler setzen beide das Widget des eigenen Formulars zurück.
+    expect(html.match(/tsReset\(f\);/g)?.length).toBe(2);
+  });
+
   it('R4 ungültige Optionen → keine Anbindung (fail-closed)', () => {
     expect(normalizeInboxOptions({ siteRef: SITE_REF, endpoint: 'http://unsicher.example/x' })).toBeUndefined();
     expect(normalizeInboxOptions({ siteRef: 'kaputt"', endpoint: ENDPOINT })).toBeUndefined();

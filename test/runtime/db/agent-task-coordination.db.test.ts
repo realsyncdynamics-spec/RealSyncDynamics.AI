@@ -148,4 +148,64 @@ d('M6 agent_tasks Koordination', () => {
     const ev = await q(`SELECT 1 FROM public.agent_events WHERE subject_id=$1 AND event_type='task.moved'`, [t]);
     expect(ev.rowCount).toBe(2);
   });
+
+it('move: offene Abhängigkeit blockiert in_review und done, in_progress bleibt erlaubt', async () => {
+  const pred = await task('nova');
+  const succ = await task('mira', { deps: [pred] });
+  const evidence = JSON.stringify([{ kind: 'note', ref: 'dsfa' }]);
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [succ])))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'done',$2::jsonb)`, [succ, evidence])))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_progress')`, [succ]));
+  expect((await q(`SELECT board_status FROM public.agent_tasks WHERE id=$1`, [succ])).rows[0])
+    .toEqual({ board_status: 'in_progress' });
+});
+
+it('move: erledigte Abhängigkeit erlaubt in_review, done ohne Nachweis bleibt gesperrt', async () => {
+  const pred = await task('nova');
+  const succ = await task('mira', { deps: [pred] });
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'done',$2::jsonb)`, [pred, JSON.stringify([{ kind: 'dsfa', ref: 'ok' }])]));
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [succ]));
+  expect((await q(`SELECT board_status FROM public.agent_tasks WHERE id=$1`, [succ])).rows[0])
+    .toEqual({ board_status: 'in_review' });
+  const fresh = await task('lea');
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'done')`, [fresh]))).rejects.toThrow(/Prüfnachweis/);
+});
+
+it('move: mehrere Abhängigkeiten müssen alle erledigt sein', async () => {
+  const a = await task('nova');
+  const b = await task('data');
+  const succ = await task('mira', { deps: [a, b] });
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'done',$2::jsonb)`, [a, JSON.stringify([{ kind: 'dsfa', ref: 'a' }])]));
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [succ])))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'done',$2::jsonb)`, [b, JSON.stringify([{ kind: 'dsfa', ref: 'b' }])]));
+  await asKeep(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [succ]));
+  expect((await q(`SELECT board_status FROM public.agent_tasks WHERE id=$1`, [succ])).rows[0])
+    .toEqual({ board_status: 'in_review' });
+});
+
+it('move: gelöschte Abhängigkeit sperrt, fremder Mandant und abgelehnter Übergang bleiben ohne task.moved', async () => {
+  const pred = await task('nova');
+  const succ = await task('mira', { deps: [pred] });
+  await q(`DELETE FROM public.agent_tasks WHERE id=$1`, [pred]);
+  const before = await q<{ n: string }>(`SELECT count(*)::text n FROM public.agent_events WHERE subject_id=$1 AND event_type='task.moved'`, [succ]);
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [succ])))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+  const after = await q<{ n: string }>(`SELECT count(*)::text n FROM public.agent_events WHERE subject_id=$1 AND event_type='task.moved'`, [succ]);
+  expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
+  const foreign = await task('z', { tenant: ids.tB });
+  await expect(as(ids.uA, () => q(`SELECT public.move_agent_task($1,'in_review')`, [foreign]))).rejects.toThrow(/Owner\/Admin/);
+});
+
+it('direktes UPDATE umgeht die RPC nicht: Trigger sperrt in_review und done', async () => {
+  const pred = await task('nova');
+  const succ = await task('mira', { deps: [pred] });
+  await expect(tryq(`UPDATE public.agent_tasks SET board_status='in_review' WHERE id=$1`, [succ]))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+  await expect(tryq(`UPDATE public.agent_tasks SET status='done', evidence=$2::jsonb WHERE id=$1`, [succ, JSON.stringify([{ kind: 'note', ref: 'x' }])]))
+    .rejects.toThrow(/Abhängigkeit ist nicht erledigt/);
+});
+
 });

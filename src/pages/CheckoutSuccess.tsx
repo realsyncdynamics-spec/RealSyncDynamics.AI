@@ -5,6 +5,7 @@ import { useTenant } from '../core/access/TenantProvider';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { getSupabaseUrl } from '../lib/supabaseUrl';
 import { invalidateEntitlementsCache } from '../core/billing/useEntitlements';
+import { takePublishReturn } from '../features/siteos/publishUpsell';
 
 /**
  * /checkout/success — Stripe success_url landet hier mit session_id + plan_key.
@@ -185,14 +186,21 @@ export function CheckoutSuccess() {
           return;
         }
 
-        setStatusText('Weiterleitung zum Dashboard …');
+        // M1 L3: Kam der Kauf aus dem Builder („Veröffentlichen" ohne
+        // siteos.publish) und gewährt der Plan das Recht, geht es zurück in
+        // genau diesen Builder; dort werden die Rechte neu geladen. Sonst
+        // bleibt es bei der Freigabe 2026-09-01: /app/dashboard.
+        const builderReturn = takePublishReturn(planKey);
+        setStatusText(builderReturn ? 'Weiterleitung zurück in den Builder …' : 'Weiterleitung zum Dashboard …');
         setLoading(false);
 
-        // Freigabe 2026-09-01: Nach dem Kauf → /app/dashboard (nicht /app/billing).
         setTimeout(() => {
-          if (!cancelled) {
-            goDashboardSynced(subId ?? 'synced', plan);
+          if (cancelled) return;
+          if (builderReturn) {
+            navigate(builderReturn);
+            return;
           }
+          goDashboardSynced(subId ?? 'synced', plan);
         }, 1200);
       } catch (err) {
         if (cancelled) return;

@@ -40,7 +40,7 @@ jobs:
       # Voller Verlauf: Der Guard vergleicht gegen den AKTUELLEN Stand des
       # Zielzweigs, nicht gegen die PR-Basis. Genau diese Unterscheidung ist
       # der Kern — #1131/#1124 waren gegen ihre jeweilige Basis korrekt.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 

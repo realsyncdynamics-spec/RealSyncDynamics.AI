@@ -67,7 +67,7 @@ jobs:
       # übrigen Workflows). Ein beweglicher Tag wäre eine Lieferkette, die
       # sich unter der Hand ändern kann.
       - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
 
       - name: CodeQL initialisieren
         uses: github/codeql-action/init@42947a340483f03ba47bb1a039b2c519aab3df85 # v3.37.8

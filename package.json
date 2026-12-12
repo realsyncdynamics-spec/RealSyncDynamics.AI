@@ -44,6 +44,7 @@
     "check:edge-syntax": "node scripts/check-edge-function-syntax.mjs",
     "check:edge-refs": "node scripts/check-edge-function-refs.mjs",
     "check:migration-collisions": "node scripts/check-migration-collisions.mjs",
+    "check:migration-rollbacks": "node scripts/check-migration-rollbacks.mjs",
     "qa:skills": "tsx scripts/qa-skills-smoke.ts",
     "qa:governance": "tsx scripts/qa-governance-test.ts",
     "qa:governance-test": "tsx scripts/qa-governance-test.ts",
@@ -64,7 +65,8 @@
     "check:dead": "node scripts/check-dead-code.mjs",
     "check:fabrication": "node scripts/check-fabricated-results.mjs",
     "check:dashboard": "node scripts/check-dashboard-actions.mjs",
-    "migrate:rename": "node scripts/rename-migration.mjs"
+    "migrate:rename": "node scripts/rename-migration.mjs",
+    "migrate:rollback-skeleton": "node scripts/generate-migration-rollback.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

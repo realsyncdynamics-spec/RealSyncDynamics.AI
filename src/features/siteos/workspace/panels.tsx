@@ -594,7 +594,7 @@ export function GovernancePanel(props: {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-black/45">Auslieferung: kein Pfad vorhanden. Eine Bewertung ist keine Veröffentlichung.</p>
+        <p className="mt-2 text-black/45">Eine Bewertung ist keine Veröffentlichung. Ausgeliefert wird nur über „Vorschau bereitstellen“ und „Live veröffentlichen“ in der Kopfzeile.</p>
       </div>
       <div>
         <div className={SECTION_LABEL}>Agenten ({agentRuns.length})</div>

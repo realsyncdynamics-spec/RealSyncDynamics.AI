@@ -448,3 +448,52 @@ describe('GovernanceBrowserShell — Aufgaben-Tabs', () => {
     expect(screen.getByRole('dialog', { name: 'Command Center' })).toBeInTheDocument();
   });
 });
+
+// AP-WS2 / E-WS1: Assistent, Aktionen und Browser-Runtime in einem Panel.
+describe('GovernanceBrowserShell — SYNC-Panel', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    tenantState.id = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('öffnet ein Panel mit Abschnitten und behält den Assistenten beim Wechsel', () => {
+    renderShell('/app/voice');
+    expect(screen.queryByTestId('sync-agent-panel')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Assistent' }));
+    const panel = screen.getByTestId('sync-agent-panel');
+    expect(within(panel).getByRole('tab', { name: 'Assistent' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('assistant')).toBeVisible();
+
+    fireEvent.click(within(panel).getByRole('tab', { name: 'Aktionen' }));
+    expect(within(panel).getByText(/Aktionen brauchen einen Mandanten/)).toBeInTheDocument();
+    // Assistent bleibt gemountet (versteckt): kein Verlust des Gesprächs.
+    expect(screen.getByTestId('assistant')).not.toBeVisible();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'SYNC schließen' }));
+    expect(screen.queryByTestId('sync-agent-panel')).not.toBeInTheDocument();
+  });
+
+  it('schließt das Panel beim zweiten Klick auf denselben Schalter', () => {
+    renderShell('/app/voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Assistent' }));
+    expect(screen.getByTestId('sync-agent-panel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Assistent' }));
+    expect(screen.queryByTestId('sync-agent-panel')).not.toBeInTheDocument();
+  });
+});

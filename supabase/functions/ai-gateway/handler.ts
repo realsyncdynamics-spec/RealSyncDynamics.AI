@@ -91,13 +91,30 @@ import {
 } from '../_shared/aiGateway/callEvidence.ts';
 import { serviceTenantFrom, verifyTenantAssertion } from '../_shared/aiGateway/serviceTenant.ts';
 import { sha256Hex } from '../_shared/hash.ts';
+import {
+  IMAGE_FEATURE,
+  IMAGE_MAX_BYTES,
+  IMAGE_MODEL_PROFILE,
+  IMAGE_OP,
+  IMAGE_TASK_TYPE,
+  ImageProviderError,
+  bytesToBase64,
+  parseImageRequest,
+  sha256HexBytes,
+  type ImageProviderLike,
+} from '../_shared/aiGateway/imageGeneration.ts';
+import {
+  AI_IMAGE_DESCRIPTION,
+  ImageFormatError,
+  embedXmpInJpeg,
+} from '../_shared/aiGateway/imageProvenance.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { decideKillSwitch, KILL_SWITCH_REASON, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 export type { AiEvidenceEventInsert };
 export const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
 
-const ALLOWED_OPS = new Set(['health', 'generate', 'extract_json', 'embed', 'stream']);
+const ALLOWED_OPS = new Set(['health', 'generate', 'extract_json', 'embed', 'stream', IMAGE_OP]);
 
 // ── Abhängigkeiten ──────────────────────────────────────────────────
 
@@ -311,6 +328,13 @@ export interface GatewayHandlerDeps {
    * Gilt auch für mandantenlose Service-Aufrufe (tenant_id null, globale Kette).
    */
   recordEvidence?: (entry: AiEvidenceEventInsert) => Promise<void>;
+  /**
+   * Bildanbieter für `op: 'generate_image'` (M6). Response = nicht
+   * konfiguriert (z. B. 503 NEBIUS_NOT_CONFIGURED). Fehlt die Abhängigkeit,
+   * antwortet der Bildpfad 503 IMAGE_PROVIDER_UNAVAILABLE — nach PDP und
+   * Evidence-Reservierung, mit Abschluss `ai:call_failed`.
+   */
+  buildImageProvider?: () => Promise<ImageProviderLike | Response>;
   /** Rate-Limit-Speicher; Default: modulweite Maps (pro Isolate). */
   minuteWindows?: Map<string, WindowState>;
   hourWindows?: Map<string, WindowState>;
@@ -386,7 +410,8 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     if (auth instanceof Response) return auth;
 
     let builderEntitled = false;
-    if (feature === BUILDER_FEATURE) {
+    // Bildgenerierung (M6) gehört zum Builder und braucht dasselbe Entitlement.
+    if (feature === BUILDER_FEATURE || feature === IMAGE_FEATURE) {
       const gate = await deps.gateBuilder(auth.admin, auth.tenantId);
       if (gate) return gate;
       builderEntitled = true;
@@ -577,6 +602,8 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     errorCode?: string | null;
     requestId: string;
     latencyMs: number;
+    /** Medien-Ausgabe (nur `generate_image`): Prüfsumme der ausgelieferten Bytes. */
+    output?: { kind: 'image'; sha256: string; bytes: number } | null;
   }
 
   async function evidenceRow(
@@ -611,6 +638,7 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       requestId: outcome.requestId,
       latencyMs: outcome.latencyMs,
       input: request.input,
+      output: outcome.output ?? null,
     });
   }
 
@@ -985,6 +1013,8 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       return jsonResponse({ ...health, ok: health.ok }, 200, corsHeaders);
     }
 
+    if (op === IMAGE_OP) return await handleImage(req, body, principal, feature);
+
     const raw = body as unknown as AiGatewayRequest;
     if (!raw.feature || !raw.task_type || !raw.model_profile || raw.input === undefined || raw.input === null || raw.input === '') {
       return jsonError(400, 'BAD_REQUEST', 'feature, task_type, model_profile and input are required', corsHeaders);
@@ -1041,6 +1071,121 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     }
     await releaseQuota(principal, g, 'BAD_REQUEST');
     return jsonError(400, 'BAD_REQUEST', `unknown op: ${op}`, corsHeaders);
+  }
+
+  // ── Bildgenerierung (M6): op 'generate_image' ──────────────────────
+  //
+  // Gleiche Kette wie Text: Principal (inkl. Entitlement siteos.builder) →
+  // Eingabe prüfen → Ratenlimit (Feature-Bucket siteos_image) → PDP →
+  // Evidence-Reservierung (fail-closed) → Anbieter → XMP-Kennzeichnung →
+  // Verbrauch → Evidence-Abschluss mit output_sha256.
+  //
+  // Abweichung zu Text, bewusst fail-closed: Scheitert der Evidence-
+  // Abschluss, wird das Bild NICHT ausgeliefert (503 EVIDENCE_INCOMPLETE).
+  // Ohne Abschluss mit Prüfsumme könnte siteos/edit das Bild ohnehin nicht
+  // übernehmen — ein ausgeliefertes, nicht belegbares Bild wäre nur eine
+  // Einladung, es am Prüfpfad vorbei zu verwenden.
+
+  async function handleImage(req: Request, body: Record<string, unknown>, principal: Principal, feature: string): Promise<Response> {
+    if (feature !== IMAGE_FEATURE) {
+      return jsonError(400, 'BAD_REQUEST', `op ${IMAGE_OP} requires feature ${IMAGE_FEATURE}`, corsHeaders);
+    }
+    // Nur der Nutzerpfad: Bilder entstehen im Builder durch einen Menschen.
+    if (principal.kind !== 'user') {
+      return jsonError(403, 'FORBIDDEN', `op ${IMAGE_OP} is only available to signed-in users`, corsHeaders);
+    }
+    const parsed = parseImageRequest(body);
+    if (isRejection(parsed)) return reject(parsed);
+
+    const limited = await enforceRateLimit(req, principal, IMAGE_FEATURE);
+    if (limited) return limited;
+
+    // Pseudo-Anfrage für PDP und Prüfpfad. `input` wird nur gehasht.
+    const request = {
+      feature: IMAGE_FEATURE,
+      task_type: IMAGE_TASK_TYPE,
+      model_profile: IMAGE_MODEL_PROFILE,
+      input: parsed.prompt,
+    } as unknown as AiGatewayRequest;
+
+    logAccess(principal, '/', request);
+
+    const g = await govern(principal, '/', IMAGE_OP, request);
+    if (g instanceof Response) return g;
+
+    const provider = deps.buildImageProvider ? await deps.buildImageProvider() : null;
+    if (!provider || provider instanceof Response) {
+      const code = provider ? (await errorCodeOf(provider)) ?? 'IMAGE_PROVIDER_UNAVAILABLE' : 'IMAGE_PROVIDER_UNAVAILABLE';
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, code));
+      return provider ?? jsonError(503, 'IMAGE_PROVIDER_UNAVAILABLE', 'Bildgenerierung ist nicht konfiguriert.', corsHeaders);
+    }
+
+    const createdAt = new Date(wallClock()).toISOString();
+    let bytes: Uint8Array;
+    let model = provider.model;
+    let providerId = provider.id;
+    try {
+      const result = await provider.generateImage({
+        prompt: parsed.prompt,
+        width: parsed.width,
+        height: parsed.height,
+        requestId: g.requestId,
+      });
+      model = result.model;
+      providerId = result.provider;
+      bytes = embedXmpInJpeg(result.bytes, { provider: providerId, model, requestId: g.requestId, createdAt });
+    } catch (error) {
+      const code = error instanceof ImageProviderError ? error.code
+        : error instanceof ImageFormatError ? 'IMAGE_FORMAT_INVALID'
+        : mapGatewayError(error).code;
+      const status = error instanceof ImageProviderError ? error.status : error instanceof ImageFormatError ? 502 : mapGatewayError(error).status;
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, code));
+      return jsonError(status, code, error instanceof Error ? error.message : String(error), corsHeaders);
+    }
+
+    if (bytes.length > IMAGE_MAX_BYTES) {
+      await releaseQuota(principal, g, 'IMAGE_TOO_LARGE');
+      await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, failedOutcome(g, 'IMAGE_TOO_LARGE'));
+      return jsonError(502, 'IMAGE_TOO_LARGE', `generated image exceeds ${IMAGE_MAX_BYTES} bytes`, corsHeaders);
+    }
+
+    const sha256 = await sha256HexBytes(bytes);
+    // Mit D2-Reservierung: settle bucht den Aufruf (ohne Tokens), sonst klassisch buchen.
+    await settleOrBook(principal, g, '/', IMAGE_FEATURE, null);
+    const outcome = completedOutcome(g, { provider: providerId, model }, request);
+    const ok = await finalizeEvidence(principal, '/', IMAGE_OP, request, g.target, {
+      ...outcome,
+      output: { kind: 'image', sha256, bytes: bytes.length },
+    });
+    if (!ok) {
+      return jsonError(503, 'EVIDENCE_INCOMPLETE', 'Bild verworfen: Der Prüfpfad konnte nicht abgeschlossen werden.', corsHeaders);
+    }
+
+    return jsonResponse({
+      ok: true,
+      request_id: g.requestId,
+      image: {
+        mime: 'image/jpeg',
+        data_uri: `data:image/jpeg;base64,${bytesToBase64(bytes)}`,
+        sha256,
+        bytes: bytes.length,
+        width: parsed.width,
+        height: parsed.height,
+        ratio: parsed.ratio,
+        alt: parsed.alt,
+      },
+      provenance: {
+        digitalSourceType: 'trainedAlgorithmicMedia',
+        provider: providerId,
+        model,
+        requestId: g.requestId,
+        createdAt,
+      },
+      label: AI_IMAGE_DESCRIPTION,
+      ...(g.governance ? { governance: g.governance } : {}),
+    }, 200, corsHeaders);
   }
 
   // ── OpenAI-kompatibel: POST /v1/chat/completions ───────────────────

@@ -2,7 +2,7 @@
 -- NICHT OHNE FREIGABE ausführen. Vorher den Zeitplan zurücknehmen:
 -- supabase/rollback/20261207191600_site_inquiry_retention_cron.sql.
 --
--- Wirkung: Stellt den Stand nach 20261207143000_site_inbox.sql wieder her.
+-- Wirkung: Stellt den Stand nach 20261207150500_site_inbox.sql wieder her.
 --   * `delete_after` bestehender Anfragen bleibt, wie es ist (keine Löschung,
 --     keine Neuberechnung). Neue Anfragen erhalten wieder den Spalten-Default
 --     (180 Tage).
@@ -23,7 +23,7 @@ DROP FUNCTION IF EXISTS public.site_inbox_bindings_retention_changed();
 DROP FUNCTION IF EXISTS public.site_inquiry_retention_status();
 DROP FUNCTION IF EXISTS public.site_inbox_audit(UUID, TEXT, JSONB);
 
--- Löschlauf in der Fassung aus 20261207143000 (ohne Protokoll-Markierung).
+-- Löschlauf in der Fassung aus 20261207150500 (ohne Protokoll-Markierung).
 CREATE OR REPLACE FUNCTION public.purge_expired_site_inquiries()
 RETURNS INTEGER
 LANGUAGE plpgsql

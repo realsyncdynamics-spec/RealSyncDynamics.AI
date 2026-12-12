@@ -1,7 +1,7 @@
 -- P1-09: Täglicher Löschlauf für Anfragen (SYNC Pages) einplanen (pg_cron).
 --
 -- STATUS: NICHT OHNE FREIGABE anwenden (AGENTS.md → Freigaben). Erst nach
--- 20261207143000_site_inbox.sql und 20261207191500_site_inquiry_retention.sql.
+-- 20261207150500_site_inbox.sql und 20261207191500_site_inquiry_retention.sql.
 -- Rollback: supabase/rollback/20261207191600_site_inquiry_retention_cron.sql.
 --
 -- Eigene Migration (Muster: 20261015130000_funnel_lead_retention_cron.sql),

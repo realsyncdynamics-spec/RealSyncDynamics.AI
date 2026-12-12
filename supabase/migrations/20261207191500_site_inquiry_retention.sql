@@ -1,5 +1,5 @@
 -- P1-09: Löschkonzept für Anfragen (SYNC Pages).
--- ADDITIV. Baut auf 20261207143000_site_inbox.sql (P1-01) auf.
+-- ADDITIV. Baut auf 20261207150500_site_inbox.sql (P1-01) auf.
 --
 -- STATUS: NICHT OHNE FREIGABE anwenden (AGENTS.md → Freigaben). Rollback:
 -- supabase/rollback/20261207191500_site_inquiry_retention.sql.

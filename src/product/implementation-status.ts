@@ -542,6 +542,12 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     evidence: ['src/pages/LogoutPage.tsx'],
     showOnRoadmap: false,
   },
+  // P1-03 (Stand 07.12.2026, nicht deployt, Migration 20261207170000 nicht
+  // angewendet): Cloudflare Pages Custom Domains API im Code, Status nur aus
+  // Cloudflare, Schreibsperre für Mandanten, site-inbox auf verifizierten
+  // Kundendomains. Bleibt preview, bis Token, Turnstile-Hostnamen und ein
+  // realer Domain-Durchlauf nachgewiesen sind. Öffentlicher Text unverändert
+  // (Claims nur mit Freigabe).
   {
     id: 'tenant-custom-domain',
     name: 'Customer Domain ↔ Dashboard',
@@ -554,6 +560,10 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'src/features/website-operations/DomainManager.tsx',
       'src/features/website-operations/TenantCustomDomainPanel.tsx',
       'supabase/functions/website-domain-manager',
+      'supabase/migrations/20261207170000_website_domains_server_managed.sql',
+      'supabase/functions/site-inbox/turnstile.ts',
+      'test/edge/website-domain-manager.test.ts',
+      'test/runtime/db/website-domains-server-managed.db.test.ts',
     ],
     showOnRoadmap: true,
   },
@@ -824,6 +834,25 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'test/features/governance/dashboard/dashboard-command-center-surface.test.ts',
     ],
     showOnRoadmap: true,
+  },
+  {
+    id: 'sync-pages-inbox',
+    name: 'SYNC Pages — Anfragen-Inbox',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Formulare veröffentlichter Seiten (Kontakt, Terminwunsch) senden an die Edge Function `site-inbox`; Mandant/Projekt nur serverseitig aus dem Site-Schlüssel, Turnstile Pflicht (ohne Secret abgelehnt), Honeypot, Größen- und Rate-Limits, Einwilligung laut veröffentlichtem Blueprint. Liste unter /app/anfragen. Noch nicht in Betrieb: Migration nicht angewendet, Function nicht deployt, Turnstile-Schlüssel nicht gesetzt; keine E-Mail-Benachrichtigung (Mailweg offen).',
+    route: '/app/anfragen',
+    evidence: [
+      'supabase/functions/site-inbox/handler.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'supabase/migrations/20261207150500_site_inbox.sql',
+      'packages/siteos-core/src/render/renderer.ts',
+      'src/features/site-inbox/SiteInboxView.tsx',
+      'test/edge/site-inbox.test.ts',
+      'test/siteos/render-inbox-form.test.ts',
+    ],
+    showOnRoadmap: false,
   },
 ] as const;
 

@@ -13,13 +13,13 @@
 |---|---:|---|
 | AKTIV | 155 | Deployt **und** mit mindestens einem Caller/Trigger im Repo (invoke/fetch/cron/function-call/public) |
 | DEPLOYT-OHNE-CALLER | 44 | Deployt, aber kein Code-Caller im Repo gefunden → Pruef-Kandidat fuer #16 (nicht automatisch „tot") |
-| REPO-ONLY (nicht deployt) | 7 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
+| REPO-ONLY (nicht deployt) | 8 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
 | DRIFT: deployt ohne Quelle | 0 | In Prod-Liste, aber kein Verzeichnis (sollte 0 sein — sonst Drift-Guard) |
-| **Summe** | **206** | Vereinigung aus Prod-Liste (199) und Verzeichnissen (206) |
+| **Summe** | **207** | Vereinigung aus Prod-Liste (199) und Verzeichnissen (207) |
 
 ### Einordnung
 
-- ⚠️ Repo und Produktion weichen ab (7 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
+- ⚠️ Repo und Produktion weichen ab (8 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
 - **Grenze der Repo-Sicht:** Cron-Jobs, die nur in der Produktions-DB angelegt wurden (nicht in `supabase/migrations/`), externe Webhook-Ziele und manuelle Aufrufe sind hier unsichtbar. Vor #16 deshalb `cron.job`, die Aufruf-Logs und die Webhook-Konfiguration der Anbieter gegenpruefen.
 - Das einzige verbleibende „tot?"-Signal ist **DEPLOYT-OHNE-CALLER** (44): deployt, aber im Repo ruft nichts sie auf. Das ist die Arbeitsliste fuer #16 — **nicht** eine Loeschfreigabe. Vor jeder Deprecation gilt weiterhin: fetch- *und* invoke-bewusst gegenpruefen, Out-of-band-/Admin-Nutzung ausschliessen.
 - Alle oeffentlichen Functions (`verify_jwt=false`, z. B. Webhooks von Stripe/Shopify/Telegram) tragen den Trigger `public/webhook` und zaehlen damit als AKTIV, auch ohne internen Caller.
@@ -77,7 +77,7 @@
 | `cloudflare-deployer` | Website/Betrieb | kein interner Caller/Trigger |
 | `hostinger-agent-brief` | Website/Betrieb | kein interner Caller/Trigger |
 
-## REPO-ONLY — im Repo, nicht in der Prod-Liste (7)
+## REPO-ONLY — im Repo, nicht in der Prod-Liste (8)
 
 | Function | Cluster | Erreichbarkeit |
 |---|---|---|
@@ -85,6 +85,7 @@
 | `checkout-voice-agent` | Billing/Stripe | frontend-invoke |
 | `platform-intelligence-orchestrator` | Sonstige | — |
 | `public-platform-stats` | Sonstige | public/webhook |
+| `site-inbox` | Sonstige | function-call, public/webhook |
 | `workspace-approvals` | Sonstige | public/webhook |
 | `workspace-events` | Sonstige | public/webhook |
 | `workspace-execute` | Sonstige | public/webhook |
@@ -129,7 +130,7 @@
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
-| `ai-gateway` | AKTIV | frontend-fetch, frontend-wrapper, function-call |
+| `ai-gateway` | AKTIV | frontend-invoke, frontend-fetch, frontend-wrapper, function-call |
 | `ai-invoke` | AKTIV | frontend-invoke, frontend-fetch |
 | `ai-os-control` | AKTIV | frontend-invoke |
 | `classify-document` | AKTIV | frontend-invoke |
@@ -377,7 +378,7 @@
 | `social-orchestrator-persistence` | AKTIV | frontend-invoke |
 | `social-publisher-worker` | DEPLOYT-OHNE-CALLER | — |
 
-### Sonstige (26)
+### Sonstige (27)
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
@@ -400,6 +401,7 @@
 | `public-platform-stats` | REPO-ONLY (nicht deployt) | public/webhook |
 | `report-generator` | DEPLOYT-OHNE-CALLER | — |
 | `save-company-profile` | AKTIV | frontend-wrapper |
+| `site-inbox` | REPO-ONLY (nicht deployt) | function-call, public/webhook |
 | `siteos` | AKTIV | frontend-invoke, frontend-wrapper |
 | `skills` | DEPLOYT-OHNE-CALLER | — |
 | `sub-processor-notify` | AKTIV | cron, public/webhook |
@@ -431,4 +433,4 @@
 
 ---
 
-_Erzeugt am 2026-12-05 · 206 Functions · 155 AKTIV · 44 ohne Caller._
+_Erzeugt am 2026-12-12 · 207 Functions · 155 AKTIV · 44 ohne Caller._

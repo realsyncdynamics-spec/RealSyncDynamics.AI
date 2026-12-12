@@ -1,141 +1,120 @@
 /**
- * Eine Fremddomain darf nicht als verwaltete Subdomain durchgehen.
+ * Eine Fremddomain darf nicht als verwaltete Subdomain durchgehen — und
+ * kein oeffentlicher DNS-Lookup darf eine Domain aktivieren.
  *
- * ## Der Befund
+ * ## Der Befund (2026-09-20)
  *
- * Gemessen am 2026-09-20 auf `main`: `website-domain-manager` entschied an
- * zwei Stellen mit
+ * `website-domain-manager` entschied mit
  *
  * ```ts
  * domain.endsWith('realsyncdynamicsai.de')
  * ```
  *
  * ob eine Domain zu unserer Zone gehoert — ohne fuehrenden Punkt. Damit
- * galten auch `xrealsyncdynamicsai.de`, `boesrealsyncdynamicsai.de` und
- * `meine-realsyncdynamicsai.de` als verwaltet. Solche Domains kann jeder
- * registrieren, und wer sie registriert, kontrolliert ihr DNS.
+ * galten auch `xrealsyncdynamicsai.de` oder `meine-realsyncdynamicsai.de` als
+ * verwaltet, bestanden einen reinen DNS-Aufloese-Check und konnten
+ * `cloudflare_status: 'active'` erhalten.
  *
- * Die beiden Stellen:
+ * ## Stand P1-03 (2026-12-07)
  *
- * | Funktion | Entscheidung |
- * |---|---|
- * | `connectDomain` | `domain_type`: `'subdomain'` statt `'custom'` |
- * | `validateDomain` | ob `cloudflare_status` auf `'active'` darf |
- *
- * `checkDNSPropagation` fragt echtes DNS ab, prueft aber nur, ob der Name
- * ueberhaupt aufloest — was fuer eine selbst registrierte Domain immer gilt.
- * Zusammen hob das die Regel im Dateikopf auf: „validate-domain must NOT mark
- * custom domains as cloudflare_status=active based on a public DNS lookup
- * alone." Eine Domain-Anbindung ohne tatsaechliche Verifikation.
- *
- * ## Warum am Quelltext geprueft wird
- *
- * Das Laufzeitverhalten ist aus Vitest nicht pruefbar: die Function importiert
- * `jsr:@supabase/supabase-js`, und `vitest.config.ts` loest `jsr:`-Spezifier
- * nicht auf. Dasselbe Verfahren wie in
- * `test/security/cloudflare-deployer-auth.test.ts`.
+ * Die Function wurde auf die Cloudflare Pages Custom Domains API umgestellt
+ * (handler.ts / domains.ts). Die Zusicherungen bleiben, jetzt am Verhalten
+ * geprueft (domains.ts ist Deno-frei):
+ *   * Zonenpruefung mit Punkt-Grenze, kleingeschrieben.
+ *   * Eigene Zone wird als Kundendomain abgelehnt (kein Kapern eigener
+ *     Subdomains ueber ein Kunden-Pages-Projekt).
+ *   * Es gibt keinen DNS-Lookup mehr, der einen Status setzt; „active“ kommt
+ *     ausschliesslich aus der Cloudflare-Antwort.
+ *   * Eine Schreibweise fuer alle DB-Zugriffe (`website_domains.domain` ist
+ *     case-sensitiv UNIQUE, DNS nicht).
  */
 
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  isManagedDomain,
+  mapCloudflareDomain,
+  MANAGED_ZONE,
+  normalizeDomain,
+  validateCustomDomain,
+} from '../../supabase/functions/website-domain-manager/domains';
 
 const ROOT = resolve(__dirname, '../..');
-const QUELLE = readFileSync(
-  resolve(ROOT, 'supabase/functions/website-domain-manager/index.ts'),
-  'utf8',
-);
-
-/** Kommentarfrei — die Zusicherungen gelten dem Code, nicht der Prosa. */
-const code = QUELLE
+const DIR = resolve(ROOT, 'supabase/functions/website-domain-manager');
+const code = ['index.ts', 'handler.ts', 'domains.ts', 'cloudflare-domains.ts', 'repo.ts']
+  .map((f) => readFileSync(resolve(DIR, f), 'utf8'))
+  .join('\n')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 describe('website-domain-manager: die Zonenpruefung hat eine Punkt-Grenze', () => {
-  it('prueft nicht mehr ohne fuehrenden Punkt', () => {
-    // Genau diese Form war der Fehler. Sie darf im Code nicht wieder
-    // auftauchen — auch nicht an einer dritten Stelle.
+  it('prueft nicht ohne fuehrenden Punkt', () => {
     expect(code).not.toMatch(/endsWith\(\s*['"`]realsyncdynamicsai\.de['"`]\s*\)/);
   });
 
   it('fuehrt die Zone an genau einer Stelle', () => {
+    expect(MANAGED_ZONE).toBe('realsyncdynamicsai.de');
     const treffer = code.match(/MANAGED_ZONE\s*=\s*'realsyncdynamicsai\.de'/g) ?? [];
-    expect(treffer.length, 'Zone mehrfach oder gar nicht definiert').toBe(1);
+    expect(treffer.length).toBe(1);
   });
 
-  it('vergleicht auf Gleichheit ODER auf Punkt plus Zone', () => {
-    expect(code).toContain('host === MANAGED_ZONE');
-    expect(code).toContain('host.endsWith(`.${MANAGED_ZONE}`)');
-  });
-
-  it('normalisiert vor dem Vergleich', () => {
-    // DNS unterscheidet nicht zwischen Gross- und Kleinschreibung, `endsWith`
-    // schon. Ohne `toLowerCase()` wuerde `APP.REALSYNCDYNAMICSAI.DE` als
-    // Fremddomain gelten — sicher, aber inkonsistent.
-    expect(code).toMatch(/domain\.trim\(\)\.toLowerCase\(\)/);
+  it('Gleichheit ODER Punkt plus Zone, unabhaengig von Gross-/Kleinschreibung', () => {
+    expect(isManagedDomain('realsyncdynamicsai.de')).toBe(true);
+    expect(isManagedDomain('app.realsyncdynamicsai.de')).toBe(true);
+    expect(isManagedDomain(' APP.REALSYNCDYNAMICSAI.DE ')).toBe(true);
+    expect(isManagedDomain('xrealsyncdynamicsai.de')).toBe(false);
+    expect(isManagedDomain('meine-realsyncdynamicsai.de')).toBe(false);
+    expect(isManagedDomain('realsyncdynamicsai.de.evil.example')).toBe(false);
   });
 });
 
-describe('website-domain-manager: beide Entscheidungen nutzen dieselbe Pruefung', () => {
-  it('connectDomain leitet den Domain-Typ daraus ab', () => {
-    expect(code).toContain('const isSubdomain = isManagedDomain(domain)');
+describe('website-domain-manager: eigene Zone ist keine Kundendomain', () => {
+  it('lehnt die eigene Zone und ihre Subdomains ab', () => {
+    for (const d of ['realsyncdynamicsai.de', 'www.realsyncdynamicsai.de', 'APP.realsyncdynamicsai.de']) {
+      const r = validateCustomDomain(d);
+      expect(r.ok, d).toBe(false);
+      if (!r.ok) expect(r.code).toBe('MANAGED_ZONE_NOT_ALLOWED');
+    }
   });
 
-  it('validateDomain leitet die Aktivierbarkeit daraus ab', () => {
-    expect(code).toContain('const isManagedSubdomain = isManagedDomain(domain)');
-  });
-
-  it('es gibt genau eine Pruefung, nicht zwei nebeneinander', () => {
-    const definitionen = code.match(/function isManagedDomain\(/g) ?? [];
-    expect(definitionen.length).toBe(1);
-    const aufrufe = code.match(/isManagedDomain\(domain\)/g) ?? [];
-    expect(aufrufe.length, 'beide Aufrufstellen muessen den Helfer nutzen').toBe(2);
+  it('Fremddomains mit unserem Namen als Suffix bleiben gewoehnliche Kundendomains', () => {
+    expect(validateCustomDomain('meine-realsyncdynamicsai.de').ok).toBe(true);
   });
 });
 
-describe('website-domain-manager: die Preview-Regel steht weiterhin', () => {
-  it('nur verwaltete Subdomains duerfen aus einem DNS-Check aktiv werden', () => {
-    expect(code).toContain("if (isManagedSubdomain && dnsValid) {");
-    expect(code).toMatch(/status\s*=\s*'active'/);
-    // Eine Custom-Domain darf diesen Zweig nicht erreichen.
-    expect(code).toMatch(/dns_validated_at:\s*dnsValid && isManagedSubdomain/);
+describe('website-domain-manager: kein DNS-Lookup setzt einen Status', () => {
+  it('es gibt keinen oeffentlichen DNS-Check mehr', () => {
+    expect(code).not.toContain('dns.google');
+    expect(code).not.toContain('checkDNSPropagation');
   });
 
-  it('der DNS-Check fragt echtes DNS ab', () => {
-    // Er beweist nur, dass der Name aufloest — deshalb ist die Zonenpruefung
-    // die eigentliche Sperre und nicht dieser Aufruf.
-    expect(code).toContain('dns.google/resolve');
+  it('active nur aus der Cloudflare-Antwort', () => {
+    expect(mapCloudflareDomain({ status: 'pending' }).cloudflare_status).not.toBe('active');
+    expect(mapCloudflareDomain({}).cloudflare_status).not.toBe('active');
+    expect(mapCloudflareDomain({ status: 'active' }).cloudflare_status).toBe('active');
   });
 
   it('die Autorisierung steht vor jeder Domain-Aktion', () => {
-    const auth = code.indexOf('requireAuthAndTenant(req,');
-    expect(auth, 'Autorisierung fehlt').toBeGreaterThan(-1);
-    for (const aufruf of ['connectDomain(', 'validateDomain(', 'disconnectDomain(', 'checkSSL(']) {
-      const stelle = code.indexOf(aufruf);
-      expect(stelle, `${aufruf} nicht gefunden`).toBeGreaterThan(-1);
-      expect(auth, `${aufruf} liegt vor der Autorisierung`).toBeLessThan(stelle);
-    }
+    const handler = readFileSync(resolve(DIR, 'handler.ts'), 'utf8');
+    const auth = handler.indexOf('await deps.authenticate(req)');
+    const role = handler.indexOf('DOMAIN_ADMIN_ROLES.has(role)');
+    const dispatch = handler.indexOf('switch (action)');
+    expect(auth).toBeGreaterThan(-1);
+    expect(role).toBeGreaterThan(auth);
+    expect(dispatch).toBeGreaterThan(role);
   });
 });
 
 describe('website-domain-manager: eine Schreibweise fuer alle DB-Zugriffe', () => {
-  // `website_domains.domain` ist case-sensitiv UNIQUE, DNS nicht. Wird nur die
-  // Zonenpruefung normalisiert, kann ein zweiter Mandant dieselbe Domain in
-  // anderer Schreibweise anlegen und per validateDomain aktivieren.
-  it('normalisiert die Domain einmal im Handler', () => {
-    expect(code).toContain('const domain = normalizeDomain(body.domain)');
-    expect(code).toMatch(/\(raw \?\? ''\)\.trim\(\)\.toLowerCase\(\)/);
+  it('normalisiert kleingeschrieben und ohne FQDN-Punkt', () => {
+    expect(normalizeDomain('  WWW.Kunde.DE. ')).toBe('www.kunde.de');
+    expect(normalizeDomain(undefined)).toBe('');
+    expect(normalizeDomain(42)).toBe('');
   });
 
   it('keine Aktion bekommt die Rohschreibweise aus dem Body', () => {
-    expect(code).not.toMatch(/body\.domain \|\| ''/);
-    for (const aufruf of [
-      'connectDomain(body.project_id, body.tenant_id, domain)',
-      'validateDomain(body.project_id, domain)',
-      'disconnectDomain(body.project_id, domain)',
-      'checkSSL(domain)',
-    ]) {
-      expect(code, `${aufruf} fehlt`).toContain(aufruf);
-    }
+    expect(code).not.toMatch(/findDomain\(\s*body\./);
+    expect(code).not.toMatch(/domain:\s*body\.domain/);
   });
 });

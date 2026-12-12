@@ -8,8 +8,9 @@ import { PLAN_ENTITLEMENTS } from '@/shared/pricing';
 
 const free = PLAN_ENTITLEMENTS.free_audit as Record<string, number | undefined>;
 
-vi.mock('../../../src/core/access/TenantProvider', () => ({
-  useTenant: () => ({
+// Die Programm-Leiste liest den Mandanten optional (useOptionalTenant).
+vi.mock('../../../src/core/access/TenantProvider', () => {
+  const state = () => ({
     loading: false,
     entitlements: { byKey: {} },
     tenants: [{ tenantId: 't1', name: 'Acme GmbH' }],
@@ -18,8 +19,9 @@ vi.mock('../../../src/core/access/TenantProvider', () => ({
       const v = free[key];
       return v !== undefined && (v === -1 || v > 0);
     },
-  }),
-}));
+  });
+  return { useTenant: state, useOptionalTenant: state };
+});
 // Plan bewusst „enterprise“: Schlösser dürfen NICHT mehr vom Plan abhängen.
 vi.mock('../../../src/hooks/useModuleAccess', () => ({
   useActivePlan: () => ({ plan: 'enterprise', loading: false }),

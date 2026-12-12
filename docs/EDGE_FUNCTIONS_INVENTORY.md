@@ -130,7 +130,7 @@
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
-| `ai-gateway` | AKTIV | frontend-fetch, frontend-wrapper, function-call |
+| `ai-gateway` | AKTIV | frontend-invoke, frontend-fetch, frontend-wrapper, function-call |
 | `ai-invoke` | AKTIV | frontend-invoke, frontend-fetch |
 | `ai-os-control` | AKTIV | frontend-invoke |
 | `classify-document` | AKTIV | frontend-invoke |
@@ -433,4 +433,4 @@
 
 ---
 
-_Erzeugt am 2026-12-07 · 207 Functions · 155 AKTIV · 44 ohne Caller._
+_Erzeugt am 2026-12-12 · 207 Functions · 155 AKTIV · 44 ohne Caller._

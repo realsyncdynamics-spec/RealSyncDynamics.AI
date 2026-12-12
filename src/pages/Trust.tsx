@@ -172,8 +172,8 @@ export function Trust() {
             <a href="mailto:security@realsyncdynamicsai.de" className="text-emerald-300 hover:underline">
               security@realsyncdynamicsai.de
             </a>
-            . Wir antworten binnen 48h, koordinieren mit dem Reporter und veröffentlichen
-            CVE-relevante Fixes mit Credit.
+            . Wir bestätigen den Eingang, stimmen Behebung und Veröffentlichung mit dir ab und
+            nennen dich auf Wunsch bei der Veröffentlichung.
           </p>
         </section>
       </main>

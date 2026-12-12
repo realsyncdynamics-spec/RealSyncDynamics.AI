@@ -152,11 +152,10 @@ describe('Dashboard-Wechsel', () => {
     expect(screen.getByTestId('beta-banner').getAttribute('data-light')).toBe('true');
     expect(screen.getByTestId('payment-banner').getAttribute('data-light')).toBe('true');
   });
-  it('öffnet die neue Startfläche auf beiden geschützten Routen', () => {
-    for (const route of ['/app/dashboard', '/app/workspace']) {
-      const line = APP_TSX.split('\n').find((text) => text.includes(`path="${route}"`));
-      expect(line).toContain('<AppGate><WorkspaceHome /></AppGate>');
-    }
+  it('öffnet die Startfläche unter /app/workspace; /app/dashboard bleibt App Studio', () => {
+    const line = (route: string) => APP_TSX.split('\n').find((text) => text.includes(`path="${route}"`));
+    expect(line('/app/workspace')).toContain('<AppGate><WorkspaceHome /></AppGate>');
+    expect(line('/app/dashboard')).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter />');
   });
   it('erhält das Governance-Modul und wählt Web-App statt Website', () => {
     expect(WORKSPACE_APPS.find((a) => a.id === 'governance-overview')?.route).toBe('/governance/dashboard');

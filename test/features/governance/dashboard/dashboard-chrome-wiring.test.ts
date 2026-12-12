@@ -15,6 +15,7 @@ import { computeWorkspaceBootstrapSteps } from '../../../../src/features/governa
 
 const APP = readFileSync('src/App.tsx', 'utf8');
 const TOP_BAR = readFileSync('src/components/governance-os/BrowserTopBar.tsx', 'utf8');
+const SIDE_TOOLS = readFileSync('src/components/governance-os/SiteOsTools.tsx', 'utf8');
 const DASHBOARD = readFileSync(
   'src/features/governance/dashboard/ComplianceStatusDashboard.tsx',
   'utf8',
@@ -36,16 +37,17 @@ function appRegisters(path: string): boolean {
 }
 
 describe('dashboard chrome wiring — no dead TopBar actions', () => {
-  it('Audit starten opens the public scan path', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/audit['"]\)/);
+  it('Audit opens the public scan path from the Seiten-OS', () => {
+    expect(TOP_BAR).toContain('onOpenTools');
+    expect(SIDE_TOOLS).toMatch(/to=["']\/audit["']/);
   });
 
-  it('Evidence opens /app/evidence', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/app\/evidence['"]\)/);
+  it('Evidence stays reachable from the Seiten-OS', () => {
+    expect(SIDE_TOOLS).toMatch(/to=["']\/app\/evidence["']/);
   });
 
-  it('Bericht opens /app/reports', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/app\/reports['"]\)/);
+  it('Bericht stays reachable from the Seiten-OS', () => {
+    expect(SIDE_TOOLS).toMatch(/to=["']\/app\/reports["']/);
   });
 
   it('Assistent stays in-shell (sidebar toggle), logo lands on dashboard', () => {
@@ -65,7 +67,7 @@ describe('governance module tabs — live/beta routes exist', () => {
     const overview = GOVERNANCE_MODULES.find((m) => m.id === 'overview');
     expect(overview?.route).toBe('/governance/dashboard');
     expect(APP.split('\n').find((line) => line.includes('path="/governance/dashboard"'))).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
-    expect(APP.split('\n').find((line) => line.includes('path="/app/dashboard"'))).toContain('<AppGate><WorkspaceHome /></AppGate>');
+    expect(APP.split('\n').find((line) => line.includes('path="/app/dashboard"'))).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
     expect(overview?.status).toBe('live');
   });
 

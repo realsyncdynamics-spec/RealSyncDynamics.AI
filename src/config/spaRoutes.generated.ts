@@ -261,6 +261,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/cookie-scanner",
   "/cookiebot-alternative",
   "/dashboard",
+  "/dashboard-studio",
   "/dashboard/agents",
   "/dashboard/audit",
   "/dashboard/business",

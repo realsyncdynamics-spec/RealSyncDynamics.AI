@@ -94,15 +94,6 @@
 .lv3-stage-tag { right: 16px; top: 14px; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lv3-fg-2); }
 .lv3-stage-caption { left: 16px; bottom: 14px; font: 600 clamp(16px, 1.8vw, 24px)/1.3 var(--font-rs-title, Inter, sans-serif); color: var(--lv3-fg-0); }
 
-.lv3-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0 clamp(16px, 2vw, 32px); padding: 0 var(--lv3-pad-x) 24px; }
-.lv3-cat { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; opacity: 0.72; }
-.lv3-cat[aria-pressed='true'] { opacity: 1; }
-.lv3-cat:focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 4px; }
-.lv3-cat-bar { display: block; height: 2px; background: var(--lv3-line-strong); }
-.lv3-cat-bar > span { display: block; height: 2px; width: 0; background: var(--lv3-fg-1); }
-.lv3-cat-bar > span[data-on='true'] { width: 100%; transition: width 6s linear; }
-.lv3-cat-name { font: 600 clamp(20px, 1.9vw, 34px)/1.05 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.01em; color: var(--lv3-fg-0); }
-.lv3-cat-short { font-size: clamp(14px, 1vw, 17px); line-height: 1.45; }
 
 .lv3-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; color: var(--lv3-fg-2); }
 .lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 999px; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
@@ -161,4 +152,180 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
 
 @media (prefers-reduced-motion: reduce) {
   .lv3 * { transition: none !important; animation: none !important; }
+}
+
+/* ── Produktrad (07.12.2026): neun 3D-Kacheln auf einem Ring um SYNC ──────── */
+.lv3-wheel-section { display: flex; flex-direction: column; gap: 16px; }
+.lv3-wheel-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: 16px;
+}
+.lv3-wheel {
+  --r: clamp(150px, 17vw, 230px);
+  --tile: clamp(84px, 7.5vw, 108px);
+  position: relative;
+  width: calc(var(--r) * 2 + var(--tile) + 24px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  perspective: 1200px;
+}
+.lv3-wheel::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--tile) / 2 + 12px);
+  border-radius: 50%;
+  border: 1px dashed var(--lv3-line-strong);
+  background: radial-gradient(circle at 50% 40%, #ffffff 0%, var(--lv3-bg-1) 55%, var(--lv3-bg-2) 100%);
+  box-shadow: inset 0 2px 0 #fff, inset 0 -24px 48px rgba(10, 16, 32, 0.06), 0 40px 80px -40px rgba(10, 16, 32, 0.35);
+}
+.lv3-wheel-hub {
+  position: absolute;
+  inset: 32%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #ffffff 0%, #eef1f6 60%, #dde2eb 100%);
+  box-shadow: inset 0 2px 0 #fff, inset 0 -10px 22px rgba(10, 16, 32, 0.10), 0 24px 40px -18px rgba(10, 16, 32, 0.45);
+  text-align: center;
+}
+.lv3-wheel-hub-kicker { font: 600 12px/1 var(--font-mono, monospace); letter-spacing: 0.24em; color: var(--lv3-fg-2); }
+.lv3-wheel-hub-name { font: 600 clamp(16px, 1.6vw, 22px)/1.1 var(--font-rs-title, Inter, sans-serif); transition: color 0.4s ease; }
+.lv3-wheel-hub-count { font: 500 12px/1 var(--font-mono, monospace); color: var(--lv3-fg-2); }
+.lv3-wheel-ring { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.lv3-wheel-slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--tile);
+  height: var(--tile);
+  margin: calc(var(--tile) / -2) 0 0 calc(var(--tile) / -2);
+  transform: rotate(calc(var(--a) + var(--ring))) translateY(calc(var(--r) * -1)) rotate(calc((var(--a) + var(--ring)) * -1));
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lv3-tile {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  border-radius: 24px;
+  cursor: pointer;
+  background: linear-gradient(150deg, #ffffff 0%, #f1f3f7 48%, #d8dde7 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -8px 14px rgba(10, 16, 32, 0.07),
+    0 1px 0 rgba(10, 16, 32, 0.06),
+    0 18px 28px -14px rgba(10, 16, 32, 0.45);
+  transform: rotateX(14deg) translateZ(0);
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+.lv3-tile::after {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 50% 1px;
+  border-radius: 23px 23px 40% 40% / 23px 23px 18px 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.lv3-tile:hover { transform: rotateX(4deg) translateY(-4px); }
+.lv3-tile[aria-selected='true'] {
+  transform: rotateX(0deg) translateY(-6px) scale(1.14);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -8px 14px rgba(10, 16, 32, 0.07),
+    0 0 0 2px var(--acc),
+    0 28px 40px -16px color-mix(in srgb, var(--acc) 70%, #0a1020);
+}
+.lv3-tile:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; }
+.lv3-tile-gem {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 30%;
+  color: #fff;
+  background:
+    radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--acc) 35%, #ffffff) 0%, transparent 46%),
+    linear-gradient(160deg, color-mix(in srgb, var(--acc) 82%, #ffffff), var(--acc) 55%, color-mix(in srgb, var(--acc) 65%, #000000));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -4px 8px rgba(0, 0, 0, 0.25), 0 8px 14px -6px color-mix(in srgb, var(--acc) 80%, #000000);
+}
+.lv3-tile-gem svg { width: 62%; height: 62%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.lv3-tile-name { position: relative; z-index: 1; font: 600 12px/1.15 var(--font-rs-ui, Inter, sans-serif); color: var(--lv3-fg-0); text-align: center; padding: 0 6px; }
+
+.lv3-wheel-detail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid var(--lv3-line-strong);
+  border-radius: var(--lv3-radius-lg);
+  background: linear-gradient(170deg, #ffffff 0%, var(--lv3-bg-1) 100%);
+  box-shadow: 0 30px 60px -36px rgba(10, 16, 32, 0.4);
+  overflow: hidden;
+}
+.lv3-wheel-detail::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--acc);
+  transition: background 0.4s ease;
+}
+.lv3-wheel-title { margin: 0; font: 600 clamp(26px, 2.6vw, 40px)/1.05 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.02em; color: var(--lv3-fg-0); }
+.lv3-wheel-short { margin: 0; font-size: clamp(17px, 1.3vw, 20px); color: var(--lv3-fg-1); }
+.lv3-wheel-sub { margin: 8px 0 0; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lv3-fg-2); }
+.lv3-wheel-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lv3-wheel-tools li {
+  padding: 6px 12px;
+  border: 1px solid var(--lv3-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 14px;
+  box-shadow: 0 1px 0 rgba(10, 16, 32, 0.04);
+}
+.lv3-wheel-detail .lv3-btn { align-self: flex-start; border-color: var(--acc); }
+.lv3-entry-cards .lv3-entry { min-height: 220px; box-shadow: 0 24px 48px -32px rgba(10, 16, 32, 0.35); }
+
+@media (max-width: 880px) {
+  .lv3-wheel-wrap { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .lv3-wheel { width: 100%; aspect-ratio: auto; perspective: none; }
+  .lv3-wheel::before, .lv3-wheel-hub { display: none; }
+  .lv3-wheel-ring { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .lv3-wheel-slot { position: static; width: auto; height: auto; aspect-ratio: 1; margin: 0; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv3-wheel-slot, .lv3-tile, .lv3-wheel-hub-name, .lv3-wheel-detail::before { transition: none; }
+}
+
+/* Fotorealistische Kachelbilder (nur wenn alle neun vorliegen) */
+.lv3-tile-art {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 1;
+  width: 78%;
+  min-height: 0;
+  height: auto;
+  mix-blend-mode: multiply; /* weißer Bildhintergrund verschmilzt mit der Kachel */
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }

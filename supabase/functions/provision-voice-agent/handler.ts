@@ -19,6 +19,14 @@
 // Reconcile (Aufruf ohne tenant_id, pg_cron): zusätzlich abgeschlossene
 // Zeilen rotierend gegen die Entitlements prüfen — abgelaufene Grants und
 // geänderte Minuten kommen ohne Stripe-Ereignis an.
+//
+// Voice-Schicht Phase 1 (Schalter VOICE_GROK_PROVISIONING_ENABLED):
+//   Neue Zeilen bekommen Grok als Laufzeit, außer das Voice-Abo ist
+//   „Kanzlei/Praxis“ (bleibt ElevenLabs). Grok-Bereitstellung ruft keinen
+//   externen Provider auf, sondern schreibt public.voice_bot_configs — die
+//   Quelle, aus der Voice-Gateway und agent-runtime den Mandantenkontext lesen.
+//   Reihenfolge fail-closed: Konfiguration 'paused' → Abschluss mit Evidenz
+//   (Bot an) → erst dann 'active'. Sperren/Fehler: erst 'paused', dann Abschluss.
 
 import { EVIDENCE_HASH_METHOD, evidenceContentHash } from '../_shared/evidence-hash.ts';
 import {
@@ -35,6 +43,9 @@ import {
   type VoiceAgentStatus,
   type VoiceDesiredState,
   type VoiceEntitlements,
+  type VoiceRuntimeProvider,
+  voiceRuntimeProviderFor,
+  GROK_DEFAULT_OFFERED_TOOLS,
 } from '../_shared/voice-agent-provisioning.ts';
 
 export const EVIDENCE_TITLE_PROVISIONED = 'Voice-Agent bereitgestellt';
@@ -46,7 +57,7 @@ export interface VoiceAgentRow {
   id: string;
   tenant_id: string;
   bot_id: string | null;
-  provider: 'elevenlabs';
+  provider: VoiceRuntimeProvider;
   provider_agent_id: string | null;
   template_agent_id: string | null;
   desired_state: VoiceDesiredState;
@@ -95,8 +106,34 @@ export interface ProvisionRepo {
   loadVoiceEntitlements(tenantId: string): Promise<VoiceEntitlements>;
   tenantName(tenantId: string): Promise<string | null>;
   /** Neue bots-Zeile, ausgeschaltet — eingeschaltet wird nur im Abschluss. */
-  createVoiceBot(tenantId: string, name: string): Promise<string>;
+  createVoiceBot(tenantId: string, name: string, provider: VoiceRuntimeProvider): Promise<string>;
   latestEvidenceHash(tenantId: string): Promise<string | null>;
+  /** plan_key des aktiven Voice-Abo-Grants (source 'voice_subscription') oder null. */
+  loadVoicePlanKey(tenantId: string): Promise<string | null>;
+  /** voice_bot_configs anlegen/aktualisieren (UNIQUE bot_id). */
+  upsertVoiceBotConfig(config: VoiceBotConfigInput): Promise<void>;
+  /** Nur den Status einer vorhandenen voice_bot_configs-Zeile setzen. */
+  setVoiceBotConfigStatus(tenantId: string, botId: string, status: 'active' | 'paused'): Promise<void>;
+}
+
+/** Zeile in public.voice_bot_configs (Migration 20260928130000). */
+export interface VoiceBotConfigInput {
+  tenant_id: string;
+  bot_id: string;
+  provider: 'grok';
+  model: string;
+  voice: string;
+  language: string;
+  policy_ref: string;
+  offered_tools: string[];
+  status: 'active' | 'paused';
+}
+
+/** Grok-Laufzeit (Env VOICE_GROK_MODEL / VOICE_GROK_VOICE). */
+export interface GrokRuntimeDefaults {
+  model: string;
+  voice: string;
+  policyRef: string;
 }
 
 /**
@@ -129,6 +166,13 @@ export interface HandlerDeps {
   enabled: boolean;
   templateAgentId: string | undefined;
   avgCallMinutes: number;
+  /**
+   * VOICE_GROK_PROVISIONING_ENABLED === 'true'. Aus → jede neue Zeile wie
+   * bisher ElevenLabs. Erst einschalten, wenn das Voice-Gateway das
+   * Minutenkontingent durchsetzt (Grok hat kein Provider-Tageslimit).
+   */
+  grokEnabled: boolean;
+  grok: GrokRuntimeDefaults;
   repo: ProvisionRepo;
   provider: VoiceProviderClient | null;
   now: () => Date;
@@ -231,10 +275,24 @@ export async function processRow(
   try {
     const ent = await repo.loadVoiceEntitlements(claimed.tenant_id);
     const desired = desiredStateFor(ent);
-    if (desired === 'active') return await activate(claimed, ent, deps);
+    if (desired === 'active') {
+      const runtime = await chooseProvider(claimed, deps);
+      if (runtime.provider === 'grok') return await activateGrok(runtime, ent, deps);
+      return await activate(runtime, ent, deps);
+    }
     return await suspend(claimed, deps);
   } catch (err) {
     const error = safeError(err);
+    if (claimed.provider === 'grok' && claimed.bot_id) {
+      // Erst die Laufzeit-Konfiguration sperren: das Gateway liest
+      // voice_bot_configs, nicht bots.enabled. Scheitert das, bleibt der
+      // Fehler im last_error sichtbar.
+      try {
+        await repo.setVoiceBotConfigStatus(claimed.tenant_id, claimed.bot_id, 'paused');
+      } catch (pauseErr) {
+        console.error(`[provision-voice-agent] voice_bot_configs pause failed: ${safeError(pauseErr)}`);
+      }
+    }
     // Fail-closed: ein gescheiterter Lauf lässt keinen Bot eingeschaltet —
     // auch keinen, der vorher lief und nur neu konfiguriert werden sollte.
     await repo.finishRun({
@@ -252,6 +310,90 @@ export async function processRow(
   }
 }
 
+/**
+ * Provider einer Zeile. Fest, sobald ein Bot oder Provider-Agent existiert;
+ * sonst nach Voice-Abo und Schalter. Ein Wechsel wird sofort gespeichert.
+ */
+async function chooseProvider(row: VoiceAgentRow, deps: HandlerDeps): Promise<VoiceAgentRow> {
+  if (row.bot_id || row.provider_agent_id) return row;
+  const planKey = deps.grokEnabled ? await deps.repo.loadVoicePlanKey(row.tenant_id) : null;
+  const provider = voiceRuntimeProviderFor(planKey, deps.grokEnabled);
+  if (provider === row.provider) return row;
+  await deps.repo.update(row.id, { provider });
+  return { ...row, provider };
+}
+
+async function activateGrok(row: VoiceAgentRow, ent: VoiceEntitlements, deps: HandlerDeps): Promise<RowOutcome> {
+  const { repo } = deps;
+  // Grok kennt kein Tageslimit beim Provider; ohne endliches Kontingent
+  // gibt es nichts, was das Gateway durchsetzen könnte (fail-closed).
+  if (ent.monthlyMinutes === null) throw new Error('grok runtime requires a finite voice minute quota');
+
+  const name = agentName(row.tenant_id, await repo.tenantName(row.tenant_id));
+  let botId = row.bot_id;
+  if (!botId) {
+    botId = await repo.createVoiceBot(row.tenant_id, name, 'grok');
+    await repo.update(row.id, { bot_id: botId });
+  }
+
+  const runtime: VoiceBotConfigInput = {
+    tenant_id: row.tenant_id,
+    bot_id: botId,
+    provider: 'grok',
+    model: deps.grok.model,
+    voice: deps.grok.voice,
+    language: 'de-DE',
+    policy_ref: deps.grok.policyRef,
+    // Nur aufnehmende Werkzeuge (Anliegen, Terminwunsch, Übergabe), keine Buchung.
+    offered_tools: [...GROK_DEFAULT_OFFERED_TOOLS],
+    status: 'paused',
+  };
+  await repo.upsertVoiceBotConfig(runtime);
+
+  const daily = dailyCallLimit(ent.monthlyMinutes, deps.avgCallMinutes);
+  const config = {
+    name,
+    daily_limit: daily,
+    monthly_minutes: ent.monthlyMinutes,
+    avg_call_minutes: deps.avgCallMinutes,
+    runtime: {
+      provider: runtime.provider,
+      model: runtime.model,
+      voice: runtime.voice,
+      language: runtime.language,
+      policy_ref: runtime.policy_ref,
+      offered_tools: runtime.offered_tools,
+    },
+    // Ehrlich belegt: das Kontingent setzt nicht der Provider durch.
+    limit_enforcement: 'voice_gateway',
+  };
+  const result = await finishWithEvidence(deps, { ...row, bot_id: botId }, {
+    status: 'active',
+    botEnabled: true,
+    botConfig: { provider: 'grok', runtime: 'voice_bot_configs' },
+    configSnapshot: config,
+    evidence: {
+      kind: 'voice_agent.provisioned',
+      title: EVIDENCE_TITLE_PROVISIONED,
+      botId,
+      agentId: null,
+      templateAgentId: null,
+      config,
+    },
+  });
+  if (result === 'lost_claim') return { tenant_id: row.tenant_id, result: 'skipped', provider_agent_id: null };
+
+  try {
+    await repo.setVoiceBotConfigStatus(row.tenant_id, botId, 'active');
+  } catch (err) {
+    // Belegt und Bot an, aber die Laufzeit bleibt 'paused' (nimmt keine
+    // Gespräche an). Zurück in die Warteschlange, der nächste Lauf holt nach.
+    await repo.update(row.id, { status: 'pending', attempts: 0, last_error: safeError(err) });
+    return { tenant_id: row.tenant_id, result: 'failed', provider_agent_id: null, error: safeError(err) };
+  }
+  return { tenant_id: row.tenant_id, result: 'active', provider_agent_id: null };
+}
+
 async function activate(row: VoiceAgentRow, ent: VoiceEntitlements, deps: HandlerDeps): Promise<RowOutcome> {
   const { repo } = deps;
   if (!deps.provider) throw new Error('ELEVENLABS_API_KEY not configured');
@@ -262,7 +404,7 @@ async function activate(row: VoiceAgentRow, ent: VoiceEntitlements, deps: Handle
 
   let botId = row.bot_id;
   if (!botId) {
-    botId = await repo.createVoiceBot(row.tenant_id, name);
+    botId = await repo.createVoiceBot(row.tenant_id, name, 'elevenlabs');
     await repo.update(row.id, { bot_id: botId });
   }
 
@@ -320,10 +462,15 @@ async function activate(row: VoiceAgentRow, ent: VoiceEntitlements, deps: Handle
 async function suspend(row: VoiceAgentRow, deps: HandlerDeps): Promise<RowOutcome> {
   // Ein nie bereitgestellter Agent hinterlässt nichts, was zu belegen wäre.
   const hasSomething = Boolean(row.bot_id || row.provider_agent_id);
+  const grok = row.provider === 'grok';
+  // Erst die Laufzeit sperren, dann abschließen (fail-closed).
+  if (grok && row.bot_id) await deps.repo.setVoiceBotConfigStatus(row.tenant_id, row.bot_id, 'paused');
   const result = await finishWithEvidence(deps, row, {
     status: 'suspended',
     botEnabled: false,
-    botConfig: { provider: 'elevenlabs', provider_agent_id: row.provider_agent_id },
+    botConfig: grok
+      ? { provider: 'grok', runtime: 'voice_bot_configs' }
+      : { provider: 'elevenlabs', provider_agent_id: row.provider_agent_id },
     configSnapshot: null,
     evidence: hasSomething
       ? {

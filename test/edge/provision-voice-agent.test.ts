@@ -30,8 +30,10 @@ import {
   type HandlerDeps,
   type ProvisionRepo,
   type VoiceAgentRow,
+  type VoiceBotConfigInput,
   type VoiceProviderClient,
 } from '../../supabase/functions/provision-voice-agent/handler';
+import { voiceRuntimeProviderFor } from '../../supabase/functions/_shared/voice-agent-provisioning';
 
 const TENANT = '11111111-2222-4333-8444-555555555555';
 const KEY = 'test-provision-key';
@@ -183,6 +185,12 @@ interface World {
   /** Simuliert den Webhook / einen zweiten Lauf, der vor dem Abschluss dazwischenkommt. */
   onBeforeFinish?: (row: VoiceAgentRow) => void;
   failBotInsert?: string;
+  /** plan_key des aktiven Voice-Abo-Grants. */
+  voicePlanKey?: string | null;
+  /** public.voice_bot_configs je bot_id. */
+  configs?: Map<string, VoiceBotConfigInput>;
+  failConfigActivate?: boolean;
+  botProviders?: Map<string, string>;
   /** Simuliert einen Kettenkopf, der sich bei jedem Abschluss bewegt. */
   evidenceAlwaysConflicts?: boolean;
   finishCalls: FinishRun[];
@@ -295,11 +303,23 @@ function makeRepo(w: World): ProvisionRepo {
     async markReconciled(id) { Object.assign(find(id), { reconciled: true }); },
     async loadVoiceEntitlements() { return w.ent; },
     async tenantName() { return 'ACME GmbH'; },
-    async createVoiceBot() {
+    async createVoiceBot(_t, _n, provider) {
       if (w.failBotInsert) throw new Error(w.failBotInsert);
       const id = `bot_${w.bots.size + 1}`;
       w.bots.set(id, { enabled: false, config: {} });
+      (w.botProviders ??= new Map()).set(id, provider);
       return id;
+    },
+    async loadVoicePlanKey() { return w.voicePlanKey ?? null; },
+    async upsertVoiceBotConfig(c) { (w.configs ??= new Map()).set(c.bot_id, { ...c }); },
+    async setVoiceBotConfigStatus(t, botId, status) {
+      const c = w.configs?.get(botId);
+      if (status === 'active' && w.failConfigActivate) throw new Error('voice_bot_configs: timeout');
+      if (!c || c.tenant_id !== t) {
+        if (status === 'active') throw new Error('voice_bot_configs: expected 1 row');
+        return;
+      }
+      c.status = status;
     },
     async latestEvidenceHash() {
       return (w.evidence.at(-1)?.content_hash as string | undefined) ?? null;
@@ -326,6 +346,8 @@ function deps(w: World, over: Partial<HandlerDeps> = {}): HandlerDeps {
     provisionKey: KEY,
     enabled: true,
     templateAgentId: 'tpl_realsync',
+    grokEnabled: false,
+    grok: { model: 'grok-voice-latest', voice: 'eve', policyRef: 'voice.channel.v1' },
     avgCallMinutes: 3,
     repo: makeRepo(w),
     provider: w.provider,
@@ -607,5 +629,107 @@ describe('Reconcile: Robustheit', () => {
       { tenant_id: '22222222-2222-4222-8222-222222222222', result: 'failed', provider_agent_id: 'agent_a', error: 'tenant_entitlements: timeout' },
       { tenant_id: TENANT, result: 'unchanged', provider_agent_id: 'agent_b' },
     ]);
+  });
+});
+
+describe('Voice-Schicht Phase 1: Grok-Laufzeit', () => {
+  const grokOn = { grokEnabled: true };
+
+  it('Provider-Wahl: Schalter aus → ElevenLabs; an → Grok, Kanzlei/Praxis bleibt ElevenLabs', () => {
+    expect(voiceRuntimeProviderFor('voice_agent_starter', false)).toBe('elevenlabs');
+    expect(voiceRuntimeProviderFor('voice_agent_starter', true)).toBe('grok');
+    expect(voiceRuntimeProviderFor(null, true)).toBe('grok');
+    expect(voiceRuntimeProviderFor('voice_agent_kanzlei_praxis', true)).toBe('elevenlabs');
+  });
+
+  it('Schalter aus: unverändert ElevenLabs, keine voice_bot_configs', async () => {
+    const w = world({ voicePlanKey: 'voice_agent_starter' });
+    const res = await call(w);
+    expect(res.body.outcomes).toMatchObject([{ result: 'active', provider_agent_id: 'agent_1' }]);
+    expect(w.rows[0].provider).toBe('elevenlabs');
+    expect(w.configs).toBeUndefined();
+  });
+
+  it('neuer Mandant → Grok: Bot, Konfiguration aktiv, Evidenz, kein ElevenLabs-Aufruf', async () => {
+    const w = world({ voicePlanKey: 'voice_agent_starter' });
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toEqual([{ tenant_id: TENANT, result: 'active', provider_agent_id: null }]);
+    expect(w.provider.duplicates).toHaveLength(0);
+    expect(w.provider.patches).toHaveLength(0);
+    expect(w.rows[0]).toMatchObject({ provider: 'grok', status: 'active', bot_id: 'bot_1', provider_agent_id: null });
+    expect(w.botProviders?.get('bot_1')).toBe('grok');
+    expect(w.bots.get('bot_1')).toEqual({ enabled: true, config: { provider: 'grok', runtime: 'voice_bot_configs' } });
+    expect(w.configs?.get('bot_1')).toEqual({
+      tenant_id: TENANT, bot_id: 'bot_1', provider: 'grok', model: 'grok-voice-latest', voice: 'eve',
+      language: 'de-DE', policy_ref: 'voice.channel.v1',
+      offered_tools: ['lead_erfassen', 'terminwunsch_aufnehmen', 'an_mensch_uebergeben'], status: 'active',
+    });
+    expect(w.rows[0].config_snapshot).toMatchObject({ monthly_minutes: 500, daily_limit: 5, limit_enforcement: 'voice_gateway' });
+    expect(w.evidence).toHaveLength(1);
+    const snap = (w.evidence[0].metadata as { snapshot: Record<string, unknown> }).snapshot;
+    expect(snap).toMatchObject({ kind: 'voice_agent.provisioned', provider: 'grok', provider_agent_id: null, template_agent_id: null });
+  });
+
+  it('Kanzlei/Praxis bleibt bei ElevenLabs, auch mit Schalter an', async () => {
+    const w = world({ voicePlanKey: 'voice_agent_kanzlei_praxis' });
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toMatchObject([{ result: 'active', provider_agent_id: 'agent_1' }]);
+    expect(w.rows[0].provider).toBe('elevenlabs');
+    expect(w.configs).toBeUndefined();
+  });
+
+  it('bestehender ElevenLabs-Agent wechselt nicht still zu Grok', async () => {
+    const w = world({
+      voicePlanKey: 'voice_agent_starter',
+      rows: [row({ status: 'failed', bot_id: 'bot_1', provider_agent_id: 'agent_1' })],
+    });
+    w.bots.set('bot_1', { enabled: false, config: {} });
+    w.provider.agents.set('agent_1', templateSettings());
+    await call(w, { tenant_id: TENANT }, grokOn);
+    expect(w.rows[0].provider).toBe('elevenlabs');
+    expect(w.configs).toBeUndefined();
+  });
+
+  it('unbegrenztes Kontingent: Grok scheitert fail-closed, Bot bleibt aus', async () => {
+    const w = world({ ent: { voice: true, monthlyMinutes: null } });
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toMatchObject([{ result: 'failed', error: 'grok runtime requires a finite voice minute quota' }]);
+    expect(w.rows[0].status).toBe('failed');
+    expect(w.evidence).toHaveLength(0);
+  });
+
+  it('Konfiguration nicht aktivierbar: Laufzeit bleibt paused, Zeile zurück in die Warteschlange', async () => {
+    const w = world({ failConfigActivate: true });
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toMatchObject([{ result: 'failed', error: 'voice_bot_configs: timeout' }]);
+    expect(w.configs?.get('bot_1')?.status).toBe('paused');
+    expect(w.rows[0]).toMatchObject({ status: 'pending', attempts: 0, last_error: 'voice_bot_configs: timeout' });
+  });
+
+  it('Kündigung: erst Laufzeit pausiert, dann Bot aus mit Evidenz', async () => {
+    const w = world();
+    await call(w, { tenant_id: TENANT }, grokOn);
+    expect(w.configs?.get('bot_1')?.status).toBe('active');
+    w.ent = { voice: false, monthlyMinutes: null };
+    w.rows[0].status = 'pending';
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toMatchObject([{ result: 'suspended' }]);
+    expect(w.configs?.get('bot_1')?.status).toBe('paused');
+    expect(w.bots.get('bot_1')?.enabled).toBe(false);
+    expect(w.evidence).toHaveLength(2);
+    expect((w.evidence[1].metadata as { snapshot: Record<string, unknown> }).snapshot).toMatchObject({ kind: 'voice_agent.suspended', provider: 'grok' });
+  });
+
+  it('Fehler nach angelegter Konfiguration: Laufzeit wird pausiert', async () => {
+    const w = world({ rows: [row({ provider: 'grok', status: 'failed', bot_id: 'bot_1' })], evidenceAlwaysConflicts: true });
+    w.bots.set('bot_1', { enabled: true, config: {} });
+    w.configs = new Map([['bot_1', {
+      tenant_id: TENANT, bot_id: 'bot_1', provider: 'grok', model: 'm', voice: 'v', language: 'de-DE',
+      policy_ref: 'voice.channel.v1', offered_tools: [], status: 'active',
+    }]]);
+    const res = await call(w, { tenant_id: TENANT }, grokOn);
+    expect(res.body.outcomes).toMatchObject([{ result: 'failed' }]);
+    expect(w.configs.get('bot_1')?.status).toBe('paused');
+    expect(w.bots.get('bot_1')?.enabled).toBe(false);
   });
 });

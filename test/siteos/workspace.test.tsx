@@ -856,3 +856,100 @@ describe('App Builder Workspace — Code-Link ohne Puck-Regression', () => {
     expect(previewDeploy.getAttribute('title')).toMatch(/blockiert/);
   });
 });
+
+describe('App Builder Workspace — Veröffentlichen ohne siteos.publish (M1 L3, Variante A)', () => {
+  const LAUNCH_ONLY = { 'siteos.builder': 1, 'siteos.publish': 0, 'limit.sites': 1 };
+
+  function renderWithCheckout(slug: string, search = '') {
+    return render(
+      <MemoryRouter initialEntries={[`/builder/${slug}${search}`]}>
+        <Routes>
+          <Route path="/builder/:slug" element={<><AppBuilderWorkspacePage /><LocationProbe /></>} />
+          <Route path="/checkout/:planKey" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it('führt ohne Recht über einen Hinweis zum bestehenden Starter-Checkout und merkt den Rücksprung', async () => {
+    entState.tier = 'free';
+    entState.features = { ...LAUNCH_ONLY };
+    const { blueprint, sha256 } = await sample();
+    api.loadLatestBlueprint.mockResolvedValue(storedRow(blueprint, sha256));
+    renderWithCheckout(blueprint.slug);
+    await waitFor(() => expect(screen.getByTestId('editor')).toBeInTheDocument());
+
+    expect(screen.queryByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeNull();
+    expect(screen.queryByTestId('publish-upsell')).toBeNull();
+    fireEvent.click(screen.getByTestId('publish-locked'));
+
+    const notice = await screen.findByTestId('publish-upsell');
+    expect(notice).toHaveAttribute('data-plan', 'starter');
+    const cta = within(notice).getByTestId('publish-upsell-cta');
+    expect(cta).toHaveTextContent('Starter-Abo abschließen, um zu veröffentlichen');
+    expect(notice.textContent ?? '').not.toMatch(/Pilot|Demo|Call|Sales|Beratung|Termin|€/);
+
+    fireEvent.click(cta);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/checkout/starter?source=builder-publish&purchase=1'));
+    const stored = JSON.parse(window.sessionStorage.getItem('rs.builder.publish-return') ?? '{}');
+    expect(stored.path).toBe(`/builder/${blueprint.slug}`);
+    expect(api.bindSiteProject).not.toHaveBeenCalled();
+    expect(api.deployPublishPreview).not.toHaveBeenCalled();
+  });
+
+  it('zeigt bei Absage des Publish-Gates (siteos.publish fehlt) den Hinweis statt eines generischen Fehlers', async () => {
+    const { blueprint, sha256 } = await sample();
+    api.loadLatestBlueprint.mockResolvedValue(storedRow(blueprint, sha256));
+    api.evaluatePublish.mockResolvedValue({
+      kind: 'forbidden', code: 'FORBIDDEN', message: 'feature siteos.publish is not available on this plan',
+    });
+    renderWithCheckout(blueprint.slug);
+    await waitFor(() => expect(screen.getByTestId('editor')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }));
+    const notice = await screen.findByTestId('publish-upsell');
+    expect(notice).toHaveAttribute('data-server-denied', 'true');
+    expect(notice).toHaveTextContent('Publish Gate hat die Anfrage abgelehnt');
+    expect(screen.queryByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeNull();
+    expect(screen.getByTestId('publish-locked')).toBeInTheDocument();
+  });
+
+  it('behandelt einen 403 aus anderem Grund nicht als Upsell', async () => {
+    const { blueprint, sha256 } = await sample();
+    api.loadLatestBlueprint.mockResolvedValue(storedRow(blueprint, sha256));
+    api.evaluatePublish.mockResolvedValue({ kind: 'forbidden', code: 'FORBIDDEN', message: 'not a member of this tenant' });
+    renderWithCheckout(blueprint.slug);
+    await waitFor(() => expect(screen.getByTestId('editor')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }));
+    await waitFor(() => expect(api.evaluatePublish).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('publish-upsell')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeInTheDocument();
+  });
+
+  it('entfernt nach der Kauf-Rückkehr das Flag und bietet mit Recht den normalen Publish-Fluss', async () => {
+    const { blueprint, sha256 } = await sample();
+    api.loadLatestBlueprint.mockResolvedValue(storedRow(blueprint, sha256));
+    renderWithCheckout(blueprint.slug, '?publish_checkout=done');
+    await waitFor(() => expect(screen.getByTestId('editor')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^/builder/${blueprint.slug}$`)));
+    expect(screen.queryByTestId('publish-upsell')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeInTheDocument();
+  });
+
+  it('meldet nach der Kauf-Rückkehr ohne aktives Recht ehrlich „noch nicht freigeschaltet" und bietet Neuladen', async () => {
+    entState.tier = 'free';
+    entState.features = { ...LAUNCH_ONLY };
+    const { blueprint, sha256 } = await sample();
+    api.loadLatestBlueprint.mockResolvedValue(storedRow(blueprint, sha256));
+    renderWithCheckout(blueprint.slug, '?publish_checkout=done');
+    const notice = await screen.findByTestId('publish-upsell');
+    expect(notice).toHaveTextContent('Veröffentlichen ist noch nicht freigeschaltet');
+    expect(within(notice).getByTestId('publish-upsell-reload')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cloudflare-Vorschau bereitstellen' })).toBeNull();
+  });
+});

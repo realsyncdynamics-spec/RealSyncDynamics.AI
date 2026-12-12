@@ -11,6 +11,10 @@
  * slugs in ALLOW_NEW_CSV. Each must be one of the targets, at most
  * MAX_NEW_SLOTS per run, and ACTIVE + new must stay <= MAX_TOTAL
  * (EDGE_FUNCTIONS_OBSERVED_MAX). Everything else stays fail-closed.
+ * NOTE (12.12.2026, Lauf #601): OBSERVED_MAX is a historic measurement, NOT the
+ * Supabase plan limit. Org plan „free“ allows 100 functions per project
+ * (supabase.com/docs/guides/functions/limits); with 191 live, every new slot
+ * gets HTTP 402 function.max_count until the plan changes or < 100 remain.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -85,7 +89,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const maxTotal = process.argv.length === 6 ? Number(process.argv[5]) : undefined;
     const checked = requireExistingActiveFunctions(targets, live, { allowNew, maxTotal });
     if (allowNew.length) process.stderr.write('[edge-preflight] approved new slot(s): ' + allowNew.join(', ') + '\n');
-    process.stderr.write('[edge-preflight] verified ' + checked + ' existing ACTIVE target(s)\n');
+    const liveSlugs = new Set(liveEntries(live).map(e => e.slug));
+    const fresh = allowNew.filter(slug => !liveSlugs.has(slug)).length;
+    process.stderr.write('[edge-preflight] verified ' + checked + ' target(s): ' + (checked - fresh) +
+      ' existing ACTIVE, ' + fresh + ' approved new slot(s) (not yet live; Supabase plan limit is checked only at deploy)\n');
   } catch (e) {
     process.stderr.write('[edge-preflight] BLOCKED: ' + (e instanceof Error ? e.message : String(e)) + '\n');
     process.exitCode = 1;

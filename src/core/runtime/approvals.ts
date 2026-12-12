@@ -40,7 +40,14 @@ export interface OpenGateInput {
 export interface DecideGateInput {
   id: string;
   status: Extract<ApprovalStatus, 'granted' | 'denied'>;
+  /**
+   * Nur für Test-/In-Memory-Implementierungen. Die Postgres-Implementierung
+   * ignoriert den Wert: Entscheider ist serverseitig immer `auth.uid()`
+   * (S2, `public.decide_approval_gate`).
+   */
   decided_by?: string;
+  /** Optionale Begründung, landet im Prüfpfad (max. 2000 Zeichen). */
+  reason?: string;
 }
 
 /**

@@ -61,6 +61,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/alerts",
   "/app/ambient-ai",
   "/app/analytics",
+  "/app/anfragen",
   "/app/api/docs",
   "/app/api/email-templates",
   "/app/api/monitoring",

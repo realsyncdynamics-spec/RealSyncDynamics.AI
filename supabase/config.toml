@@ -490,6 +490,12 @@ verify_jwt = false
 [functions.order-intake]
 verify_jwt = false
 
+# site-inbox (P1-01): öffentlicher Formular-Endpoint veröffentlichter
+# SiteOS-Seiten. Einziger Schlüssel ist die serverseitige site_ref; Auflösung
+# fail-closed über resolve_site_inbox. Ohne TURNSTILE_SECRET_KEY → 503.
+[functions.site-inbox]
+verify_jwt = false
+
 [functions.bot-voice-webhook]
 verify_jwt = false
 

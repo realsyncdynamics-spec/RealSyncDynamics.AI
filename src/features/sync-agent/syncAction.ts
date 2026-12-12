@@ -12,9 +12,10 @@
 // - Antwortet die Ausführung mit Fehler, gilt sie als nicht erfolgt
 //   (fail-closed); die Freigabe ist verbraucht und muss neu erteilt werden.
 //
-// Grenze: Diese Prüfungen laufen im Browser. Serverseitig setzt beim Speichern
-// heute nur RLS den Mandanten durch; eine serverseitige Bindung der Freigabe
-// an den Inhalt ist ein eigener Schritt (Migration, Einzelfreigabe).
+// Grenze: Diese Prüfungen laufen im Browser. Ohne Serverbindung setzt beim
+// Speichern nur RLS den Mandanten durch. Die serverseitige Bindung
+// (syncActionServer.ts, Migration 20261207150000) wird mit
+// VITE_SYNC_ACTION_SERVER_BINDING=on eingeschaltet, sobald sie angewendet ist.
 import type { ProgramId } from '../../core/workspace/programs';
 
 export type SyncActionKind = 'bot.update_greeting';
@@ -142,8 +143,8 @@ export function buildGreetingProposal(selected: Readonly<Record<string, unknown>
 export type SyncActionState =
   | { status: 'idle' }
   | { status: 'proposed'; request: SyncActionRequest; notice: string | null }
-  | { status: 'approved'; request: SyncActionRequest; approvedFingerprint: string }
-  | { status: 'executing'; request: SyncActionRequest; approvedFingerprint: string }
+  | { status: 'approved'; request: SyncActionRequest; approvedFingerprint: string; serverApprovalId?: string }
+  | { status: 'executing'; request: SyncActionRequest; approvedFingerprint: string; serverApprovalId?: string }
   | { status: 'done'; request: SyncActionRequest }
   | { status: 'failed'; request: SyncActionRequest; message: string }
   | { status: 'cancelled' }
@@ -152,7 +153,10 @@ export type SyncActionState =
 export type SyncActionEvent =
   | { type: 'propose'; frame: SyncTaskFrame; request: SyncActionRequest }
   | { type: 'edit_payload'; greeting: string }
-  | { type: 'approve' }
+  /** `serverApprovalId`: Freigabe, die der Server für genau diesen Inhalt angelegt hat. */
+  | { type: 'approve'; serverApprovalId?: string }
+  /** Server hat die Freigabe abgelehnt: Vorschlag bleibt, mit Hinweis. */
+  | { type: 'approve_failed'; message: string }
   | { type: 'start' }
   | { type: 'succeeded' }
   | { type: 'failed'; message: string }
@@ -180,14 +184,27 @@ export function syncActionReducer(state: SyncActionState, event: SyncActionEvent
     }
     case 'approve':
       if (state.status !== 'proposed') return state;
-      return { status: 'approved', request: state.request, approvedFingerprint: approvalFingerprint(state.request) };
+      return {
+        status: 'approved',
+        request: state.request,
+        approvedFingerprint: approvalFingerprint(state.request),
+        ...(event.serverApprovalId ? { serverApprovalId: event.serverApprovalId } : {}),
+      };
+    case 'approve_failed':
+      if (state.status !== 'proposed') return state;
+      return { ...state, notice: event.message };
     case 'start':
       if (state.status !== 'approved') return state;
       // Einmalig: Fingerabdruck muss exakt der freigegebene sein.
       if (approvalFingerprint(state.request) !== state.approvedFingerprint) {
         return { status: 'proposed', request: state.request, notice: 'Der Inhalt hat sich geändert. Bitte erneut freigeben.' };
       }
-      return { status: 'executing', request: state.request, approvedFingerprint: state.approvedFingerprint };
+      return {
+        status: 'executing',
+        request: state.request,
+        approvedFingerprint: state.approvedFingerprint,
+        ...(state.serverApprovalId ? { serverApprovalId: state.serverApprovalId } : {}),
+      };
     case 'succeeded':
       if (state.status !== 'executing') return state;
       return { status: 'done', request: state.request };
@@ -219,7 +236,12 @@ export async function runApproved(
   try {
     await run(state.request);
     return { type: 'succeeded' };
-  } catch {
-    return { type: 'failed', message: 'Das Speichern wurde nicht bestätigt. Prüfe den Bot und gib die Aktion bei Bedarf neu frei.' };
+  } catch (e) {
+    // Meldungen der Serverbindung sind für Nutzer geschrieben; alles andere nicht.
+    const message =
+      e instanceof Error && e.name === 'SyncServerError'
+        ? e.message
+        : 'Das Speichern wurde nicht bestätigt. Prüfe den Bot und gib die Aktion bei Bedarf neu frei.';
+    return { type: 'failed', message };
   }
 }

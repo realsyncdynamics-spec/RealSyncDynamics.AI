@@ -70,7 +70,8 @@ describe('generate-migration-rollback: Parser', () => {
       -- CREATE TABLE in_comment (x int);
       CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ CREATE TABLE in_body (x int) $$;
     `);
-    expect(ops.map((o: { kind: string; name: string }) => `${o.kind}:${o.name}`)).toEqual(['function:public.f']);
+    const named = ops as Array<{ kind: string; name: string }>;
+    expect(named.map((o) => `${o.kind}:${o.name}`)).toEqual(['function:public.f']);
   });
 
   it('liest Argumenttypen ohne Namen, Defaults und OUT-Parameter', () => {

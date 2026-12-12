@@ -7,18 +7,21 @@ import {
   ClipboardCheck, ClipboardList, LayoutDashboard, ShieldAlert, ShieldCheck,
   MessagesSquare, Zap, Server, Layers, CalendarClock, Archive, Library,
   Share2, Sparkles, Scale, Shield, BadgeCheck, FileSearch, GitBranch,
-  ListChecks, MessageSquare, Store, Terminal, Mic, ChevronDown,
+  ListChecks, MessageSquare, Store, Terminal, Mic, ChevronDown, PanelLeftClose, PanelLeftOpen,
   type LucideIcon,
 } from 'lucide-react';
 import { TAB_MODULES } from './governanceModules';
 import type { GovernanceModule } from './governanceBrowserTypes';
 import type { NavLock } from './navAccess';
 import { navLockTitle, useNavLock } from './useNavLock';
+import { WorkspaceProgramsNav } from './WorkspaceProgramsNav';
+import { RecentTasksNav } from './RecentTasksNav';
+import { useSidebarCollapsed } from './useSidebarCollapsed';
 import { useActivePlan } from '../../hooks/useModuleAccess';
 import { useTenant } from '../../core/access/TenantProvider';
 import { useLang } from '../../i18n/useLang';
 import { OS_ACCENT_TEXT } from './osChrome';
-import { APP_SIDEBAR_WIDTH } from './app-theme';
+import { APP_SIDEBAR_COLLAPSED_WIDTH, APP_SIDEBAR_WIDTH } from './app-theme';
 import { SHELL_NAV, SHELL_NAV_ROUTES, activeShellNav, type ShellNavId } from './shellNav';
 import { useShellCounts, type ShellCounts } from './useShellCounts';
 import { groupShellNav, type ShellNavGroupId } from './shellNavGroups';
@@ -167,18 +170,10 @@ export function GovernanceSidebar() {
       return next;
     });
 
-  return (
-    <nav aria-label={t('shellNavLabel')} className="rs-side" style={{ width: APP_SIDEBAR_WIDTH }}>
-      <Link to="/app/dashboard" className="rs-side__brand" style={{ textDecoration: 'none' }}>
-        <span className="rs-logo-mark">
-          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <span className="rs-side__brand-text">
-          <span className="rs-side__product">Sync &amp; AI</span>
-          <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
-        </span>
-      </Link>
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
 
+  const governanceSections = (
+    <>
       <div className="sync-shortcuts" aria-label="Arbeitsbereiche">
         {primaryRoutes.map(({ route, label, Icon }) => {
           const module = TAB_MODULES.find((item) => item.route === route.split('?')[0]);
@@ -263,6 +258,45 @@ export function GovernanceSidebar() {
         </details>
       ))}
 
+    </>
+  );
+
+  return (
+    <nav
+      aria-label={t('shellNavLabel')}
+      className={`rs-side${collapsed ? ' rs-side--collapsed' : ''}`}
+      style={{ width: collapsed ? APP_SIDEBAR_COLLAPSED_WIDTH : APP_SIDEBAR_WIDTH }}
+      data-collapsed={collapsed ? 'true' : 'false'}
+    >
+      <div className="rs-side__top flex items-center gap-1">
+        {!collapsed && (
+          <Link to="/app/dashboard" className="rs-side__brand flex-1 min-w-0" style={{ textDecoration: 'none' }}>
+            <span className="rs-logo-mark">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="rs-side__brand-text">
+              <span className="rs-side__product">Sync &amp; AI</span>
+              <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
+            </span>
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? 'Seitenleiste öffnen' : 'Seitenleiste schließen'}
+          aria-expanded={!collapsed}
+          className="rs-apphead__icon-btn shrink-0"
+          data-testid="side-toggle"
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
+        </button>
+      </div>
+
+      <WorkspaceProgramsNav collapsed={collapsed} governanceSections={governanceSections} />
+
+      {!collapsed && <RecentTasksNav />}
+
+      {!collapsed && (
       <div className="rs-plan">
         <p className="rs-plan__label">{t('shellPlan')}</p>
         <p className="rs-plan__name">{planLoading ? '—' : PLAN_LABELS[plan] ?? plan}</p>
@@ -270,6 +304,7 @@ export function GovernanceSidebar() {
           {t('upgrade')}
         </Link>
       </div>
+      )}
     </nav>
   );
 }

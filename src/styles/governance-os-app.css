@@ -114,6 +114,8 @@
 @media (min-width: 1024px) {
   .rs-side { display: flex; }
 }
+.rs-side--collapsed { padding: 16px 8px; align-items: center; }
+.rs-side--collapsed .rs-side__item { justify-content: center; }
 .rs-side__brand { display: flex; align-items: center; gap: 10px; padding: 0 4px 16px; min-width: 0; }
 .rs-logo-mark {
   display: grid;

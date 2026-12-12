@@ -1,7 +1,7 @@
 /**
  * usePlatformStats — lädt nicht-personenbezogene Plattform-Aggregate für das
  * öffentliche Landing-Hero-Widget über die Edge Function
- * `public-platform-stats` (Ersatz für das anonyme RPC public.platform_stats,
+ * `gdpr-audit/platform-stats` (Ersatz für das anonyme RPC public.platform_stats,
  * das mit P0-1 entzogen wird). Dieselben nicht-personenbezogenen Aggregate
  * wie Migration 20260623000000.
  *
@@ -38,7 +38,7 @@ export function usePlatformStats(): PlatformStatsState {
 
     (async () => {
       try {
-        const resp = await fetch(`${getSupabaseUrl()}/functions/v1/public-platform-stats`, {
+        const resp = await fetch(`${getSupabaseUrl()}/functions/v1/gdpr-audit/platform-stats`, {
           headers: {
             apikey: getSupabaseAnonKey(),
             Authorization: `Bearer ${getSupabaseAnonKey()}`,

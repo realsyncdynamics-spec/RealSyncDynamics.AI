@@ -1,6 +1,6 @@
 /**
  * Ein Audit anhand seiner Kennung laden — derselbe Weg wie der Permalink
- * `/audit/result/:auditId` (Edge Function `audit-share-get`, non-PII: Domain, Score,
+ * `/audit/result/:auditId` (Edge Function `gdpr-audit/share`, non-PII: Domain, Score,
  * Befunde, Datum). Ersatz für das anonyme RPC `audit_share_get`.
  *
  * Gebraucht von `/onboarding/:scanId` und `/recommendation/:scanId`: Beide
@@ -29,7 +29,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function loadSharedAudit(auditId: string): Promise<SharedAudit> {
   if (!UUID_RE.test(auditId)) throw new Error('Ungültige Audit-Kennung.');
   if (!isSupabaseConfigured()) throw new Error('Audit-Daten können aktuell nicht geladen werden.');
-  const resp = await fetch(`${getSupabaseUrl()}/functions/v1/audit-share-get`, {
+  const resp = await fetch(`${getSupabaseUrl()}/functions/v1/gdpr-audit/share`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

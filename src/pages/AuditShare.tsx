@@ -54,7 +54,7 @@ export function AuditShare() {
     if (!token) { setError('Kein Share-Token in der URL.'); setLoading(false); return; }
     (async () => {
       try {
-        const resp = await fetch(`${SUPABASE_URL}/functions/v1/audit-share-get`, {
+        const resp = await fetch(`${SUPABASE_URL}/functions/v1/gdpr-audit/share`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

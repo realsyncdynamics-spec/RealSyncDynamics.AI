@@ -10,6 +10,15 @@
  *
  * ## Stand der Messung
  *
+ * 2026-12-12T10:25Z, Supabase-Funktionsliste (RealSyncDynamicsLive, read-only) nach Löschung
+ * per `delete-edge-function.yml` (Freigabe Owner 12.12.): **191 ACTIVE**. Gelöscht und aus Repo
+ * und Liste genommen (PR chore/edge-functions-aufraeumen-v2, ersetzt #2333): seed-integrations,
+ * governance-audit-report-gen, governance-evidence-handler, governance-gap-analyzer,
+ * governance-workflow-intake, notify-terminal-event, report-generator, evidence-r2.
+ * Bewusst BEHALTEN (Owner-Entscheidung 12.12.): `nis2-deadline-calculator` (P0-Sperre N1,
+ * am 12.12. deployt) und `tenant-branding-get` (möglicher öffentlicher GET für White-Label-Domains).
+ * Der Drift-Guard auf diesem PR bestätigt die Messung.
+ *
  * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
  * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
  * 2026-12-05: Quellordner `supabase/functions/webhook-deliver/` im PR `fix/sec-tenant-guards`
@@ -104,10 +113,10 @@
 export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-12T10:25Z';
 
 /** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 199;
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 191;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -177,7 +186,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'enterprise-ai-os-founding-access',
   'evidence-anchor',
   'evidence-export',
-  'evidence-r2',
   'evidence-vault',
   'evidence-vault-export',
   'export-audit',
@@ -193,15 +201,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-analytics-aggregator',
   'governance-analytics-export',
   'governance-approvals',
-  'governance-audit-report-gen',
   'governance-connectors',
   'governance-deadline-monitor',
   'governance-decide',
   'governance-dpias',
   'governance-dsr',
   'governance-erasure-sweeper',
-  'governance-evidence-handler',
-  'governance-gap-analyzer',
   'governance-incidents',
   'governance-ingest',
   'governance-keys',
@@ -215,7 +220,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-score-calculator',
   'governance-vendors',
   'governance-webhooks',
-  'governance-workflow-intake',
   'health',
   'hostinger-agent-brief',
   'integration-credentials',
@@ -245,7 +249,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'newsletter-confirm',
   'newsletter-subscribe',
   'nis2-deadline-calculator',
-  'notify-terminal-event',
   'oauth2-apps',
   'oauth2-token',
   'onboarding-orchestrator',
@@ -262,14 +265,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'rebuild-website',
   'remediation-agent',
   'remediation-workflow',
-  'report-generator',
   'sales-lead',
   'save-company-profile',
   'schedule-data-syncs',
   'scheduler',
   'scheduler-dispatch',
   'security-signal-ingest',
-  'seed-integrations',
   'seo-dashboard-data',
   'share-dashboard',
   'shopify-callback',

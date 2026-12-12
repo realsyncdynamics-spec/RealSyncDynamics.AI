@@ -32,10 +32,10 @@ describe(`Migration ${VERSION} website_domains server-managed`, () => {
     expect(rb).toMatch(/NICHT OHNE FREIGABE/);
   });
 
-  it('Version ist eindeutig (auch gegen #2599 …143000, #2594 …150000, #2605 …153000)', () => {
+  it('Version ist eindeutig (auch gegen #2599 …150500, #2594 …150000, #2605 …153000)', () => {
     const same = readdirSync(resolve(root, 'supabase/migrations')).filter((f) => f.startsWith(`${VERSION}_`));
     expect(same).toEqual([file]);
-    expect(['20261207143000', '20261207150000', '20261207153000']).not.toContain(VERSION);
+    expect(['20261207150500', '20261207150000', '20261207153000']).not.toContain(VERSION);
   });
 
   it('Schreibsperre: BEFORE INSERT OR UPDATE OR DELETE, nur Server-Rollen ausgenommen', () => {

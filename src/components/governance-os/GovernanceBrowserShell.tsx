@@ -14,6 +14,8 @@
 // Command Center: Ctrl/Cmd+K öffnet die Befehlspalette über dem Shell-Chrome.
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { WorkspaceToolsContext } from './WorkspaceToolsContext';
+import { SiteOsTools } from './SiteOsTools';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
@@ -66,10 +68,16 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
     open: false,
     section: 'assistant',
   });
-  const openSyncSection = useCallback((section: SyncPanelSection) => setSyncPanel({ open: true, section }), []);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const openSyncSection = useCallback((section: SyncPanelSection) => {
+    setToolsOpen(false);
+    setSyncPanel({ open: true, section });
+  }, []);
   const toggleSyncSection = useCallback(
-    (section: SyncPanelSection) =>
-      setSyncPanel((p) => (p.open && p.section === section ? { ...p, open: false } : { open: true, section })),
+    (section: SyncPanelSection) => {
+      setToolsOpen(false);
+      setSyncPanel((p) => (p.open && p.section === section ? { ...p, open: false } : { open: true, section }));
+    },
     [],
   );
   const assistantOpen = syncPanel.open && syncPanel.section === 'assistant';
@@ -87,6 +95,11 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
   const [assistantPrompt, setAssistantPrompt] = useState<
     { id: number; text: string; agent?: AssistantPromptDetail['agent'] } | null
   >(null);
+
+  const openTools = useCallback(() => {
+    setSyncPanel((p) => ({ ...p, open: false }));
+    setToolsOpen(true);
+  }, []);
 
   const commandItems = useMemo(() => buildCommandCatalog(), []);
 
@@ -123,6 +136,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
       const detail = (event as CustomEvent<AssistantPromptDetail>).detail;
       const text = detail?.prompt?.trim();
       if (!text) return;
+      setToolsOpen(false);
       setAssistantPrompt({ id: Date.now(), text, agent: detail?.agent });
       openSyncSection('assistant');
     };
@@ -193,9 +207,11 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
 
   return (
     <AppGate>
+      <WorkspaceToolsContext.Provider value={openTools}>
       {/* `rs-app`: Handoff-v2-Palette für alle /app/*-Flächen (governance-os-app.css). */}
       <div className="os-chrome dashboard-context rs-app h-screen h-dvh flex flex-col bg-obsidian-950 text-titanium-100 overflow-hidden">
         <BrowserTopBar
+          onOpenTools={openTools}
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobile={() => setMobileMenuOpen((v) => !v)}
           onOpenAssistant={() => toggleSyncSection('assistant')}
@@ -307,6 +323,10 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
             <SyncComposer />
           </div>
 
+          <SiteOsTools open={toolsOpen} onClose={() => setToolsOpen(false)} onLoadUrl={handleLoadUrl}
+            onAssistant={() => openSyncSection('assistant')}
+            onBrowserAgent={() => openSyncSection('runtime')} />
+
           <SyncAgentPanel
             open={syncPanel.open}
             section={syncPanel.section}
@@ -330,6 +350,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           onRun={handleRunCommand}
         />
       </div>
+      </WorkspaceToolsContext.Provider>
     </AppGate>
   );
 }

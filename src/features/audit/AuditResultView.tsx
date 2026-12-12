@@ -1,3 +1,5 @@
+import { ScanUnavailable } from '../../components/audit/ScanUnavailable';
+import { assessAuditResult } from './scanAssessment';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -164,7 +166,7 @@ function formatDateTime(iso?: string): string | null {
 }
 
 export function AuditResultView({
-  auditId, domain, score, createdAt, coverageNotice,
+  auditId, domain, score, createdAt, coverage, coverageNotice,
   findings = [], loading = false, error = null,
 }: AuditResultViewProps) {
   const navigate = useNavigate();
@@ -202,6 +204,15 @@ export function AuditResultView({
       state: { findings: scanFindings, domain },
     });
   };
+
+  const assessment = assessAuditResult({ coverage, coverage_notice: coverageNotice, issues: findings });
+  if (!loading && !error && !assessment.assessable) {
+    return (
+      <main className="min-h-screen bg-obsidian-950 text-titanium-100 p-6">
+        <ScanUnavailable assessment={assessment} domain={domain} auditId={auditId} />
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-obsidian-950 text-titanium-100">

@@ -13,6 +13,8 @@ import type {
   PageOperation,
   ThemeChange,
   AgentKey,
+  GeneratedHeroMedia,
+  HeroMediaRatio,
   PublishGateEvaluation,
   RefinementChange,
   RuntimeFinding,
@@ -94,7 +96,12 @@ export interface ScanResponse {
 }
 
 export type SiteOsError =
-  | { kind: 'forbidden' }
+  /**
+   * 403. `message` trägt — nur bei den Pfaden über `mapErrorDetailed` — die
+   * Server-Meldung, damit z. B. „siteos.publish fehlt" (Upsell) von „fremder
+   * Mandant" unterschieden werden kann. Angezeigt wird sie nicht.
+   */
+  | { kind: 'forbidden'; code?: string; message?: string }
   | { kind: 'payment_required'; message: string }
   | { kind: 'bad_request'; message: string }
   | { kind: 'unreachable'; message: string }
@@ -160,6 +167,19 @@ export function errorMessage(e: SiteOsError): string {
  */
 async function mapErrorDetailed(error: unknown): Promise<SiteOsError> {
   const context = (error as { context?: Response }).context;
+  if (context?.status === 403) {
+    // Code und Meldung aus dem Body mitnehmen — die Entscheidung bleibt beim
+    // Server, der Builder unterscheidet damit nur Upsell von Zugriffsfehler.
+    try {
+      const body = await context.clone().json() as { error?: { code?: string; message?: string } };
+      const code = typeof body?.error?.code === 'string' ? body.error.code : undefined;
+      const message = typeof body?.error?.message === 'string' ? body.error.message : undefined;
+      if (code || message) return { kind: 'forbidden', code, message };
+    } catch {
+      // Kein lesbarer Body — dann bleibt es beim unspezifischen 403.
+    }
+    return { kind: 'forbidden' };
+  }
   if (context?.status !== 404) return mapError(error);
 
   let code: string | null = null;
@@ -236,6 +256,72 @@ export async function editSite(args: {
   const { data, error } = await sb.functions.invoke('siteos/edit', { body: args });
   if (error) return mapErrorDetailed(error);
   return { kind: 'ok', data: data as EditResponse };
+}
+
+/**
+ * KI-Bild für den Hero erzeugen (M6). Läuft ausschließlich über `ai-gateway`
+ * (`op: 'generate_image'`): Entitlement, Ratenlimit, Policy und Prüfpfad
+ * prüft der Server. Das Ergebnis ist ein gekennzeichnetes Bild mit
+ * Herkunftsangaben; übernommen wird es erst beim Speichern, wenn
+ * `siteos/edit` den Prüfpfad dazu findet.
+ */
+export type HeroImageResult =
+  | { kind: 'ok'; media: GeneratedHeroMedia }
+  | { kind: 'error'; code: string; message: string };
+
+const IMAGE_ERROR_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  IMAGE_GENERATION_DISABLED: 'Die Bildgenerierung ist für diese Umgebung noch nicht eingeschaltet.',
+  NEBIUS_NOT_CONFIGURED: 'Die Bildgenerierung ist noch nicht eingerichtet.',
+  RATE_LIMITED: 'Zu viele Bildanfragen in kurzer Zeit. Bitte kurz warten.',
+  ENTITLEMENT: 'Die Bildgenerierung gehört zum Builder-Paket und ist in diesem Tarif nicht enthalten.',
+  POLICY_BLOCKED: 'Eine Richtlinie Ihres Mandanten verhindert diese Bildanfrage.',
+  EVIDENCE_UNAVAILABLE: 'Der Prüfpfad ist gerade nicht verfügbar. Es wurde kein Bild erzeugt.',
+  EVIDENCE_INCOMPLETE: 'Der Prüfpfad konnte nicht abgeschlossen werden. Das Bild wurde verworfen.',
+});
+
+export async function generateHeroImage(args: {
+  tenantId: string;
+  prompt: string;
+  ratio: HeroMediaRatio;
+  alt: string;
+}): Promise<HeroImageResult> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('ai-gateway', {
+    body: { op: 'generate_image', feature: 'siteos_image', tenant_id: args.tenantId, prompt: args.prompt, ratio: args.ratio, alt: args.alt },
+  });
+  if (error) {
+    let code = 'ERROR';
+    let message = (error as { message?: string }).message ?? 'Netzwerkfehler';
+    const context = (error as { context?: Response }).context;
+    try {
+      const body = await context?.clone().json() as { error?: { code?: string; message?: string } } | undefined;
+      code = body?.error?.code ?? code;
+      message = body?.error?.message ?? message;
+    } catch {
+      // kein lesbarer Body
+    }
+    return { kind: 'error', code, message: IMAGE_ERROR_TEXT[code] ?? message };
+  }
+  const d = data as {
+    image?: { data_uri?: string; sha256?: string; width?: number; height?: number; ratio?: HeroMediaRatio; alt?: string };
+    provenance?: GeneratedHeroMedia['provenance'];
+  };
+  if (!d?.image?.data_uri || !d.image.sha256 || !d.provenance) {
+    return { kind: 'error', code: 'BAD_RESPONSE', message: 'Unerwartete Antwort der Bildgenerierung.' };
+  }
+  return {
+    kind: 'ok',
+    media: {
+      kind: 'generated',
+      src: d.image.data_uri,
+      sha256: d.image.sha256,
+      width: d.image.width ?? 1024,
+      height: d.image.height ?? 576,
+      alt: d.image.alt || args.alt,
+      ratio: d.image.ratio ?? args.ratio,
+      provenance: d.provenance,
+    },
+  };
 }
 
 export async function runScan(args: {

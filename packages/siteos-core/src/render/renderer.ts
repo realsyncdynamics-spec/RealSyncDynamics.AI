@@ -126,6 +126,13 @@ export const INBOX_RESERVED_FIELD_NAMES: readonly string[] = Object.freeze([
 /** Herkunft des Turnstile-Skripts (Cloudflare). */
 export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 
+/** Nachladeadresse: explizites Rendern, erst nach Einwilligung (kein Auto-Render). */
+export const TURNSTILE_SCRIPT_SRC_EXPLICIT = `${TURNSTILE_SCRIPT_SRC}?render=explicit`;
+
+/** Hinweis an der Einwilligungsschranke vor dem Laden von Turnstile. */
+export const INBOX_TURNSTILE_NOTICE =
+  'Zum Absenden ist eine Sicherheitsprüfung von Cloudflare (Turnstile) nötig. Erst mit Klick auf „Sicherheitsprüfung laden“ wird sie geladen; dabei werden technische Daten (u. a. IP-Adresse und Browsermerkmale) an Cloudflare übertragen.';
+
 const SITE_REF_PATTERN = /^[A-Za-z0-9_-]{24}$/;
 const TURNSTILE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -486,8 +493,19 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
         `<div class="inbox-hp" aria-hidden="true"><label for="${id}--hp">Firmenwebsite</label><input id="${id}--hp" name="${INBOX_HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
       ].join('\n')
     : '';
+  // Turnstile hinter einer Einwilligungsschranke: Der bloße Seitenaufruf
+  // lädt nichts von Cloudflare (§ 25 Abs. 1 TDDDG). Erst der Klick auf
+  // „Sicherheitsprüfung laden“ lädt das Skript (render=explicit) und rendert
+  // das Widget in `.inbox-ts-widget`. Kein `cf-turnstile`-Container im Markup,
+  // damit nichts automatisch rendert.
   const turnstile = inbox?.turnstileSiteKey
-    ? `<div class="cf-turnstile"${attr('data-sitekey', inbox.turnstileSiteKey)} data-action="${INBOX_TURNSTILE_ACTION}"></div>`
+    ? [
+        `<div class="inbox-ts" data-inbox-turnstile${attr('data-sitekey', inbox.turnstileSiteKey)} data-action="${INBOX_TURNSTILE_ACTION}">`,
+        `<p>${escapeHtml(INBOX_TURNSTILE_NOTICE)}</p>`,
+        '<button type="button" data-turnstile-consent>Sicherheitsprüfung laden</button>',
+        '<div class="inbox-ts-widget"></div>',
+        '</div>',
+      ].join('\n')
     : '';
   const status = inbox ? '<p class="inbox-status" data-inbox-status aria-live="polite"></p>' : '';
 
@@ -522,8 +540,9 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
 }
 
 /**
- * Skripte für angebundene Formulare: Turnstile-Widget (nur mit Site-Key,
- * Cloudflare-Host) und ein kleines Inline-Skript ohne Bibliothek und ohne
+ * Skripte für angebundene Formulare: Turnstile (nur mit Site-Key) wird NICHT
+ * beim Seitenaufruf geladen, sondern erst nach Klick auf die Schranke im
+ * Formular (render=explicit). Dazu ein kleines Inline-Skript ohne Bibliothek und ohne
  * Cookies. Es sendet die Eingaben als JSON an `action`, setzt je Versuch
  * eine neue `nonce` (serverseitige Idempotenz) und zeigt die Rückmeldung an.
  * Ohne Skript sendet das Formular gewöhnlich (form-urlencoded) an `action`;
@@ -532,14 +551,31 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
 function renderInboxScripts(inbox: InboxFormOptions): string {
   return [
     '<style>.inbox-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}.inbox-status:empty{display:none}</style>',
-    inbox.turnstileSiteKey ? `<script src="${TURNSTILE_SCRIPT_SRC}" async defer></script>` : '',
     '<script>',
     '(function(){',
     'function nonce(){var a=new Uint8Array(18);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");}',
+    // Turnstile erst nach Klick laden (Einwilligungsschranke, siehe renderForm).
+    ...(inbox.turnstileSiteKey
+      ? [
+          `var TS_SRC=${JSON.stringify(TURNSTILE_SCRIPT_SRC_EXPLICIT)};`,
+          'function loadTs(cb,fail){if(window.turnstile&&typeof window.turnstile.render==="function"){cb();return;}var s=document.querySelector("script[data-ts-loader]");if(!s){s=document.createElement("script");s.src=TS_SRC;s.async=true;s.setAttribute("data-ts-loader","");document.head.appendChild(s);}s.addEventListener("load",function(){cb();});s.addEventListener("error",function(){fail();});}',
+          'Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-turnstile]"),function(box){',
+          'var b=box.querySelector("[data-turnstile-consent]");if(!b)return;',
+          'b.addEventListener("click",function(){b.disabled=true;loadTs(function(){',
+          'try{window.turnstile.render(box.querySelector(".inbox-ts-widget"),{sitekey:box.getAttribute("data-sitekey"),action:box.getAttribute("data-action")});b.hidden=true;}catch(e){b.disabled=false;}',
+          '},function(){b.disabled=false;});});});',
+        ]
+      : []),
     'Array.prototype.forEach.call(document.querySelectorAll("form[data-site-inbox]"),function(f){',
     'f.addEventListener("submit",function(ev){',
     'ev.preventDefault();',
     'var st=f.querySelector("[data-inbox-status]");var btn=f.querySelector("button[type=submit]");',
+    ...(inbox.turnstileSiteKey
+      ? [
+          'var ts=f.querySelector("[data-inbox-turnstile]");var tok=f.elements.namedItem("cf-turnstile-response");',
+          'if(ts&&!(tok&&tok.value)){if(st){st.textContent="Bitte zuerst die Sicherheitsprüfung laden und abschließen.";}return;}',
+        ]
+      : []),
     'var n=f.elements.namedItem("nonce");if(n&&!n.value){n.value=nonce();}',
     'var body={};Array.prototype.forEach.call(f.elements,function(el){',
     'if(!el.name)return;if(el.type==="checkbox"){body[el.name]=!!el.checked;return;}',
@@ -548,7 +584,7 @@ function renderInboxScripts(inbox: InboxFormOptions): string {
     'fetch(f.getAttribute("action"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})',
     '.then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,json:j};});})',
     '.then(function(res){',
-    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}return;}',
+    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}return;}',
     'var code=res.json&&res.json.error&&res.json.error.code;',
     'var msg=code==="RATE_LIMITED"?"Zu viele Anfragen – bitte später erneut versuchen.":code==="VALIDATION"?"Bitte alle Felder ausfüllen und – falls verlangt – der Verarbeitung zustimmen.":code==="TURNSTILE_REQUIRED"||code==="TURNSTILE_FAILED"?"Die Sicherheitsprüfung ist fehlgeschlagen – bitte erneut versuchen.":"Senden derzeit nicht möglich.";',
     'if(n){n.value="";}if(st){st.textContent=msg;}if(btn){btn.disabled=false;}',

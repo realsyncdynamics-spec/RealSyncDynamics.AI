@@ -112,7 +112,7 @@ function MoreItem({ module, active, lock }: { module: GovernanceModule; active: 
 }
 
 export function GovernanceSidebar() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
   const { plan, loading: planLoading } = useActivePlan();
   const lockFor = useNavLock();
   const { tenants, activeTenantId } = useTenant();
@@ -123,6 +123,23 @@ export function GovernanceSidebar() {
   const tenantName = rawTenantName === null ? null : tenantDisplayName(rawTenantName, lang);
   const moreModules = TAB_MODULES.filter((m) => !SHELL_NAV_ROUTES.has(m.route));
   const groups = groupShellNav(SHELL_NAV, moreModules);
+  const primaryRoutes = [
+    { route: '/app/bots', label: 'Meine Bots', Icon: Bot },
+    { route: '/app/dashboard', label: 'Übersicht', Icon: Home },
+    { route: '/app/bots/inbox', label: 'Posteingang', Icon: MessagesSquare },
+    { route: '/app/bots/inbox?tab=appointments', label: 'Termine', Icon: CalendarClock },
+    { route: '/app/studio', label: 'Erstellen', Icon: Sparkles },
+    { route: '/app/automations', label: 'Automatisierungen', Icon: Zap },
+  ];
+  const primaryActive = (route: string) => {
+    const [path, query] = route.split('?');
+    if (path !== pathname) return route === '/app/bots' && pathname.startsWith('/app/bots/') && !pathname.startsWith('/app/bots/inbox') && !pathname.startsWith('/app/bots/whatsapp');
+    if (path !== '/app/bots/inbox') return true;
+    const targetTab = new URLSearchParams(query ?? '').get('tab');
+    const currentTab = new URLSearchParams(search).get('tab');
+    return targetTab === currentTab || (targetTab === null && currentTab === 'conversations');
+  };
+  const primaryPage = primaryRoutes.some(({ route }) => primaryActive(route));
   // Offen: „Start" und die Gruppe der aktuellen Seite. Wechselt die Seite in
   // eine zugeklappte Gruppe, klappt diese auf; andere bleiben, wie der Nutzer
   // sie gesetzt hat.
@@ -157,12 +174,32 @@ export function GovernanceSidebar() {
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="rs-side__brand-text">
-          <span className="rs-side__product">Governance OS</span>
+          <span className="rs-side__product">Sync &amp; AI</span>
           <span className="rs-side__tenant">{tenantName ?? t('shellNoTenant')}</span>
         </span>
       </Link>
 
-      {groups.map(({ group, shell, modules }) => {
+      <div className="sync-shortcuts" aria-label="Arbeitsbereiche">
+        {primaryRoutes.map(({ route, label, Icon }) => {
+          const module = TAB_MODULES.find((item) => item.route === route.split('?')[0]);
+          const lock = lockFor({ route: route.split('?')[0]!, module });
+          return <Link key={route} to={route} className="rs-side__item"
+            aria-current={primaryActive(route) ? 'page' : undefined}
+            title={lock.locked ? navLockTitle(label, lock) : undefined}>
+            <Icon className="rs-side__icon" aria-hidden="true" /><span>{label}</span>
+            {lock.locked && <Lock className="h-3 w-3" aria-label={navLockTitle(label, lock)} />}
+          </Link>;
+        })}
+      </div>
+
+      {([
+        { label: 'Alle Programme', ids: ['start', 'agents', 'other'] },
+        { label: 'Governance', ids: ['discover', 'assess', 'enforce', 'prove'] },
+        { label: 'Verwaltung', ids: ['admin'] },
+      ] as { label: string; ids: ShellNavGroupId[] }[]).map((bucket) => (
+        <details key={bucket.label} className="sync-side-catalog" open={!primaryPage && bucket.ids.includes(activeGroup ?? 'other')}>
+          <summary><span>{bucket.label}</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></summary>
+      {groups.filter(({ group }) => bucket.ids.includes(group.id)).map(({ group, shell, modules }) => {
         const isOpen = openGroups.has(group.id);
         const listId = `side-group-${group.id}`;
         const withRegister = group.id === 'agents';
@@ -223,6 +260,8 @@ export function GovernanceSidebar() {
           </div>
         );
       })}
+        </details>
+      ))}
 
       <div className="rs-plan">
         <p className="rs-plan__label">{t('shellPlan')}</p>

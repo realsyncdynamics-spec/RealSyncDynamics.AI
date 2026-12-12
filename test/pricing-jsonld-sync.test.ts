@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { PRICING_TIERS } from '../src/config/pricing';
+import { PUBLIC_PRICING_VISIBLE } from '../src/config/public-pricing';
 
 /**
  * index.html JSON-LD Offers werden manuell gepflegt (Hard-Coded, ohne
@@ -34,6 +35,25 @@ const INDEX_HTML = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
 
 interface JsonLdOffer { name?: string; price?: string }
 
+function allOffers(): JsonLdOffer[] {
+  const match = INDEX_HTML.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  if (!match) throw new Error('JSON-LD block in index.html nicht gefunden');
+  const parsed = JSON.parse(match[1]) as { '@graph': Array<{ offers?: JsonLdOffer[] }> };
+  return parsed['@graph'].flatMap((n) => (Array.isArray(n.offers) ? n.offers : []));
+}
+
+// Owner 03.12.2026: Preispakete vorerst nicht öffentlich — dann darf das JSON-LD
+// gar keine Offers ausliefern (auch keine Beträge im HTML-Template).
+describe.skipIf(PUBLIC_PRICING_VISIBLE)('Pricing JSON-LD ohne öffentliche Preispakete', () => {
+  it('führt keine Offers', () => {
+    expect(allOffers()).toEqual([]);
+  });
+  it('nennt keine Paketpreise im Template', () => {
+    expect(INDEX_HTML).not.toMatch(/"price"\s*:/);
+    expect(INDEX_HTML).not.toMatch(/\b(79|249|699|1\.498) €/);
+  });
+});
+
 function extractOffers(): JsonLdOffer[] {
   const match = INDEX_HTML.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   if (!match) throw new Error('JSON-LD block in index.html nicht gefunden');
@@ -43,8 +63,8 @@ function extractOffers(): JsonLdOffer[] {
   return sw.offers;
 }
 
-describe('Pricing JSON-LD <-> pricing.ts drift guard', () => {
-  const offers = extractOffers();
+describe.skipIf(!PUBLIC_PRICING_VISIBLE)('Pricing JSON-LD <-> pricing.ts drift guard', () => {
+  const offers = PUBLIC_PRICING_VISIBLE ? extractOffers() : [];
 
   // Ein Angebot darf nur fuehren, wer heute noch abschliessbar ist.
   const OFFERABLE_TIERS = PRICING_TIERS.filter((t) => t.plan.availability !== 'legacy');

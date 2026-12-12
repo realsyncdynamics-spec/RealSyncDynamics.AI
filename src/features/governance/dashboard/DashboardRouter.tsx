@@ -3,9 +3,9 @@ import { CommandCenterDashboard } from './CommandCenterDashboard';
 import './command-center-density.css';
 
 /**
- * Primary /app experience.
- * Default surface is the live Compliance Command Center
- * (Mandant · Lage · Jetzt · Ausführen). Agent OS theater is on /app/agents.
+ * Gemeinsamer Einstieg für /app/dashboard und /app/studio.
+ * App Studio bleibt die Startfläche; Einrichtung und Live-Compliance
+ * bleiben als aufklappbare Bereiche im Command Center erhalten.
  */
 export function DashboardRouter() {
   usePerformanceMonitor('DashboardRouter', { threshold: 500 });

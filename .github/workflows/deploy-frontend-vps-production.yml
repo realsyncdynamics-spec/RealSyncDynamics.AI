@@ -15,6 +15,10 @@ on:
 
 jobs:
   deploy:
+    # SYNC-INFRA-CICD-001 (B4, 04.12.2026): gesperrt. Einziger Frontend-Produktionsweg
+    # ist Cloudflare Pages; ein VPS-Frontend waere ein zweiter Prod-Pfad.
+    # Reaktivieren nur per Einzel-Freigabe: diese `if:`-Zeile entfernen.
+    if: false
     name: Manual production deployment
     env:
       # Secret auf Job-Ebene heben: der secrets-Kontext ist in einem

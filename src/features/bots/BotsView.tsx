@@ -1,173 +1,181 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bot as BotIcon, Plus, Inbox, AlertTriangle, Phone, MessageSquare } from 'lucide-react';
+import { Bot as BotIcon, Plus, Inbox, CalendarClock, RefreshCw, ArrowUpRight, PanelRight, Facebook } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
-import { Button } from '../../enterprise-os/components/Button';
-import { Card, CardHeader, CardBody } from '../../enterprise-os/components/Card';
-import { listBots, createBot } from './api';
-import type { Bot, BotChannel } from './types';
+import { useWorkspaceTools } from '../../components/governance-os/WorkspaceToolsContext';
+import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
+import { createBot } from './api';
+import { loadBotOperations } from './operationsApi';
+import { botWork, cancellationCandidates, facebookDraft, upcomingAppointments, type OperationsSnapshot, type OperationsSource } from './operationsModel';
+import type { Bot, BotAppointment, BotChannel } from './types';
+import '../../styles/bot-operations.css';
 
-/**
- * /app/bots — Übersicht aller Konversations-Bots eines Tenants + Anlage.
- * Bots sind ein Growth+-Feature (Entitlement bots.enabled).
- */
-export function BotsView() {
-  return <AuthGate>{() => <BotsInner />}</AuthGate>;
-}
+const CHANNEL_LABEL: Record<BotChannel, string> = { chat: 'Website-Chat', voice: 'Telefonie', telegram: 'Telegram', whatsapp: 'WhatsApp' };
+const SOURCE_LABEL: Record<OperationsSource, string> = { bots: 'Bots', conversations: 'Gespräche', appointments: 'Termine', orders: 'Bestellungen' };
+const formatTime = (value: string | null) => value && Number.isFinite(Date.parse(value))
+  ? new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+  : 'Zeitpunkt offen';
 
-const CHANNEL_LABEL: Record<BotChannel, string> = {
-  chat: 'Chat', voice: 'Telefonie', telegram: 'Telegram', whatsapp: 'WhatsApp',
-};
-
+/** /app/bots — tenant scoped operational snapshot, never fabricated runtime telemetry. */
+export function BotsView() { return <AuthGate>{() => <BotsInner />}</AuthGate>; }
 function BotsInner() {
   const { activeTenantId, hasFeature } = useTenant();
-  const [bots, setBots] = useState<Bot[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  return activeTenantId ? <BotsWorkspace key={activeTenantId} tenantId={activeTenantId} enabled={hasFeature('bots.enabled')} />
+    : <div className="sync-workspace"><h1>Meine Bots</h1><p>Wählen Sie einen Arbeitsbereich aus.</p></div>;
+}
+
+function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boolean }) {
+  const openTools = useWorkspaceTools();
+  const [snapshot, setSnapshot] = useState<OperationsSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const [view, setView] = useState<'overview' | 'appointments' | 'actions'>('overview');
+  const [panel, setPanel] = useState<'tools' | 'create' | Bot | BotAppointment | null>(null);
   const [newName, setNewName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(false);
 
-  const botsEnabled = hasFeature('bots.enabled');
+  useEffect(() => {
+    let cancelled = false;
+    let pending = false;
+    const refresh = async () => {
+      if (cancelled || pending) return;
+      pending = true;
+      setLoading(true); setNow(Date.now());
+      try {
+        const next = await loadBotOperations(tenantId);
+        if (!cancelled) { setSnapshot(next); setLoadError(false); setNow(Date.now()); }
+      } catch { if (!cancelled) setLoadError(true); }
+      finally { pending = false; if (!cancelled) setLoading(false); }
+    };
+    const refreshVisible = () => { if (document.visibilityState !== 'hidden') void refresh(); };
+    void refresh();
+    const timer = window.setInterval(refreshVisible, 60_000);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('focus', refreshVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('focus', refreshVisible);
+    };
+  }, [tenantId, revision]);
 
-  const reload = useCallback(() => {
-    if (!activeTenantId) { setBots([]); return; }
-    setLoading(true); setError(null);
-    listBots(activeTenantId)
-      .then(setBots)
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
-  }, [activeTenantId]);
-
-  useEffect(() => { reload(); }, [reload]);
+  const data = snapshot?.tenantId === tenantId ? snapshot : null;
+  const upcoming = upcomingAppointments(data?.appointments ?? [], now);
+  const cancelled = cancellationCandidates(data?.appointments ?? [], now);
+  const requests = data?.appointments?.filter((item) => item.status === 'requested') ?? null;
+  const newOrders = data?.orders?.filter((item) => item.status === 'new') ?? null;
+  const botName = (id: string) => data?.bots?.find((bot) => bot.id === id)?.name ?? 'Bot-Zuordnung offen';
+  // Resolve open details from the latest snapshot; a captured object can be outdated after refresh.
+  const selectedBot = panel && typeof panel === 'object' && 'channel' in panel ? data?.bots?.find((bot) => bot.id === panel.id) : null;
+  const selectedAppointment = panel && typeof panel === 'object' && 'requested_at' in panel ? data?.appointments?.find((item) => item.id === panel.id) : null;
+  const selectedEligible = !loadError && !!selectedAppointment && cancelled.some((item) => item.id === selectedAppointment.id);
 
   async function handleCreate() {
-    if (!activeTenantId || !newName.trim()) return;
-    setCreating(true); setError(null);
+    if (!newName.trim() || creating) return;
+    setCreating(true); setCreateError(false);
     try {
-      await createBot({ tenant_id: activeTenantId, name: newName.trim() });
-      setNewName('');
-      reload();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setCreating(false);
-    }
+      await createBot({ tenant_id: tenantId, name: newName.trim() });
+      setNewName(''); setPanel(null); setRevision((value) => value + 1);
+    } catch { setCreateError(true); } finally { setCreating(false); }
   }
 
-  return (
-    <div className="min-h-screen bg-obsidian-950 text-titanium-100">
-      <header className="flex h-14 items-center justify-between border-b border-titanium-900 bg-obsidian-900 px-4">
-        <div className="flex items-center gap-3">
-          <Link to="/app" className="p-1.5 text-titanium-400 hover:bg-obsidian-800 hover:text-titanium-200">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center bg-gradient-to-br from-security-500 to-blue-700">
-              <BotIcon className="h-4 w-4 text-white" />
-            </div>
-            <div>
-              <h1 className="font-display text-sm font-semibold tracking-tight text-titanium-50">Bots</h1>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-titanium-500">
-                Chat · Telefonie · Termin &amp; Bestellung
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/app/bots/whatsapp">
-            <Button variant="secondary" size="sm"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp-Kanäle</Button>
-          </Link>
-          <Link to="/app/bots/inbox">
-            <Button variant="secondary" size="sm"><Inbox className="h-3.5 w-3.5" /> Posteingang</Button>
-          </Link>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-5xl px-4 py-6 space-y-6 sm:px-6">
-        {!botsEnabled && (
-          <div className="flex items-start gap-3 border border-amber-500/40 bg-amber-500/5 px-4 py-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <div className="text-xs text-titanium-300">
-              <p className="font-semibold text-amber-300">Bots sind in deinem Plan nicht freigeschaltet.</p>
-              <p className="mt-1">
-                Das Bots-Feature ist ab <strong>Growth</strong> verfügbar. Du kannst Bots zwar anlegen,
-                aber Antworten werden erst nach einem Plan-Upgrade ausgeliefert.
-              </p>
-            </div>
-          </div>
-        )}
-
-        <Card>
-          <CardHeader
-            title="Neuer Bot"
-            eyebrow="Anlegen"
-            subtitle="Vergib einen Namen — Persona, Begrüßung und Fähigkeiten konfigurierst du danach."
-          />
-          <CardBody>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); }}
-                placeholder="z.B. Empfangs-Assistent"
-                className="flex-1 border border-titanium-700 bg-obsidian-900 px-3 py-2 text-sm text-titanium-100 placeholder:text-titanium-600 focus:border-security-500 focus:outline-none"
-              />
-              <Button onClick={handleCreate} disabled={creating || !newName.trim() || !activeTenantId}>
-                <Plus className="h-3.5 w-3.5" /> {creating ? 'Lege an…' : 'Bot anlegen'}
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
-
-        {error && (
-          <div className="border border-risk-critical/40 bg-risk-critical/5 px-4 py-3 text-xs text-risk-critical">
-            {error}
-          </div>
-        )}
-
-        {loading ? (
-          <p className="font-mono text-xs text-titanium-500">Lade Bots…</p>
-        ) : bots.length === 0 ? (
-          <p className="font-mono text-xs text-titanium-500">Noch keine Bots angelegt.</p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {bots.map((bot) => (
-              <Link key={bot.id} to={`/app/bots/${bot.id}`} className="block">
-                <Card className="transition-colors hover:border-titanium-600">
-                  <CardBody>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-display text-sm font-semibold text-titanium-50">{bot.name}</h3>
-                        {bot.description && (
-                          <p className="mt-1 line-clamp-2 text-xs text-titanium-400">{bot.description}</p>
-                        )}
-                      </div>
-                      <span className={`font-mono text-[10px] uppercase tracking-wider ${bot.enabled ? 'text-emerald-400' : 'text-titanium-600'}`}>
-                        {bot.enabled ? 'aktiv' : 'aus'}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-titanium-500">
-                      <span className="inline-flex items-center gap-1 border border-titanium-800 px-2 py-1">
-                        {bot.channel === 'voice'
-                          ? <Phone className="h-3 w-3" />
-                          : <MessageSquare className="h-3 w-3" />}
-                        {CHANNEL_LABEL[bot.channel]}
-                      </span>
-                      {bot.capabilities?.appointments && (
-                        <span className="border border-titanium-800 px-2 py-1">Termine</span>
-                      )}
-                      {bot.capabilities?.orders && (
-                        <span className="border border-titanium-800 px-2 py-1">Bestellungen</span>
-                      )}
-                    </div>
-                  </CardBody>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        )}
+  return <div className="sync-workspace sync-bots">
+    <header className="sync-page-head"><div><small className="sync-eyebrow">IHR DIGITALER BETRIEB</small><h1>Meine Bots</h1><p>Bots, Aufgaben und Termine im Blick.</p></div>
+      <div className="sync-actions"><button className="sync-button" type="button" disabled={loading} onClick={() => setRevision((value) => value + 1)}><RefreshCw size={15} /> Aktualisieren</button>
+        <button className="sync-button" type="button" onClick={() => openTools ? openTools() : setPanel('tools')}><PanelRight size={16} /> Tools & Optionen</button>
+        <button className="sync-button sync-button--primary" type="button" onClick={() => setPanel('create')}><Plus size={16} /> Neuer Bot</button></div>
+    </header>
+    {!enabled && <div className="sync-notice">Bots sind in Ihrem Plan nicht freigeschaltet. Bestehende Bots und Einrichtung bleiben sichtbar. <Link to="/app/billing">Freischaltung prüfen →</Link></div>}
+    <div className="sync-snapshot"><span>Momentaufnahme{data ? ` · ${formatTime(data.loadedAt)} Uhr` : ''} · Zeitzone Berlin · Automatisch jede Minute</span><span>{loading && data ? 'Daten werden aktualisiert …' : 'Kein Live-Signal für laufende Gespräche'}</span></div>
+    {loadError && <p role="alert" className="sync-notice">{data ? 'Aktualisierung fehlgeschlagen. Angezeigt wird die letzte geladene Momentaufnahme. Bitte erneut aktualisieren.' : 'Betriebsdaten konnten nicht geladen werden. Bitte erneut aktualisieren.'}</p>}
+    {!!data?.errors.length && <p role="alert" className="sync-notice">Nicht verfügbar: {data.errors.map((source) => SOURCE_LABEL[source]).join(', ')}. Diese Werte bleiben offen. Bitte erneut aktualisieren.</p>}
+    {!!data?.truncated.length && <p className="sync-notice">Begrenzter Ausschnitt: {data.truncated.map((source) => SOURCE_LABEL[source]).join(', ')}. Zähler beziehen sich auf die geladenen Einträge; im Posteingang weitere Vorgänge prüfen.</p>}
+    {loading && !data ? <p role="status">Betriebsübersicht wird geladen …</p> : data && <>
+      <div className="sync-metrics" aria-label="Betrieb im Überblick">
+        <Metric label="Bots eingerichtet" value={data.bots?.length ?? null} hint="Konfiguration · kein Laufzeitnachweis" />
+        <Metric label="Offene Gespräche" value={data.conversations?.length ?? null} hint="Bearbeitungsstand im Posteingang" />
+        <Metric label="Termine in 7 Tagen" value={data.appointments === null ? null : upcoming.filter((item) => item.status === 'confirmed').length} hint="Intern bestätigt · Kalenderabgleich offen" />
+        <Metric label="Absagen prüfen" value={data.appointments === null ? null : cancelled.length} hint="Nächste 7 Tage · Verfügbarkeit prüfen" />
       </div>
-    </div>
-  );
+      <nav className="sync-view-tabs" aria-label="Bot-Ansichten">
+        {([{ id: 'overview', label: 'Übersicht' }, { id: 'appointments', label: 'Termine' }, { id: 'actions', label: 'Handlungsbedarf' }] as const).map((item) => <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => setView(item.id)}>{item.label}</button>)}
+      </nav>
+      {view === 'overview' && <>
+        <section className="sync-panel"><div className="sync-section-head"><h2>Bots & Aufgaben</h2><small className="sync-eyebrow">KANAL · AUFGABE · ZUSTÄNDIGKEIT · STAND</small></div>
+          {data.bots === null ? <p>Bot-Liste nicht verfügbar.</p> : !data.bots.length ? <p>Noch keine Bots angelegt. Über „Neuer Bot“ richten Sie Ihren ersten Assistenten ein.</p> : <div className="sync-bot-list"><div className="sync-bot-columns" aria-hidden="true"><span>Bot / Kanal</span><span>Aufgaben & Vorgänge</span><span>Zuständig</span><span>Stand</span><span /></div>{data.bots.map((bot) => {
+            const work = botWork(bot, data);
+            return <button type="button" key={bot.id} className="sync-bot-row" onClick={() => setPanel(bot)} aria-label={`${bot.name} – Details öffnen`}>
+              <div className="sync-bot-identity"><span className="sync-bot-icon"><BotIcon size={20} /></span><div><strong>{bot.name}</strong><small>{CHANNEL_LABEL[bot.channel]}</small></div></div>
+              <div><strong>{bot.description || [bot.capabilities?.appointments && 'Terminanfragen', bot.capabilities?.orders && 'Bestellungen'].filter(Boolean).join(' · ') || 'Kundenanfragen'}</strong><small>{work.conversations ?? '—'} Gespräche offen · {work.requests ?? '—'} Terminanfragen · {work.orders ?? '—'} Bestellungen</small></div>
+              <div><strong>{bot.name}</strong><small>Teamzuweisung offen</small></div>
+              <div><span className={`sync-status ${bot.enabled ? 'sync-status--on' : ''}`}>{bot.enabled ? 'Eingeschaltet' : 'Pausiert'}</span><small>Kein Live-Signal</small></div>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </button>;
+          })}</div>}
+        </section>
+        <div className="sync-operations-columns"><section className="sync-panel"><div className="sync-section-head"><h2>Nächste Termine</h2><button className="sync-button" type="button" onClick={() => setView('appointments')}>Alle Termine</button></div>
+          <AppointmentList items={upcoming.filter((item) => item.status !== 'cancelled').slice(0, 3)} available={data.appointments !== null} botName={botName} onSelect={setPanel} />
+        </section><section className="sync-panel"><div className="sync-section-head"><h2>Handlungsbedarf</h2></div>
+          {cancelled[0] ? <><span className="sync-status sync-status--warning">Absage · {formatTime(cancelled[0].requested_at)}</span><p>Nachbesetzung prüfen. Nach dem Kalenderabgleich kann eine Facebook-Aktion helfen.</p><button className="sync-button sync-button--primary" type="button" onClick={() => setPanel(cancelled[0]!)}><Facebook size={15} /> Facebook-Aktion vorbereiten</button></>
+            : (requests?.length || newOrders?.length) ? <><p>{requests?.length ?? '—'} Terminanfragen und {newOrders?.length ?? '—'} neue Bestellungen warten auf Prüfung.</p><Link className="sync-button" to="/app/bots/inbox">Posteingang öffnen</Link></>
+              : <p>{data.errors.length || data.truncated.length ? 'Für eine vollständige Einschätzung fehlen Daten.' : 'In den geladenen Vorgängen ist keine offene Entscheidung erkennbar.'}</p>}
+        </section></div>
+      </>}
+      {view === 'appointments' && <section className="sync-panel"><div className="sync-section-head"><h2>Die nächsten 7 Tage</h2><Link className="sync-button" to="/app/bots/inbox?tab=appointments"><CalendarClock size={15} /> Termine bearbeiten</Link></div>
+        <p>Terminwünsche und interne Bestätigungen aus dem Bot-Posteingang. Die tatsächliche Kalenderbelegung bitte vor einer Zusage prüfen.</p>
+        <AppointmentList items={upcoming} available={data.appointments !== null} botName={botName} onSelect={setPanel} />
+        {!!requests?.filter((item) => !item.requested_at).length && <p>Weitere Anfragen ohne Terminzeit liegen im <Link to="/app/bots/inbox?tab=appointments">Posteingang</Link>.</p>}
+      </section>}
+      {view === 'actions' && <section className="sync-panel"><div className="sync-section-head"><h2>Prüfen & nachfassen</h2></div>
+        {data.appointments === null ? <p>Absagen konnten nicht geprüft werden.</p> : cancelled.length ? cancelled.map((item) => <div className="sync-action-row" key={item.id}><div><strong>Absage · {formatTime(item.requested_at)}</strong><p>{botName(item.bot_id)} · Freien Termin im Kalender prüfen</p></div><button type="button" className="sync-button" onClick={() => setPanel(item)}><Facebook size={15} /> Facebook-Entwurf</button></div>) : <p>Keine Kandidaten für eine Nachbesetzung in den nächsten 7 Tagen erkannt.</p>}
+        <div className="sync-action-row"><p>Terminanfragen: {requests?.length ?? 'unbekannt'} · Neue Bestellungen: {newOrders?.length ?? 'unbekannt'}</p><Link className="sync-button" to="/app/bots/inbox"><Inbox size={15} /> Prüfen</Link></div>
+      </section>}
+    </>}
+    <WorkspaceSidePanel open={panel !== null} onClose={() => setPanel(null)} title={panel === 'create' ? 'Bot anlegen' : panel && typeof panel === 'object' && 'channel' in panel ? panel.name : panel && typeof panel === 'object' ? 'Termin & Nachbesetzung' : 'Bot-Tools & Optionen'}>
+      {panel === 'tools' && <div className="sync-tool-list"><Link to="/app/bots/inbox">Gespräche & Bestellungen</Link><Link to="/app/bots/inbox?tab=appointments">Termine bearbeiten</Link><Link to="/app/bots/whatsapp">WhatsApp-Kanäle</Link><Link to="/app/voice">Voice-Übersicht</Link><Link to="/app/scheduler">Social-Planung</Link><Link to="/app/billing">Plan & Freischaltung</Link></div>}
+      {panel === 'create' && <form onSubmit={(event) => { event.preventDefault(); void handleCreate(); }}><p>Persona, Begrüßung und Fähigkeiten konfigurieren Sie anschließend im Bot-Editor.</p><label htmlFor="new-bot-name">Name</label><input id="new-bot-name" className="sync-input" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Empfangs-Assistent" />
+        {createError && <p role="alert">Der Bot konnte nicht angelegt werden. Bitte erneut versuchen.</p>}
+        <button type="submit" className="sync-button sync-button--primary" disabled={creating || !newName.trim()}>{creating ? 'Wird angelegt …' : 'Bot anlegen'}</button></form>}
+      {selectedBot && data && <BotDetails bot={selectedBot} data={data} />}
+      {selectedAppointment && <AppointmentDetails key={`${selectedAppointment.id}:${selectedAppointment.bot_id}:${selectedAppointment.status}:${selectedAppointment.requested_at}:${selectedEligible}`} appointment={selectedAppointment} botLabel={botName(selectedAppointment.bot_id)} eligible={selectedEligible} />}
+      {panel && typeof panel === 'object' && !selectedBot && !selectedAppointment && <p role="status">Die Details sind in der aktuellen Momentaufnahme nicht verfügbar. Bitte erneut aktualisieren.</p>}
+    </WorkspaceSidePanel>
+  </div>;
+}
+
+function Metric({ label, value, hint }: { label: string; value: number | null; hint: string }) {
+  return <div><small>{label}</small><strong>{value ?? '—'}</strong><span>{hint}</span></div>;
+}
+function AppointmentList({ items, available, botName, onSelect }: { items: BotAppointment[]; available: boolean; botName: (id: string) => string; onSelect: (item: BotAppointment) => void }) {
+  return !available ? <p>Termindaten nicht verfügbar.</p> : !items.length ? <p>Keine Termine im geladenen Zeitraum.</p> : <div>{items.map((item) => <button className="sync-appointment-row" type="button" key={item.id} onClick={() => onSelect(item)}>
+    <span><strong>{formatTime(item.requested_at)}</strong><small>{item.service || 'Termin'} · {botName(item.bot_id)}</small></span><span className={`sync-status ${item.status === 'cancelled' ? 'sync-status--warning' : ''}`}>{{ requested: 'Angefragt', confirmed: 'Intern bestätigt', cancelled: 'Abgesagt' }[item.status]}</span>
+  </button>)}</div>;
+}
+function BotDetails({ bot, data }: { bot: Bot; data: OperationsSnapshot }) {
+  const work = botWork(bot, data);
+  return <><p>{bot.description || 'Kundenanfragen bearbeiten'}</p><dl className="sync-definition"><dt>Kanal</dt><dd>{CHANNEL_LABEL[bot.channel]}</dd><dt>Zuständig</dt><dd>{bot.name} · Teamzuweisung nicht erfasst</dd><dt>Konfiguration</dt><dd>{bot.enabled ? 'Eingeschaltet' : 'Pausiert'}</dd><dt>Laufzeit</dt><dd>Kein Live-Signal verfügbar</dd><dt>Offene Gespräche</dt><dd>{work.conversations ?? 'Unbekannt'}</dd><dt>Letzte Nachricht in offenen Gesprächen</dt><dd>{work.lastActivity ? formatTime(work.lastActivity) : 'Nicht verfügbar'}</dd></dl>
+    <div className="sync-tool-list"><Link to={`/app/bots/${bot.id}`}>Bot konfigurieren</Link><Link to="/app/bots/inbox">Vorgänge im Posteingang ansehen</Link></div></>;
+}
+function AppointmentDetails({ appointment, botLabel, eligible }: { appointment: BotAppointment; botLabel: string; eligible: boolean }) {
+  const [verified, setVerified] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [copyState, setCopyState] = useState('');
+  const canPrepare = eligible && appointment.status === 'cancelled' && Date.parse(appointment.requested_at ?? '') > Date.now();
+  async function copyDraft() {
+    try { await navigator.clipboard.writeText(draft); setCopyState('Entwurf kopiert.'); }
+    catch { setCopyState('Bitte den Text markieren und kopieren.'); }
+  }
+  return <><dl className="sync-definition"><dt>Terminwunsch</dt><dd>{formatTime(appointment.requested_at)}</dd><dt>Bot</dt><dd>{botLabel}</dd><dt>Kunde</dt><dd>{appointment.customer_name}</dd><dt>Leistung</dt><dd>{appointment.service || 'Nicht angegeben'}</dd></dl>
+    <Link className="sync-button" to="/app/bots/inbox?tab=appointments">Im Posteingang bearbeiten</Link>
+    {canPrepare && <><h3>Termin nachbesetzen</h3><p>Eine Absage belegt noch keine freie Kapazität. Prüfen Sie Überschneidungen, Team und Dauer im verbundenen Kalender.</p>
+      <label className="sync-check"><input type="checkbox" checked={verified} onChange={(event) => { setVerified(event.target.checked); setCopyState(''); if (event.target.checked) setDraft(facebookDraft(appointment)); else setDraft(''); }} /> Ich habe geprüft, dass der Termin noch frei ist.</label>
+      {verified && <><label htmlFor="facebook-draft">Facebook-Entwurf</label><textarea id="facebook-draft" className="sync-input" rows={7} value={draft} onChange={(event) => { setDraft(event.target.value); setCopyState(''); }} />
+        <p>Text prüfen und Kontaktweg ergänzen. Kopieren überträgt den Text in Ihre Zwischenablage. Veröffentlichen erfolgt in Ihrer Social-Planung.</p><button className="sync-button sync-button--primary" type="button" onClick={() => void copyDraft()} disabled={!draft.trim()}>Entwurf kopieren</button><p role="status">{copyState}</p><Link className="sync-button" to="/app/scheduler">Social-Planung öffnen</Link></>}
+    </>}
+  </>;
 }

@@ -51,6 +51,12 @@ export interface UserEntitlements {
   hasFeature: (featureKey: string) => boolean;
   getLimit: (featureKey: string) => number | null;
   canAccess: (featureKey: string) => { allowed: boolean; upgradeUrl?: string };
+  /**
+   * Verwirft den Modul-Cache und lädt die Rechte still neu (ohne
+   * `loading`-Wechsel) — z. B. nach der Rückkehr aus dem Checkout. Optional, damit bestehende Stellvertreter in
+   * Tests ohne die Methode gültig bleiben.
+   */
+  refresh?: () => Promise<void>;
 }
 
 interface CacheEntry {
@@ -126,7 +132,9 @@ export function useEntitlements(): UserEntitlements {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
 
-  const fetchEntitlements = useCallback(async () => {
+  // `silent`: Neu laden ohne `loading`-Wechsel — Seiten, die an `loading`
+  // hängen (z. B. der Builder lädt dann seinen Blueprint neu), bleiben ruhig.
+  const fetchEntitlements = useCallback(async (opts: { silent?: boolean } = {}) => {
     if (!activeTenantId || !isSupabaseConfigured()) {
       setLoading(false);
       return;
@@ -141,7 +149,7 @@ export function useEntitlements(): UserEntitlements {
     }
 
     try {
-      setLoading(true);
+      if (!opts.silent) setLoading(true);
       const supabase = getSupabase();
 
       // `subscriptions.plan_key` ist die maßgebliche Quelle; die Entitlements
@@ -212,7 +220,7 @@ export function useEntitlements(): UserEntitlements {
   }, [activeTenantId]);
 
   useEffect(() => {
-    fetchEntitlements();
+    void fetchEntitlements();
   }, [fetchEntitlements]);
 
   // Memoisiert, nicht nur aus Stilgruenden: `hasFeature` und `getLimit` haengen
@@ -270,6 +278,11 @@ export function useEntitlements(): UserEntitlements {
     [planId, hasFeature],
   );
 
+  const refresh = useCallback(async () => {
+    invalidateEntitlementsCache();
+    await fetchEntitlements({ silent: true });
+  }, [fetchEntitlements]);
+
   return {
     tier: planId,
     loading,
@@ -279,5 +292,6 @@ export function useEntitlements(): UserEntitlements {
     hasFeature,
     getLimit,
     canAccess,
+    refresh,
   };
 }

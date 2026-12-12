@@ -825,6 +825,25 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     ],
     showOnRoadmap: true,
   },
+  {
+    id: 'sync-pages-inbox',
+    name: 'SYNC Pages — Anfragen-Inbox',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Formulare veröffentlichter Seiten (Kontakt, Terminwunsch) senden an die Edge Function `site-inbox`; Mandant/Projekt nur serverseitig aus dem Site-Schlüssel, Turnstile Pflicht (ohne Secret abgelehnt), Honeypot, Größen- und Rate-Limits, Einwilligung laut veröffentlichtem Blueprint. Liste unter /app/anfragen. Noch nicht in Betrieb: Migration nicht angewendet, Function nicht deployt, Turnstile-Schlüssel nicht gesetzt; keine E-Mail-Benachrichtigung (Mailweg offen).',
+    route: '/app/anfragen',
+    evidence: [
+      'supabase/functions/site-inbox/handler.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'supabase/migrations/20261207150500_site_inbox.sql',
+      'packages/siteos-core/src/render/renderer.ts',
+      'src/features/site-inbox/SiteInboxView.tsx',
+      'test/edge/site-inbox.test.ts',
+      'test/siteos/render-inbox-form.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
 ] as const;
 
 export const LIVE_IMPLEMENTATION = IMPLEMENTATION_ITEMS.filter((i) => i.status === 'live');

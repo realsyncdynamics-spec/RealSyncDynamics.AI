@@ -72,7 +72,7 @@ describe('SEO: /flow-Namespace ist noindex', () => {
 
   it('hält die Homepage-SEO auf der Positionierung der Startseite v3', () => {
     expect(SEO_CONFIG['/'].title).toBe(
-      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | RealSync Dynamics AI',
+      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
     );
     expect(SEO_CONFIG['/'].description).toContain('Websites, KI-Agenten und Automatisierungen');
     expect(SEO_CONFIG['/'].description).toContain('kostenlosen Website-Check');

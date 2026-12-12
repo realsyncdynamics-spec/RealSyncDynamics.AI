@@ -48,6 +48,7 @@ import {
   type FunnelDbClient,
 } from './funnel-lead.ts';
 import { followupConfirmUrl, sendFollowupDoi } from './followup-doi.ts';
+import { handlePublicReplacement, matchPublicReplacementRoute } from '../_shared/public-replacements.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
@@ -534,6 +535,16 @@ async function handleAudit(req: Request, state: AuditRequestState): Promise<Resp
 // docs/product/free-scan-recovery.md). Deshalb wird hier alles gefangen und
 // als CORS-fähiges JSON ausgeliefert; die Ursache steht im Function-Log.
 Deno.serve(async (req) => {
+  // P0-Ersatzwege (#2511) als Unterpfade, weil keine neuen Function-Slots möglich sind.
+  const replacement = matchPublicReplacementRoute(new URL(req.url).pathname);
+  if (replacement) {
+    try {
+      return await handlePublicReplacement(req, replacement);
+    } catch (e) {
+      console.error('gdpr-audit/' + replacement + ': unhandled error', (e as Error)?.message ?? 'unknown');
+      return jsonError(500, 'INTERNAL', 'request failed');
+    }
+  }
   const state: AuditRequestState = { leadId: null };
   try {
     return await handleAudit(req, state);

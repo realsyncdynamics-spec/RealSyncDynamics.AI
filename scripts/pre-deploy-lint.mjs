@@ -162,9 +162,8 @@ const REQUIRED_PUBLIC_FUNCTIONS = new Set([
   'market-scanner',
   'ai-act-classify',
 
-  // Öffentliche P0-Ersatzwege nach REVOKE von platform_stats / audit_share_get.
-  'public-platform-stats',
-  'audit-share-get',
+  // Öffentliche P0-Ersatzwege nach REVOKE von platform_stats / audit_share_get
+  // laufen als Unterpfade von 'gdpr-audit' (oben), kein eigener Slot.
 
   // AI gateway — steht mit verify_jwt = true in config.toml (Vorfilter);
   // Auth macht die Function selbst (Nutzer-JWT + tenant_id, x-internal-key,

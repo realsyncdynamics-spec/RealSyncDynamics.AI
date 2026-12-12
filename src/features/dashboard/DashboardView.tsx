@@ -33,6 +33,7 @@ import { WorkflowView } from './components/WorkflowView';
 import { BusinessOverview } from './BusinessOverview';
 import { CommandSessionPanel } from './CommandSessionPanel';
 import { useCommandCenter } from './hooks/useCommandCenter';
+import { TaskBoard } from '../command-center/TaskBoard';
 
 interface DashboardInsight {
   id: string;
@@ -82,7 +83,7 @@ export function DashboardView() {
   const [insights, setInsights] = useState<DashboardInsight[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'workflows'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'workflows' | 'tasks'>('dashboard');
   const [command, setCommand] = useState('');
   const commandCenter = useCommandCenter();
 
@@ -200,7 +201,11 @@ export function DashboardView() {
 
         <BusinessOverview status={status} insights={insights} />
 
-        {activeTab === 'dashboard' ? (
+        {activeTab === 'tasks' ? (
+          <div className="rounded-3xl bg-zinc-950 p-5 text-zinc-100 shadow-sm md:p-7">
+            <TaskBoard />
+          </div>
+        ) : activeTab === 'dashboard' ? (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
             <main className="min-w-0">
               <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
@@ -275,7 +280,7 @@ export function DashboardView() {
           </div>
         ) : <WorkflowView tenantId={tenantId!} />}
 
-        <div className="mt-6 flex items-center justify-center gap-2"><button type="button" onClick={() => setActiveTab('dashboard')} className={`rounded-full px-4 py-2 text-xs font-semibold ${activeTab === 'dashboard' ? 'bg-sky-50 text-sky-700' : 'text-slate-400'}`}>Control Plane</button><button type="button" onClick={() => setActiveTab('workflows')} className={`rounded-full px-4 py-2 text-xs font-semibold ${activeTab === 'workflows' ? 'bg-sky-50 text-sky-700' : 'text-slate-400'}`}>Guided Workflows</button></div>
+        <div className="mt-6 flex items-center justify-center gap-2"><button type="button" onClick={() => setActiveTab('dashboard')} className={`rounded-full px-4 py-2 text-xs font-semibold ${activeTab === 'dashboard' ? 'bg-sky-50 text-sky-700' : 'text-slate-400'}`}>Control Plane</button><button type="button" onClick={() => setActiveTab('tasks')} className={`rounded-full px-4 py-2 text-xs font-semibold ${activeTab === 'tasks' ? 'bg-sky-50 text-sky-700' : 'text-slate-400'}`}>Aufgaben</button><button type="button" onClick={() => setActiveTab('workflows')} className={`rounded-full px-4 py-2 text-xs font-semibold ${activeTab === 'workflows' ? 'bg-sky-50 text-sky-700' : 'text-slate-400'}`}>Guided Workflows</button></div>
       </div>
     </div>
   );

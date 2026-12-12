@@ -58,6 +58,21 @@ describe('TaskBoard', () => {
     expect(args).toMatchObject({ p_task_id: 'cccccccc-0000', p_board_status: 'done' });
     expect((args.p_evidence as Array<{ ref: string }>)[0]!.ref).toBe('PR #2091');
   });
+  it('offene Abhängigkeit sperrt in_review und done, in_progress bleibt klickbar', async () => {
+    result = { data: [
+      mk('aaaaaaaa-0000', { board_status: 'in_progress', status: 'in_progress' }),
+      mk('bbbbbbbb-0000', { depends_on: ['aaaaaaaa-0000'] }),
+    ], error: null };
+    render(<TaskBoard />);
+    await waitFor(() => expect(screen.getAllByTestId('task-card')).toHaveLength(2));
+    const card = screen.getByText('T-BBBBBBBB').closest('li')!;
+    const select = within(card).getByLabelText('Verschieben T-BBBBBBBB');
+    fireEvent.change(select, { target: { value: 'in_review' } });
+    expect((within(card).getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByText(/Abhängigkeit ist nicht erledigt/)).toBeTruthy();
+    fireEvent.change(select, { target: { value: 'in_progress' } });
+    expect((within(card).getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement).disabled).toBe(false);
+  });
   it('Serverablehnung angezeigt; Listenansicht; axe', async () => {
     result = { data: [mk('dddddddd-0000')], error: null };
     rpcMock.mockResolvedValueOnce({ data: {}, error: { message: 'nur Owner/Admin des Mandanten' } });

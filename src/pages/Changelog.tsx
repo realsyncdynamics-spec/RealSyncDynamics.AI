@@ -83,6 +83,10 @@ const ENTRIES: Entry[] = [
   },
 ];
 
+/** Jüngstes Datum aus ENTRIES (ISO-Datum, lexikografisch sortierbar). */
+const LAST_ENTRY_DATE = ENTRIES.reduce((max, e) => (e.date > max ? e.date : max), '');
+
+
 const TYPE_META = {
   feat: { label: 'Feature', icon: Sparkles, color: 'text-emerald-400 border-emerald-900 bg-emerald-950/30' },
   fix: { label: 'Fix', icon: Wrench, color: 'text-amber-400 border-amber-900 bg-amber-950/30' },
@@ -122,7 +126,10 @@ export function Changelog() {
             </h1>
             <p className="text-lg text-titanium-300 leading-relaxed">
               Was wir tatsächlich gebaut haben — chronologisch, ohne Marketing-Gloss.
-              Letzte 14 Tage öffentlich, ältere Einträge auf Anfrage.
+            </p>
+            <p className="mt-3 text-sm text-titanium-400 font-mono" data-testid="changelog-stand">
+              Stand: letzter Eintrag vom {LAST_ENTRY_DATE}. Dieses Protokoll wird derzeit nicht
+              fortgeführt; neuere Änderungen sind hier nicht aufgeführt.
             </p>
           </div>
 

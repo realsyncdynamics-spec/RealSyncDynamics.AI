@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupOpenQuestions, type AgentQuestionRow } from '../../src/features/command-center/decisionInbox';
+import { groupOpenQuestions, type AgentQuestionRow } from '../../src/features/command-center/decisionInboxModel';
 
 let n = 0;
 const q = (p: Partial<AgentQuestionRow>): AgentQuestionRow => ({

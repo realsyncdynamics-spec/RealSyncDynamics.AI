@@ -1,4 +1,4 @@
-import type { AgentTaskRow } from '../../src/features/command-center/taskBoard';
+import type { AgentTaskRow } from '../../src/features/command-center/taskBoardModel';
 
 export const mk = (id: string, p: Partial<AgentTaskRow> = {}): AgentTaskRow => ({
   id, agent: 'a', task: `Aufgabe ${id}`, priority: 'normal', status: 'open', board_status: null, project: null,

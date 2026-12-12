@@ -1,0 +1,26 @@
+# This file overrides .dockerignore for this Dockerfile only.
+.git
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.lighthouseci
+**/.lighthouseci-mobile-reports
+**/.env
+**/.env.*
+**/.npmrc
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.log
+**/.wrangler
+**/.ssh
+**/.aws
+**/.config
+**/.claude
+**/.codex
+**/.agents
+**/.archive
+**/test-results
+**/playwright-report

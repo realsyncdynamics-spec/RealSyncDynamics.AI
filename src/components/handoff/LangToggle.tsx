@@ -13,12 +13,12 @@ export function LangToggle({ className = '' }: { className?: string }) {
       type="button"
       className={`rs-lang ${className}`}
       onClick={toggleLang}
-      aria-label={`${t('langSwitch')}: ${next}`}
+      title={`${t('langSwitch')}: ${next}`}
       data-testid="lang-toggle"
       data-lang={lang}
     >
       <span className="rs-lang__on">{current}</span>
-      <span aria-hidden="true">→</span>
+      <span>→</span>
       <span>{next}</span>
     </button>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MascotStage } from '../../components/landing/products/MascotStage';
 import {
@@ -8,6 +8,7 @@ import { ProductFooter, ProductNav } from '../../components/landing/products/Pro
 import { statusLabel } from '../../components/landing/products/productLandingShared';
 import { faqs } from '../../components/landing/v3/landingV3Data';
 import '../../styles/product-landing.css';
+import '../../styles/ki-bots-voice-demos.css';
 
 /**
  * Produkt-Landingpage KI-Bots & Voice-Agenten (`/ki-bots`) — erster Entwurf.
@@ -23,6 +24,108 @@ import '../../styles/product-landing.css';
  * Status, Preise, Steuerhinweis und Rechtliches kommen aus denselben Quellen
  * wie die Startseite v3 (landingV3Data.ts, productLandingShared.ts).
  */
+
+const VOICE_DEMOS = [
+  {
+    "industry": "Handwerk",
+    "file": "handwerk.mp3",
+    "voice": "castor",
+    "transcript": "Guten Tag, Malerbetrieb Sonnenberg, hier spricht der KI-Assistent. Ich nehme gern Ihre Terminanfrage oder Ihr Anliegen auf und frage kurz nach Name, Rückrufnummer und Wunschtermin. Einen verbindlichen Preis nennt Ihnen unser Team nach der Besichtigung. Möchten Sie lieber direkt mit einem Mitarbeiter sprechen? Dann verbinde ich Sie gern."
+  },
+  {
+    "industry": "Gastronomie",
+    "file": "gastronomie.mp3",
+    "voice": "ursa",
+    "transcript": "Schönen guten Tag, Landbäckerei am Markt, hier ist der KI-Assistent. Gern nehme ich Ihre Vorbestellung oder Tischreservierung auf. Bei Fragen zu Allergien oder Zutaten verbinde ich Sie direkt mit unserem Team, denn dazu gebe ich selbst keine Auskunft. Was darf ich für Sie notieren?"
+  },
+  {
+    "industry": "KFZ-Werkstatt",
+    "file": "kfz.mp3",
+    "voice": "atlas",
+    "transcript": "Guten Tag, Autowerkstatt Rennsteig, Sie sprechen mit dem KI-Assistenten. Ich vereinbare gern einen Werkstatttermin für Inspektion, Reifenwechsel oder Reparatur und prüfe dafür direkt unseren Kalender. Bei einer Panne oder einem Unfall verbinde ich Sie sofort mit der Werkstattleitung."
+  },
+  {
+    "industry": "Metzgerei",
+    "file": "metzgerei.mp3",
+    "voice": "sal",
+    "transcript": "Grüß Gott, Metzgerei Bergwiese, hier ist der KI-Assistent. Ich nehme gern Ihre Vorbestellung auf. Bei Fragen zu Allergenen verbinde ich Sie mit unserem Fachpersonal."
+  },
+  {
+    "industry": "Hausverwaltung",
+    "file": "hausverwaltung.mp3",
+    "voice": "rigel",
+    "transcript": "Guten Tag, Hausverwaltung Thüringer Wald, hier spricht der KI-Assistent. Ich nehme Ihre Schadensmeldung gern auf: Objekt, Art des Schadens und wie wir Sie erreichen. Bei einem akuten Notfall wie Wasserrohrbruch oder Gasgeruch verbinde ich Sie sofort mit unserem Havariedienst."
+  },
+  {
+    "industry": "Arztpraxis",
+    "file": "praxis.mp3",
+    "voice": "aurora",
+    "transcript": "Guten Tag, Praxis Dr. Lindner, Sie sprechen mit dem KI-Assistenten der Praxis. Ich helfe Ihnen gern bei der Terminvereinbarung. Medizinische Fragen beantwortet ausschließlich unser Praxisteam, dorthin verbinde ich Sie gern. Bei Lebensgefahr wählen Sie bitte sofort die 112."
+  }
+] as const;
+
+function VoiceDemoCard({ demo }: { demo: (typeof VOICE_DEMOS)[number] }) {
+  const cardRef = useRef<HTMLElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const focusPlayer = useRef(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      setReady(true);
+      return;
+    }
+    const card = cardRef.current;
+    if (!card) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setReady(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '150px', threshold: 0.1 });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (ready && focusPlayer.current) audioRef.current?.focus();
+  }, [ready]);
+
+  return (
+    <article ref={cardRef} className="pl-card ki-voice-demo-card">
+      <h3 className="pl-h3">{demo.industry}</h3>
+      <span className="pl-meta">Stimme: {demo.voice}</span>
+      <div className="ki-voice-demo-player">
+        {ready ? (
+          <audio
+            ref={audioRef}
+            controls
+            preload="none"
+            tabIndex={0}
+            aria-label={`Hörbeispiel ${demo.industry}, Stimme ${demo.voice}`}
+          >
+            <source src={`/audio/ki-bots/${demo.file}`} type="audio/mpeg" />
+            Ihr Browser unterstützt die Audiowiedergabe nicht.
+          </audio>
+        ) : (
+          <button type="button" className="pl-btn" onClick={() => {
+            focusPlayer.current = true;
+            setReady(true);
+          }}>
+            Hörbeispiel für {demo.industry} laden
+          </button>
+        )}
+      </div>
+      <a className="pl-fine" href={`/audio/ki-bots/${demo.file}`}>
+        Audiodatei öffnen: {demo.industry}
+      </a>
+      <details>
+        <summary>Hörtext lesen: {demo.industry}</summary>
+        <p>{demo.transcript}</p>
+      </details>
+    </article>
+  );
+}
 
 function Pill({ children }: { children: string }) {
   return <span className="pl-pill">{children}</span>;
@@ -72,7 +175,7 @@ export default function KiBotsLanding() {
               {phoneStatus ? <>Telefon <Pill>{phoneStatus}</Pill></> : null}
             </p>
           </div>
-          <MascotStage tag={KI_BOTS.stageTag} caption={KI_BOTS.stageCaption} waveSignal={waveSignal} variant="empfang" />
+          <MascotStage tag={KI_BOTS.stageTag} caption={KI_BOTS.stageCaption} waveSignal={waveSignal} variant="empfang" activation="on-demand" />
         </div>
       </header>
 
@@ -138,6 +241,25 @@ export default function KiBotsLanding() {
                 Von vorn
               </button>
             </div>
+          </div>
+        </section>
+
+        <section id="sprachdemos" className="pl-section" aria-labelledby="pl-voice-h">
+          <span className="pl-eyebrow">Sprachdemos · Grok Voice</span>
+          <h2 id="pl-voice-h" className="pl-h2">So klingt ein Anruf in Ihrer Branche.</h2>
+          <p className="pl-text">
+            Vorproduzierte Hörbeispiele mit fiktiven Betriebsnamen. Die beschriebenen Abläufe
+            veranschaulichen mögliche Einsätze; sie sind kein Nachweis einer aktiven Telefonanbindung.
+          </p>
+          <div className="pl-cards">
+            {VOICE_DEMOS.map((demo) => (
+              <VoiceDemoCard key={demo.file} demo={demo} />
+            ))}
+          </div>
+          <div className="pl-actions">
+            <a className="pl-btn" href="https://voice.realsyncdynamicsai.de/">
+              Zum Vertical Voice Agent
+            </a>
           </div>
         </section>
 

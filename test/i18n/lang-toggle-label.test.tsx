@@ -24,6 +24,7 @@ it('shows DE → EN when German is active (default)', () => {
   render(<LangToggle />);
   expect(screen.getByTestId('lang-toggle')).toHaveAttribute('data-lang', 'de');
   expect(labelText()).toBe('DE→EN');
+  expect(screen.getByTestId('lang-toggle')).toHaveAccessibleName('DE→EN');
 });
 
 it('shows EN → DE when English is active and updates immediately after toggle', () => {

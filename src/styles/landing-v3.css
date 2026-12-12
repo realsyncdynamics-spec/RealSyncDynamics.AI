@@ -132,6 +132,7 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
 .lv3-plan-note, .lv3-plan-desc { margin: 0; font-size: 14px; color: var(--lv3-fg-2); }
 .lv3-plan-list { margin: 0; padding: 12px 0 0 18px; border-top: 1px solid var(--lv3-line); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .lv3-fine { margin: 0; max-width: 72ch; font-size: 13px; color: var(--lv3-fg-2); }
+.lv3-fine a { text-decoration: underline; text-underline-offset: 3px; }
 
 .lv3-start { background: var(--lv3-bg-1); align-items: flex-start; }
 .lv3-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; width: 100%; max-width: 720px; }

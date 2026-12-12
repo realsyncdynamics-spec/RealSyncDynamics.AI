@@ -47,6 +47,15 @@ export interface SiteBrief {
   locale: Locale;
   /** Wurde die Branche sicher erkannt oder auf `sonstiges` zurückgefallen? */
   industryConfident: boolean;
+  /** Bestätigte lokale Angaben. Fehlende Felder bleiben leer. */
+  local: LocalFacts;
+}
+
+export interface LocalFacts {
+  street: string | null;
+  postalCode: string | null;
+  telephone: string | null;
+  openingHours: string | null;
 }
 
 /** Vom Modell befüllbare Felder — bewusst ohne Compliance-Wirkung. */
@@ -57,6 +66,10 @@ export interface BriefEnrichment {
   /** Echte Vorzüge aus Scan oder Redaktion. Ohne Angabe bleibt der Block leer. */
   highlights?: string[];
   locality?: string | null;
+  street?: string | null;
+  postalCode?: string | null;
+  telephone?: string | null;
+  openingHours?: string | null;
 }
 
 // Füllwörter, die vor dem Ortsnamen stehen dürfen bzw. ihn beenden.
@@ -148,6 +161,7 @@ export function parseBrief(prompt: string, locale: Locale = 'de'): SiteBrief {
     highlights: [],
     locale,
     industryConfident: confident,
+    local: EMPTY_LOCAL,
   };
 }
 
@@ -171,7 +185,21 @@ export function mergeBrief(base: SiteBrief, enrichment: BriefEnrichment): SiteBr
     // `null` ist eine gültige Korrektur („kein Ort erkennbar"), `undefined`
     // heißt „keine Aussage" — nur dann bleibt der Basiswert stehen.
     locality: enrichment.locality === undefined ? base.locality : enrichment.locality,
+    local: {
+      street: confirmedLocal(enrichment.street, base.local.street),
+      postalCode: confirmedLocal(enrichment.postalCode, base.local.postalCode),
+      telephone: confirmedLocal(enrichment.telephone, base.local.telephone),
+      openingHours: confirmedLocal(enrichment.openingHours, base.local.openingHours),
+    },
   };
+}
+
+const EMPTY_LOCAL: LocalFacts = { street: null, postalCode: null, telephone: null, openingHours: null };
+
+function confirmedLocal(next: string | null | undefined, current: string | null): string | null {
+  if (next === undefined) return current;
+  const value = next?.trim() ?? '';
+  return value === '' ? null : value;
 }
 
 /**
@@ -248,7 +276,19 @@ export function briefFromBlueprint(bp: SiteBlueprint): SiteBrief {
     highlights: labelsOf(features?.content.items),
     locale: bp.locales.default,
     industryConfident: bp.industry !== 'sonstiges',
+    local: localFromBlueprint(bp),
   };
+}
+
+function localFromBlueprint(bp: SiteBlueprint): LocalFacts {
+  const form = bp.pages.flatMap((page) => page.blocks).find((block) => block.kind === 'contact-form');
+  const local = form?.content.local;
+  if (!local || typeof local !== 'object') return { ...EMPTY_LOCAL };
+  const read = (key: keyof LocalFacts) => {
+    const value = (local as Record<string, unknown>)[key];
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+  };
+  return { street: read('street'), postalCode: read('postalCode'), telephone: read('telephone'), openingHours: read('openingHours') };
 }
 
 /** Zieht die `label`-Felder aus einer Blockliste; alles andere wird verworfen. */

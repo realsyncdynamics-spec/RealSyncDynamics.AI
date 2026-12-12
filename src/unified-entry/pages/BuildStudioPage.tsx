@@ -42,6 +42,7 @@ import {
   type SiteBlueprint,
 } from '../../../packages/siteos-core/src/index';
 import { SandboxedPreviewFrame } from '../../components/preview/SandboxedPreviewFrame';
+import { OfficeScenePreview } from '../../features/siteos/scenes/OfficeScenePreview';
 import { resolveAuditContext } from '../../core/onboarding/funnelContext';
 import {
   applyInstruction,
@@ -71,6 +72,9 @@ import {
   codeEntryState,
   parseBuildKind,
 } from '../../features/build-studio/entry';
+import { PathChoicePanel } from '../../features/build-studio/PathChoicePanel';
+import type { CustomerPath } from '../../features/build-studio/pathChoice';
+import { PublishChoice } from '../../features/domains/PublishChoice';
 import { useEntitlements } from '../../core/billing/useEntitlements';
 import { useSupabaseAuth } from '../../features/supabase/SupabaseAuthContext';
 import { STATUS_LABEL } from '../../product/implementation-status';
@@ -166,7 +170,7 @@ function BuildOsChrome({ subtitle }: { subtitle?: string }) {
 
 export default function BuildStudioPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const buildReturnPath = useMemo(() => {
     const query = params.toString();
     return query ? `/build?${query}` : '/build';
@@ -393,6 +397,16 @@ export default function BuildStudioPage() {
     setPane('builder');
   };
 
+  const choosePath = (id: CustomerPath) => {
+    if (id === 'modernize') {
+      navigate('/app/siteos/modernize');
+      return;
+    }
+    const next = new URLSearchParams(params);
+    next.set('kind', id === 'website' ? 'landing' : 'web_app');
+    setSearchParams(next, { replace: true });
+  };
+
   // ── Einstieg: App-Builder Intent ──────────────────────────────────────
   if ((!blueprint || opensCode) && !busy) {
     return (
@@ -430,6 +444,8 @@ export default function BuildStudioPage() {
             ({STATUS_LABEL.preview}) — bis dahin gibt es keine öffentliche Adresse.
           </p>
 
+          {params.get('kind') ? (
+          <>
           <form onSubmit={submitPrompt} className="mt-8 space-y-4">
             <fieldset>
               <legend className="block text-sm font-medium text-titanium-200">
@@ -527,6 +543,10 @@ export default function BuildStudioPage() {
               ))}
             </div>
           </div>
+          </>
+          ) : (
+            <PathChoicePanel onChoose={choosePath} />
+          )}
 
           <div className="mt-10 border-t border-titanium-800 pt-6 text-sm text-titanium-400">
             Sie haben bereits eine Website?{' '}
@@ -713,6 +733,29 @@ export default function BuildStudioPage() {
             <LayoutTemplate size={12} className="text-[#e4cfa2]" />
             Vorschau Ihres Seitenplans · kein Live-Deploy
           </div>
+          {state.intake && (
+            <div className="mb-3 border border-titanium-800 px-4 py-3 text-sm text-titanium-300" data-testid="creative-intake">
+              <p>
+                Richtung {state.intake.directionApplied ? state.intake.directionId : 'nicht auf den gespeicherten Serverentwurf angewendet'}.
+                Medien {state.intake.scene ? 'als synthetische Echtzeit-Szene' : 'nicht angebunden'}. Nicht live.
+                {state.intake.nameConfirmed ? '' : ' Der Firmenname ist nicht bestätigt.'}
+              </p>
+              {state.intake.known.length > 0 && (
+                <p className="mt-2 text-titanium-500">{state.intake.known.join(' · ')}</p>
+              )}
+              {state.intake.templateWarning && (
+                <p className="mt-2 text-amber-300">{state.intake.templateWarning}</p>
+              )}
+              {state.intake.questions.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-titanium-400">
+                  {state.intake.questions.map((question) => (
+                    <li key={question.id}>{question.ask}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {state.intake?.scene === 'office-daylight' && <OfficeScenePreview />}
           <div className="flex min-h-[70vh] flex-1 justify-center overflow-auto border border-titanium-800 bg-obsidian-900 p-3 sm:p-5">
             <div
               style={{ width: DEVICE_WIDTH[device] }}
@@ -725,6 +768,7 @@ export default function BuildStudioPage() {
               />
             </div>
           </div>
+          <PublishChoice />
           {busy && (
             <div className="mt-3 flex items-center gap-2 text-xs text-titanium-400">
               <Loader2 size={13} className="animate-spin" /> Änderung wird angewendet …

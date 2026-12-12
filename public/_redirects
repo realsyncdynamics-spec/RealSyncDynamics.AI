@@ -3,6 +3,15 @@
 # Custom Domain am Cloudflare-Pages-Projekt haengt — sonst ist die Regel wirkungslos.
 https://www.realsyncdynamicsai.de/* https://realsyncdynamicsai.de/:splat 301
 
+# SYNC Pages, Option 2 (08.12.2026): die Subdomain soll später dasselbe
+# Pages-Projekt ausliefern, nicht den Netlify-Showroom. Nur der Wurzelpfad
+# dieses Hosts geht auf die bestehende Produktseite. Apex, www und alle
+# anderen Pfade bleiben unverändert. Ohne gebundene Custom Domain ist die
+# Regel wirkungslos — DNS wird mit diesem Eintrag nicht umgestellt.
+# Kein Platzhalter: ein * würde /build und Assets auf diesem Host mitziehen.
+https://landingpages.realsyncdynamicsai.de/ https://landingpages.realsyncdynamicsai.de/landingpage-builder 301
+https://landingpages.realsyncdynamicsai.de https://landingpages.realsyncdynamicsai.de/landingpage-builder 301
+
 # Englisches Alias der Warteliste. Als SPA-Route waere /waitlist nicht
 # prerendert — der /*-Fallback unten liefert dann die index.html der
 # Startseite samt deren canonical, und Crawler ohne JS konsolidieren das

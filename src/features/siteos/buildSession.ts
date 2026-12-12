@@ -29,7 +29,8 @@
 // ist, greift er nicht mehr, und er gehört dann entfernt.
 
 import {
-  buildSiteFromPrompt,
+  assessWish,
+  draftFromWish,
   refineBlueprint,
   type RefinementChange,
   type RuntimeFinding,
@@ -89,6 +90,18 @@ export interface BuildState {
    * Ablage aus, fehlt der Link, nicht die Vorschau.
    */
   preview: PreviewState;
+  /** Nur die lokale Vorschau. Ein Serverentwurf setzt `directionApplied` nicht. */
+  intake?: {
+    known: readonly string[];
+    questions: readonly { id: string; ask: string; category: string }[];
+    directionId: string;
+    media: 'not_configured';
+    live: false;
+    directionApplied: boolean;
+    nameConfirmed: boolean;
+    templateWarning: string | null;
+    scene: 'office-daylight' | null;
+  };
 }
 
 export interface RefineResult {
@@ -126,6 +139,7 @@ export async function startBuild(prompt: string, brand: string | null): Promise<
       expiresAt: result.data.expires_at,
       claimed: false,
       preview: result.data.preview ?? { status: 'none' },
+      intake: intakeFromPrompt(trimmedPrompt, trimmedBrand === '' ? null : trimmedBrand, false),
     };
   }
 
@@ -134,16 +148,16 @@ export async function startBuild(prompt: string, brand: string | null): Promise<
 }
 
 /**
- * Rückfall ohne Server. Erzeugt dieselbe Site mit demselben Kern — nur ohne
- * Sitzung, und damit ohne die Möglichkeit, sie zu übernehmen.
+ * Rückfall ohne Server. Nutzt die lokale Eingangsschicht und denselben Kern.
+ * Der Entwurf ist sichtbar, aber nicht übernehmbar und nicht live.
  */
 async function buildLocally(prompt: string, brand: string | null): Promise<BuildState> {
-  const built = await buildSiteFromPrompt(prompt, {
-    locale: 'de',
-    enrichment: brand ? { name: brand } : undefined,
-    // Kein Modell beteiligt — ein Modellname, der nie gerufen wurde, wäre
-    // eine falsche Angabe im Herkunftsnachweis (Art. 50 EU AI Act).
-    model: null,
+  const draft = await draftFromWish({
+    prompt,
+    answers: brand ? { companyName: brand } : {},
+    mode: 'express',
+    now: new Date().toISOString(),
+    timeZone: 'Europe/Berlin',
   });
 
   const session: StoredSession = {
@@ -157,16 +171,40 @@ async function buildLocally(prompt: string, brand: string | null): Promise<Build
 
   return {
     session,
-    blueprint: built.blueprint,
-    findings: built.findings,
-    scores: built.scores,
+    blueprint: draft.built.blueprint,
+    findings: draft.built.findings,
+    scores: draft.built.scores,
     version: 1,
-    contentSha256: built.blueprintSha256,
+    contentSha256: draft.built.blueprintSha256,
     expiresAt: null,
     claimed: false,
-    // Ohne Sitzung gibt es auch keine geteilte Vorschau: Es liegt nichts,
-    // worauf eine Adresse zeigen könnte.
     preview: { status: 'none' },
+    intake: {
+      known: draft.known,
+      questions: draft.questions.map((question) => ({ id: question.id, ask: question.ask, category: question.category })),
+      directionId: draft.artifacts.artDirection.id,
+      media: 'not_configured',
+      live: false,
+      directionApplied: true,
+      nameConfirmed: draft.artifacts.businessBrief.nameConfirmed,
+      templateWarning: draft.artifacts.technical.templateWarning,
+      scene: draft.artifacts.artDirection.id === 'office-daylight' ? 'office-daylight' : null,
+    },
+  };
+}
+
+function intakeFromPrompt(prompt: string, brand: string | null, directionApplied: boolean): NonNullable<BuildState['intake']> {
+  const assessed = assessWish(prompt, brand ? { companyName: brand } : {}, 'express');
+  return {
+    known: assessed.known,
+    questions: assessed.questions.map((question) => ({ id: question.id, ask: question.ask, category: question.category })),
+    directionId: 'server-blueprint',
+    media: 'not_configured',
+    live: false,
+    directionApplied,
+    nameConfirmed: Boolean(brand),
+    templateWarning: null,
+    scene: null,
   };
 }
 

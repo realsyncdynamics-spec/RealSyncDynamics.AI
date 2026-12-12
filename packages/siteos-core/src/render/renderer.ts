@@ -88,7 +88,7 @@ export function renderSite(blueprint: SiteBlueprint, options: RenderOptions = {}
 
 export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions = {}): string {
   const lang = escapeHtml(blueprint.locales.default);
-  const title = escapeHtml(page.path === '/' ? blueprint.seo.defaultTitle : `${page.title} — ${blueprint.name}`);
+  const title = escapeHtml(documentTitle(blueprint, page));
   const description = escapeHtml(page.description || blueprint.seo.defaultDescription);
   const canonical = canonicalUrl(page.path, options.baseUrl);
 
@@ -108,6 +108,9 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     `<title>${title}</title>`,
     `<meta name="description" content="${description}">`,
     `<link rel="canonical" href="${canonical}">`,
+    page.path === '/kontakt' ? `<meta property="og:title" content="${title}">` : '',
+    page.path === '/kontakt' ? `<meta property="og:description" content="${description}">` : '',
+    page.path === '/kontakt' ? '<meta property="og:type" content="website">' : '',
     page.noindex ? '<meta name="robots" content="noindex">' : '',
     renderStructuredData(blueprint, page, options),
     // Inline statt externer Datei: das Stylesheet ist klein, und ein
@@ -248,8 +251,11 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'services':
     case 'features': {
-      const heading = headingTag(state);
       const items = Array.isArray(content.items) ? content.items : [];
+      // Eine Überschrift ohne Belege wäre eine Behauptung. Der Block bleibt
+      // im Blueprint, damit die Prüfung ihn sehen kann, und fehlt in der Seite.
+      if (items.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? '')}</${heading}>`,
@@ -276,8 +282,9 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     }
 
     case 'team': {
-      const heading = headingTag(state);
       const members = Array.isArray(content.members) ? content.members : [];
+      if (members.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? 'Team')}</${heading}>`,
@@ -302,15 +309,14 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     }
 
     case 'faq': {
-      const heading = headingTag(state);
       const items = Array.isArray(content.items) ? content.items : [];
+      const answered = items.filter((item) => (item as { answer?: unknown }).answer);
+      if (answered.length === 0) return '';
+      const heading = headingTag(state);
       return [
         `<section id="${id}">`,
         `<${heading}>${escapeHtml(content.heading ?? 'Häufige Fragen')}</${heading}>`,
-        ...items
-          // Fragen ohne Antwort werden ausgelassen statt leer gerendert.
-          .filter((item) => (item as { answer?: unknown }).answer)
-          .map((item) => {
+        ...answered.map((item) => {
             const entry = item as { question?: unknown; answer?: unknown };
             return `<details><summary>${escapeHtml(entry.question)}</summary><p>${escapeHtml(entry.answer)}</p></details>`;
           }),
@@ -327,12 +333,17 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'cta': {
       const href = safeUrl(content.href);
+      const headline = typeof content.headline === 'string' ? content.headline.trim() : '';
+      const explicit = typeof content.label === 'string' ? content.label.trim() : '';
+      const linkText = explicit || headline || 'Kontakt';
+      // Ohne eigene Beschriftung ist die Überschrift der Link. Beides wäre derselbe Satz zweimal.
+      const showHeading = explicit !== '' && headline !== '' && headline !== explicit;
       return [
         `<section id="${id}">`,
-        `<h2>${escapeHtml(content.headline ?? '')}</h2>`,
-        href ? `<a href="${href}">${escapeHtml(content.headline ?? 'Kontakt')}</a>` : '',
+        showHeading ? `<h2>${escapeHtml(headline)}</h2>` : '',
+        href ? `<a href="${href}">${escapeHtml(linkText)}</a>` : '',
         '</section>',
-      ].filter((l) => l !== '').join('\n');
+      ].filter((line) => line !== '').join('\n');
     }
 
     case 'legal-text': {
@@ -384,6 +395,10 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
   return [
     `<section id="${id}">`,
     `<${heading}>${escapeHtml(content.heading ?? 'Kontakt')}</${heading}>`,
+    typeof content.intro === 'string' && content.intro.trim() !== ''
+      ? `<p>${escapeHtml(content.intro)}</p>`
+      : '',
+    renderLocalFacts(content.local),
     `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`,
     ...fields.map((field) => {
       const name = escapeHtml(field);
@@ -436,7 +451,18 @@ function renderConsentGate(id: string, block: SiteBlock, content: Record<string,
 // Kopfbereich
 // ─────────────────────────────────────────────────────────────────────
 
+function documentTitle(blueprint: SiteBlueprint, page: SitePage): string {
+  if (page.path === '/') return blueprint.seo.defaultTitle;
+  if (page.path === '/kontakt') {
+    return blueprint.seo.locality
+      ? `Kontakt — ${blueprint.name} in ${blueprint.seo.locality}`
+      : `Kontakt — ${blueprint.name}`;
+  }
+  return `${page.title} — ${blueprint.name}`;
+}
+
 function renderStructuredData(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions): string {
+  if (page.path === '/kontakt') return contactStructuredData(blueprint, page, options);
   if (page.path !== '/') return '';
   if (blueprint.seo.structuredDataType.trim() === '') return '';
 
@@ -454,9 +480,84 @@ function renderStructuredData(blueprint: SiteBlueprint, page: SitePage, options:
   return `<script type="application/ld+json">${jsonLdPayload(data)}</script>`;
 }
 
+function contactStructuredData(blueprint: SiteBlueprint, page: SitePage, options: RenderOptions): string {
+  const organization: Record<string, unknown> = {
+    '@type': blueprint.seo.structuredDataType || 'Organization',
+    name: blueprint.seo.siteName,
+  };
+  const address = postalAddress(blueprint.seo.locality, page);
+  if (address) organization.address = address;
+  const telephone = localValue(page, 'telephone');
+  const hours = localValue(page, 'openingHours');
+  if (telephone) organization.telephone = telephone;
+  if (hours) organization.openingHours = hours;
+  if (organization['@type'] === 'Organization' && (address?.streetAddress || telephone || hours)) {
+    organization['@type'] = 'LocalBusiness';
+  }
+  const data: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: documentTitle(blueprint, page),
+    description: page.description || blueprint.seo.defaultDescription,
+    mainEntity: organization,
+  };
+  if (options.baseUrl) {
+    try {
+      data.url = new URL(page.path, options.baseUrl).toString();
+    } catch {
+      // Ohne gültige Basis bleibt die Adresse weg. Eine erfundene Domain wäre falsch.
+    }
+  }
+  return `<script type="application/ld+json">${jsonLdPayload(data)}</script>`;
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // Hilfsfunktionen
 // ─────────────────────────────────────────────────────────────────────
+
+function localValue(page: SitePage, key: string): string | null {
+  const form = page.blocks.find((block) => block.kind === 'contact-form');
+  const local = form?.content.local;
+  if (!local || typeof local !== 'object') return null;
+  const value = (local as Record<string, unknown>)[key];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function postalAddress(locality: string | null, page: SitePage): Record<string, unknown> | null {
+  const street = localValue(page, 'street');
+  const postal = localValue(page, 'postalCode');
+  if (!locality && !street && !postal) return null;
+  const address: Record<string, unknown> = { '@type': 'PostalAddress' };
+  if (street) address.streetAddress = street;
+  if (postal) address.postalCode = postal;
+  if (locality) address.addressLocality = locality;
+  return address;
+}
+
+function renderLocalFacts(local: unknown): string {
+  if (!local || typeof local !== 'object') return '';
+  const read = (key: string) => {
+    const value = (local as Record<string, unknown>)[key];
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const street = read('street');
+  const postal = read('postalCode');
+  const phone = read('telephone');
+  const hours = read('openingHours');
+  const city = [postal, read('locality')].filter(Boolean).join(' ');
+  const lines = [
+    street ? `<p>${escapeHtml(street)}</p>` : '',
+    city ? `<p>${escapeHtml(city)}</p>` : '',
+    phone ? `<p><a href="${escapeHtml(phoneHref(phone))}">${escapeHtml(phone)}</a></p>` : '',
+    hours ? `<p>Öffnungszeiten: ${escapeHtml(hours)}</p>` : '',
+  ].filter(Boolean);
+  return lines.length > 0 ? `<address>${lines.join('')}</address>` : '';
+}
+
+function phoneHref(phone: string): string {
+  const compact = phone.replace(/[^\d+]/g, '');
+  return compact.startsWith('+') || compact.startsWith('0') ? `tel:${compact}` : `tel:${compact}`;
+}
 
 /** Erste Überschrift der Seite wird H1, alle weiteren H2. */
 function headingTag(state: RenderState): string {

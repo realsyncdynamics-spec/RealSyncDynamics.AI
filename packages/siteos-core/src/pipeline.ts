@@ -14,7 +14,7 @@ import { deriveRequests, refineBlueprint } from './blueprint/refine.ts';
 import { analyzeBlueprint } from './analysis/blueprint.ts';
 import { computeScores } from './scoring/scores.ts';
 import { planAgentTasks, type AgentTask } from './agents/registry.ts';
-import type { Locale, RuntimeFinding, ScoreBreakdown, SiteBlueprint } from './types.ts';
+import type { Locale, RuntimeFinding, ScoreBreakdown, SiteBlueprint, SiteTheme } from './types.ts';
 
 export interface BuildOptions {
   locale?: Locale;
@@ -24,6 +24,8 @@ export interface BuildOptions {
   model?: string | null;
   /** Zeitstempel der Erzeugung. Ohne Angabe bleibt das Ergebnis deterministisch. */
   createdAt?: string;
+  /** Abweichung vom Plattform-Theme. Nur für Kundenentwürfe, nicht für die Hauptseite. */
+  theme?: Partial<SiteTheme>;
 }
 
 export interface BuildResult {
@@ -46,6 +48,7 @@ export async function buildSiteFromPrompt(prompt: string, options: BuildOptions 
     model: options.model ?? null,
     promptSha256: await sha256Hex(prompt),
     createdAt: options.createdAt,
+    theme: options.theme,
   });
 
   // Der Prompt wird zweimal gelesen — mit unterschiedlichem Auftrag.

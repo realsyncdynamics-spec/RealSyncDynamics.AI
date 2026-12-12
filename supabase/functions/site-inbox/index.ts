@@ -1,6 +1,6 @@
 // site-inbox — öffentlicher Formular-Endpoint veröffentlichter SiteOS-Seiten
 // (P1-01, Anfragen-Inbox für SYNC Pages). Migration:
-// supabase/migrations/20261207143000_site_inbox.sql (nicht angewendet).
+// supabase/migrations/20261212072522_site_inbox.sql (nicht angewendet).
 //
 // Auth: keine (verify_jwt = false in supabase/config.toml). Einziger
 // Schlüssel ist die serverseitig erzeugte `site_ref`; Auflösung fail-closed

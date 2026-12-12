@@ -479,11 +479,15 @@ function main() {
   if (flags.has('--stdout')) { process.stdout.write(text); return; }
 
   const out = join(ROOT, ROLLBACK_DIR, file);
-  if (existsSync(out) && !flags.has('--force')) {
+  // Atomar: ohne --force legt 'wx' die Datei nur an, wenn sie noch nicht
+  // existiert (kein Pruefen-dann-Schreiben-Fenster).
+  try {
+    writeFileSync(out, text, { flag: flags.has('--force') ? 'w' : 'wx' });
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
     console.error(`Rollback existiert schon: ${relative(ROOT, out)} — unveraendert gelassen (--force zum Ueberschreiben).`);
     process.exit(1);
   }
-  writeFileSync(out, text);
   console.log(`✅ Skelett geschrieben: ${relative(ROOT, out)} (review-status: UNGEPRÜFT — von Hand pruefen)`);
 }
 

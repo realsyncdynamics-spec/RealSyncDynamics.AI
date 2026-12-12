@@ -188,3 +188,42 @@ describe('settleLlmBudget', () => {
     );
   });
 });
+
+describe('finalizeLlmReservation (S1)', () => {
+  it('not_sent → Settle auf gemessen 0 (Freigabe)', async () => {
+    const { finalizeLlmReservation } = await import('../../supabase/functions/_shared/cost-cap.ts');
+    const rpc = rpcMock({ data: 7, error: null });
+    await expect(finalizeLlmReservation({ rpc }, 'r1', { kind: 'not_sent', reason: 'X' })).resolves.toBe('released');
+    expect(rpc).toHaveBeenCalledWith('cost_writer_settle', {
+      p_reservation_id: 'r1', p_cost_kind: 'llm_input', p_units_actual: 0, p_unit_price_usd: 0,
+    });
+  });
+
+  it('wiederholte Freigabe: zweiter Abschluss wird von der RPC abgelehnt, keine Ausnahme, keine Gutschrift', async () => {
+    const { finalizeLlmReservation } = await import('../../supabase/functions/_shared/cost-cap.ts');
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: 7, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'reservation r1 not found or already settled' } });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(finalizeLlmReservation({ rpc }, 'r1', { kind: 'not_sent', reason: 'X' })).resolves.toBe('released');
+    await expect(finalizeLlmReservation({ rpc }, 'r1', { kind: 'not_sent', reason: 'X' })).resolves.toBe('failed');
+    expect(String(err.mock.calls[0][0])).toContain('cost_cap_settle_failed');
+    err.mockRestore();
+  });
+
+  it('unknown → keine RPC, Reservierung bleibt für den Sweep', async () => {
+    const { finalizeLlmReservation } = await import('../../supabase/functions/_shared/cost-cap.ts');
+    const rpc = rpcMock({ data: 7, error: null });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(finalizeLlmReservation({ rpc }, 'r1', { kind: 'unknown', reason: 'TIMEOUT' })).resolves.toBe('left_for_sweep');
+    expect(rpc).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('measured mit Kosten, aber 0 Einheiten → als eine Einheit zum gemessenen Betrag', async () => {
+    const { finalizeLlmReservation } = await import('../../supabase/functions/_shared/cost-cap.ts');
+    const rpc = rpcMock({ data: 7, error: null });
+    await finalizeLlmReservation({ rpc }, 'r1', { kind: 'measured', usd: 0.02, units: 0 });
+    expect(rpc).toHaveBeenCalledWith('cost_writer_settle', expect.objectContaining({ p_units_actual: 1, p_unit_price_usd: 0.02 }));
+  });
+});

@@ -15,6 +15,7 @@ export * from './blueprint/refine.ts';
 export * from './blueprint/edit.ts';
 export * from './blueprint/media.ts';
 export * from './blueprint/pages.ts';
+export * from './blueprint/scene3d.ts';
 
 export * from './analysis/blueprint.ts';
 export * from './analysis/observation.ts';
@@ -26,6 +27,7 @@ export * from './render/theme.ts';
 export * from './render/renderer.ts';
 export * from './render/presentation.ts';
 export * from './render/templates.ts';
+export * from './render/scene3d.ts';
 
 export * from './deploy/artifact.ts';
 export * from './publish/gate.ts';

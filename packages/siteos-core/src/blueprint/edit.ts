@@ -34,6 +34,7 @@ import { recompileCompliance } from './pages.ts';
 import { briefFromBlueprint } from './refine.ts';
 import { buildBlock, slugify } from './synthesize.ts';
 import { sanitizeHeroMedia } from './media.ts';
+import { SCENE3D_WORLD_IDS, sanitizeScene3dColor } from './scene3d.ts';
 
 // ─────────────────────────────────────────────────────────────────────
 // Vokabular: was je Block redaktionell ist
@@ -49,12 +50,15 @@ export type FieldShape =
   | { type: 'object'; fields: Readonly<Record<string, FieldShape>> }
   | { type: 'form-fields' }
   /** Hero-Bild: Platzhalter oder KI-generiertes Bild (`media.ts`). */
-  | { type: 'hero-media' };
+  | { type: 'hero-media' }
+  /** Farbe als `#rrggbb`; leer = Farbe der Vorlage (`scene3d.ts`). */
+  | { type: 'color' };
 
 const TEXT: FieldShape = { type: 'text', maxLength: 160 };
 const LONG: FieldShape = { type: 'textarea', maxLength: 2000 };
 const LONG_NULLABLE: FieldShape = { type: 'textarea', maxLength: 2000, nullable: true };
 const URL: FieldShape = { type: 'url' };
+const COLOR: FieldShape = { type: 'color' };
 
 /**
  * Welche Inhaltsfelder ein Redakteur je Block-Typ ändern darf.
@@ -87,6 +91,16 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
   booking: { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
   map: { heading: TEXT },
   cta: { headline: TEXT, href: URL },
+  // Die Welt bestimmt Figur und Vorbelegung; Texte und drei Farben sind
+  // redaktionell. Lesbarkeit erzwingt der Renderer (`resolveScene3dPalette`).
+  scene3d: {
+    world: { type: 'enum', values: SCENE3D_WORLD_IDS },
+    eyebrow: TEXT,
+    headline: TEXT,
+    subline: LONG,
+    primaryCta: { type: 'object', fields: { label: TEXT, href: URL } },
+    colors: { type: 'object', fields: { background: COLOR, ink: COLOR, accent: COLOR } },
+  },
   'legal-text': {},
   'ai-disclosure': {},
   footer: {},
@@ -98,7 +112,7 @@ export const FORM_FIELD_NAMES = Object.freeze(['name', 'email', 'phone', 'messag
 /** Blocktypen, die ein Redakteur einer Seite hinzufügen darf. */
 export const ADDABLE_KINDS: readonly BlockKind[] = Object.freeze([
   'hero', 'features', 'services', 'about', 'team', 'testimonials', 'faq',
-  'contact-form', 'booking', 'map', 'cta',
+  'contact-form', 'booking', 'map', 'cta', 'scene3d',
 ]);
 
 /**
@@ -436,6 +450,8 @@ export function sanitizeValue(shape: FieldShape, value: unknown): unknown {
     }
     case 'hero-media':
       return sanitizeHeroMedia(value, undefined);
+    case 'color':
+      return sanitizeScene3dColor(value);
     case 'form-fields': {
       if (!Array.isArray(value)) return [];
       const seen = new Set<string>();
@@ -494,6 +510,7 @@ export function labelFor(kind: BlockKind): string {
     case 'booking': return 'Terminbuchung';
     case 'map': return 'Anfahrtskarte';
     case 'cta': return 'Handlungsaufforderung';
+    case 'scene3d': return '3D-Bühne';
     case 'legal-text': return 'Rechtstext';
     case 'ai-disclosure': return 'KI-Hinweis';
     case 'footer': return 'Fußbereich';

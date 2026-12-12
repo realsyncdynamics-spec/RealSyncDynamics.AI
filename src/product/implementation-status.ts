@@ -478,6 +478,24 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: true,
   },
   {
+    id: 'siteos-scene3d-templates',
+    name: '3D-Vorlagen im Landingpage-Builder',
+    status: 'preview',
+    group: 'channels',
+    description:
+      'Baustein „3D-Bühne“ (scene3d) mit drei Branchen-Welten (Handwerk, Gastro, Gesundheit); Texte und Farben im Block-Editor änderbar. Veröffentlichte Seite zeigt ein prozedurales Inline-SVG-Standbild ohne Skript; three.js-Szene nur als nachgeladene Editor-Vorschau. Einfügen hinter VITE_SITEOS_SCENE3D (Default aus), bis die Edge Function siteos mit dem neuen Kern ausgerollt ist.',
+    route: '/builder/:slug',
+    evidence: [
+      'packages/siteos-core/src/blueprint/scene3d.ts',
+      'packages/siteos-core/src/render/scene3d.ts',
+      'src/features/siteos/editor/scene3d/Scene3dLive.tsx',
+      'src/config/siteosScene3d.ts',
+      'test/siteos/scene3d.test.ts',
+      'test/siteos/scene3d-editor.test.tsx',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'builder-entitlement-gate',
     name: 'Builder-Plan-Freischaltung',
     status: 'preview',

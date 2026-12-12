@@ -28,6 +28,7 @@ import { attr, escapeHtml, jsonLdPayload, safeUrl } from './escape.ts';
 import { renderThemeCss } from './theme.ts';
 import { renderPresentationCss, type PresentationLevel } from './presentation.ts';
 import { AI_IMAGE_LABEL, DIGITAL_SOURCE_TYPE_TRAINED, cleanGeneratedMedia } from '../blueprint/media.ts';
+import { renderScene3dCss, renderScene3dSection } from './scene3d.ts';
 
 /**
  * Hero-Bild. Zwei Fälle:
@@ -120,6 +121,9 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     options.presentation === 'showcase'
       ? `<style>${renderPresentationCss(blueprint.theme)}</style>`
       : '',
+    // Nur Seiten mit 3D-Bühne bekommen deren Stylesheet — alle anderen
+    // bleiben byte-gleich (Artefakt-Hash).
+    page.blocks.some((b) => b.kind === 'scene3d') ? `<style>${renderScene3dCss()}</style>` : '',
     '</head>',
     '<body>',
     // Sprungmarke zum Inhalt (WCAG 2.2 — 2.4.1).
@@ -184,6 +188,7 @@ function usesPageHeading(block: SiteBlock): boolean {
   switch (block.kind) {
     case 'hero': case 'services': case 'features': case 'about': case 'team':
     case 'testimonials': case 'faq': case 'contact-form': case 'booking': case 'legal-text':
+    case 'scene3d':
       return true;
     default:
       return false;
@@ -334,6 +339,9 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
         '</section>',
       ].filter((l) => l !== '').join('\n');
     }
+
+    case 'scene3d':
+      return renderScene3dSection(block, headingTag(state), blueprint.name);
 
     case 'legal-text': {
       const heading = headingTag(state);

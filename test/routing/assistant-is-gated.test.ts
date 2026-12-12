@@ -2,7 +2,8 @@
 //
 // Bis 2026-09 hing `/assistant` an `CreatorDashboard`. Danach zeigten beide
 // URLs auf denselben Chat unter `/app/dashboard`. Der Default ist jetzt der
-// Compliance-Status; der Chat liegt unter `/app/assistant` und in der Sidebar.
+// App Studio (Entscheidung 12.12.2026); der Compliance-Status bleibt unter `/governance/dashboard`.
+// Der Chat liegt unter `/app/assistant` und in der Sidebar.
 // Die Aliase bleiben stehen, damit Bookmarks nicht 404 liefern; das Ziel
 // trägt `AppGate`.
 //
@@ -38,6 +39,7 @@ describe('/assistant und /dashboard bleiben Aliase auf /app/dashboard', () => {
   it('hält das Ziel hinter AppGate', () => {
     expect(routeLine('/app/dashboard')).toContain('<AppGate>');
     expect(routeLine('/app/dashboard')).toContain('DashboardRouter');
+    expect(routeLine('/governance/dashboard')).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
   });
 
   it('legt den Chat unter /app/assistant hinter AppGate und das Governance-AI-Flag', () => {

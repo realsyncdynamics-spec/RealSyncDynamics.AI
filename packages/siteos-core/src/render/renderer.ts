@@ -553,7 +553,11 @@ function renderInboxScripts(inbox: InboxFormOptions): string {
     '<style>.inbox-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}.inbox-status:empty{display:none}</style>',
     '<script>',
     '(function(){',
-    'function nonce(){var a=new Uint8Array(18);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");}',
+    'function nonce(){if(crypto.randomUUID){return crypto.randomUUID();}var a=new Uint8Array(16);crypto.getRandomValues(a);a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;var h=Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);}',
+    // Widget des eigenen Formulars gezielt zurücksetzen (turnstile.reset ohne Kennung träfe nur das erste Widget).
+    inbox.turnstileSiteKey
+      ? 'function tsReset(f){var bx=f.querySelector("[data-inbox-turnstile]");var id=bx&&bx.getAttribute("data-ts-id");if(id&&window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset(id);}catch(e){}}}'
+      : 'function tsReset(){}',
     // Turnstile erst nach Klick laden (Einwilligungsschranke, siehe renderForm).
     ...(inbox.turnstileSiteKey
       ? [
@@ -562,7 +566,7 @@ function renderInboxScripts(inbox: InboxFormOptions): string {
           'Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-turnstile]"),function(box){',
           'var b=box.querySelector("[data-turnstile-consent]");if(!b)return;',
           'b.addEventListener("click",function(){b.disabled=true;loadTs(function(){',
-          'try{window.turnstile.render(box.querySelector(".inbox-ts-widget"),{sitekey:box.getAttribute("data-sitekey"),action:box.getAttribute("data-action")});b.hidden=true;}catch(e){b.disabled=false;}',
+          'try{var wid=window.turnstile.render(box.querySelector(".inbox-ts-widget"),{sitekey:box.getAttribute("data-sitekey"),action:box.getAttribute("data-action")});if(wid){box.setAttribute("data-ts-id",String(wid));}b.hidden=true;}catch(e){b.disabled=false;}',
           '},function(){b.disabled=false;});});});',
         ]
       : []),
@@ -584,11 +588,11 @@ function renderInboxScripts(inbox: InboxFormOptions): string {
     'fetch(f.getAttribute("action"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})',
     '.then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,json:j};});})',
     '.then(function(res){',
-    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}return;}',
+    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}tsReset(f);return;}',
     'var code=res.json&&res.json.error&&res.json.error.code;',
     'var msg=code==="RATE_LIMITED"?"Zu viele Anfragen – bitte später erneut versuchen.":code==="VALIDATION"?"Bitte alle Felder ausfüllen und – falls verlangt – der Verarbeitung zustimmen.":code==="TURNSTILE_REQUIRED"||code==="TURNSTILE_FAILED"?"Die Sicherheitsprüfung ist fehlgeschlagen – bitte erneut versuchen.":"Senden derzeit nicht möglich.";',
     'if(n){n.value="";}if(st){st.textContent=msg;}if(btn){btn.disabled=false;}',
-    'if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}',
+    'tsReset(f);',
     '}).catch(function(){if(st){st.textContent="Senden derzeit nicht möglich.";}if(btn){btn.disabled=false;}});',
     '});});',
     '})();',

@@ -505,13 +505,18 @@ describe('site-inbox Turnstile-Verifier', () => {
       sent = String(init.body);
       return new Response(JSON.stringify({ success: true, hostname: 'kunde.example.de', action: 'site-inbox' }));
     });
-    const res = await ok('tok', '1.2.3.4', 'nonce-1');
+    const uuid = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';
+    const res = await ok('tok', '1.2.3.4', uuid);
     expect(res.success).toBe(true);
     expect(res.action).toBe('site-inbox');
     expect(res.hostname).toBe('kunde.example.de');
     expect(sent).toContain('secret=s');
     expect(sent).toContain('response=tok');
-    expect(sent).toContain('idempotency_key=nonce-1');
+    expect(sent).toContain(`idempotency_key=${uuid}`);
+
+    // Kein UUID-Format → kein idempotency_key an Siteverify (Cloudflare verlangt eine UUID).
+    await ok('tok', '1.2.3.4', 'n0nce-abcdefghijklmnop');
+    expect(sent).not.toContain('idempotency_key');
   });
 });
 

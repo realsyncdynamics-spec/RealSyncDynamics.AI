@@ -146,9 +146,10 @@ describe('agents-run: Autorisierung steht vor jeder Wirkung (C)', () => {
   });
 
   it('der Executor erhaelt den Mandanten nur als Parameter, nie aus dem Body', () => {
-    // executeAgent(input, tenantId, supabase): der Mandant ist Pflichtparameter,
-    // der Input-Typ kennt das Feld nicht mehr.
-    expect(code).toMatch(/async function executeAgent\(\s*input: AgentRunInput,\s*tenantId: string,\s*supabase: SupabaseClient,?\s*\)/);
+    // executeAgent(input, tenantId, actor, supabase): Mandant und Akteur
+    // (M1 CP-04, verifizierte Nutzer-ID) sind Pflichtparameter, der
+    // Input-Typ kennt beide Felder nicht.
+    expect(code).toMatch(/async function executeAgent\(\s*input: AgentRunInput,\s*tenantId: string,\s*actor: string,\s*supabase: SupabaseClient,?\s*\)/);
     expect(code).toContain("type AgentRunInput = Omit<AgentRunRequest, 'tenantId'>");
   });
 });
@@ -186,7 +187,7 @@ describe('agents-run: der genannte Mandant ist nur ein Claim (E, G)', () => {
     expect(code).toMatch(/recordUsage\(supabase,\s*tenantId,\s*AGENT_RUNS_ENTITLEMENT/);
     // Und der Executor bekommt genau auth.tenantId.
     expect(code).toContain('const tenantId = auth.tenantId');
-    expect(code).toMatch(/executeAgent\(\s*\{[^}]*\},\s*tenantId,\s*auth\.admin,?\s*\)/);
+    expect(code).toMatch(/executeAgent\(\s*\{[^}]*\},\s*tenantId,\s*actor,\s*auth\.admin,?\s*\)/);
   });
 
   it('das Metering ist nicht mehr an einen optionalen Mandanten geknuepft', () => {

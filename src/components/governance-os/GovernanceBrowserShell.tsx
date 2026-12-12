@@ -9,6 +9,8 @@
 // Command Center: Ctrl/Cmd+K öffnet die Befehlspalette über dem Shell-Chrome.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { WorkspaceToolsContext } from './WorkspaceToolsContext';
+import { SiteOsTools } from './SiteOsTools';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
 import { GovernanceSidebar } from './GovernanceSidebar';
@@ -46,6 +48,7 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   // Browser-Agent rechts; schließt den Assistenten und umgekehrt.
   const [browserAgentOpen, setBrowserAgentOpen] = useState(false);
@@ -57,6 +60,12 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
   const [assistantPrompt, setAssistantPrompt] = useState<
     { id: number; text: string; agent?: AssistantPromptDetail['agent'] } | null
   >(null);
+
+  const openTools = useCallback(() => {
+    setAssistantOpen(false);
+    setBrowserAgentOpen(false);
+    setToolsOpen(true);
+  }, []);
 
   const commandItems = useMemo(() => buildCommandCatalog(), []);
 
@@ -84,6 +93,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
       const detail = (event as CustomEvent<AssistantPromptDetail>).detail;
       const text = detail?.prompt?.trim();
       if (!text) return;
+      setToolsOpen(false);
       setAssistantPrompt({ id: Date.now(), text, agent: detail?.agent });
       setBrowserAgentOpen(false);
       setAssistantOpen(true);
@@ -102,6 +112,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
     (item: CommandDefinition) => {
       if (!isCommandRunnable(item)) return;
       if (item.actionId === 'open-assistant') {
+        setToolsOpen(false);
         setBrowserAgentOpen(false);
         setAssistantOpen(true);
         return;
@@ -137,18 +148,22 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
 
   return (
     <AppGate>
+      <WorkspaceToolsContext.Provider value={openTools}>
       {/* `rs-app`: Handoff-v2-Palette für alle /app/*-Flächen (governance-os-app.css). */}
       <div className="os-chrome dashboard-context rs-app h-screen h-dvh flex flex-col bg-obsidian-950 text-titanium-100 overflow-hidden">
         <BrowserTopBar
+          onOpenTools={openTools}
           mobileMenuOpen={mobileMenuOpen}
           onToggleMobile={() => setMobileMenuOpen((v) => !v)}
           onOpenAssistant={() => {
+            setToolsOpen(false);
             setBrowserAgentOpen(false);
             setAssistantOpen((v) => !v);
           }}
           assistantOpen={assistantOpen}
           browserAgentOpen={browserAgentOpen}
           onToggleBrowserAgent={() => {
+            setToolsOpen(false);
             setAssistantOpen(false);
             setBrowserAgentOpen((v) => !v);
           }}
@@ -214,6 +229,10 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
             <SyncComposer />
           </div>
 
+        <SiteOsTools open={toolsOpen} onClose={() => setToolsOpen(false)} onLoadUrl={handleLoadUrl}
+          onAssistant={() => { setToolsOpen(false); setBrowserAgentOpen(false); setAssistantOpen(true); }}
+          onBrowserAgent={() => { setToolsOpen(false); setAssistantOpen(false); setBrowserAgentOpen(true); }} />
+
           <BrowserAgentDrawer open={browserAgentOpen} onClose={() => setBrowserAgentOpen(false)} />
 
           {/* Claude.ai-style Agent Sidebar: 380px open, 32px collapsed strip */}
@@ -237,6 +256,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           onRun={handleRunCommand}
         />
       </div>
+      </WorkspaceToolsContext.Provider>
     </AppGate>
   );
 }

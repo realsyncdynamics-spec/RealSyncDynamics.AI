@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   assessScanCoverage,
+  isUnassessableAudit,
   visibleTextLength,
 } from '../../supabase/functions/_shared/scan-coverage';
 
@@ -114,5 +115,27 @@ describe('Skript-Inhalt zaehlt nicht als sichtbarer Text', () => {
     const text = visibleTextLength(html);
     // „Sichtbar" allein ist 8 Zeichen; alles Uebrige darf nicht mitzaehlen.
     expect(text).toBeLessThan(20);
+  });
+});
+
+describe('isUnassessableAudit — gespeicherte Audits ohne belastbaren Score', () => {
+  test('explizite Abruffehler und eingeschränkte Coverage gewinnen vor sonstigen Metadaten', () => {
+    for (const diagnostic of [
+      { fetched: false }, { fetched_status: null }, { fetch_error: 'timeout' },
+      { coverage: 'failed' }, { coverage: 'limited' },
+    ]) expect(isUnassessableAudit({ issues: [], ...diagnostic })).toBe(true);
+  });
+  test('fetch_failed (nicht existierende Domain, Score 88) → nicht auswertbar', () => {
+    expect(isUnassessableAudit({ issues: [{ id: 'fetch_failed' }], fetched_status: null })).toBe(true);
+  });
+  test('nur JS-Grundgerüst → nicht auswertbar', () => {
+    expect(isUnassessableAudit({ issues: [{ id: 'scan_coverage_limited' }], fetched_status: 200 })).toBe(true);
+  });
+  test('HTTP-Fehlerseite → nicht auswertbar', () => {
+    expect(isUnassessableAudit({ issues: [], fetched_status: 404 })).toBe(true);
+  });
+  test('normaler Scan mit Befunden → auswertbar', () => {
+    expect(isUnassessableAudit({ issues: [{ id: 'no_https' }, null], fetched_status: 200 })).toBe(false);
+    expect(isUnassessableAudit({})).toBe(false);
   });
 });

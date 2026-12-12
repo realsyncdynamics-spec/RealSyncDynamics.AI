@@ -297,11 +297,11 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
   '/': {
     title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
     description:
-      'Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen. Berechtigungen, Regeln und Nachweise laufen mit. Einstieg mit dem kostenlosen Website-Check.',
+      'Unternehmenswebsite entwerfen, Chat-Assistenten vorbereiten oder die bestehende Website kostenlos prüfen. Entdecken Sie die Werkzeuge von Sync & AI und ihren aktuellen Produktstatus.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Ihre Ideen. In Bewegung. – Sync & AI',
+    ogTitle: 'Ihre Website. Ihr KI-Empfang. – Sync & AI',
     ogDescription:
-      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb – mit Kontrollschicht für Berechtigungen, Regeln und Nachweise. Betrieben in der EU.',
+      'Website-Entwurf, Chat-Assistent und kostenloser Website-Check: Finden Sie das passende Werkzeug für Ihren Betrieb. Verfügbarkeit und Produktstatus direkt im Überblick.',
     jsonLd: HOME_JSONLD,
   },
   '/design/landing-v2': {

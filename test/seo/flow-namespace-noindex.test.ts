@@ -74,8 +74,9 @@ describe('SEO: /flow-Namespace ist noindex', () => {
     expect(SEO_CONFIG['/'].title).toBe(
       'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
     );
-    expect(SEO_CONFIG['/'].description).toContain('Websites, KI-Agenten und Automatisierungen');
-    expect(SEO_CONFIG['/'].description).toContain('kostenlosen Website-Check');
+    expect(SEO_CONFIG['/'].description).toContain('Unternehmenswebsite entwerfen');
+    expect(SEO_CONFIG['/'].description).toContain('Chat-Assistenten vorbereiten');
+    expect(SEO_CONFIG['/'].description).toContain('Website kostenlos prüfen');
     expect(SEO_CONFIG['/'].noIndex).not.toBe(true);
   });
 

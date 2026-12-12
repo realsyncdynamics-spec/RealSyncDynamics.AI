@@ -1,0 +1,168 @@
+name: Automated Code Review
+
+# Posts a structured review comment on PRs targeting main.
+# Complements CodeQL (security) and CI (tests/lint).
+# Does not replace human review — surfaces checklist + optional AI diff summary.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+concurrency:
+  group: auto-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate AI diff summary (optional)
+        id: ai-summary
+        if: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Limit diff size to avoid token limits (~12k chars)
+          DIFF=$(git diff origin/main...HEAD -- . ':(exclude)package-lock.json' ':(exclude)*.lock' | head -c 12000)
+          if [ -z "$DIFF" ]; then
+            echo "summary=No meaningful diff." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PROMPT=$(cat <<EOF
+          Du bist Senior Engineer bei RealSyncDynamics (EU-AI-Act + DSGVO Compliance-Plattform).
+          Fasse den folgenden PR-Diff knapp und strukturiert zusammen:
+
+          ## Was ändert sich?
+          (2-4 Stichpunkte)
+
+          ## Risiken & Fokus
+          - Tenant-Isolation / RLS
+          - Evidence / Audit-Log / Hash-Chain
+          - EU AI Act Klassifizierung / Governance
+          - DSGVO / Impressum / Datenschutz-Pflichten
+          - Sonstige Breaking Changes
+
+          ## Empfohlene Review-Prüfpunkte
+          (max. 4 Punkte)
+
+          Diff:
+          \`\`\`
+          $DIFF
+          \`\`\`
+          EOF
+          )
+
+          RESPONSE=$(curl -s https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $ANTHROPIC_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "content-type: application/json" \
+            -d "{\"model\":\"claude-3-5-sonnet-20241022\",\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":$(jq -Rs . <<< "$PROMPT\")}]}")
+
+          SUMMARY=$(echo "$RESPONSE" | jq -r '.content[0].text // "AI summary failed"')
+          echo "summary<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$SUMMARY" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Generate review comment
+        id: review
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        env:
+          AI_SUMMARY: ${{ steps.ai-summary.outputs.summary }}
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                per_page: 100,
+              }
+            );
+
+            const changed = files.map(f => `- \`${f.filename}\` (${f.status}, +${f.additions}/-${f.deletions})`).join('\n');
+            const hasSecurity = files.some(f =>
+              /auth|security|rls|evidence|hash|policy|governance|ai.?act|dsgvo|gdpr/i.test(f.filename)
+            );
+            const hasFrontend = files.some(f => /\.(tsx|jsx|css)$/.test(f.filename) && f.filename.startsWith('src/'));
+            const hasBackend = files.some(f =>
+              f.filename.startsWith('supabase/') || f.filename.startsWith('platform/') || f.filename.endsWith('.sql')
+            );
+
+            const aiSummary = process.env.AI_SUMMARY || '';
+            const aiSection = aiSummary
+              ? `\n### AI Diff Summary\n${aiSummary}\n\n> AI-generiert (Claude). Bitte prüfen — kein Ersatz für menschlichen Review.\n`
+              : '\n### AI Diff Summary\n_Nicht verfügbar (kein ANTHROPIC_API_KEY Secret oder Diff leer)._\n';
+
+            const body = `## Automated Code Review
+
+**PR:** #${pr.number} — ${pr.title}
+**Author:** @${pr.user.login}
+**Files changed:** ${files.length}
+
+### Changed files
+${changed || '_no files_'}
+${aiSection}
+### Checklist
+- [ ] CI green (lint, unit, build)
+- [ ] CodeQL / security findings reviewed
+- [ ] No secrets or credentials committed
+- [ ] RLS / tenant isolation preserved (if DB/schema touched)
+- [ ] Evidence / audit-log integrity maintained (if governance paths touched)
+${hasSecurity ? '- [ ] Security/governance-sensitive change — extra scrutiny required' : ''}
+${hasFrontend ? '- [ ] UI/UX consistent with Command Center design system' : ''}
+${hasBackend ? '- [ ] Backend / migration backward-compatible' : ''}
+- [ ] Tests updated or added for new behavior
+- [ ] Documentation / comments updated if public behavior changed
+
+> This is an automated checklist + optional AI summary. It does not replace human review.
+`;
+
+            // Find existing review comment to update instead of spamming
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                per_page: 100,
+              }
+            );
+            const existing = comments.find(c =>
+              c.user?.type === 'Bot' && c.body?.includes('## Automated Code Review')
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body,
+              });
+            }
+
+            core.info('Review comment posted/updated.');

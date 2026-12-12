@@ -251,6 +251,9 @@ const GovernanceAgentsCenterView = lazy(() => import('./features/governance/agen
 const GovernanceDocumentsView = lazy(() => import('./features/governance/documents/DocumentsView').then((m) => ({ default: m.DocumentsView })));
 const GovernanceAuditExportView = lazy(() => import('./features/governance/audit/AuditExportView').then((m) => ({ default: m.AuditExportView })));
 const AutomationSkillsView = lazy(() => import('./features/automations/AutomationSkillsView').then((m) => ({ default: m.AutomationSkillsView })));
+// Prompt Maker: sieben Fragen → Prompt für Video, Bild, Landingpage oder Webseite.
+// Regelbasiert im Browser; KI-Überarbeitung nur über das vorhandene ai-gateway.
+const PromptMakerView = lazy(() => import('./features/prompt-maker/PromptMakerView').then((m) => ({ default: m.PromptMakerView })));
 const ProvenanceView = lazy(() => import('./features/provenance/ProvenanceView').then((m) => ({ default: m.ProvenanceView })));
 const BulkJobsView = lazy(() => import('./features/bulk/BulkJobsView').then((m) => ({ default: m.BulkJobsView })));
 const SchedulerView = lazy(() => import('./features/scheduler/SchedulerView').then((m) => ({ default: m.SchedulerView })));
@@ -941,6 +944,7 @@ function RoutesWithTracking() {
       <Route path="/app/ai-systems/agents" element={<AppGate><GovernanceBrowserShell><AgentRegistryView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/ai-systems/:id" element={<AppGate><GovernanceBrowserShell><AiSystemDetailView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/automations" element={<AppGate><GovernanceBrowserShell><AutomationSkillsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/prompt-maker" element={<AppGate><GovernanceBrowserShell><PromptMakerView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/provenance" element={<AppGate><GovernanceBrowserShell><ProvenanceView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bulk" element={<AppGate><GovernanceBrowserShell><BulkJobsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/scheduler" element={<AppGate><GovernanceBrowserShell><SchedulerView /></GovernanceBrowserShell></AppGate>} />

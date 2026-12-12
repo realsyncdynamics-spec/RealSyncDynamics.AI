@@ -29,6 +29,7 @@ export * from './render/templates.ts';
 
 export * from './deploy/artifact.ts';
 export * from './publish/gate.ts';
+export * from './publish/rollback.ts';
 
 export * from './agents/registry.ts';
 export * from './agents/remediate.ts';

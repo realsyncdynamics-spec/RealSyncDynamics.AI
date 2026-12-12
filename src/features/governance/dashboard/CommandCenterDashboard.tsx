@@ -6,7 +6,7 @@
 // and /app/modules.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
 import { useEntitlements } from '../../../core/billing/useEntitlements';
@@ -29,6 +29,7 @@ import { ComplianceStatusView } from './ComplianceStatusDashboard';
 import { DashboardExecuteStrip } from './DashboardExecuteStrip';
 import { HandoffOverview } from '../handoff/HandoffOverview';
 import { decideNavLock } from '../../../components/governance-os/navAccess';
+import { decideAccess, requirementForPath } from '../../../core/access/featureAccess';
 import { navLockTitle } from '../../../components/governance-os/useNavLock';
 import { useLang } from '../../../i18n/useLang';
 import { tenantDisplayName } from './dashboardSignals';
@@ -39,6 +40,11 @@ import { CustomerStartPanel } from './CustomerStartPanel';
 import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
+import { LandingWorkspaceDashboard } from '../../unified-dashboard/LandingWorkspaceDashboard';
+import { DashboardCalendarView } from '../../bots/DashboardCalendarView';
+import { OrdersPane } from '../../bots/BotInboxView';
+import { parseDashboardProduct } from '../../../product/dashboardProductEntry';
+import { STRATEGIC_SYNC_PRODUCTS } from '../../unified-dashboard/unifiedCatalog';
 import './sample-workspace.css';
 
 interface WorkspaceFacts {
@@ -59,6 +65,9 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
+  const [searchParams] = useSearchParams();
+  const productIntent = parseDashboardProduct(searchParams.get('product'));
+  const entryProduct = STRATEGIC_SYNC_PRODUCTS.find(product => product.id === productIntent);
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -92,6 +101,7 @@ export function CommandCenterDashboard() {
   // „Erneut laden“: erhöht den Schlüssel und lädt ALLE Dashboard-Quellen neu
   // (Cockpit, KPI-Zeile, Übersicht, Workspace-Schritte) — kein Seiten-Reload.
   const [reloadKey, setReloadKey] = useState(0);
+  const [studioOpened, setStudioOpened] = useState(false);
   const retry = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
@@ -172,11 +182,42 @@ export function CommandCenterDashboard() {
   );
   const startModel = useMemo(() => computeStartPanel(startFacts), [startFacts]);
 
+  if (searchParams.get('view') === 'orders') {
+    // Same registered bot entitlement as the existing inbox route; no independent grant.
+    const requirement = requirementForPath('/app/bots/inbox');
+    const allowed = Boolean(activeTenantId && !tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed);
+    if (allowed && activeTenantId) return <section className="sync-workspace" data-testid="dashboard-orders">
+      <header className="sync-page-head"><div><h1>Bestellungen</h1><p>Aufträge aus den vorhandenen Bot-Kanälen verwalten.</p></div><Link className="sync-button" to="/app/dashboard">Zur Übersicht</Link></header>
+      <OrdersPane key={activeTenantId} tenantId={activeTenantId} />
+      <p>Separate Küchen-, Fahrer-, Zahlungs- und Lieferstatus sind noch nicht angebunden.</p>
+      <Link to="/app/bots/inbox">Zum bestehenden Bot-Posteingang</Link>
+    </section>;
+    return <section className="sync-workspace" data-testid="dashboard-orders-unavailable">
+      <h1>Bestellungen</h1><p role="status">{tenantLoading ? 'Berechtigungen werden geladen …' : !activeTenantId ? 'Wählen Sie einen Arbeitsbereich aus.' : !entitlements || !requirement ? 'Berechtigungen konnten nicht geprüft werden.' : 'Für die Bestellübersicht ist die Bot-Freischaltung erforderlich.'}</p>
+      <Link to="/app/dashboard">Zur Übersicht</Link>{' · '}<Link to="/app/bots">Bot-Verwaltung und Freischaltung</Link>
+    </section>;
+  }
+
+  if (searchParams.get('view') === 'calendar') {
+    // The query view lives under /app/dashboard, not the existing /app/bots route gate.
+    // Reuse the registered bot requirement; never fetch bot appointments before access is known.
+    const requirement = requirementForPath('/app/bots');
+    const allowed = Boolean(activeTenantId && !tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed);
+    if (allowed && activeTenantId) return <DashboardCalendarView key={activeTenantId} tenantId={activeTenantId} />;
+    return <section className="sync-workspace" data-testid="dashboard-calendar-unavailable">
+      <h1>Kalender</h1>
+      <p role="status">{tenantLoading ? 'Berechtigungen werden geladen …' : !activeTenantId ? 'Wählen Sie einen Arbeitsbereich aus.' : !entitlements || !requirement ? 'Berechtigungen konnten nicht geprüft werden.' : 'Für die Bot-Terminagenda ist die Bot-Freischaltung erforderlich.'}</p>
+      <Link to="/app/dashboard">Zur Übersicht</Link>{' · '}<Link to="/app/bots">Bot-Verwaltung und Freischaltung</Link>
+    </section>;
+  }
+
   return (
     <>
-      {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
-          den Assistenten der Shell (rechts oben ausklappbar). */}
-      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      <LandingWorkspaceDashboard key={activeTenantId ?? 'no-workspace'} tenantLabel={tenantName} />
+      <details className="sw-legacy-studio" id="workspace-studio" onToggle={event => { if (event.currentTarget.open) setStudioOpened(true); }}>
+        <summary>Studio, Browser &amp; Terminal öffnen</summary>
+        {studioOpened && <UnifiedEinklangWorkspace key={activeTenantId ?? 'no-workspace'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<><Link className="rsu-min-btn" to="/app/dashboard?view=orders">Bestellungen</Link><Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link></>} />}
+      </details>
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />

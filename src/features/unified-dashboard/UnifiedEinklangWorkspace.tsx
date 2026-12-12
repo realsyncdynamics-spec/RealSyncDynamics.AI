@@ -24,6 +24,7 @@ import { UnifiedCentralStage } from './UnifiedCentralStage';
 import { MinimalBrowserSurface } from './MinimalBrowserSurface';
 import { SyncMinimalTerminal } from './SyncMinimalTerminal';
 import { useLiveWorkspaceBridge } from './useLiveWorkspaceBridge';
+import { DashboardModuleSearch } from './DashboardModuleSearch';
 import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
 import '../../styles/unified-einklang-dashboard.css';
 import '../../styles/workspace-layout.css';
@@ -329,7 +330,14 @@ export function UnifiedEinklangWorkspace({
         onClose={() => setToolsOpen(false)}
         title="Module & Vorlagen"
       >
-        <p>Direktzugriff auf alle Werkzeuge, Automatisierungen und gebauten Programme.</p>
+        <DashboardModuleSearch toolSelectionBlocked={stage !== null} onSelectTool={(id) => {
+          if (stage !== null) return;
+          setSelectedId(id);
+          setStageExecuting(false);
+          setMode('grok');
+          setToolsOpen(false);
+        }} onNavigate={() => setToolsOpen(false)} />
+        <p>Weitere Werkzeuge, Automatisierungen und Vorlagen:</p>
 
         <details open>
           <summary>9 SYNC-Produkte (P1 → P0)</summary>

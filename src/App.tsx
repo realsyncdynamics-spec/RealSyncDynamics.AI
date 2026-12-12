@@ -44,6 +44,7 @@ const NeedsCheckSavedPage = lazy(() => import('./pages/NeedsCheckSavedPage').the
 const ChatbotStartPage = lazy(() => import('./pages/product-entry-points/ChatbotStartPage').then((m) => ({ default: m.ChatbotStartPage })));
 const PhonebotStartPage = lazy(() => import('./pages/product-entry-points/PhonebotStartPage').then((m) => ({ default: m.PhonebotStartPage })));
 const VoiceCheckoutPage = lazy(() => import('./pages/VoiceCheckoutPage').then((m) => ({ default: m.VoiceCheckoutPage })));
+const VoiceStartPage = lazy(() => import('./pages/VoiceStartPage').then((m) => ({ default: m.VoiceStartPage })));
 const AetherOSLandingRoute = lazy(() =>
   import('./pages/AetherOSLandingRoute').then((m) => ({ default: m.AetherOSLandingRoute })),
 );
@@ -581,6 +582,7 @@ function RoutesWithTracking() {
       <Route path="/chatbot/start" element={<ChatbotStartPage />} />
       <Route path="/phonebot/start" element={<PhonebotStartPage />} />
       <Route path="/voice/checkout/:offerId" element={<VoiceCheckoutPage />} />
+      <Route path="/voice/start" element={<VoiceStartPage />} />
       <Route path="/aetheros" element={<AetherOSLandingRoute />} />
       <Route path="/preview" element={<PublicWorkspacePreview />} />
       <Route path="/dashboard-studio" element={<UnifiedEinklangWorkspace />} />

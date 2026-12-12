@@ -42,6 +42,7 @@ import { computeStartPanel } from './startPanelModel';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
 import { DashboardCalendarView } from '../../bots/DashboardCalendarView';
 import { OrdersPane } from '../../bots/BotInboxView';
+import { CustomerActivityView } from '../../crm/CustomerActivityView';
 import { parseDashboardProduct } from '../../../product/dashboardProductEntry';
 import { STRATEGIC_SYNC_PRODUCTS, resolveRegistryStatus } from '../../unified-dashboard/unifiedCatalog';
 import './sample-workspace.css';
@@ -181,6 +182,17 @@ export function CommandCenterDashboard() {
   );
   const startModel = useMemo(() => computeStartPanel(startFacts), [startFacts]);
 
+  if (searchParams.get('view') === 'crm') {
+    // Activity-only CRM uses existing bot data access, not an independent entitlement.
+    const requirement = requirementForPath('/app/bots/inbox');
+    const allowed = Boolean(activeTenantId && !tenantLoading && entitlements && requirement && decideAccess(requirement, hasFeature).allowed);
+    if (allowed && activeTenantId) return <CustomerActivityView key={activeTenantId} tenantId={activeTenantId} />;
+    return <section className="sync-workspace" data-testid="dashboard-crm-unavailable">
+      <h1>CRM · Kundenaktivitäten</h1><p role="status">{tenantLoading ? 'Berechtigungen werden geladen …' : !activeTenantId ? 'Wählen Sie einen Arbeitsbereich aus.' : !entitlements || !requirement ? 'Berechtigungen konnten nicht geprüft werden.' : 'Für diese Bot-Vorgangshistorie ist die Bot-Freischaltung erforderlich.'}</p>
+      <Link to="/app/dashboard">Zur Übersicht</Link>{' · '}<Link to="/app/bots">Bot-Verwaltung und Freischaltung</Link>
+    </section>;
+  }
+
   if (searchParams.get('view') === 'orders') {
     // Same registered bot entitlement as the existing inbox route; no independent grant.
     const requirement = requirementForPath('/app/bots/inbox');
@@ -228,7 +240,7 @@ export function CommandCenterDashboard() {
           </div>
         </section>
       )}
-      <UnifiedEinklangWorkspace key={productIntent ?? 'home'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<><Link className="rsu-min-btn" to="/app/dashboard?view=orders">Bestellungen</Link><Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link></>} />
+      <UnifiedEinklangWorkspace key={productIntent ?? 'home'} embedded tenantLabel={tenantName} initialCapability={entryProduct?.planeCapability} headerActions={<><Link className="rsu-min-btn" to="/app/dashboard?view=crm">CRM</Link><Link className="rsu-min-btn" to="/app/dashboard?view=orders">Bestellungen</Link><Link className="rsu-min-btn" to="/app/dashboard?view=calendar">Kalender</Link></>} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <AgentComposer />

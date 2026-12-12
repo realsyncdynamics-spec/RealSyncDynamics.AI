@@ -115,7 +115,7 @@ function MoreItem({ module, active, lock }: { module: GovernanceModule; active: 
 }
 
 export function GovernanceSidebar() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
   const { plan, loading: planLoading } = useActivePlan();
   const lockFor = useNavLock();
   const { tenants, activeTenantId } = useTenant();
@@ -126,6 +126,23 @@ export function GovernanceSidebar() {
   const tenantName = rawTenantName === null ? null : tenantDisplayName(rawTenantName, lang);
   const moreModules = TAB_MODULES.filter((m) => !SHELL_NAV_ROUTES.has(m.route));
   const groups = groupShellNav(SHELL_NAV, moreModules);
+  const primaryRoutes = [
+    { route: '/app/bots', label: 'Meine Bots', Icon: Bot },
+    { route: '/app/dashboard', label: 'Übersicht', Icon: Home },
+    { route: '/app/bots/inbox', label: 'Posteingang', Icon: MessagesSquare },
+    { route: '/app/bots/inbox?tab=appointments', label: 'Termine', Icon: CalendarClock },
+    { route: '/app/studio', label: 'Erstellen', Icon: Sparkles },
+    { route: '/app/automations', label: 'Automatisierungen', Icon: Zap },
+  ];
+  const primaryActive = (route: string) => {
+    const [path, query] = route.split('?');
+    if (path !== pathname) return route === '/app/bots' && pathname.startsWith('/app/bots/') && !pathname.startsWith('/app/bots/inbox') && !pathname.startsWith('/app/bots/whatsapp');
+    if (path !== '/app/bots/inbox') return true;
+    const targetTab = new URLSearchParams(query ?? '').get('tab');
+    const currentTab = new URLSearchParams(search).get('tab');
+    return targetTab === currentTab || (targetTab === null && currentTab === 'conversations');
+  };
+  const primaryPage = primaryRoutes.some(({ route }) => primaryActive(route));
   // Offen: „Start" und die Gruppe der aktuellen Seite. Wechselt die Seite in
   // eine zugeklappte Gruppe, klappt diese auf; andere bleiben, wie der Nutzer
   // sie gesetzt hat.
@@ -157,67 +174,89 @@ export function GovernanceSidebar() {
 
   const governanceSections = (
     <>
-      {groups.map(({ group, shell, modules }) => {
-          const isOpen = openGroups.has(group.id);
-          const listId = `side-group-${group.id}`;
-          const withRegister = group.id === 'agents';
-          const count = shell.length + modules.length + (withRegister ? AGENT_REGISTER_COUNT : 0);
-          return (
-            <div key={group.id} className="rs-side__section" data-testid={`side-group-${group.id}`}>
-              <button
-                type="button"
-                className="rs-side__head"
-                aria-expanded={isOpen}
-                aria-controls={listId}
-                onClick={() => toggleGroup(group.id)}
-              >
-                <span className="rs-side__head-text">{t(group.labelKey)}</span>
-                <span className="rs-side__head-count">{count}</span>
-                <ChevronDown className="rs-side__chev" aria-hidden="true" />
-              </button>
-              <div id={listId} className="rs-side__group" hidden={!isOpen}>
-                {shell.map((item) => {
-                  const Icon = NAV_ICONS[item.id];
-                  const lock = lockFor({ route: item.route, keys: item.entitlementKeys });
-                  const locked = lock.locked;
-                  const label = t(item.labelKey);
-                  const badge = badgeFor(item.id, counts);
-                  const to = item.id === 'classify' && counts.firstSystemId
-                    ? `/app/ai-systems/${counts.firstSystemId}`
-                    : item.route;
-                  return (
-                    <Link
-                      key={item.id}
-                      to={to}
-                      aria-current={active === item.id ? 'page' : undefined}
-                      className={`rs-side__item${locked ? ' rs-side__item--locked' : ''}`}
-                      data-testid={`side-nav-${item.id}`}
-                      data-locked={locked ? 'true' : 'false'}
-                      title={locked ? navLockTitle(label, lock) : undefined}
-                    >
-                      <Icon className="rs-side__icon" aria-hidden="true" />
-                      <span className="rs-side__text">{label}</span>
-                      {locked ? (
-                        <Lock className="h-3 w-3 shrink-0" aria-label={navLockTitle(label, lock)} data-testid={`side-lock-${item.id}`} />
-                      ) : badge !== null ? (
-                        <span className="rs-side__badge" data-testid={`side-badge-${item.id}`}>{badge}</span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
-                {modules.map((module) => (
-                  <MoreItem
-                    key={module.id}
-                    module={module}
-                    active={isActiveRoute(module.route, pathname)}
-                    lock={lockFor({ route: module.route, module })}
-                  />
-                ))}
-                {withRegister && <GovernanceAgentsNav />}
-              </div>
-            </div>
-          );
+      <div className="sync-shortcuts" aria-label="Arbeitsbereiche">
+        {primaryRoutes.map(({ route, label, Icon }) => {
+          const module = TAB_MODULES.find((item) => item.route === route.split('?')[0]);
+          const lock = lockFor({ route: route.split('?')[0]!, module });
+          return <Link key={route} to={route} className="rs-side__item"
+            aria-current={primaryActive(route) ? 'page' : undefined}
+            title={lock.locked ? navLockTitle(label, lock) : undefined}>
+            <Icon className="rs-side__icon" aria-hidden="true" /><span>{label}</span>
+            {lock.locked && <Lock className="h-3 w-3" aria-label={navLockTitle(label, lock)} />}
+          </Link>;
         })}
+      </div>
+
+      {([
+        { label: 'Alle Programme', ids: ['start', 'agents', 'other'] },
+        { label: 'Governance', ids: ['discover', 'assess', 'enforce', 'prove'] },
+        { label: 'Verwaltung', ids: ['admin'] },
+      ] as { label: string; ids: ShellNavGroupId[] }[]).map((bucket) => (
+        <details key={bucket.label} className="sync-side-catalog" open={!primaryPage && bucket.ids.includes(activeGroup ?? 'other')}>
+          <summary><span>{bucket.label}</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></summary>
+      {groups.filter(({ group }) => bucket.ids.includes(group.id)).map(({ group, shell, modules }) => {
+        const isOpen = openGroups.has(group.id);
+        const listId = `side-group-${group.id}`;
+        const withRegister = group.id === 'agents';
+        const count = shell.length + modules.length + (withRegister ? AGENT_REGISTER_COUNT : 0);
+        return (
+          <div key={group.id} className="rs-side__section" data-testid={`side-group-${group.id}`}>
+            <button
+              type="button"
+              className="rs-side__head"
+              aria-expanded={isOpen}
+              aria-controls={listId}
+              onClick={() => toggleGroup(group.id)}
+            >
+              <span className="rs-side__head-text">{t(group.labelKey)}</span>
+              <span className="rs-side__head-count">{count}</span>
+              <ChevronDown className="rs-side__chev" aria-hidden="true" />
+            </button>
+            <div id={listId} className="rs-side__group" hidden={!isOpen}>
+              {shell.map((item) => {
+                const Icon = NAV_ICONS[item.id];
+                const lock = lockFor({ route: item.route, keys: item.entitlementKeys });
+                const locked = lock.locked;
+                const label = t(item.labelKey);
+                const badge = badgeFor(item.id, counts);
+                const to = item.id === 'classify' && counts.firstSystemId
+                  ? `/app/ai-systems/${counts.firstSystemId}`
+                  : item.route;
+                return (
+                  <Link
+                    key={item.id}
+                    to={to}
+                    aria-current={active === item.id ? 'page' : undefined}
+                    className={`rs-side__item${locked ? ' rs-side__item--locked' : ''}`}
+                    data-testid={`side-nav-${item.id}`}
+                    data-locked={locked ? 'true' : 'false'}
+                    title={locked ? navLockTitle(label, lock) : undefined}
+                  >
+                    <Icon className="rs-side__icon" aria-hidden="true" />
+                    <span className="rs-side__text">{label}</span>
+                    {locked ? (
+                      <Lock className="h-3 w-3 shrink-0" aria-label={navLockTitle(label, lock)} data-testid={`side-lock-${item.id}`} />
+                    ) : badge !== null ? (
+                      <span className="rs-side__badge" data-testid={`side-badge-${item.id}`}>{badge}</span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+              {modules.map((module) => (
+                <MoreItem
+                  key={module.id}
+                  module={module}
+                  active={isActiveRoute(module.route, pathname)}
+                  lock={lockFor({ route: module.route, module })}
+                />
+              ))}
+              {withRegister && <GovernanceAgentsNav />}
+            </div>
+          </div>
+        );
+      })}
+        </details>
+      ))}
 
     </>
   );

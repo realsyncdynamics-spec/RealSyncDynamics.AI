@@ -3200,3 +3200,81 @@ export function standaloneVoiceOfferById(id: string | null | undefined): Standal
 export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
   return offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
 }
+
+// ── SYNC-Einzelprodukte (Owner-Entscheidung 07.12.2026, ENTWURF) ─────────────
+//
+// Zielmodell: Das Konto mit Domain-Check und Dashboard ist kostenlos. Jedes der
+// neun SYNC-Produkte wird im Dashboard einzeln freigeschaltet (eigene Position im
+// Stripe-Abo des Mandanten) und löst damit die Pläne Starter/Growth/Agency/
+// Enterprise für Neukunden ab. Bestehende Pläne bleiben, bis Migration und
+// Stripe-Produkte gesondert freigegeben sind.
+//
+// Status `planning`: nichts davon ist kaufbar. Keine Stripe-Preis-IDs, keine
+// öffentliche Anzeige (PUBLIC_PRICING_VISIBLE bleibt aus). Herleitung und
+// Wettbewerbsvergleich: knowledge/claude/preislogik-dashboard-vorschlag-2026-12-07.md
+// (Projektdateien). Beträge in Euro netto pro Monat.
+
+export type SyncProductId =
+  | 'pages' | 'app_builder' | 'voice' | 'ads' | 'insights'
+  | 'creatorseal' | 'compliance' | 'workflow' | 'agent_api';
+
+export interface SyncProductOffer {
+  id: SyncProductId;
+  name: string;
+  /** Planungspreis netto/Monat; null = auf Anfrage oder noch offen. */
+  monthlyEur: number | null;
+  /** Enthaltenes Kontingent in Klartext; null = noch nicht festgelegt. */
+  included: string | null;
+  /** Kostenloser Test aus der Dashboard-Kachel. */
+  trialDays: number;
+  /** `planning` = Entwurf, weder kaufbar noch öffentlich. */
+  availability: 'planning';
+  /** Offener Entscheidungspunkt, falls vorhanden. */
+  openDecision?: string;
+}
+
+/** Konto, Dashboard und Domain-Check: immer kostenlos. */
+export const SYNC_ACCOUNT_MONTHLY_EUR = 0;
+
+export const SYNC_TRIAL_DAYS = 14;
+
+export const SYNC_PRODUCT_OFFERS: readonly SyncProductOffer[] = [
+  { id: 'pages', name: 'SYNC Pages', monthlyEur: 29, included: '1 Website mit Hosting', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'app_builder', name: 'SYNC App Builder', monthlyEur: 39, included: 'KI-Guthaben für Entwürfe und Vorschau', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  {
+    id: 'voice', name: 'SYNC Voice', monthlyEur: 59, included: null, trialDays: SYNC_TRIAL_DAYS, availability: 'planning',
+    openDecision: 'Minutenkontingent: V3.1 (150), Entscheidung 30.11. (300/1.000/1.200) und VOICE_STANDALONE_OFFERS (500/1.200/2.500) widersprechen sich.',
+  },
+  { id: 'ads', name: 'SYNC Ads', monthlyEur: 39, included: 'KI-Guthaben für Bilder, Videos und Texte; Werbebudgets separat', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'insights', name: 'SYNC Insights', monthlyEur: 29, included: '1 überwachte Website', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'creatorseal', name: 'SYNC CreatorSeal', monthlyEur: 19, included: null, trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'compliance', name: 'SYNC Compliance', monthlyEur: 39, included: 'ohne Rechtsberatung', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'workflow', name: 'SYNC Workflow', monthlyEur: 19, included: 'ca. 750 Ausführungen', trialDays: SYNC_TRIAL_DAYS, availability: 'planning' },
+  { id: 'agent_api', name: 'SYNC Agent OS API', monthlyEur: null, included: 'nutzungsbasiert über KI-Guthaben', trialDays: 0, availability: 'planning' },
+];
+
+export function syncProductOfferById(id: string | null | undefined): SyncProductOffer | undefined {
+  return SYNC_PRODUCT_OFFERS.find((offer) => offer.id === id);
+}
+
+/** Kachelzustand im Dashboard: aktiv, im Test oder freischaltbar. */
+export type SyncProductTileState =
+  | { kind: 'active' }
+  | { kind: 'trial'; daysLeft: number }
+  | { kind: 'available'; monthlyEur: number | null };
+
+/**
+ * Leitet den Kachelzustand aus Freischaltung und Testende ab. Reine Funktion,
+ * ohne Stripe: Grundlage ist der vorhandene Entitlement-Resolver.
+ */
+export function syncProductTileState(
+  offer: SyncProductOffer,
+  input: { entitled: boolean; trialEndsAt: Date | null; now: Date },
+): SyncProductTileState {
+  if (input.entitled) return { kind: 'active' };
+  if (input.trialEndsAt && input.trialEndsAt.getTime() > input.now.getTime()) {
+    const daysLeft = Math.ceil((input.trialEndsAt.getTime() - input.now.getTime()) / 86_400_000);
+    return { kind: 'trial', daysLeft };
+  }
+  return { kind: 'available', monthlyEur: offer.monthlyEur };
+}

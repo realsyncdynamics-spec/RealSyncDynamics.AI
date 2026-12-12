@@ -7,7 +7,7 @@
  * - optimize-execute: tenantId und userId kamen aus dem Body, keine
  *   Mitgliedschaftsprüfung; jeder eingeloggte Nutzer konnte für einen fremden
  *   Mandanten Policies/Mitigations und Ausführungsprotokolle schreiben.
- * - governance-gap-analyzer: (16.11.2026 entfernt — ohne Aufrufer gelöscht.)
+ * - governance-gap-analyzer: (12.12.2026 in Produktion gelöscht und aus dem Repo entfernt — ohne Aufrufer.)
  * - share-dashboard: `jwtDecode` ohne Signaturprüfung, Mandant aus
  *   `user_metadata.tenant_id` (vom Nutzer selbst änderbar) → Service-Role-Query
  *   gegen fremde Dashboards.

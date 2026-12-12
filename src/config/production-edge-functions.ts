@@ -10,18 +10,19 @@
  *
  * ## Stand der Messung
  *
- * GEPLANT (PR chore/edge-functions-aufraeumen-v2, ersetzt #2333), noch KEINE Messung:
- * zehn Functions ohne Aufrufer aus Repo und Liste genommen — seed-integrations,
+ * 2026-12-12T10:25Z, Supabase-Funktionsliste (RealSyncDynamicsLive, read-only) nach Löschung
+ * per `delete-edge-function.yml` (Freigabe Owner 12.12.): **191 ACTIVE**. Gelöscht und aus Repo
+ * und Liste genommen (PR chore/edge-functions-aufraeumen-v2, ersetzt #2333): seed-integrations,
  * governance-audit-report-gen, governance-evidence-handler, governance-gap-analyzer,
- * governance-workflow-intake, nis2-deadline-calculator, notify-terminal-event,
- * report-generator, tenant-branding-get, evidence-r2. Erwarteter Stand 189 = 199 − 10.
- * Am 2026-12-02T08:21Z waren alle zehn noch ACTIVE. Erst in Produktion löschen,
- * dann mergen; der Drift-Guard auf diesem PR ist die Messung. `MEASURED_AT` beim
- * grünen Lauf nachziehen.
+ * governance-workflow-intake, notify-terminal-event, report-generator, evidence-r2.
+ * Bewusst BEHALTEN (Owner-Entscheidung 12.12.): `nis2-deadline-calculator` (P0-Sperre N1,
+ * am 12.12. deployt) und `tenant-branding-get` (möglicher öffentlicher GET für White-Label-Domains).
+ * Der Drift-Guard auf diesem PR bestätigt die Messung.
  *
  * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
  * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
- * Die Function liegt weiter im Repo; kein Aufrufer in `src/` (siehe docs/EDGE_FUNCTIONS_INVENTORY.md).
+ * 2026-12-05: Quellordner `supabase/functions/webhook-deliver/` im PR `fix/sec-tenant-guards`
+ * entfernt (Sicherheitsbefund K1, Entscheidung E-06). Für interne Zustellung bleibt `api-webhook-deliver`.
  *
  * 2026-10-30T11:46Z, Drift-Guard (Lauf 41050437804) gegen RealSyncDynamicsLive:
  * **200 ACTIVE**, neu `agent-questions` (#2095) als STALE_PROD_LIST — Liste nachgezogen.
@@ -112,10 +113,10 @@
 export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-12T10:25Z';
 
 /** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 189;
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 191;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -247,6 +248,7 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'microsoft365-connect',
   'newsletter-confirm',
   'newsletter-subscribe',
+  'nis2-deadline-calculator',
   'oauth2-apps',
   'oauth2-token',
   'onboarding-orchestrator',
@@ -294,6 +296,7 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'telegram-webhook',
   'telemetry-ai-event',
   'tenant-audit',
+  'tenant-branding-get',
   'tenant-branding-update',
   'tenant-invite',
   'tenant-members',

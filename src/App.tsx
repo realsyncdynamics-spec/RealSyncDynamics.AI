@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, generatePath, useLocation, useParams } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PUBLIC_PRICING_VISIBLE } from './config/public-pricing';
 import { SEOHead } from './components/SEOHead';
 import { RequireAal2 } from './core/access/RequireAal2';
 import { SupabaseAuthProvider } from './features/supabase/SupabaseAuthContext';
@@ -273,6 +274,7 @@ const BoltCodeBuilderPage = lazy(() => import('./features/app-builder/BoltCodeBu
 // Blueprint-Synthese, Analyse und Renderer in ihr Bündel. Eager importiert
 // läge das im kritischen Pfad jeder Landingpage.
 const BuildStudioPage = lazy(() => import('./unified-entry/pages/BuildStudioPage'));
+const UnifiedEinklangWorkspace = lazy(() => import('./features/unified-dashboard/UnifiedEinklangWorkspace'));
 const SiteOsClaimView = lazy(() => import('./features/siteos/SiteOsClaimView').then((m) => ({ default: m.SiteOsClaimView })));
 const FmtModernizeWizard = lazy(() => import('./features/siteos/fmt/FmtModernizeWizard').then((m) => ({ default: m.FmtModernizeWizard })));
 const LegalRagView = lazy(() => import('./features/legal-rag/LegalRagView').then((m) => ({ default: m.LegalRagView })));
@@ -581,6 +583,7 @@ function RoutesWithTracking() {
       <Route path="/voice/checkout/:offerId" element={<VoiceCheckoutPage />} />
       <Route path="/aetheros" element={<AetherOSLandingRoute />} />
       <Route path="/preview" element={<PublicWorkspacePreview />} />
+      <Route path="/dashboard-studio" element={<UnifiedEinklangWorkspace />} />
       <Route path="/landing" element={<Navigate to="/" replace />} />
       <Route path="/landingpages" element={<Navigate to="/" replace />} />
       <Route path="/landing-uebersicht" element={<Navigate to="/" replace />} />
@@ -624,7 +627,7 @@ function RoutesWithTracking() {
       <Route path="/optimizer/results" element={<OptimizerResults />} />
       <Route path="/optimizer/auth" element={<OptimizerAuth />} />
       <Route path="/optimizer/auth/verify" element={<OptimizerVerify />} />
-      <Route path="/optimizer/pricing" element={<OptimizerPricing />} />
+      <Route path="/optimizer/pricing" element={PUBLIC_PRICING_VISIBLE ? <OptimizerPricing /> : <Navigate to="/pricing" replace />} />
       <Route path="/optimizer/dashboard" element={<OptimizerDashboard />} />
       <Route path="/optimizer/checkout" element={<OptimizerCheckout />} />
       <Route path="/optimizer/optimizing" element={<OptimizerOptimizing />} />
@@ -856,7 +859,7 @@ function RoutesWithTracking() {
       <Route path="/app/intelligence" element={<Navigate to="/app/dashboard" replace />} />
       {/* Liest tenant_users/monitored_domains — Tenant-Daten, daher auth-gegatet. */}
       <Route path="/app/risk" element={<AppGate><GovernanceBrowserShell><ProtectedRoute><RiskDashboard /></ProtectedRoute></GovernanceBrowserShell></AppGate>} />
-      {/* DashboardRouter rendert den live Compliance-Status (kein Chat-Default). */}
+      {/* App Studio ist die gemeinsame Oberfläche für beide geschützten Einstiege. */}
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
@@ -871,6 +874,7 @@ function RoutesWithTracking() {
       <Route path="/app/marketplace" element={<AppGate><GovernanceBrowserShell><MarketplaceView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/overview" element={<Navigate to="/app/dashboard" replace />} />
       <Route path="/app/modules" element={<AppGate><GovernanceBrowserShell><ModulesHubView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/studio" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/local-ai/onboarding" element={<AppGate><GovernanceBrowserShell><LocalAiOnboardingView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/local-ai" element={<Navigate to="/app/local-ai/onboarding" replace />} />
       <Route path="/app/start" element={<AppGate><GovernanceBrowserShell><WorkspaceGuide /></GovernanceBrowserShell></AppGate>} />
@@ -1049,10 +1053,10 @@ function RoutesWithTracking() {
       <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
       <Route path="/kodee/connections" element={<ConnectionsView />} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/pricing/whatsapp" element={<WhatsAppPricingPage />} />
+      <Route path="/pricing" element={PUBLIC_PRICING_VISIBLE ? <PricingPage /> : <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center"><h1 className="text-3xl font-semibold">Neue Preisstruktur in Vorbereitung</h1><p>Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.</p><a href="/contact-sales">Kontakt aufnehmen</a><a href="/">Zur Startseite</a></main>} />
+      <Route path="/pricing/whatsapp" element={PUBLIC_PRICING_VISIBLE ? <WhatsAppPricingPage /> : <Navigate to="/pricing" replace />} />
       {/* Pricing Detail Routes */}
-      <Route path="/pricing/:slug" element={<PricingDetailPageWrapper />} />
+      <Route path="/pricing/:slug" element={PUBLIC_PRICING_VISIBLE ? <PricingDetailPageWrapper /> : <Navigate to="/pricing" replace />} />
       {/* Uebersicht zu den bereits vorhandenen /features/:slug-Detailseiten. */}
       <Route path="/features" element={<Features />} />
       <Route path="/features/:slug" element={<FeatureDetailPageWrapper />} />

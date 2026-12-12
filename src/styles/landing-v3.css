@@ -1,21 +1,21 @@
 /* Startseite v3 (Vorschau, /design/startseite-v3) — helle Gestaltung aus dem
-   Claude-Design-Export „RealSync Startseite v3“. Alle Tokens unter .lv3,
-   kein globaler Einfluss. Schriften aus dem vorhandenen @theme
+   Claude-Design-Export „RealSync Startseite v3“. Tokens unter .lv3;
+   Scrollleisten-Regeln greifen nur, solange diese Startseite gemountet ist. Schriften aus dem vorhandenen @theme
    (--font-rs-title, --font-rs-ui, --font-mono), keine neuen Font-Quellen. */
 
 .lv3 {
   --lv3-bg-0: #ffffff;
-  --lv3-bg-1: #f7f9fc;
-  --lv3-bg-2: #eef1f6;
-  --lv3-fg-0: #0a1020;
-  --lv3-fg-1: #1f2a44;
-  --lv3-fg-2: #4a5878;
-  --lv3-line: #dfe4ed;
-  --lv3-line-strong: #c7cfde;
-  --lv3-focus: #1e5aff;
+  --lv3-bg-1: #faf9f6;
+  --lv3-bg-2: #f0eee8;
+  --lv3-fg-0: #20201e;
+  --lv3-fg-1: #32322e;
+  --lv3-fg-2: #625e55;
+  --lv3-line: #e6e2d9;
+  --lv3-line-strong: #d3cdbf;
+  --lv3-focus: #8a5a17;
   --lv3-danger: #b42318;
-  --lv3-radius: 8px;
-  --lv3-radius-lg: 16px;
+  --lv3-radius: 0;
+  --lv3-radius-lg: 0;
   --lv3-pad-x: clamp(16px, 5vw, 72px);
   background: var(--lv3-bg-0);
   color: var(--lv3-fg-1);
@@ -25,6 +25,12 @@
   min-height: 100vh;
 }
 .lv3 *, .lv3 *::before, .lv3 *::after { box-sizing: border-box; }
+/* A visible, stable page scrollbar; no body overflow override that could break dialogs. */
+html:has(.lv3) { scrollbar-gutter: stable; scrollbar-color: #787166 #f0eee8; }
+html:has(.lv3)::-webkit-scrollbar { width: 12px; }
+html:has(.lv3)::-webkit-scrollbar-track { background: #f0eee8; }
+html:has(.lv3)::-webkit-scrollbar-thumb { background: #787166; border: 3px solid #f0eee8; }
+html:has(.lv3)::-webkit-scrollbar-thumb:hover { background: #514b41; }
 .lv3 a { color: var(--lv3-fg-1); }
 .lv3 :where(a, button, input, summary):focus-visible { outline: 2px solid var(--lv3-focus); outline-offset: 2px; }
 
@@ -38,7 +44,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 100svh;
+  min-height: 0;
   background: radial-gradient(70% 80% at 72% 42%, var(--lv3-bg-1) 0%, transparent 70%), var(--lv3-bg-0);
 }
 
@@ -47,19 +53,33 @@
 .lv3-brand { margin-right: auto; font: 600 18px/1 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.02em; text-decoration: none; color: var(--lv3-fg-0); }
 
 .lv3-hero-grid {
-  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 32px clamp(24px, 4vw, 64px);
   align-items: center;
-  padding: 24px var(--lv3-pad-x);
+  padding: clamp(32px, 4vw, 64px) var(--lv3-pad-x) 32px;
 }
-.lv3-hero-copy { display: flex; flex-direction: column; gap: 24px; }
-.lv3-h1 { margin: 0; font: 600 clamp(44px, min(7vw, 14vh), 150px)/1 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.025em; color: var(--lv3-fg-0); }
+.lv3-hero-copy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.lv3-h1 { margin: 0; font: 600 clamp(40px, 5.2vw, 86px)/1.04 var(--font-rs-title, Inter, sans-serif); letter-spacing: -0.035em; color: var(--lv3-fg-0); text-wrap: balance; }
 .lv3-h1 span { display: block; }
 .lv3-h1-2 { color: var(--lv3-fg-2); padding-bottom: 0.08em; }
 .lv3-lead { margin: 0; max-width: 44ch; font-size: clamp(17px, 1.25vw, 22px); }
 .lv3-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.lv3-hero .lv3-actions .lv3-btn { gap: 16px; }
+.lv3-hero-note, .lv3-visual-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--lv3-fg-2); }
+.lv3-hero-visual { display: grid; gap: 12px; min-width: 0; }
+.lv3-hero-visual .lv3-stage { min-height: clamp(240px, 28vw, 380px); background: transparent; }
+.lv3-hero-visual .lv3-stage-caption { font-size: clamp(14px, 1.35vw, 19px); }
+.lv3-visual-note { text-align: center; }
+.lv3-hero-offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 var(--lv3-pad-x); }
+.lv3-hero-offer { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; padding: 22px; background: var(--lv3-bg-0); border: 1px solid var(--lv3-line-strong); text-decoration: none; transition: background 150ms ease, border-color 150ms ease; }
+.lv3-hero-offer:hover { border-color: var(--lv3-fg-2); background: var(--lv3-bg-1); }
+.lv3-offer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.lv3-hero-offer strong { font: 600 clamp(19px, 1.5vw, 26px)/1.2 var(--font-rs-title, Inter, sans-serif); color: var(--lv3-fg-0); }
+.lv3-hero-offer > span:not(.lv3-offer-top) { font-size: 14px; }
+.lv3-hero-offer .lv3-offer-link { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; min-height: 32px; margin-top: auto; font-weight: 600; }
+.lv3-hero-offer .lv3-offer-note { margin-top: -6px; font-size: 12px; color: var(--lv3-fg-2); }
+.lv3-scroll-cue { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 60px; padding: 12px var(--lv3-pad-x); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 
 .lv3-btn {
   display: inline-flex;
@@ -96,7 +116,7 @@
 
 
 .lv3-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font: 600 12px/1.4 var(--font-mono, monospace); letter-spacing: 0.08em; color: var(--lv3-fg-2); }
-.lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 999px; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
+.lv3-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--lv3-line-strong); border-radius: 0; font: 600 11px/1.4 var(--font-rs-ui, Inter, sans-serif); letter-spacing: 0.02em; color: var(--lv3-fg-2); align-self: flex-start; }
 
 .lv3-section { display: flex; flex-direction: column; gap: 20px; padding: clamp(56px, 8vw, 112px) var(--lv3-pad-x); border-top: 1px solid var(--lv3-line); }
 .lv3-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px clamp(24px, 6vw, 96px); align-items: start; }
@@ -303,9 +323,19 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
 .lv3-entry-cards .lv3-entry { min-height: 220px; box-shadow: 0 24px 48px -32px rgba(10, 16, 32, 0.35); }
 
 @media (max-width: 880px) {
+  .lv3-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .lv3-hero-visual { max-width: 560px; width: 100%; justify-self: center; }
+  .lv3-hero-offers { grid-template-columns: minmax(0, 1fr); }
+  .lv3-h1 { font-size: clamp(40px, 8vw, 68px); }
   .lv3-wheel-wrap { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
+  /* Product choices precede the decorative stage on phones. */
+  .lv3-hero-grid { display: contents; }
+  .lv3-hero-copy { order: 1; padding: 28px var(--lv3-pad-x); }
+  .lv3-hero-offers { order: 2; }
+  .lv3-hero-visual { order: 3; width: auto; margin: 24px var(--lv3-pad-x) 0; }
+  .lv3-scroll-cue { order: 4; }
   .lv3-wheel { width: 100%; aspect-ratio: auto; perspective: none; }
   .lv3-wheel::before, .lv3-wheel-hub { display: none; }
   .lv3-wheel-ring { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

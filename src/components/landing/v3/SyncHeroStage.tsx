@@ -36,6 +36,7 @@ export function SyncHeroStage({ caption, statusLabel, waveSignal = 0 }: {
         if (cancelled || !canvasRef.current) return;
         handleRef.current = mountSyncMascot(canvasRef.current, {
           src: SYNC_MODEL_SRC,
+          pageScroll: true,
           onLoad: () => {
             if (cancelled) return;
             setMode('scene');
@@ -76,7 +77,7 @@ export function SyncHeroStage({ caption, statusLabel, waveSignal = 0 }: {
         ref={canvasRef}
         className="lv3-stage-canvas"
         role="img"
-        aria-label="SYNC, der KI-Assistent von Sync &amp; AI, als 3D-Figur. Ziehen dreht die Figur."
+        aria-label="SYNC, der KI-Assistent von Sync &amp; AI, als 3D-Figur. Ziehen dreht die Figur; das Mausrad scrollt die Seite."
         hidden={mode === 'still'}
       />
       <span className="lv3-stage-tag">{statusLabel}</span>

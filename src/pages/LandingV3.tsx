@@ -5,7 +5,7 @@ import { ProductWheel } from '../components/landing/v3/ProductWheel';
 import { AskAiPill } from '../components/AskAiPill';
 import {
   BETA_OFFER, COMPANY_LINE, FEATURED_INDICES, LEGAL_LINKS, LOGIN_TO_DASHBOARD_HREF, PRODUCTS, SOURCE, TAX_NOTE,
-  faqs, planCards, pricingIntro,
+  faqs, planCards, pricingIntro, productNote, productStatus,
 } from '../components/landing/v3/landingV3Data';
 import { BETA, betaSignupHref } from '../config/beta';
 import { PUBLIC_PRICING_VISIBLE } from '../config/public-pricing';
@@ -82,6 +82,11 @@ export function LandingV3() {
 
   const plans = PUBLIC_PRICING_VISIBLE ? planCards() : [];
   const current = PRODUCTS[active]!;
+  const pages = PRODUCTS.find((p) => p.key === 'pages')!;
+  const voice = PRODUCTS.find((p) => p.key === 'bots')!;
+  const pagesStatus = productStatus(pages);
+  const voiceStatus = productStatus(voice);
+  const voiceNote = productNote(voice);
 
   return (
     <div className="lv3">
@@ -103,30 +108,56 @@ export function LandingV3() {
           <Link to="/contact-sales">Kontakt</Link>
           <Link to="/welcome">Anmelden</Link>
           <AskAiPill className="lv3-btn lv3-ask" />
-          <a className="lv3-btn lv3-btn--solid" href="#start">Check starten</a>
+          <a className="lv3-btn lv3-btn--solid" href="#start">Website prüfen</a>
         </nav>
 
         <div className="lv3-hero-grid">
           <div className="lv3-hero-copy">
-            {/* Vorstellung ohne Hilfe-Versprechen (Owner 22.11.2026): SYNC hat hier keinen Chat. */}
             <p className="lv3-eyebrow lv3-sync-intro" data-testid="v3-sync-intro">
-              Hallo, ich bin SYNC – der KI-Assistent von Sync &amp; AI.
+              KI-Werkzeuge für Selbstständige und kleine Unternehmen
             </p>
             <h1 className="lv3-h1" data-testid="v3-hero-heading">
-              <span>Ihre Ideen.</span>{' '}
-              <span className="lv3-h1-2">In Bewegung.</span>
+              <span>Ihre Website.</span>{' '}
+              <span className="lv3-h1-2">Ihr KI-Empfang.</span>
             </h1>
             <p className="lv3-lead">
-              Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen.
+              Entwerfen Sie Ihre Unternehmenswebsite, bereiten Sie einen Chat-Assistenten vor
+              oder prüfen Sie Ihre bestehende Seite. Hier finden Sie den passenden Einstieg.
             </p>
             <div className="lv3-actions">
-              <a className="lv3-btn lv3-btn--solid lv3-btn--lg" href="#start" data-hero-cta="landing-v3">Kostenlosen Check starten</a>
-              <a className="lv3-btn lv3-btn--lg" href="#katalog">Produkte entdecken</a>
+              <Link className="lv3-btn lv3-btn--solid lv3-btn--lg" to={pages.href} data-hero-cta="landing-v3">Website-Builder ansehen <span aria-hidden="true">↗</span></Link>
+              <a className="lv3-btn lv3-btn--lg" href="#start">Website kostenlos prüfen</a>
             </div>
+            <p className="lv3-hero-note">Ein Konto für Ihre Projekte. Sie entscheiden, womit Sie starten.</p>
           </div>
-          <SyncHeroStage caption={current.stageCaption} statusLabel="SYNC · KI-Assistent" waveSignal={waveSignal} />
+          <div className="lv3-hero-visual">
+            <SyncHeroStage caption={current.stageCaption} statusLabel="SYNC · KI-Assistent" waveSignal={waveSignal} />
+            <p className="lv3-visual-note">SYNC ist der KI-Assistent von Sync &amp; AI. Sie wählen den nächsten Schritt.</p>
+          </div>
         </div>
 
+        <div className="lv3-hero-offers" role="group" aria-label="Das bekommen Sie bei Sync & AI">
+          <Link to={pages.href} className="lv3-hero-offer" data-testid="v3-hero-pages">
+            <span className="lv3-offer-top"><span className="lv3-meta">01 · SYNC Pages</span>{pagesStatus ? <StatusPill label={pagesStatus.label} /> : null}</span>
+            <strong>Ihre Website als Entwurf.</strong>
+            <span>Betrieb beschreiben, Seitenentwurf ansehen und Inhalte bearbeiten.</span>
+            <span className="lv3-offer-link">Website-Builder ansehen <span aria-hidden="true">→</span></span>
+          </Link>
+          <Link to={voice.href} className="lv3-hero-offer" data-testid="v3-hero-voice">
+            <span className="lv3-offer-top"><span className="lv3-meta">02 · SYNC Voice</span>{voiceStatus ? <StatusPill label={voiceStatus.label} /> : null}</span>
+            <strong>Ihr digitaler Empfang.</strong>
+            <span>Chat-Assistenten konfigurieren und Antworten für Kunden vorbereiten.</span>
+            <span className="lv3-offer-link">Chat &amp; Telefonie ansehen <span aria-hidden="true">→</span></span>
+            {voiceNote ? <span className="lv3-offer-note">{voiceNote}</span> : null}
+          </Link>
+          <a href="#start" className="lv3-hero-offer" data-testid="v3-hero-check">
+            <span className="lv3-offer-top"><span className="lv3-meta">03 · Website-Check</span><StatusPill label="Kostenlos" /></span>
+            <strong>Konkrete Befunde zu Ihrer Seite.</strong>
+            <span>Öffentliche Website auf Sicherheit und Datenschutz prüfen lassen.</span>
+            <span className="lv3-offer-link">Website-Adresse eingeben <span aria-hidden="true">→</span></span>
+          </a>
+        </div>
+        <a href="#katalog" className="lv3-scroll-cue">Alle neun Produkte entdecken <span aria-hidden="true">↓</span></a>
       </header>
 
       <main>

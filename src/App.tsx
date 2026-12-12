@@ -275,6 +275,7 @@ const BoltCodeBuilderPage = lazy(() => import('./features/app-builder/BoltCodeBu
 // Blueprint-Synthese, Analyse und Renderer in ihr Bündel. Eager importiert
 // läge das im kritischen Pfad jeder Landingpage.
 const BuildStudioPage = lazy(() => import('./unified-entry/pages/BuildStudioPage'));
+const UnifiedEinklangWorkspace = lazy(() => import('./features/unified-dashboard/UnifiedEinklangWorkspace'));
 const SiteOsClaimView = lazy(() => import('./features/siteos/SiteOsClaimView').then((m) => ({ default: m.SiteOsClaimView })));
 const FmtModernizeWizard = lazy(() => import('./features/siteos/fmt/FmtModernizeWizard').then((m) => ({ default: m.FmtModernizeWizard })));
 const LegalRagView = lazy(() => import('./features/legal-rag/LegalRagView').then((m) => ({ default: m.LegalRagView })));
@@ -455,6 +456,7 @@ const OptimizerReport = lazy(() => import('./pages/claude-code-optimizer').then(
 import { CookieConsent } from './components/CookieConsent';
 import { ScrollToTop } from './components/ScrollToTop';
 import { GovernanceBrowserShell } from './components/governance-os/GovernanceBrowserShell';
+import { ShellIfSignedIn } from './features/auth/ShellIfSignedIn';
 const AssistentChip = lazy(() => import('./components/AssistentChip').then((m) => ({ default: m.AssistentChip })));
 import { TenantProvider } from './core/access/TenantProvider';
 import { DemoModeProvider } from './core/demo/DemoModeProvider';
@@ -583,6 +585,7 @@ function RoutesWithTracking() {
       <Route path="/voice/checkout/:offerId" element={<VoiceCheckoutPage />} />
       <Route path="/aetheros" element={<AetherOSLandingRoute />} />
       <Route path="/preview" element={<PublicWorkspacePreview />} />
+      <Route path="/dashboard-studio" element={<UnifiedEinklangWorkspace />} />
       <Route path="/landing" element={<Navigate to="/" replace />} />
       <Route path="/landingpages" element={<Navigate to="/" replace />} />
       <Route path="/landing-uebersicht" element={<Navigate to="/" replace />} />
@@ -712,11 +715,11 @@ function RoutesWithTracking() {
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
           Jeder Schritt ist eine eigene Route; /cloud-code-optimizer ist ein Alias. */}
-      <Route path="/claude-code-optimizer" element={<OptimizerOverview />} />
-      <Route path="/claude-code-optimizer/scan" element={<OptimizerScan />} />
-      <Route path="/claude-code-optimizer/ergebnis" element={<OptimizerResult />} />
-      <Route path="/claude-code-optimizer/anmelden" element={<OptimizerSignup />} />
-      <Route path="/claude-code-optimizer/bericht" element={<OptimizerReport />} />
+      <Route path="/claude-code-optimizer" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/scan" element={<ShellIfSignedIn><OptimizerScan /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/ergebnis" element={<ShellIfSignedIn><OptimizerResult /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/anmelden" element={<ShellIfSignedIn><OptimizerSignup /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/bericht" element={<ShellIfSignedIn><OptimizerReport /></ShellIfSignedIn>} />
       <Route path="/cloud-code-optimizer" element={<Navigate to="/claude-code-optimizer" replace />} />
       {/* Industry-Doorways */}
       <Route path="/branchen" element={<Branchen />} />
@@ -858,7 +861,7 @@ function RoutesWithTracking() {
       <Route path="/app/intelligence" element={<Navigate to="/app/dashboard" replace />} />
       {/* Liest tenant_users/monitored_domains — Tenant-Daten, daher auth-gegatet. */}
       <Route path="/app/risk" element={<AppGate><GovernanceBrowserShell><ProtectedRoute><RiskDashboard /></ProtectedRoute></GovernanceBrowserShell></AppGate>} />
-      {/* DashboardRouter rendert den live Compliance-Status (kein Chat-Default). */}
+      {/* App Studio ist die gemeinsame Oberfläche für beide geschützten Einstiege. */}
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
@@ -875,6 +878,7 @@ function RoutesWithTracking() {
       <Route path="/app/marketplace" element={<AppGate><GovernanceBrowserShell><MarketplaceView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/overview" element={<Navigate to="/app/dashboard" replace />} />
       <Route path="/app/modules" element={<AppGate><GovernanceBrowserShell><ModulesHubView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/studio" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/local-ai/onboarding" element={<AppGate><GovernanceBrowserShell><LocalAiOnboardingView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/local-ai" element={<Navigate to="/app/local-ai/onboarding" replace />} />
       <Route path="/app/start" element={<AppGate><GovernanceBrowserShell><WorkspaceGuide /></GovernanceBrowserShell></AppGate>} />
@@ -1243,7 +1247,7 @@ function RoutesWithTracking() {
       <Route path="/app/bauen" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry/build" element={<Navigate to="/build" replace />} />
-      <Route path="/build" element={<BuildStudioPage />} />
+      <Route path="/build" element={<ShellIfSignedIn><BuildStudioPage /></ShellIfSignedIn>} />
       {/* WP10: Überzählige Onboarding-Einstiege leiten unter Erhalt der Query-Parameter
           auf den kanonischen Zielpfad (/audit → /welcome → /app/activation → /app/dashboard). */}
       <Route path="/unified-entry/scan" element={<Navigate to={withSearch('/audit')} replace />} />

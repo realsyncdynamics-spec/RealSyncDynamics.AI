@@ -2,11 +2,15 @@
 // Public rebuild tiers remain self-service. Governance Launch is tenant-scoped
 // and requires an authenticated member so the resulting entitlement cannot be
 // assigned to an arbitrary tenant from browser input.
+// For ALL tiers a request `tenant_id` only reaches the Stripe metadata after a
+// server-side membership check (verified JWT); a failed check rejects the
+// checkout (fail-closed). See _shared/website-rebuild-tenant.ts.
 import Stripe from 'npm:stripe@16.12.0';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { PRICING_TAX_MODE } from '../_shared/pricing.generated.ts';
 import { checkoutTaxParams } from '../_shared/checkout-tax.ts';
+import { resolveCheckoutTenantId, type MembershipCheck } from '../_shared/website-rebuild-tenant.ts';
 
 const STRIPE_SECRET = Deno.env.get('STRIPE_SECRET_KEY')!;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -20,17 +24,17 @@ const TIER_PLAN_KEY: Record<string, string> = {
 };
 type Tier = keyof typeof TIER_PLAN_KEY;
 
-async function requireTenantMember(req: Request, tenantId: string) {
+async function requireTenantMember(req: Request, tenantId: string): Promise<MembershipCheck> {
   const auth = req.headers.get('Authorization');
-  if (!auth?.startsWith('Bearer ')) return { error: jsonError(401, 'UNAUTHORIZED', 'login required') };
+  if (!auth?.startsWith('Bearer ')) return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'login required' };
   const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
   const client = createClient(SUPABASE_URL, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data: userResp, error: userErr } = await client.auth.getUser();
-  if (userErr || !userResp.user) return { error: jsonError(401, 'UNAUTHORIZED', 'invalid token') };
+  if (userErr || !userResp.user) return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'invalid token' };
   const { data: membership, error } = await client.from('memberships').select('role').eq('tenant_id', tenantId).eq('user_id', userResp.user.id).maybeSingle();
-  if (error) return { error: jsonError(500, 'INTERNAL', error.message) };
-  if (!membership) return { error: jsonError(403, 'FORBIDDEN', 'not a member of this tenant') };
-  return { userId: userResp.user.id };
+  if (error) return { ok: false, status: 500, code: 'INTERNAL', message: error.message };
+  if (!membership) return { ok: false, status: 403, code: 'FORBIDDEN', message: 'not a member of this tenant' };
+  return { ok: true, userId: userResp.user.id };
 }
 
 Deno.serve(async (req) => {
@@ -45,12 +49,14 @@ Deno.serve(async (req) => {
   const tier: Tier = body.tier && TIER_PLAN_KEY[body.tier] ? body.tier : 'managed';
   const planKey = TIER_PLAN_KEY[tier];
   if (tier === 'governance_launch') {
-    const tenantId = body.tenant_id?.trim();
+    const tenantId = typeof body.tenant_id === 'string' ? body.tenant_id.trim() : '';
     if (!tenantId) return jsonError(400, 'BAD_REQUEST', 'tenant_id required');
     if (body.redesign !== true) return jsonError(400, 'BAD_REQUEST', 'redesign confirmation required');
-    const member = await requireTenantMember(req, tenantId);
-    if ('error' in member) return member.error;
   }
+  // Mandant nie ungeprüft aus dem Body: nur nach Mitgliedschaftsprüfung, sonst Abbruch.
+  const tenant = await resolveCheckoutTenantId(body.tenant_id, (id) => requireTenantMember(req, id));
+  if (!tenant.ok) return jsonError(tenant.status, tenant.code, tenant.message);
+  const verifiedTenantId = tenant.tenantId;
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const { data: products, error: prodErr } = await admin.from('products').select('stripe_price_id, name').eq('default_for_plan_key', planKey);
   if (prodErr) return jsonError(500, 'INTERNAL', prodErr.message);
@@ -64,7 +70,7 @@ Deno.serve(async (req) => {
   if (!origin) return jsonError(400, 'BAD_REQUEST', 'return_url required');
   const meta: Record<string, string> = {
     product_type: 'managed_website', source_url: sourceUrl, tier, plan_key: planKey,
-    ...(body.tenant_id ? { tenant_id: body.tenant_id.trim() } : {}),
+    ...(verifiedTenantId ? { tenant_id: verifiedTenantId } : {}),
     ...(body.audit_id ? { audit_id: body.audit_id } : {}), ...(body.company ? { company: body.company } : {}),
     ...(body.site_slug ? { site_slug: body.site_slug.trim() } : {}), ...(body.project_name ? { project_name: body.project_name.trim() } : {}),
     ...(tier === 'governance_launch' ? { redesign: 'true' } : {}),
@@ -82,7 +88,7 @@ Deno.serve(async (req) => {
       sessionMode: mode, existingCustomer: false, taxMode: PRICING_TAX_MODE,
       submitPrefix: `DSGVO-konformer Rebuild für ${domain} — Bestätigung & Setup-Link kommen per E-Mail.`,
     }),
-    ...(mode === 'subscription' && body.tenant_id ? { subscription_data: { metadata: { tenant_id: body.tenant_id, plan_key: planKey } } } : {}),
+    ...(mode === 'subscription' && verifiedTenantId ? { subscription_data: { metadata: { tenant_id: verifiedTenantId, plan_key: planKey } } } : {}),
   };
   try { const session = await stripe.checkout.sessions.create(sessionParams); return jsonResponse({ ok: true, url: session.url, session_id: session.id, tier, mode, domain, plan_key: planKey }); }
   catch (e) { return jsonError(500, 'STRIPE_CREATE_FAILED', (e as Error).message); }

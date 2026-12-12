@@ -39,6 +39,6 @@ test.describe('[FE-002] Navigation und primäre CTAs', () => {
 
     const datenschutz = footer.getByRole('link', { name: /^Datenschutz$/i }).first();
     await expect(datenschutz).toBeVisible();
-    await expect(datenschutz).toHaveAttribute('href', /\/datenschutz$/);
+    await expect(datenschutz).toHaveAttribute('href', /\/(datenschutz|legal\/privacy)$/);
   });
 });

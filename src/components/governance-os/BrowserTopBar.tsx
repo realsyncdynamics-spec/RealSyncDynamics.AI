@@ -1,8 +1,6 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Menu, X, FileCheck2, FileBarChart2, Search, LogOut, ShieldCheck, Globe } from 'lucide-react';
-import { GovernanceAddressBar } from './GovernanceAddressBar';
+import { Link, useLocation } from 'react-router-dom';
+import { Sparkles, Menu, X, Search, LogOut, ShieldCheck, Globe, PanelRight } from 'lucide-react';
 import { useSupabaseAuth } from '../../features/supabase/SupabaseAuthContext';
-import { LangToggle } from '../handoff/LangToggle';
 import { useLang } from '../../i18n/useLang';
 import { initialsFromEmail } from '../../features/governance/handoff/enforcementModel';
 import { OS_FOCUS_RING } from './osChrome';
@@ -21,14 +19,15 @@ interface BrowserTopBarProps {
   onOpenCommandCenter: () => void;
   onLoadUrl: (url: string) => void;
   activeEmbedUrl?: string;
+  onOpenTools?: () => void;
 }
 
 /**
  * Kopfzeile der App — Handoff v2 §5 (56px, Titel 15px Inter Tight + Sub 13px).
  *
- * Rechts: Command Center (⌘K), Landing · Preise, DE/EN, „EU · Frankfurt"
- * (Supabase-Region eu-central-1), die ausklappbaren Panels Assistent und
- * Browser-Agent, Avatar mit Initialen des echten Nutzers.
+ * Suche und Seiten-OS rechts. URL-Eingabe, Audit, Sprache und weitere
+ * Navigation liegen im Seiten-OS. Assistent und Browser-Agent bleiben
+ * als kompakte Schalter erreichbar.
  * „RUNTIME LIVE" aus dem Entwurf fehlt bewusst: Es gibt keinen Laufzeit-
  * Status, der diese Aussage deckt. „Login" entfällt, weil hier nur
  * angemeldete Nutzer landen — an seiner Stelle steht „Abmelden".
@@ -41,10 +40,8 @@ export function BrowserTopBar({
   browserAgentOpen = false,
   onToggleBrowserAgent,
   onOpenCommandCenter,
-  onLoadUrl,
-  activeEmbedUrl,
+  onOpenTools,
 }: BrowserTopBarProps) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const { logout, isAuthenticated, user } = useSupabaseAuth();
   const { t } = useLang();
@@ -81,11 +78,7 @@ export function BrowserTopBar({
         <span className="rs-apphead__sub hidden sm:block">{t(titles.sub)}</span>
       </div>
 
-      {/* Address Bar — echte URLs öffnen die eingebettete Ansicht. */}
-      <div className="hidden min-w-0 flex-1 justify-center xl:flex">
-        <GovernanceAddressBar onLoadUrl={onLoadUrl} activeUrl={activeEmbedUrl} />
-      </div>
-      <div className="flex-1 xl:hidden" />
+      <div className="flex-1" />
 
       <div className="flex shrink-0 items-center gap-1.5">
         <button
@@ -98,37 +91,9 @@ export function BrowserTopBar({
           <span className="hidden lg:inline">{t('shellSearch')}</span>
           <kbd className="rs-kbd hidden md:inline">⌘K</kbd>
         </button>
-        <button type="button" onClick={() => navigate('/audit')} className="rs-chip-sm rs-chip-sm--primary hidden md:inline-flex">
-          {t('shellAudit')}
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/app/evidence')}
-          className="rs-apphead__icon-btn hidden md:inline-grid lg:hidden"
-          aria-label={t('shellEvidence')}
-          title={t('shellEvidence')}
-        >
-          <FileCheck2 className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/app/reports')}
-          className="rs-apphead__icon-btn hidden md:inline-grid lg:hidden"
-          aria-label={t('shellReport')}
-          title={t('shellReport')}
-        >
-          <FileBarChart2 className="h-4 w-4" />
-        </button>
-        <Link to="/" className="rs-chip-sm hidden 2xl:inline-flex">
-          {t('shellLanding')}
-        </Link>
-        <Link to="/pricing" className="rs-chip-sm hidden 2xl:inline-flex">
-          {t('shellPricing')}
-        </Link>
-        <span className="hidden sm:inline-flex">
-          <LangToggle />
-        </span>
-        <span className="rs-region hidden lg:inline-flex">{t('shellRegion')}</span>
+        {onOpenTools && <button type="button" className="rs-chip-sm" onClick={onOpenTools} aria-label="Seiten-OS öffnen">
+          <PanelRight className="h-4 w-4" aria-hidden="true" /><span>Seiten-OS</span>
+        </button>}
         {/* Rechts oben zum Ausklappen: Assistent und Browser-Agent — immer nur
             eines offen (GovernanceBrowserShell). */}
         <button
@@ -139,7 +104,7 @@ export function BrowserTopBar({
           aria-label={t('shellAssistant')}
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">{t('shellAssistant')}</span>
+
         </button>
         {onToggleBrowserAgent && (
           <button
@@ -152,7 +117,7 @@ export function BrowserTopBar({
             data-testid="topbar-browser-agent"
           >
             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('shellBrowserAgent')}</span>
+
           </button>
         )}
         {isAuthenticated && (

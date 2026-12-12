@@ -14,6 +14,8 @@ export const FEATURE_LIMITS: Record<string, RateLimitConfig> = {
   kodee_chat:                      { perMinute: 6,  perHour: 50  },
   openai_compat:                   { perMinute: 8,  perHour: 80  },
   ai_act_classify:                 { perMinute: 4,  perHour: 30  },
+  // M6 Bildgenerierung im Builder: teurer als Text, daher enger.
+  siteos_image:                    { perMinute: 3,  perHour: 20  },
 };
 
 export interface WindowState {

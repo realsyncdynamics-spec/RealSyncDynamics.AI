@@ -5,10 +5,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
-import { faqs, planCards, PRODUCTS, productStatus, STATUS_TEXT } from '../../src/components/landing/v3/landingV3Data';
+import {
+  faqs, FEATURED_PRODUCTS, hasOwnProductPage, LOGIN_TO_DASHBOARD_HREF, NO_PAGE_NOTE,
+  planCards, PRODUCTS, productStatus, STATUS_TEXT,
+} from '../../src/components/landing/v3/landingV3Data';
 import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
@@ -65,11 +68,25 @@ describe('Startseite v3 — `/`', () => {
     expect(within(nav).getByRole('link', { name: 'Preise' })).toHaveAttribute('href', '#preise');
   });
 
-  it('rendert alle vier Produkte, AI Receptionist als „In Vorbereitung“, Rechtslinks erreichbar', () => {
+  it('rendert alle neun SYNC-Produkte, Voice als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen.In Bewegung.');
-    for (const p of PRODUCTS) expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('href', p.href);
-    expect(screen.getByTestId('v3-product-bots')).toHaveTextContent('In Vorbereitung');
+    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen. In Bewegung.');
+    for (const p of PRODUCTS) {
+      fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
+      expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('aria-selected', 'true');
+      const detail = screen.getByTestId('v3-product-detail');
+      expect(detail).toHaveTextContent(p.name);
+      for (const tool of p.tools) expect(within(detail).getByText(tool)).toBeInTheDocument();
+      if (hasOwnProductPage(p)) {
+        expect(screen.getByTestId('v3-product-cta')).toHaveAttribute('href', p.href);
+        expect(screen.queryByTestId(`v3-product-${p.key}-planning`)).toBeNull();
+      } else {
+        expect(screen.getByTestId(`v3-product-${p.key}-planning`)).toHaveTextContent(NO_PAGE_NOTE);
+        expect(screen.getByTestId('v3-product-cta')).toHaveAttribute('href', p.href);
+      }
+    }
+    fireEvent.click(screen.getByTestId('v3-product-bots'));
+    expect(screen.getByTestId('v3-product-detail')).toHaveTextContent('In Vorbereitung');
     const legal = screen.getByRole('navigation', { name: 'Rechtliches' });
     for (const [label, href] of [['Impressum', '/legal/impressum'], ['Datenschutz', '/legal/privacy'], ['Widerruf', '/legal/widerruf']]) {
       expect(within(legal).getByRole('link', { name: label })).toHaveAttribute('href', href);
@@ -88,12 +105,31 @@ describe('Startseite v3 — `/`', () => {
     expect(app).toContain('<Route path="/contact-sales"');
   });
 
-  it('verlinkt die vier Produkte unter SYNC direkt und in der vereinbarten Reihenfolge', () => {
+  it('verlinkt die neun SYNC-Produkte direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    const links = within(screen.getByRole('group', { name: 'Produkte' })).getAllByRole('link');
-    expect(links.map(link => link.getAttribute('href')?.split('?')[0])).toEqual([
-      '/ki-bots', '/app-builder', '/governance-os', '/claude-code-optimizer',
+    const tabs = within(screen.getByRole('tablist', { name: 'Produkte' })).getAllByRole('tab');
+    expect(tabs).toHaveLength(9);
+    expect(PRODUCTS.map((p) => p.href.split('?')[0])).toEqual([
+      '/landingpage-builder', '/app-builder', '/ki-bots', '/warteliste', '/claude-code-optimizer',
+      '/warteliste', '/governance-os', '/warteliste', '/api-docs',
     ]);
+    // Pfeiltasten drehen das Rad; Ende springt zum letzten Produkt.
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs[1]!, { key: 'End' });
+    expect(tabs[8]).toHaveAttribute('aria-selected', 'true');
+    // Unter dem Rad nur zwei Einstiege, beide führen ins Dashboard.
+    expect(screen.getByTestId('v3-entry-scan')).toHaveAttribute('href', '#start');
+    expect(screen.getByTestId('v3-entry-login')).toHaveAttribute('href', LOGIN_TO_DASHBOARD_HREF);
+    expect(decodeURIComponent(LOGIN_TO_DASHBOARD_HREF)).toContain('next=/app/dashboard');
+    expect(PRODUCTS.map((p) => p.name)).toEqual([
+      'SYNC Pages', 'SYNC App Builder', 'SYNC Voice', 'SYNC Ads', 'SYNC Insights',
+      'SYNC CreatorSeal', 'SYNC Compliance', 'SYNC Workflow', 'SYNC Agent OS API',
+    ]);
+    const app = read('src/App.tsx');
+    for (const path of new Set(PRODUCTS.map((p) => p.href.split('?')[0]))) {
+      expect(app, path).toContain(`<Route path="${path}"`);
+    }
     expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
   });
 
@@ -137,7 +173,7 @@ describe('Startseite v3 — `/`', () => {
   it('Hero stellt SYNC als KI-Assistenten vor, ohne Hilfe-Versprechen', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const intro = screen.getByTestId('v3-sync-intro');
-    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von RealSync Dynamics & AI.');
+    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von Sync & AI.');
     expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
     expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
   });
@@ -145,5 +181,64 @@ describe('Startseite v3 — `/`', () => {
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+});
+
+describe('AP-02 Dachmarke Sync & AI', () => {
+  it('Startseiten-Titel trägt die Dachmarke ohne zweiten Marken-Suffix', async () => {
+    const { SEO_CONFIG } = await import('../../src/config/seo');
+    expect(SEO_CONFIG['/'].title).toMatch(/\| Sync & AI$/);
+    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Ideen. In Bewegung. – Sync & AI');
+  });
+
+  it('rechtliche Unternehmensbezeichnung bleibt unverändert', async () => {
+    const { COMPANY } = await import('../../src/config/company');
+    expect(COMPANY.companyName).toBe('RealSync Dynamics');
+  });
+});
+
+describe('AP-02 Seitentitel im Browser', () => {
+  it('hängt an „| Sync & AI“ keinen zweiten Marken-Suffix an', async () => {
+    const { SEOHead } = await import('../../src/components/SEOHead');
+    const { MemoryRouter } = await import('react-router-dom');
+    const { render } = await import('@testing-library/react');
+    render(<MemoryRouter initialEntries={['/']}><SEOHead /></MemoryRouter>);
+    expect(document.title).toBe('Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI');
+    expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Sync & AI');
+  });
+});
+
+describe('AP-03 FEATURED_PRODUCTS und Planungsstand', () => {
+  it('führt genau neun Produkte und vier Featured-Einträge für die SYNC-Bühne', () => {
+    expect(PRODUCTS).toHaveLength(9);
+    expect(FEATURED_PRODUCTS.map((p) => p.key)).toEqual(['pages', 'app-builder', 'bots', 'governance']);
+    expect(FEATURED_PRODUCTS.every((p) => p.featured && hasOwnProductPage(p))).toBe(true);
+    expect(PRODUCTS.every((p) => Array.isArray(p.tools) && p.tools.length > 0 && p.canDo.length > 0)).toBe(true);
+  });
+
+  it('zeigt NO_PAGE_NOTE nur bei Produkten ohne eigene Seite (Warteliste)', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    for (const p of PRODUCTS.filter((x) => !hasOwnProductPage(x))) {
+      fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
+      expect(screen.getByTestId(`v3-product-${p.key}-planning`)).toHaveTextContent(NO_PAGE_NOTE);
+    }
+    fireEvent.click(screen.getByTestId('v3-product-pages'));
+    expect(screen.queryByTestId('v3-product-pages-planning')).toBeNull();
+  });
+
+  it('verlinkt die 3D-Landingpage-Vorlagen unter dem Produktrad', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const row = screen.getByTestId('v3-3d-vorlagen');
+    expect(within(row).getByRole('link', { name: '3D-Landingpage-Vorlagen ansehen' }))
+      .toHaveAttribute('href', 'https://landingpages.realsyncdynamicsai.de');
+  });
+});
+
+describe('Datenschutz Anfrageformular 3D-Vorlagen', () => {
+  it('nennt das Anfrageformular und Netlify als Empfänger', () => {
+    const privacy = read('src/features/legal/PrivacyPolicy.tsx');
+    expect(privacy).toContain('id="anfrage-3d-vorlagen"');
+    expect(privacy).toContain('landingpages.realsyncdynamicsai.de');
+    expect(privacy).toMatch(/Netlify \(USA/);
   });
 });

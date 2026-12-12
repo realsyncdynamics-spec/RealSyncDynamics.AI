@@ -41,7 +41,12 @@ import {
 } from '../../../../packages/siteos-core/src/index';
 import { matchDesignTemplate, SITE_DESIGN_TEMPLATES, type SiteDesignTemplate } from '../../../../packages/siteos-core/src/render/templates';
 import { BuilderUpgradePanel } from '../BuilderUpgradePanel';
-import { builderUpgradeHref, canOpenAppBuilder, canPublishSite, resolveBuilderEntitlements } from '../builderEntitlements';
+import { canOpenAppBuilder, resolveBuilderEntitlements } from '../builderEntitlements';
+import {
+  PUBLISH_CHECKOUT_RETURN_FLAG, decidePublishAction, isPublishEntitlementDenial, rememberPublishReturn,
+  withoutPublishCheckoutReturnFlag,
+} from '../publishUpsell';
+import { PublishUpsellNotice } from './PublishUpsellNotice';
 import {
   bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, errorMessage, evaluatePublish, generateHeroImage, listAgentRuns, listBlueprintChain, listCustodyEvents,
   listEvaluations, loadLatestBlueprint,
@@ -82,7 +87,17 @@ export default function AppBuilderWorkspacePage(): ReactElement {
     [entitlements.tier, entitlements.features],
   );
   const entitled = canOpenAppBuilder(builderSnapshot);
-  const publishEntitled = canPublishSite(builderSnapshot);
+  // Veröffentlichen ohne `siteos.publish` führt zum Abo-Checkout (M1 L3,
+  // Variante A). Nur Führung — entscheidend bleibt das Publish-Gate.
+  const [serverPublishDenied, setServerPublishDenied] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
+  const [returnedFromCheckout, setReturnedFromCheckout] = useState(false);
+  const [reloadingRights, setReloadingRights] = useState(false);
+  const publishDecision = useMemo(
+    () => decidePublishAction({ snapshot: builderSnapshot, entitlementsLoading: entitlements.loading, serverDenied: serverPublishDenied }),
+    [builderSnapshot, entitlements.loading, serverPublishDenied],
+  );
+  const publishEntitled = publishDecision.kind === 'publish';
   const location = useLocation();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   // Nur der Erstbau kennt die Ausgangs-URL; er reicht sie als Parameter
@@ -130,6 +145,35 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   }, []);
 
   const assetRef = activeTenantId ? `siteos:blueprint:${activeTenantId}:${slug}` : '';
+
+  // ── Rückkehr aus dem Abo-Checkout: Rechte neu laden ──────────────────
+  const refreshEntitlements = entitlements.refresh;
+  const reloadRights = useCallback(async () => {
+    setReloadingRights(true);
+    try {
+      await refreshEntitlements?.();
+      setServerPublishDenied(false);
+      log('info', 'Rechte neu geladen.');
+    } catch (cause) {
+      log('error', `Rechte konnten nicht neu geladen werden: ${cause instanceof Error ? cause.message : String(cause)}`);
+    } finally {
+      setReloadingRights(false);
+    }
+  }, [refreshEntitlements, log]);
+
+  useEffect(() => {
+    if (params.get(PUBLISH_CHECKOUT_RETURN_FLAG) !== 'done') return;
+    setReturnedFromCheckout(true);
+    setUpsellOpen(true);
+    void reloadRights();
+    navigate(`${location.pathname}${withoutPublishCheckoutReturnFlag(location.search)}`, { replace: true });
+  }, [params, reloadRights, navigate, location.pathname, location.search]);
+
+  const handlePublishDenial = useCallback((context: string) => {
+    setServerPublishDenied(true);
+    setUpsellOpen(true);
+    log('info', `${context}: Recht siteos.publish fehlt — Veröffentlichen ist mit dem passenden Abo möglich.`);
+  }, [log]);
 
   // Bildgenerierung (M6) für das Hero-Bildfeld — an den aktiven Mandanten gebunden.
   const heroImageGenerator = useMemo<HeroImageGenerator | undefined>(() => {
@@ -237,6 +281,14 @@ export default function AppBuilderWorkspacePage(): ReactElement {
     }
   };
 
+  // Wechsel in den Abo-Checkout: Rücksprung merken (nur Builder-Pfade).
+  const startPublishCheckout = () => {
+    if (publishDecision.kind !== 'upsell') return;
+    if (dirty && !window.confirm('Es gibt ungespeicherte Änderungen. Ohne Speichern zum Checkout wechseln?')) return;
+    rememberPublishReturn(`${location.pathname}${withoutPublishCheckoutReturnFlag(location.search)}`);
+    navigate(publishDecision.href);
+  };
+
   // ── Speichern — Redaktion und Seitenoperationen, ein Weg ─────────────
   // Seitenoperationen werden zusammen mit offenen Puck-Änderungen in genau
   // einem siteos/edit-Request versioniert. Der Client schickt nur Absichten.
@@ -305,6 +357,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
     setChecking(true);
     try {
       const result = await evaluatePublish({ tenant_id: activeTenantId, blueprint_id: stored.id, base_url: sourceUrl ?? undefined });
+      if (result.kind !== 'ok' && isPublishEntitlementDenial(result)) { handlePublishDenial('Publish Gate'); return; }
       if (result.kind !== 'ok') throw new Error(errorMessage(result));
       setGate(result.data.evaluation);
       setRightTab('problems'); setMobilePane('right');
@@ -325,6 +378,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
           tenant_id: activeTenantId,
           blueprint_id: stored.id,
         });
+        if (binding.kind !== 'ok' && isPublishEntitlementDenial(binding)) { handlePublishDenial('Vorschau'); return; }
         if (binding.kind !== 'ok') throw new Error(errorMessage(binding));
         setStored((current) => current && current.id === stored.id
           ? { ...current, project_id: binding.data.project.id }
@@ -343,6 +397,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
         confirm_preview_deploy: true,
         ...(sourceUrl ? { base_url: sourceUrl } : {}),
       });
+      if (result.kind !== 'ok' && isPublishEntitlementDenial(result)) { handlePublishDenial('Vorschau'); return; }
       if (result.kind !== 'ok') throw new Error(errorMessage(result));
       setHostedPreview(result.data.preview);
       setLiveDeployment(null);
@@ -379,6 +434,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
         confirm_go: true,
         ...(sourceUrl ? { base_url: sourceUrl } : {}),
       });
+      if (result.kind !== 'ok' && isPublishEntitlementDenial(result)) { handlePublishDenial('Production'); return; }
       if (result.kind !== 'ok') throw new Error(errorMessage(result));
       setLiveDeployment(result.data.production);
       log(
@@ -556,15 +612,26 @@ export default function AppBuilderWorkspacePage(): ReactElement {
             {previewDeploying ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             <span className="hidden sm:inline">{hostedPreview ? 'Vorschau erneuern' : 'Vorschau bereitstellen'}</span>
           </button>
-        ) : (
-          <a
-            href={builderUpgradeHref(builderSnapshot.planId, 'publish_locked')}
-            aria-label="Veröffentlichen freischalten"
-            title="siteos.publish ist in diesem Tarif nicht freigeschaltet."
+        ) : publishDecision.kind === 'upsell' ? (
+          <button
+            type="button"
+            onClick={() => setUpsellOpen(true)}
+            aria-label="Veröffentlichen"
+            title={`siteos.publish fehlt in diesem Workspace — freigeschaltet mit dem ${publishDecision.plan.name}-Abo.`}
+            data-testid="publish-locked"
             className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-2.5 py-2 text-xs font-bold text-white sm:px-3"
           >
-            <Upload size={14} /><span className="hidden sm:inline">Publish freischalten</span>
-          </a>
+            <Upload size={14} /><span className="hidden sm:inline">Veröffentlichen</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-label="Rechte werden geladen"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-2.5 py-2 text-xs font-bold text-white opacity-40 sm:px-3"
+          >
+            <Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">Veröffentlichen</span>
+          </button>
         )}
       </div>
     </header>
@@ -680,6 +747,18 @@ export default function AppBuilderWorkspacePage(): ReactElement {
   return (
     <main className="min-h-screen bg-[#f3f5f7] text-[#111827]">
       {topbar}
+      {upsellOpen && publishDecision.kind === 'upsell' && (
+        <PublishUpsellNotice
+          plan={publishDecision.plan}
+          href={publishDecision.href}
+          deniedByServer={publishDecision.deniedByServer}
+          returnedFromCheckout={returnedFromCheckout}
+          reloading={reloadingRights}
+          onStartCheckout={startPublishCheckout}
+          onReload={() => void reloadRights()}
+          onDismiss={() => setUpsellOpen(false)}
+        />
+      )}
       {mobileTabs}
       <div className={mobilePane === 'panels' ? 'hidden lg:block' : 'block'}>
         {mode === 'edit' ? (

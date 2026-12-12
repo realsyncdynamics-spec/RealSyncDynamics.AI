@@ -125,9 +125,9 @@ export function Security() {
               <h2 className="font-display font-bold text-titanium-50 text-xl">Schwachstelle gefunden</h2>
             </div>
             <p className="text-titanium-300 text-sm mb-4">
-              Vielen Dank für deine verantwortungsvolle Meldung. Wir antworten innerhalb von 72 Stunden.
+              Vielen Dank für deine verantwortungsvolle Meldung. Wir bestätigen den Eingang und melden uns mit einer ersten Einschätzung.
               Bitte verzichte auf öffentliche Disclosure, bis wir gemeinsam ein Patch- und Veröffentlichungs-Datum vereinbart haben.
-              Bug-Bounty-Programm ist für Q4/26 geplant.
+              Ein Bug-Bounty-Programm gibt es derzeit nicht.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <a href="mailto:security@realsyncdynamicsai.de?subject=Security%20Disclosure" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-security-500 hover:bg-security-600 text-white text-sm font-bold rounded-none">

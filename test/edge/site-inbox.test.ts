@@ -638,7 +638,7 @@ describe('site-inbox Struktur', () => {
   });
 
   it('Migration: RLS je Mandant, kein anon-Zugriff, Löschfrist, nichts Destruktives', () => {
-    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
+    const sql = readFileSync(resolve('supabase/migrations/20261207150500_site_inbox.sql'), 'utf8');
     expect(sql).toContain('ALTER TABLE public.site_inquiries ENABLE ROW LEVEL SECURITY');
     expect(sql).toMatch(/ON public\.site_inquiries FOR SELECT TO authenticated\s+USING \(public\.is_tenant_member\(tenant_id\)\)/);
     expect(sql).toContain('REVOKE ALL ON public.site_inquiries FROM PUBLIC, anon, authenticated;');
@@ -651,7 +651,7 @@ describe('site-inbox Struktur', () => {
   });
 
   it('Migration: Löschen einzelner Anfragen nur Owner/Admin', () => {
-    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
+    const sql = readFileSync(resolve('supabase/migrations/20261207150500_site_inbox.sql'), 'utf8');
     expect(sql).toMatch(/ON public\.site_inquiries FOR DELETE TO authenticated\s+USING \(public\.is_tenant_owner_or_admin\(tenant_id\)\)/);
     expect(sql).not.toMatch(/FOR DELETE[^;]*is_tenant_member/);
     expect(sql).toContain('GRANT DELETE ON public.site_inquiries TO authenticated;');
@@ -664,7 +664,7 @@ describe('site-inbox Struktur', () => {
   });
 
   it('Migration: submit_site_inquiry atomar, SECURITY DEFINER, nur service_role', () => {
-    const sql = readFileSync(resolve('supabase/migrations/20261207143000_site_inbox.sql'), 'utf8');
+    const sql = readFileSync(resolve('supabase/migrations/20261207150500_site_inbox.sql'), 'utf8');
     const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.submit_site_inquiry('));
     const body = fn.slice(0, fn.indexOf('$$;') + 3);
     expect(body).toContain('SECURITY DEFINER');

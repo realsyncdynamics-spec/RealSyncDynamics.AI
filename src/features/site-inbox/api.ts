@@ -7,7 +7,7 @@
 // Bindings anlegen/schalten dürfen laut RLS nur Owner/Admin; `site_ref`
 // erzeugt der DB-Trigger, nie der Client.
 //
-// Migration: supabase/migrations/20261207143000_site_inbox.sql.
+// Migration: supabase/migrations/20261207150500_site_inbox.sql.
 
 import { getSupabase } from '../../lib/supabase';
 

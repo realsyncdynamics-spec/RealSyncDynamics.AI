@@ -39,4 +39,17 @@ if (existsSync(dest)) {
 
 renameSync(abs, dest);
 console.log(`${base} → ${path.basename(dest)}`);
+
+// Gleichnamiges Rollback mitziehen (check:migration-rollbacks erwartet
+// supabase/rollback/<gleicher Dateiname>).
+const rollback = path.join(path.dirname(abs), '..', 'rollback', base);
+if (existsSync(rollback)) {
+  const rollbackDest = path.join(path.dirname(rollback), path.basename(dest));
+  if (existsSync(rollbackDest)) {
+    console.error(`Rollback-Ziel existiert schon: ${rollbackDest} — Rollback NICHT umbenannt.`);
+    process.exit(1);
+  }
+  renameSync(rollback, rollbackDest);
+  console.log(`rollback/${base} → rollback/${path.basename(dest)}`);
+}
 console.log('Als Rename committen, danach supabase db reset bzw. CI-Job db.');

@@ -5,6 +5,7 @@ Allow: /
 Disallow: /app
 Disallow: /checkout/
 Disallow: /voice/checkout/
+Disallow: /voice/start
 Disallow: /admin/
 Disallow: /settings/
 Disallow: /dashboard

@@ -9,6 +9,7 @@ import { useOptionalTenant } from '../../core/access/TenantProvider';
 import { useWorkspaceTasks } from '../../core/workspace/useWorkspaceTasks';
 import { HANDOFF_FIELD_LABELS, buildHandoffPreview, handoffAllowedFields } from '../../core/workspace/handoff';
 import { listBots, updateBot } from '../bots/api';
+import { getSupabase } from '../../lib/supabase';
 import type { Bot } from '../bots/types';
 import { OS_FOCUS_RING } from '../../components/governance-os/osChrome';
 import { ApprovalCard } from './ApprovalCard';
@@ -22,6 +23,7 @@ import {
   type SyncActionRequest,
   type SyncActionState,
 } from './syncAction';
+import { approveOnServer, executeOnServer, revokeOnServer, serverBindingEnabled, type RpcClient } from './syncActionServer';
 
 const PROPOSAL_FIELDS: readonly string[] = handoffAllowedFields('pages', 'voice').filter((f) =>
   (GREETING_FIELDS as readonly string[]).includes(f),
@@ -30,6 +32,9 @@ const PROPOSAL_FIELDS: readonly string[] = handoffAllowedFields('pages', 'voice'
 let frameCounter = 0;
 
 export function SyncActionsSection() {
+  // Schalter wird einmal gelesen; an = nur noch der Serverweg (fail-closed).
+  const [serverBinding] = useState(serverBindingEnabled);
+  const [approving, setApproving] = useState(false);
   const tenantId = useOptionalTenant()?.activeTenantId ?? null;
   const { tasks, available } = useWorkspaceTasks();
   const sources = useMemo(() => tasks.filter((t) => t.product === 'pages'), [tasks]);
@@ -96,12 +101,50 @@ export function SyncActionsSection() {
     dispatch({ type: 'propose', frame, request });
   };
 
+  const rpc = () => getSupabase() as unknown as RpcClient;
+
+  /** Offene Serverfreigabe verwerfen, wenn die Karte sie nicht mehr braucht. */
+  const dropServerApproval = () => {
+    if (serverBinding && state.status === 'approved' && state.serverApprovalId) {
+      void revokeOnServer(rpc(), state.serverApprovalId);
+    }
+  };
+
+  const approve = async () => {
+    if (state.status !== 'proposed') return;
+    if (!serverBinding) {
+      dispatch({ type: 'approve' });
+      return;
+    }
+    if (!tenantId) return;
+    setApproving(true);
+    try {
+      const approval = await approveOnServer(rpc(), tenantId, state.request);
+      dispatch({ type: 'approve', serverApprovalId: approval.approvalId });
+    } catch (e) {
+      dispatch({ type: 'approve_failed', message: e instanceof Error ? e.message : 'Die Freigabe wurde nicht bestätigt.' });
+    } finally {
+      setApproving(false);
+    }
+  };
+
   const execute = async () => {
     if (!tenantId) return;
     const next = syncActionReducer(state, { type: 'start' });
     dispatch({ type: 'start' });
-    if (next.status !== 'executing') return;
+    if (next.status !== 'executing') {
+      dropServerApproval();
+      return;
+    }
     const event = await runApproved(next, async (request) => {
+      if (serverBinding) {
+        // Ohne Serverfreigabe kein Speichern, auch nicht über den direkten Weg.
+        if (!next.serverApprovalId) throw new Error('missing server approval');
+        await executeOnServer(rpc(), next.serverApprovalId, request.payload.greeting);
+        const greeting = request.payload.greeting;
+        setBots((list) => list?.map((b) => (b.id === request.target.id ? { ...b, greeting } : b)) ?? list);
+        return;
+      }
       const saved = await updateBot(tenantId, request.target.id, { greeting: request.payload.greeting });
       setBots((list) => list?.map((b) => (b.id === saved.id ? saved : b)) ?? list);
     });
@@ -218,15 +261,23 @@ export function SyncActionsSection() {
               aria-label="Neue Begrüßung"
               value={state.request.payload.greeting}
               maxLength={GREETING_MAX_CHARS}
-              readOnly={state.status === 'executing'}
-              onChange={(e) => dispatch({ type: 'edit_payload', greeting: e.target.value })}
+              readOnly={state.status === 'executing' || approving}
+              onChange={(e) => {
+                dropServerApproval();
+                // Eine Zeile: Zeilenumbrüche und Tabs werden zu Leerzeichen (der Server lehnt Steuerzeichen ab).
+                dispatch({ type: 'edit_payload', greeting: e.target.value.replace(/[\r\n\t]+/g, ' ') });
+              }}
               rows={4}
               className="w-full bg-obsidian-900 border border-titanium-800 p-1.5 text-xs text-titanium-100"
             />
           }
-          onApprove={() => dispatch({ type: 'approve' })}
+          busy={approving}
+          onApprove={() => void approve()}
           onExecute={() => void execute()}
-          onCancel={() => dispatch({ type: 'cancel' })}
+          onCancel={() => {
+            dropServerApproval();
+            dispatch({ type: 'cancel' });
+          }}
         />
       )}
 

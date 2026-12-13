@@ -133,6 +133,26 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: ${{ steps.target.outputs.sha }}
+      - name: Check 3D asset size for Pages
+        run: |
+          if [ ! -d public/3d ]; then
+            echo "::notice::public/3d/ fehlt – keine 3D-Dateien für Pages zu prüfen."
+            exit 0
+          fi
+
+          TOO_LARGE=""
+          while IFS= read -r -d '' file; do
+            size=$(stat -c%s "$file")
+            if [ "$size" -gt 26214400 ]; then
+              TOO_LARGE="$(printf '%s\n%s (%s Bytes)' "$TOO_LARGE" "$file" "$size")"
+            fi
+          done < <(find public/3d -type f -print0)
+
+          if [ -n "$TOO_LARGE" ]; then
+            echo "::error::Cloudflare Pages erlaubt maximal 25 MiB je Datei. Große 3D-Modelle dürfen nicht unter public/3d liegen:$TOO_LARGE"
+            echo "Lege große Modelle außerhalb von public/ ab und lade sie separat nach R2 hoch."
+            exit 1
+          fi
       # Dieser Job laeuft ohne Environment (auch auf pull_request) und liest
       # deshalb KEINE Cloudflare-Secrets (Gate-Test: kein Job ausserhalb von
       # `production` liest CLOUDFLARE_API_TOKEN). Die Zugangsdaten prueft erst
@@ -253,16 +273,65 @@ jobs:
           path: dist/
           retention-days: 1
 
+  upload-r2-assets:
+    name: Upload production 3D assets to R2
+    timeout-minutes: 15
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.target == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+      - name: Upload 3D assets to R2
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: rsd-3d-mascot
+        run: |
+          set -euo pipefail
+          if [ ! -d public/3d ] || ! find public/3d -type f -print -quit | grep -q .; then
+            echo "::notice::public/3d/ ist leer oder fehlt – R2-Upload übersprungen."
+            exit 0
+          fi
+
+          if [ -z "$RCLONE_CONFIG_R2_ACCESS_KEY_ID" ] || \
+             [ -z "$RCLONE_CONFIG_R2_SECRET_ACCESS_KEY" ] || \
+             [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::3D-Dateien vorhanden, aber R2-Zugangsdaten fehlen."
+            exit 1
+          fi
+
+          RCLONE_VERSION="1.76.0"
+          RCLONE_SHA256="b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"
+          RCLONE_DIR="$(mktemp -d)"
+          RCLONE_ZIP="$RCLONE_DIR/rclone-v${RCLONE_VERSION}-linux-amd64.zip"
+          curl -fsSL "https://downloads.rclone.org/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-amd64.zip" -o "$RCLONE_ZIP"
+          echo "$RCLONE_SHA256  $RCLONE_ZIP" | sha256sum --check
+          unzip -p "$RCLONE_ZIP" "rclone-v${RCLONE_VERSION}-linux-amd64/rclone" > "$RCLONE_DIR/rclone"
+          chmod +x "$RCLONE_DIR/rclone"
+
+          "$RCLONE_DIR/rclone" copy public/3d/ "r2:${R2_BUCKET}/3d/" \
+            --fast-list \
+            --transfers 8 \
+            --s3-no-check-bucket
+          echo "✓ 3D-Assets nach R2 kopiert"
+
   deploy:
     name: Deploy to Cloudflare Pages
     # Upload nach Cloudflare Pages (Produktion). Ohne diese Grenze gilt der GitHub-Standard von 360 Minuten —
     # ein haengender Schritt blockiert dann sechs Stunden lang die
     # Warteschlange, statt schnell und lesbar zu scheitern.
     timeout-minutes: 15
-    needs: build
+    needs: [build, upload-r2-assets]
     # Nur target=production (siehe "Resolve deploy target"): nie aus Pull Requests,
     # nie vor der Umstellung (CLOUDFLARE_ACTIONS_DEPLOY=true), nur von main.
-    if: github.ref == 'refs/heads/main' && needs.build.outputs.target == 'production'
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.build.outputs.target == 'production' && (needs.upload-r2-assets.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.upload-r2-assets.result == 'skipped'))
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production

@@ -19,7 +19,7 @@ const PROD_WRITE = new RegExp(
     String.raw`supabase (db push|functions (deploy|delete)|migration repair|secrets set|config push)`,
     String.raw`docker[ -]compose (up|build)`,
     String.raw`rsync |\bscp |\bssh [^\n]*-i `,
-    String.raw`rclone (copy|sync|move)|aws s3 (cp|sync|mv)`,
+    String.raw`rclone"?\s+(copy|sync|move)|aws s3 (cp|sync|mv)`,
     String.raw`-X ?(POST|PATCH|PUT|DELETE)|--request (POST|PATCH|PUT|DELETE)`,
   ].join('|'),
 );
@@ -125,9 +125,27 @@ describe('Production-Gate (R1)', () => {
     }
   });
 
+  it('Pages R2 writes and credentials are production-gated', () => {
+    const pages = allJobs.filter((j) => j.id.startsWith('deploy-cloudflare-pages.yml:'));
+    const upload = pages.find((j) => j.id.endsWith(':upload-r2-assets'))!;
+    expect(upload).toBeDefined();
+    expect(isProd(upload)).toBe(true);
+    expect(isGated(upload.text)).toBe(true);
+    expect(mainOnly(upload.text)).toBe(true);
+    expect(upload.text).toContain("github.event_name == 'push'");
+    expect(upload.text).toContain("needs.build.outputs.target == 'production'");
+    for (const job of pages.filter((j) => j.id !== upload.id)) {
+      expect(withoutComments(job.text)).not.toMatch(/secrets\.R2_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)\b|rclone"?\s+copy/);
+    }
+    const deploy = pages.find((j) => j.id.endsWith(':deploy'))!;
+    expect(deploy.text).toContain('needs: [build, upload-r2-assets]');
+    expect(deploy.text).toContain("needs.upload-r2-assets.result == 'success'");
+  });
+
   it.each([
     'deploy-cloudflare-pages.yml:deploy',
     'deploy-cloudflare-pages.yml:deploy-canary',
+    'deploy-cloudflare-pages.yml:upload-r2-assets',
     'siteos-production-e2e.yml:publish',
   ])(
     '%s läuft zusätzlich nur vom Stand main',

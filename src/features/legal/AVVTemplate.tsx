@@ -129,7 +129,7 @@ export function AVVTemplate() {
           {/* Drittlandtransfer */}
           <Section title="§ 6 — Drittlandtransfer / EU-Datenresidenz">
             <Para>
-              <strong>(1)</strong> RealSync betreibt Server primär innerhalb der Europäischen Union. Der Kunde kann pro Tenant erzwingen, dass alle KI-Aufrufe ausschließlich auf EU-Servern verarbeitet werden („eu_local" Modus).
+              <strong>(1)</strong> RealSync betreibt Server primär innerhalb der Europäischen Union. Ein Modus zur ausschließlichen Verarbeitung von KI-Aufrufen auf eigenen EU-Servern („eu_local") wird derzeit nicht angeboten. Ist er für einen Tenant aktiviert, werden KI-Aufrufe blockiert und nicht an externe KI-Anbieter weitergeleitet.
             </Para>
             <Para>
               <strong>(2)</strong> Bei Nutzung externer KI-Anbieter (Anthropic, Google, OpenAI) erfolgt der Transfer in die USA auf Basis der EU-Standardvertragsklauseln 2021/914 sowie unter Berücksichtigung der EuGH-Schrems-II-Anforderungen (zusätzliche Maßnahmen gemäß EDSA Recommendations 01/2020).

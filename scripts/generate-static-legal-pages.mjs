@@ -39,7 +39,7 @@ const SOURCE = join(ROOT, 'src/features/legal/SubProcessors.tsx');
 // Die acht Anbieter, die scripts/production-readiness-check.mjs (Check
 // 'sub-processors') auf der ausgelieferten Seite erwartet. Beide Listen
 // muessen uebereinstimmen — weicht eine ab, faellt der Fehler erst live auf.
-const REQUIRED = ['Supabase', 'Anthropic', 'Google', 'OpenAI', 'Stripe', 'Hostinger', 'Resend', 'GitHub'];
+const REQUIRED = ['Supabase', 'Anthropic', 'Google', 'OpenAI', 'Stripe', 'Resend', 'GitHub'];
 
 const subProcessorsSource = readFileSync(SOURCE, 'utf8');
 const processorMatch = subProcessorsSource.match(/const SUB_PROCESSORS.*?=\s*\[([\s\S]*?)\];/);

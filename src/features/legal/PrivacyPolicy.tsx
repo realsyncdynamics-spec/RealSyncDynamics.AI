@@ -107,16 +107,18 @@ export function PrivacyPolicy() {
 
         <Section title="6. Datenresidenz / EU-lokal-Modus">
           <p>
-            Standardmäßig laufen AI-Aufrufe über die o. g. Cloud-Anbieter. Mit dem
-            Schalter „EU-lokal" in Deinen Account-Einstellungen
-            (<Link to="/settings/ai-residency" className="text-security-400">/settings/ai-residency</Link>)
-            kannst Du erzwingen, dass <strong>alle</strong> AI-Anfragen Deines
-            Accounts ausschließlich auf unserem deutschen VPS verarbeitet werden.
-            In diesem Modus verlassen Daten die EU nicht.
+            AI-Aufrufe laufen über die o. g. Cloud-Anbieter. Den Modus „EU-lokal“,
+            bei dem AI-Anfragen auf einem eigenen Server in Deutschland verarbeitet
+            werden, bieten wir <strong>derzeit nicht an</strong>; der dafür
+            vorgesehene Server ist außer Betrieb.
           </p>
           <p>
-            Workspace-Owner können die Wahl per <em>tenant.ai_data_residency_policy</em>
-            für alle Mitglieder erzwingen.
+            Ist der Schalter „EU-lokal“ in Deinen Einstellungen
+            (<Link to="/settings/ai-residency" className="text-security-400">/settings/ai-residency</Link>)
+            oder per <em>tenant.ai_data_residency_policy</em> für Deinen Workspace
+            aktiv, werden AI-Anfragen blockiert. Sie werden in diesem Fall nicht an
+            Cloud-Anbieter weitergeleitet. Stellen wir den Modus wieder bereit,
+            passen wir diesen Abschnitt vorher an.
           </p>
         </Section>
 
@@ -156,9 +158,7 @@ export function PrivacyPolicy() {
             Nutzungsbedingungen zu erkennen und gesetzliche Offenlegungspflichten zu
             erfüllen. Diese Protokolle können Prompt-Inhalte enthalten; bei OpenAI
             werden sie regulär bis zu 30 Tage aufbewahrt. Rechtsgrundlage ist
-            Art. 6 Abs. 1 lit. f DSGVO (Sicherheit und Missbrauchsprävention). Im
-            Modus „EU-lokal“ (Abschnitt 6) entstehen solche Protokolle bei Dritten
-            nicht, da die Verarbeitung unseren VPS nicht verlässt.
+            Art. 6 Abs. 1 lit. f DSGVO (Sicherheit und Missbrauchsprävention).
           </p>
         </Section>
 

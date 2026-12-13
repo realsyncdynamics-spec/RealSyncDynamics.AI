@@ -54,14 +54,6 @@ const SUB_PROCESSORS: SubProcessor[] = [
     status: 'available',
   },
   {
-    name: 'Hostinger International, Ltd.',
-    purpose: 'VPS-Hosting für EU-lokal-Stack (Ollama, n8n, Open WebUI) + AI Gateway Inference Runtime (LM Studio, OpenAI-kompatibel) hinter unserem Supabase-Edge-Gateway',
-    data_categories: ['User-Eingaben bei eu_local-Modus', 'AI-Prompt + Kontext (AI Gateway, fast-local / quality-local / strict-json Profile)', 'AI-Output', 'Workflow-Daten'],
-    region: 'Frankfurt (Deutschland)',
-    dpa_url: 'https://www.hostinger.com/legal/data-processing-agreement',
-    status: 'available',
-  },
-  {
     name: 'Resend Inc.',
     purpose: 'Transaktionale E-Mails (Audit-Reports, Welcome-E-Mails, System-Notifications)',
     data_categories: ['Email-Adresse des Empfängers', 'Email-Inhalt'],
@@ -127,7 +119,7 @@ export function SubProcessors() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="text-[11px] font-mono uppercase tracking-[0.25em] text-titanium-100 mb-4">
-          Sub-Prozessoren: Supabase · Cloudflare · Anthropic · Google · OpenAI · Stripe · Hostinger · Resend · Sentry · GitHub
+          Sub-Prozessoren: Supabase · Cloudflare · Anthropic · Google · OpenAI · Stripe · Resend · Sentry · GitHub
         </div>
         <div className="prose prose-invert max-w-none text-titanium-300 text-sm leading-relaxed">
           <p>
@@ -137,11 +129,11 @@ export function SubProcessors() {
             und unter einer Vereinbarung zur Auftragsverarbeitung (AVV / DPA).
           </p>
           <p>
-            Wenn Du als Workspace-Owner / Tenant-Admin den Modus „EU-lokal" in
+            Der Modus „EU-lokal“ in
             <Link to="/settings/ai-residency" className="text-security-400"> /settings/ai-residency </Link>
-            aktivierst, werden AI-Anfragen ausschließlich auf unserem Hostinger-VPS in
-            Deutschland verarbeitet — Anthropic / Google / OpenAI werden dann <strong>
-            nicht</strong> kontaktiert.
+            ist derzeit nicht verfügbar; der dafür genutzte Server ist außer Betrieb.
+            Ist der Modus aktiv, werden AI-Anfragen blockiert — Anthropic / Google /
+            OpenAI werden dann <strong>nicht</strong> kontaktiert.
           </p>
           <p className="text-[11px] text-titanium-500">
             Stand: {new Date().toISOString().slice(0, 10)} · Änderungen werden hier

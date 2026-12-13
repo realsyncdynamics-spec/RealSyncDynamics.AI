@@ -97,7 +97,7 @@ export function LandingV3() {
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
           <Link to="/contact-sales">Kontakt</Link>
-          <Link to="/welcome">Anmelden</Link>
+          <Link to={LOGIN_TO_DASHBOARD_HREF}>Anmelden</Link>
           <AskAiPill className="lv3-btn lv3-ask" />
           <a className="lv3-btn lv3-btn--solid" href="#start">Website prüfen</a>
         </nav>

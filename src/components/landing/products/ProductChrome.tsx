@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PRODUCT_PAGES, navProductKey, type ProductPage } from './productLandingShared';
-import { COMPANY_LINE, LEGAL_LINKS, TAX_NOTE } from '../v3/landingV3Data';
+import { COMPANY_LINE, LEGAL_LINKS, LOGIN_TO_DASHBOARD_HREF, TAX_NOTE } from '../v3/landingV3Data';
 import { PUBLIC_PRICING_VISIBLE } from '../../../config/public-pricing';
 
 /**
@@ -29,7 +29,7 @@ export function ProductNav({ current }: { current: ProductPage['key'] }) {
         )}
       </div>
       {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
-      <Link to="/welcome">Anmelden</Link>
+      <Link to={LOGIN_TO_DASHBOARD_HREF}>Anmelden</Link>
     </nav>
   );
 }

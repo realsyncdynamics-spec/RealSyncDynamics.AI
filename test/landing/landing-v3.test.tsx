@@ -132,6 +132,7 @@ describe('Startseite v3 — `/`', () => {
     expect(tabs[8]).toHaveAttribute('aria-selected', 'true');
     // Unter dem Rad nur zwei Einstiege, beide führen ins Dashboard.
     expect(screen.getByTestId('v3-entry-scan')).toHaveAttribute('href', '#start');
+    expect(screen.getByRole('link', { name: 'Anmelden' })).toHaveAttribute('href', LOGIN_TO_DASHBOARD_HREF);
     expect(screen.getByTestId('v3-entry-login')).toHaveAttribute('href', LOGIN_TO_DASHBOARD_HREF);
     expect(decodeURIComponent(LOGIN_TO_DASHBOARD_HREF)).toContain('next=/app/dashboard');
     expect(PRODUCTS.map((p) => p.name)).toEqual([

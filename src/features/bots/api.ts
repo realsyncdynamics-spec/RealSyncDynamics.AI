@@ -172,3 +172,26 @@ export async function deleteWhatsAppChannel(tenant_id: string, channel_id: strin
     .eq('tenant_id', tenant_id).eq('id', channel_id);
   if (error) throw new Error(`deleteWhatsAppChannel: ${error.message}`);
 }
+
+export type CallbackRequest = Pick<BotConversation, 'id' | 'contact_label'> & {
+  callback_requested_at: string;
+  callback_reason: 'zeitlimit' | 'budget' | null;
+};
+
+export const CALLBACK_PAGE_SIZE = 25;
+
+export async function listCallbacks(tenantId: string, page: number): Promise<CallbackRequest[]> {
+  if (!tenantId.trim() || !Number.isSafeInteger(page) || page < 0) throw new Error('Ungültige Rückrufabfrage');
+  const first = page * CALLBACK_PAGE_SIZE;
+  // external_ref is a provider call reference, not a customer's phone number.
+  const { data, error } = await getSupabase().from('bot_conversations')
+    .select('id,contact_label,callback_requested_at,callback_reason')
+    .eq('tenant_id', tenantId)
+    .eq('channel', 'voice')
+    .eq('callback_status', 'erfasst')
+    .order('callback_requested_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(first, first + CALLBACK_PAGE_SIZE);
+  if (error) throw new Error('Rückrufwünsche konnten nicht geladen werden.');
+  return (data ?? []) as CallbackRequest[];
+}

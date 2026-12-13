@@ -120,7 +120,7 @@ export function SyncComposer() {
                 data-testid={`sync-mode-${m.id}`}
                 className={`shrink-0 border px-3 py-1 font-mono text-[11px] uppercase tracking-widest transition-colors ${OS_FOCUS_RING} ${
                   active
-                    ? 'border-[#00B8D4] bg-obsidian-900 text-titanium-100'
+                    ? 'border-[var(--color-rs-cyan)] bg-obsidian-900 text-titanium-100'
                     : 'border-titanium-800 bg-obsidian-950 text-titanium-400 hover:text-titanium-100'
                 } disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-titanium-400`}
               >
@@ -131,7 +131,7 @@ export function SyncComposer() {
           })}
         </div>
 
-        <div className="flex items-end gap-2 border border-titanium-700 bg-obsidian-900 px-3 py-2 focus-within:border-[#00B8D4]">
+        <div className="flex items-end gap-2 border border-titanium-700 bg-obsidian-900 px-3 py-2 focus-within:border-[var(--color-rs-cyan)]">
           <label htmlFor="sync-composer-input" className="sr-only">Was soll SYNC für dich tun?</label>
           <textarea
             id="sync-composer-input"
@@ -166,7 +166,7 @@ export function SyncComposer() {
             type="submit"
             disabled={!canSend}
             aria-label={mode === 'agent' ? 'Aktionen öffnen' : mode === 'build' ? 'Im Build Studio öffnen' : 'An SYNC senden'}
-            className="shrink-0 bg-[#00B8D4] p-1.5 text-obsidian-950 disabled:opacity-40"
+            className="shrink-0 bg-[var(--color-rs-cyan)] p-1.5 text-obsidian-950 disabled:opacity-40"
             data-testid="sync-composer-send"
           >
             <ArrowUp className="h-4 w-4" aria-hidden="true" />

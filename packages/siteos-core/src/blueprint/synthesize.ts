@@ -240,6 +240,21 @@ export function buildBlock(
         },
       };
 
+    case 'price-calculator':
+      // Preise werden nie erfunden: Leistungen aus dem Brief, Beträge leer.
+      // Ohne gültige Beträge rendert der Block nichts (siehe Renderer).
+      // Der Rechner selbst erhebt keine personenbezogenen Daten; die
+      // Anfrage läuft über das Kontaktformular der Seite.
+      return {
+        ...base,
+        aiGenerated: false,
+        content: {
+          heading: 'Preisrechner',
+          items: brief.services.map((label) => ({ label, unit: 'Pauschal', priceFrom: '', priceTo: '' })),
+          note: null,
+        },
+      };
+
     case 'map':
       return {
         ...base,

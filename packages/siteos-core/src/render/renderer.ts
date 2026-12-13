@@ -26,6 +26,7 @@
 import type { SiteBlock, SiteBlueprint, SitePage } from '../types.ts';
 import { attr, escapeHtml, jsonLdPayload, safeUrl } from './escape.ts';
 import { renderThemeCss } from './theme.ts';
+import { priceItemsFrom, renderPriceCalculator, renderPriceCalculatorScript } from './priceCalculator.ts';
 import { renderPresentationCss, type PresentationLevel } from './presentation.ts';
 import { AI_IMAGE_LABEL, DIGITAL_SOURCE_TYPE_TRAINED, cleanGeneratedMedia } from '../blueprint/media.ts';
 
@@ -180,7 +181,7 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
   // Genau eine H1 je Seite: der erste Block, der eine Überschrift führen
   // darf, bekommt sie — alle weiteren rendern H2. Ohne diese Buchführung
   // erzeugt eine Seite mit Hero UND Services zwei H1.
-  const state: RenderState = { h1Used: false, inbox: normalizeInboxOptions(options.inbox), inboxFormRendered: false };
+  const state: RenderState = { h1Used: false, inbox: normalizeInboxOptions(options.inbox), inboxFormRendered: false, priceCalculatorRendered: false };
 
   const body = renderBlocksWithState(blueprint, page.blocks, state).map((b) => b.html).join('\n');
 
@@ -213,6 +214,8 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     // Skripte nur auf Seiten, die tatsächlich ein angebundenes Formular
     // enthalten — sonst bleibt der Rumpf unverändert.
     state.inboxFormRendered && state.inbox ? renderInboxScripts(state.inbox) : '',
+    // Preisrechner-Skript nur auf Seiten mit gerendertem Rechner (MA-01).
+    state.priceCalculatorRendered ? renderPriceCalculatorScript() : '',
     '</body>',
     '</html>',
   ].filter((line) => line !== '').join('\n');
@@ -224,6 +227,8 @@ interface RenderState {
   inbox?: InboxFormOptions;
   /** Wird gesetzt, sobald ein angebundenes Formular gerendert wurde. */
   inboxFormRendered?: boolean;
+  /** Wird gesetzt, sobald ein Preisrechner mit gültigen Einträgen gerendert wurde. */
+  priceCalculatorRendered?: boolean;
 }
 
 /** Ein gerenderter Block, wie er im Seitenrumpf steht. */
@@ -275,7 +280,7 @@ function renderBlocksWithState(blueprint: SiteBlueprint, blocks: SiteBlock[], st
 function usesPageHeading(block: SiteBlock): boolean {
   switch (block.kind) {
     case 'hero': case 'services': case 'features': case 'about': case 'team':
-    case 'testimonials': case 'faq': case 'contact-form': case 'booking': case 'legal-text':
+    case 'testimonials': case 'faq': case 'contact-form': case 'booking': case 'price-calculator': case 'legal-text':
       return true;
     default:
       return false;
@@ -414,6 +419,14 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
     case 'booking':
       if (state.inbox) state.inboxFormRendered = true;
       return renderForm(id, content, headingTag(state), state.inbox);
+
+    case 'price-calculator': {
+      // Ohne gültige Beträge leer — und dann ohne Überschriftenebene zu
+      // verbrauchen (wie leere Referenzlisten).
+      if (priceItemsFrom(content).length === 0) return '';
+      state.priceCalculatorRendered = true;
+      return renderPriceCalculator(id, content, headingTag(state));
+    }
 
     case 'map':
       return renderConsentGate(id, block, content);

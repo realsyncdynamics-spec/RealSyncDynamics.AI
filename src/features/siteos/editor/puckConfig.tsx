@@ -58,6 +58,11 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   fields: 'Formularfelder',
   consentText: 'Einwilligungstext',
   media: 'Bild',
+  // Preisrechner (MA-01)
+  unit: 'Einheit',
+  priceFrom: 'Preis ab (€ je Einheit)',
+  priceTo: 'Preis bis (€ je Einheit)',
+  note: 'Hinweistext',
 });
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({

@@ -44,6 +44,7 @@ export type BlockKind =
   | 'faq'
   | 'contact-form'
   | 'booking'
+  | 'price-calculator'
   | 'map'
   | 'cta'
   | 'legal-text'

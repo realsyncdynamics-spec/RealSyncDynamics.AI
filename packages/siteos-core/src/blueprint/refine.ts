@@ -122,6 +122,7 @@ const FONT_SETS: ReadonlyArray<{ terms: string[]; display: string; body: string;
 const ADDABLE_BLOCKS: ReadonlyArray<{ kind: BlockKind; terms: string[]; label: string }> = [
   { kind: 'contact-form', terms: ['kontaktformular', 'kontakt formular', 'anfrageformular', 'contact form'], label: 'Kontaktformular' },
   { kind: 'booking', terms: ['terminbuchung', 'termin buchen', 'buchung', 'reservierung', 'booking'], label: 'Terminbuchung' },
+  { kind: 'price-calculator', terms: ['preisrechner', 'kostenrechner', 'angebotsrechner', 'preiskalkulator'], label: 'Preisrechner' },
   { kind: 'faq', terms: ['faq', 'häufige fragen', 'haeufige fragen', 'fragen und antworten'], label: 'FAQ' },
   { kind: 'team', terms: ['teamseite', 'team-bereich', 'team bereich', 'mitarbeiter', 'team section'], label: 'Team-Bereich' },
   { kind: 'testimonials', terms: ['bewertungen', 'referenzen', 'stimmen', 'testimonials', 'kundenstimmen'], label: 'Kundenstimmen' },
@@ -603,6 +604,10 @@ function complianceNoteFor(kind: BlockKind, added: boolean): string | null {
       return added
         ? 'Terminbuchung verarbeitet personenbezogene Daten (Art. 6 Abs. 1 lit. b DSGVO). Bei Heilberufen ist damit eine DSFA indiziert (Art. 35 DSGVO).'
         : 'Die zugehörige Rechtsgrundlage entfällt, sofern kein anderer Block sie auslöst.';
+    case 'price-calculator':
+      return added
+        ? 'Der Preisrechner zeigt nur Beträge, die der Betrieb selbst einträgt, als unverbindliche Schätzung. Er erhebt keine Daten; Anfragen laufen über das Kontaktformular.'
+        : null;
     case 'map':
       return added
         ? 'Die Karte lädt erst nach Einwilligung (TDDDG § 25 Abs. 1) und ergänzt die Consent-Kategorie „karten".'

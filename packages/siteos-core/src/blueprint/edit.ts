@@ -85,6 +85,13 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
   faq: { heading: TEXT, items: { type: 'list', max: 24, item: { question: TEXT, answer: LONG_NULLABLE } } },
   'contact-form': { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
   booking: { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
+  // MA-01: Preise trägt der Betrieb selbst ein. Zahlen als Text, der Renderer
+  // übernimmt nur gültige Beträge (`render/priceCalculator.ts`).
+  'price-calculator': {
+    heading: TEXT,
+    items: { type: 'list', max: 24, item: { label: TEXT, unit: TEXT, priceFrom: TEXT, priceTo: TEXT } },
+    note: LONG_NULLABLE,
+  },
   map: { heading: TEXT },
   cta: { headline: TEXT, href: URL },
   'legal-text': {},
@@ -98,7 +105,7 @@ export const FORM_FIELD_NAMES = Object.freeze(['name', 'email', 'phone', 'messag
 /** Blocktypen, die ein Redakteur einer Seite hinzufügen darf. */
 export const ADDABLE_KINDS: readonly BlockKind[] = Object.freeze([
   'hero', 'features', 'services', 'about', 'team', 'testimonials', 'faq',
-  'contact-form', 'booking', 'map', 'cta',
+  'contact-form', 'booking', 'price-calculator', 'map', 'cta',
 ]);
 
 /**
@@ -492,6 +499,7 @@ export function labelFor(kind: BlockKind): string {
     case 'faq': return 'Häufige Fragen';
     case 'contact-form': return 'Kontaktformular';
     case 'booking': return 'Terminbuchung';
+    case 'price-calculator': return 'Preisrechner';
     case 'map': return 'Anfahrtskarte';
     case 'cta': return 'Handlungsaufforderung';
     case 'legal-text': return 'Rechtstext';

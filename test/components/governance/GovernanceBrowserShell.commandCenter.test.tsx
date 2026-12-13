@@ -257,10 +257,16 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  // Seit #2633 liegt die Adresszeile im Seiten-OS: erst das Panel öffnen.
+  const openWebsite = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+  };
+
   // SYNC Browser (AP-01): externe Tabs bleiben neben dem Produkt-Tab offen.
   it('behält den externen Tab nach einem Modulwechsel und wechselt zurück', () => {
     renderShell('/app/home');
-    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    openWebsite();
     expect(screen.getByTestId('embedded-page')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('link', { name: 'Nachweise öffnen' }));
@@ -280,13 +286,13 @@ describe('GovernanceBrowserShell — Command Center', () => {
 
   it('kennzeichnet externe Tabs als „SYNC: kein Zugriff“', () => {
     renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    openWebsite();
     expect(screen.getByTestId('sync-access-remote-1')).toHaveTextContent('SYNC: kein Zugriff');
   });
 
   it('schließt einen externen Tab und zeigt wieder das Programm', () => {
     renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    openWebsite();
     fireEvent.click(screen.getByRole('button', { name: 'Browser 1 (example.com) schließen' }));
     expect(screen.queryByTestId('embedded-page')).not.toBeInTheDocument();
     expect(screen.queryByTestId('workspace-tab-bar')).not.toBeInTheDocument();
@@ -295,7 +301,7 @@ describe('GovernanceBrowserShell — Command Center', () => {
   it('begrenzt die Zahl externer Tabs mit Hinweis', () => {
     renderShell();
     for (let i = 0; i < 4; i += 1) {
-      fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+      openWebsite();
     }
     const bar = screen.getByRole('tablist', { name: 'Arbeitsbereich-Tabs' });
     // Produkt-Tab + drei externe Tabs.

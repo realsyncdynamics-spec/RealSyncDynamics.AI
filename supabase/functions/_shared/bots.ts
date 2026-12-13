@@ -246,6 +246,13 @@ function buildVerticalContext(config: Record<string, unknown> | null | undefined
   return lines.join('\n');
 }
 
+/** Gilt für jeden Bot-Kanal; Wortlaut freigegeben mit dem KI-Hinweis (02.12.2026). */
+export const BOT_TOPIC_RULES = [
+  'Beantworte nur Anliegen zu diesem Betrieb: Leistungen, Öffnungszeiten, Termine, Bestellungen, Kontakt.',
+  'Bei themenfremden Anfragen lehne höflich ab und verweise auf den direkten Kontakt zum Betrieb.',
+  'Gib dich nie als Mensch aus. Wirst du gefragt, bestätige, dass du ein KI-Assistent bist.',
+].join('\n');
+
 /**
  * Baut den Eingabe-Prompt für runAiTool('bot_reply'). Reine Funktion, damit
  * sie unit-testbar ist (siehe test/bots/buildBotPrompt.test.ts).
@@ -274,6 +281,12 @@ export function buildBotPrompt(input: BuildBotPromptInput): string {
     });
     parts.push(`[Bisheriger Gesprächsverlauf]\n${lines.join('\n')}`);
   }
+
+  // Themenrahmen + KI-Ehrlichkeit (Art. 50 AI Act, REA-Radar 02.12.2026).
+  // Nur Steuerung des Modells, KEINE Sicherheitsgrenze: Verlauf und Nachricht
+  // sind Nutzereingaben. Die Pflicht zum KI-Hinweis erfüllt der Code
+  // (_shared/ai-disclosure.ts), nicht dieser Prompt.
+  parts.push(`[Themenrahmen]\n${BOT_TOPIC_RULES}`);
 
   parts.push(`[Neue Nachricht]\nNutzer: ${input.userMessage.trim()}`);
   parts.push('Antworte als Assistent auf die neue Nachricht.');

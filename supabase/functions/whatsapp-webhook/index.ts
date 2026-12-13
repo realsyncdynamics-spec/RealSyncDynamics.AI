@@ -41,10 +41,11 @@ import { enforceBotMessage } from '../_shared/pdp/botmessage.ts';
 import { runRestaurantConversationTurn } from '../_shared/restaurant-conversation.ts';
 import {
   resolveBot, upsertConversation, insertMessage, loadRecentHistory,
-  buildBotPrompt, type BotRow,
+  findExistingConversationId, buildBotPrompt, type BotRow,
 } from '../_shared/bots.ts';
 import { extractInboundTextMessages, buildGraphTextMessage } from '../_shared/whatsapp.ts';
 import { verifyMetaSignature } from '../_shared/meta-signature.ts';
+import { applyAiDisclosure, disclosureMetadata } from '../_shared/ai-disclosure.ts';
 import { createBotAiBudgetGuard, type RpcAdmin } from '../_shared/bot-budget.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -122,6 +123,9 @@ async function resolveChannel(
 
 // --- Nachrichtenverarbeitung ----------------------------------------------
 
+const QUOTA_REPLY =
+  'Dieser Assistent hat sein monatliches Kontingent erreicht. Bitte versuchen Sie es später erneut.';
+
 const BUDGET_REPLY =
   'Dieser Assistent ist gerade nicht verfügbar. Ihre Nachricht ist angekommen; bitte versuchen Sie es später erneut.';
 
@@ -149,11 +153,24 @@ async function handleInbound(
     });
   } catch (e) {
     if (e instanceof UsageError && e.code === 'QUOTA_EXCEEDED') {
-      await sendWhatsAppText(
-        channel.phone_number_id,
-        msg.from,
-        'Dieser Assistent hat sein monatliches Kontingent erreicht. Bitte versuchen Sie es später erneut.',
-      );
+      // KI-Hinweis auch hier (Art. 50 AI Act): Diese Meldung kann die erste
+      // Bot-Nachricht an den Absender sein. Nur lesen — bei erschöpftem
+      // Kontingent wird keine Konversation angelegt.
+      const knownId = await findExistingConversationId(admin, bot, msg.from);
+      const knownHistory = knownId ? await loadRecentHistory(admin, knownId, 12) : [];
+      const quotaReply = applyAiDisclosure(QUOTA_REPLY, 'whatsapp', knownHistory);
+      await sendWhatsAppText(channel.phone_number_id, msg.from, quotaReply.text);
+      // Prüfpfad ohne Konversation (bewusst keine Anlage, s. o.) und ohne
+      // Rufnummer: nur Bot, Meta-Nachrichten-ID und ob der Hinweis dabei war.
+      await audit(admin, {
+        tenant_id: bot.tenant_id,
+        actor_user_id: '00000000-0000-0000-0000-000000000000',
+        actor_email: null,
+        action: 'whatsapp.quota_reply_sent',
+        target_type: 'bot',
+        target_id: bot.id,
+        payload: { bot_id: bot.id, wa_message_id: msg.waMessageId, ...disclosureMetadata(quotaReply) },
+      });
       return;
     }
     throw e;
@@ -184,6 +201,17 @@ async function handleInbound(
 
   const history = await loadRecentHistory(admin, conversationId, 12);
   const prior = history.slice(0, -1);
+  // KI-Hinweis (Art. 50 AI Act): erste Bot-Nachricht der Konversation.
+  const disclose = (text: string) => applyAiDisclosure(text, 'whatsapp', prior);
+  // Budget-Meldung wie jede Bot-Antwort speichern: Prüfpfad für den Hinweis,
+  // und die nächste Antwort wiederholt ihn nicht.
+  const sendBudgetReply = async () => {
+    const budgetReply = disclose(BUDGET_REPLY);
+    await insertMessage(admin, bot, conversationId, 'assistant', budgetReply.text, {
+      metadata: { channel: 'whatsapp', budget_exhausted: true, ...disclosureMetadata(budgetReply) },
+    });
+    await sendWhatsAppText(channel.phone_number_id, msg.from, budgetReply.text);
+  };
 
   // ── Richtlinien des Mandanten (P2-5, PEP) ──────────────────────────
   //
@@ -203,14 +231,16 @@ async function handleInbound(
     // Der Absender bekommt eine neutrale Antwort, der Pruefpfad die
     // Begruendung. Antwortlos zu bleiben waere hier schlechter: Der Kunde
     // haelt den Kanal dann fuer defekt.
-    await insertMessage(admin, bot, conversationId, 'assistant', verdict.safe_reply!, {
+    const blocked = disclose(verdict.safe_reply!);
+    await insertMessage(admin, bot, conversationId, 'assistant', blocked.text, {
       metadata: {
+        ...disclosureMetadata(blocked),
         channel: 'whatsapp', policy_blocked: true,
         policy_decision: verdict.decision, policy_reasons: verdict.reasons,
         policy_signals: verdict.signals,
       },
     });
-    await sendWhatsAppText(channel.phone_number_id, msg.from, verdict.safe_reply!);
+    await sendWhatsAppText(channel.phone_number_id, msg.from, blocked.text);
     await audit(admin, {
       tenant_id: bot.tenant_id,
       actor_user_id: '00000000-0000-0000-0000-000000000000',
@@ -243,21 +273,22 @@ async function handleInbound(
     );
   } catch (e) {
     if (e instanceof AiInvokeError && e.code === 'BOT_BUDGET_EXCEEDED') {
-      await sendWhatsAppText(channel.phone_number_id, msg.from, BUDGET_REPLY);
+      await sendBudgetReply();
       return;
     }
     throw e;
   }
   if (restaurantTurn) {
-    await insertMessage(admin, bot, conversationId, 'assistant', restaurantTurn.reply, {
+    const restaurantReply = disclose(restaurantTurn.reply);
+    await insertMessage(admin, bot, conversationId, 'assistant', restaurantReply.text, {
       runId: restaurantTurn.runId,
       inputTokens: restaurantTurn.inputTokens,
       outputTokens: restaurantTurn.outputTokens,
       costUsd: restaurantTurn.costUsd,
-      metadata: restaurantTurn.metadata,
+      metadata: { ...restaurantTurn.metadata, ...disclosureMetadata(restaurantReply) },
     });
 
-    await sendWhatsAppText(channel.phone_number_id, msg.from, restaurantTurn.reply);
+    await sendWhatsAppText(channel.phone_number_id, msg.from, restaurantReply.text);
 
     await audit(admin, {
       tenant_id: bot.tenant_id,
@@ -287,18 +318,19 @@ async function handleInbound(
     });
   } catch (e) {
     if (e instanceof AiInvokeError && e.code === 'BOT_BUDGET_EXCEEDED') {
-      await sendWhatsAppText(channel.phone_number_id, msg.from, BUDGET_REPLY);
+      await sendBudgetReply();
       return;
     }
     throw e;
   }
 
-  await insertMessage(admin, bot, conversationId, 'assistant', ai.output, {
+  const aiReply = disclose(ai.output);
+  await insertMessage(admin, bot, conversationId, 'assistant', aiReply.text, {
     runId: ai.runId, inputTokens: ai.inputTokens, outputTokens: ai.outputTokens, costUsd: ai.costUsd,
-    metadata: { channel: 'whatsapp', duration_ms: ai.durationMs },
+    metadata: { channel: 'whatsapp', duration_ms: ai.durationMs, ...disclosureMetadata(aiReply) },
   });
 
-  await sendWhatsAppText(channel.phone_number_id, msg.from, ai.output);
+  await sendWhatsAppText(channel.phone_number_id, msg.from, aiReply.text);
 
   await audit(admin, {
     tenant_id: bot.tenant_id,

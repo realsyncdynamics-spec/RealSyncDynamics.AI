@@ -336,6 +336,19 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: false,
   },
   {
+    id: 'sync-research-mode',
+    name: 'SYNC Research — Recherche mit Quellen',
+    status: 'coming-soon',
+    group: 'runtime',
+    description:
+      'Modus „Research“ im SYNC-Eingabefeld ist sichtbar, aber gesperrt: Es ist keine Websuche angebunden, Ergebnisse mit Quellenpflicht gibt es noch nicht. Einbau später als Operation im bestehenden ai-gateway (keine neue Edge Function).',
+    evidence: [
+      'src/components/governance-os/syncModes.ts',
+      'src/components/governance-os/SyncComposer.tsx',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'creative-studio',
     name: 'AI Creative Studio — Bild und Video',
     status: 'coming-soon',

@@ -37,7 +37,12 @@ import { RouteEntitlementGate } from '../../core/access/RouteEntitlementGate';
 import { AppGate } from '../../features/auth/AppGate';
 import { auditPathFor } from '../../features/audit/auditPrefill';
 import { MobileShellMenu } from './MobileShellMenu';
-import { ASSISTANT_PROMPT_EVENT, type AssistantPromptDetail } from './assistantPrompt';
+import {
+  ASSISTANT_PROMPT_EVENT,
+  SYNC_OPEN_SECTION_EVENT,
+  type AssistantPromptDetail,
+  type SyncOpenSectionDetail,
+} from './assistantPrompt';
 import { WorkspaceTabBar } from './WorkspaceTabBar';
 import { useWorkspaceTabs } from './useWorkspaceTabs';
 import { MAX_WORKSPACE_TABS, neighbourAfterClose, type WorkspaceTab } from './workspaceTabs';
@@ -142,6 +147,14 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
     };
     window.addEventListener(ASSISTANT_PROMPT_EVENT, onPrompt);
     return () => window.removeEventListener(ASSISTANT_PROMPT_EVENT, onPrompt);
+  }, [openSyncSection]);
+  useEffect(() => {
+    const onOpenSection = (event: Event) => {
+      const section = (event as CustomEvent<SyncOpenSectionDetail>).detail?.section;
+      if (section === 'assistant' || section === 'actions' || section === 'runtime') openSyncSection(section);
+    };
+    window.addEventListener(SYNC_OPEN_SECTION_EVENT, onOpenSection);
+    return () => window.removeEventListener(SYNC_OPEN_SECTION_EVENT, onOpenSection);
   }, [openSyncSection]);
 
   const activeRemote = activeRemoteTab(tabs);

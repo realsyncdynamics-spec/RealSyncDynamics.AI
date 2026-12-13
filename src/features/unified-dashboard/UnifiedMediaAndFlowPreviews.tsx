@@ -33,13 +33,6 @@ import {
   type UnifiedCapabilityId,
 } from './unifiedCatalog';
 import type { LiveWorkspaceInventory } from './useLiveWorkspaceBridge';
-import type { HeroImageResult } from '../siteos/siteOsApi';
-import {
-  AI_IMAGE_LABEL,
-  type GeneratedHeroMedia,
-  type HeroMediaRatio,
-} from '../../../packages/siteos-core/src/index';
-import { dataUriBytes, studioImageAlt, studioImagePrompt, studioImageRatio } from './studioImage';
 
 export interface PlaneThemeState {
   accent: 'monochrome' | 'gold' | 'cream';
@@ -69,8 +62,6 @@ interface UnifiedMediaAndFlowPreviewsProps {
     assetRef: string,
     bytes: Uint8Array,
   ) => Promise<{ digest: string; registered: boolean; note: string }>;
-  /** Echte Bildgenerierung über ai-gateway (AP-GS-02); fehlt ohne Schalter `VITE_SITEOS_AI_IMAGE`. */
-  onGenerateImage?: (args: { prompt: string; ratio: HeroMediaRatio; alt: string }) => Promise<HeroImageResult>;
 }
 
 const ACCENT_HEX: Record<PlaneThemeState['accent'], string> = {
@@ -90,7 +81,6 @@ export function UnifiedMediaAndFlowPreviews({
   onCreateBot,
   onCreateWorkflow,
   onHashAndRegister,
-  onGenerateImage,
 }: UnifiedMediaAndFlowPreviewsProps) {
   const accent = ACCENT_HEX[themeState.accent];
 
@@ -100,11 +90,6 @@ export function UnifiedMediaAndFlowPreviews({
   // Image variant & copy state
   const [imgVariant, setImgVariant] = useState(0);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  // Echtes KI-Bild (AP-GS-02), nur mit onGenerateImage
-  const [genImage, setGenImage] = useState<GeneratedHeroMedia | null>(null);
-  const [genBusy, setGenBusy] = useState(false);
-  const [genError, setGenError] = useState('');
-  const [genSealNote, setGenSealNote] = useState('');
 
   // Video state
   const [isPlaying, setIsPlaying] = useState(true);
@@ -367,8 +352,6 @@ export function UnifiedMediaAndFlowPreviews({
     const masterPrompt = `${prompt} — Stil: dunkler Obsidian-Hintergrund (#050506), präzise Lichtführung, ${
       themeState.accent === 'gold' ? 'warmer Champagner-Gold-Akzent (#e4cfa2)' : 'klarer monochromer Weiß-Kontrast'
     }, Seitenverhältnis ${themeState.aspectRatio}, ohne Blau/Cyan.`;
-    const imageRatio = studioImageRatio(themeState.aspectRatio);
-    const imagePrompt = studioImagePrompt(prompt, masterPrompt);
 
     return (
       <div className="rsu-media-box">
@@ -446,84 +429,6 @@ export function UnifiedMediaAndFlowPreviews({
             </Link>
           </div>
         </div>
-
-        {onGenerateImage && (
-          <div className="rsu-prompt-export" data-testid="studio-image-generate">
-            <div>
-              <span className="rsu-mono">KI-BILD ERZEUGEN</span>
-              {genImage ? (
-                <figure className="m-0">
-                  <img
-                    src={genImage.src}
-                    alt={genImage.alt}
-                    width={genImage.width}
-                    height={genImage.height}
-                    style={{ display: 'block', width: '100%', height: 'auto' }}
-                    data-testid="studio-image-result"
-                  />
-                  <figcaption className="rsu-mono">
-                    {AI_IMAGE_LABEL} · SHA-256 {genImage.sha256.slice(0, 16)}…
-                  </figcaption>
-                </figure>
-              ) : (
-                <p>
-                  {imageRatio
-                    ? 'Erzeugt ein Bild aus dem Prompt oben. Es wird als KI-generiert gekennzeichnet und im Prüfpfad erfasst.'
-                    : 'Das Format 4:5 wird noch nicht erzeugt. Wähle 16:9 oder 1:1.'}
-                </p>
-              )}
-              {genError && <p role="alert">{genError}</p>}
-              {genSealNote && <p>{genSealNote}</p>}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button
-                type="button"
-                className="rsu-ghost-btn"
-                disabled={!imageRatio || !imagePrompt || genBusy}
-                data-testid="studio-image-generate-btn"
-                onClick={async () => {
-                  if (!imageRatio || !imagePrompt) return;
-                  setGenBusy(true);
-                  setGenError('');
-                  setGenSealNote('');
-                  try {
-                    const res = await onGenerateImage({ prompt: imagePrompt, ratio: imageRatio, alt: studioImageAlt(projectName) });
-                    if (res.kind === 'ok') setGenImage(res.media);
-                    else setGenError(res.message);
-                  } catch (e) {
-                    setGenError(e instanceof Error ? e.message : 'Die Bildgenerierung ist fehlgeschlagen.');
-                  } finally {
-                    setGenBusy(false);
-                  }
-                }}
-              >
-                <Sparkles size={13} />
-                <span>{genBusy ? 'Wird erzeugt …' : genImage ? 'Neu erzeugen' : 'Bild erzeugen'}</span>
-              </button>
-              {genImage && onHashAndRegister && (
-                <button
-                  type="button"
-                  className="rsu-ghost-btn"
-                  data-testid="studio-image-seal-btn"
-                  onClick={async () => {
-                    const bytes = dataUriBytes(genImage.src);
-                    if (!bytes) {
-                      setGenSealNote('Bilddaten nicht lesbar, keine Registrierung.');
-                      return;
-                    }
-                    const res = await onHashAndRegister(sealRef || 'realsync-asset', bytes);
-                    setGenSealNote(
-                      res.digest === genImage.sha256 ? res.note : `${res.note} Achtung: Prüfsumme weicht vom Server ab.`,
-                    );
-                  }}
-                >
-                  <ShieldCheck size={13} />
-                  <span>In CreatorSeal registrieren</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         <div className="rsu-prompt-export">
           <div>

@@ -16,13 +16,3 @@ export interface AssistantPromptDetail {
   /** Optional vorgewählter Agent (ID aus GOVERNANCE_AGENTS). */
   agent?: GovernanceAgentId;
 }
-
-/**
- * Öffnet einen Abschnitt des SYNC-Panels ohne Text (z. B. „Aktionen“ aus dem
- * Agent-Modus des Eingabefelds). Es wird nichts gesendet und nichts ausgeführt.
- */
-export const SYNC_OPEN_SECTION_EVENT = 'realsync:sync-open-section';
-
-export interface SyncOpenSectionDetail {
-  section: 'assistant' | 'actions' | 'runtime';
-}

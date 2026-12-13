@@ -16,6 +16,8 @@ export const FEATURE_LIMITS: Record<string, RateLimitConfig> = {
   ai_act_classify:                 { perMinute: 4,  perHour: 30  },
   // M6 Bildgenerierung im Builder: teurer als Text, daher enger.
   siteos_image:                    { perMinute: 3,  perHour: 20  },
+  // AP-GS-05a Recherche: Suche + Zusammenfassung je Aufruf.
+  sync_research:                   { perMinute: 4,  perHour: 30  },
 };
 
 export interface WindowState {

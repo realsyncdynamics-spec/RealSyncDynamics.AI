@@ -24,6 +24,8 @@ playwright/.cache/
 .agents/
 .claude/skills/*
 !.claude/skills/aios-*/
+# Eigene Engineering-Skills für Claude Code (Wiederaufbau), nicht Teil des AI-OS-Registers.
+!.claude/skills/realsync-*/
 .claude/worktrees/
 skills-lock.json
 

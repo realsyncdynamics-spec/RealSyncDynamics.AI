@@ -238,7 +238,7 @@ describe('webResearch — reine Funktionen', () => {
     expect(input.trim().endsWith('<<<ENDE QUELLEN>>>')).toBe(true);
   });
 
-  it('SearxngSearchProvider ruft die JSON-API ohne Weiterleitung auf', async () => {
+  it('SearxngSearchProvider ruft die JSON-API per POST ohne Weiterleitung auf', async () => {
     const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
     const fakeFetch = (async (url: string, init?: RequestInit) => {
       calls.push({ url, init });
@@ -247,10 +247,11 @@ describe('webResearch — reine Funktionen', () => {
     const p = new SearxngSearchProvider('https://search.example.eu', fakeFetch);
     const hits = await p.search('KI & Recht', 3);
     expect(hits).toHaveLength(1);
-    const u = new URL(calls[0].url);
-    expect(u.pathname).toBe('/search');
-    expect(u.searchParams.get('q')).toBe('KI & Recht');
-    expect(u.searchParams.get('format')).toBe('json');
+    expect(calls[0].url).toBe('https://search.example.eu/search'); // Frage nicht in der URL
+    expect(calls[0].init?.method).toBe('POST');
+    const form = new URLSearchParams(String(calls[0].init?.body));
+    expect(form.get('q')).toBe('KI & Recht');
+    expect(form.get('format')).toBe('json');
     expect(calls[0].init?.redirect).toBe('error');
   });
 

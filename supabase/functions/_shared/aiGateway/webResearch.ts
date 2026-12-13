@@ -161,20 +161,22 @@ export class SearxngSearchProvider implements SearchProviderLike {
   ) {}
 
   async search(query: string, limit: number): Promise<SearchHit[]> {
-    const url = new URL(`${this.baseUrl}/search`);
-    url.searchParams.set('q', query);
-    url.searchParams.set('format', 'json');
-    url.searchParams.set('language', this.language);
-    url.searchParams.set('safesearch', '1');
+    // POST statt GET: die Frage steht so nicht in der URL und damit nicht
+    // in Proxy-Zugriffslogs (Traefik accesslog=true in realsync-infra).
+    const form = new URLSearchParams({ q: query, format: 'json', language: this.language, safesearch: '1' });
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     let res: Response;
     try {
-      res = await this.fetchImpl(url.toString(), {
-        method: 'GET',
-        headers: this.authorization
-          ? { accept: 'application/json', authorization: this.authorization }
-          : { accept: 'application/json' },
+      const headers: Record<string, string> = {
+        accept: 'application/json',
+        'content-type': 'application/x-www-form-urlencoded',
+      };
+      if (this.authorization) headers.authorization = this.authorization;
+      res = await this.fetchImpl(`${this.baseUrl}/search`, {
+        method: 'POST',
+        headers,
+        body: form.toString(),
         signal: ctrl.signal,
         redirect: 'error',
       });

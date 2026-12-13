@@ -887,6 +887,25 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     ],
     showOnRoadmap: false,
   },
+  {
+    id: 'sync-pages-price-calculator',
+    name: 'SYNC Pages — Preisrechner',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Baustein „Preisrechner" im Block-Editor: Betrieb pflegt Leistungen, Einheit und Preisspanne je Einheit; Besucher sehen einen Richtpreis mit festem Hinweis „Unverbindliche Schätzung". Anfragen laufen über denselben Eingang wie Kontaktformulare (`site-inbox`); der Richtpreis wird serverseitig aus dem veröffentlichten Blueprint neu berechnet. Optionale KI-Einleitung nur über `ai-gateway`, auf der Website als „KI-formuliert" gekennzeichnet. Noch nicht in Betrieb: hängt an der Inbetriebnahme des Anfragen-Eingangs (Migration, Deploy, Turnstile); kein Ende-zu-Ende-Test auf einer pages.dev-Seite.',
+    route: '/app/anfragen',
+    evidence: [
+      'packages/siteos-core/src/blueprint/price-calculator.ts',
+      'packages/siteos-core/src/render/renderer.ts',
+      'packages/siteos-core/src/blueprint/edit.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'src/features/siteos/editor/AiTextField.tsx',
+      'test/siteos/price-calculator.test.ts',
+      'test/edge/site-inbox-price-calculator.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
 ] as const;
 
 export const LIVE_IMPLEMENTATION = IMPLEMENTATION_ITEMS.filter((i) => i.status === 'live');

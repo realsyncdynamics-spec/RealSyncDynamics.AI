@@ -15,7 +15,12 @@ Alles in einem SSH-Terminal als root. Der Checkout von RealSyncDynamics.AI
 bleibt unangetastet; die Dateien kommen nach `/opt/sync-searxng`.
 
 ```bash
-# 0) Repo auf dem VPS finden (Pfad merken)
+# 0) Ist-Stand: läuft schon ein Traefik (Ports 80/443)? Welche Projekte?
+docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
+docker compose ls
+# Erwartet: genau ein Traefik mit 0.0.0.0:80 und :443. Gibt es keinen, hier STOPP.
+
+# Repo auf dem VPS finden (Pfad merken)
 REPO=$(dirname "$(find / -maxdepth 4 -type d -name .git -ipath '*realsyncdynamics*' 2>/dev/null | head -1)"); echo "$REPO"
 
 # 1) Nur deploy/searxng aus GitHub holen, Arbeitskopie bleibt wie sie ist

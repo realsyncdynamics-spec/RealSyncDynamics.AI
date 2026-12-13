@@ -336,6 +336,19 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: false,
   },
   {
+    id: 'sync-research-mode',
+    name: 'SYNC Research — Recherche mit Quellen',
+    status: 'coming-soon',
+    group: 'runtime',
+    description:
+      'Modus „Research“ im SYNC-Eingabefeld ist sichtbar, aber gesperrt: Es ist keine Websuche angebunden, Ergebnisse mit Quellenpflicht gibt es noch nicht. Einbau später als Operation im bestehenden ai-gateway (keine neue Edge Function).',
+    evidence: [
+      'src/components/governance-os/syncModes.ts',
+      'src/components/governance-os/SyncComposer.tsx',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'creative-studio',
     name: 'AI Creative Studio — Bild und Video',
     status: 'coming-soon',
@@ -824,6 +837,68 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'test/features/governance/dashboard/dashboard-command-center-surface.test.ts',
     ],
     showOnRoadmap: true,
+  },
+  {
+    id: 'agent-os-api',
+    name: 'Agent OS API',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'API-Schlüssel und Einrichtung für kontrollierte Agentenausführung über die API unter /app/keys und /app/api/*; nur angemeldet, Zugriff über Entitlement api.access. Nicht öffentlich beworben.',
+    route: '/app/keys',
+    evidence: [
+      'src/App.tsx#/app/keys',
+      'src/App.tsx#/app/api/setup',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'operations-inventory',
+    name: 'Lager (Operations)',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'Lagerverwaltung mit Artikeln, Bewegungen, Lieferanten, Lagerorten, Barcodes und Berichten unter /operations; seit 07.12.2026 nur angemeldet und im Arbeitsbereich. Nicht öffentlich beworben.',
+    route: '/operations',
+    evidence: [
+      'src/features/operations/OperationsDashboardView.tsx',
+      'supabase/migrations/20260517000000_operations_inventory.sql',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'finance-tax-evidence',
+    name: 'Finanzen (Steuernachweise)',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'Steuerbelege, Steuerjahre, Exporte, Erinnerungen und Steuerberater-Prüfungen unter /finance; seit 07.12.2026 nur angemeldet und im Arbeitsbereich. Keine Steuerberatung, nicht öffentlich beworben.',
+    route: '/finance',
+    evidence: [
+      'src/features/finance/FinanceDashboard.tsx',
+      'supabase/migrations/20260518000000_tax_evidence_runtime.sql',
+      'test/features/finance/evidenceExport.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'sync-pages-inbox',
+    name: 'SYNC Pages — Anfragen-Inbox',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Formulare veröffentlichter Seiten (Kontakt, Terminwunsch) senden an die Edge Function `site-inbox`; Mandant/Projekt nur serverseitig aus dem Site-Schlüssel, Turnstile Pflicht (ohne Secret abgelehnt), Honeypot, Größen- und Rate-Limits, Einwilligung laut veröffentlichtem Blueprint. Liste unter /app/anfragen. Noch nicht in Betrieb: Migration nicht angewendet, Function nicht deployt, Turnstile-Schlüssel nicht gesetzt; keine E-Mail-Benachrichtigung (Mailweg offen).',
+    route: '/app/anfragen',
+    evidence: [
+      'supabase/functions/site-inbox/handler.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'supabase/migrations/20261207150500_site_inbox.sql',
+      'packages/siteos-core/src/render/renderer.ts',
+      'src/features/site-inbox/SiteInboxView.tsx',
+      'test/edge/site-inbox.test.ts',
+      'test/siteos/render-inbox-form.test.ts',
+    ],
+    showOnRoadmap: false,
   },
 ] as const;
 

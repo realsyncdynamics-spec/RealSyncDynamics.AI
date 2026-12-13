@@ -4,7 +4,8 @@
  *   R1  Ohne `inbox`-Option byte-identisch (Artefakt-Hashes bleiben gültig)
  *   R2  Mit Option: action auf den Endpoint, site_ref, form_ref, Honeypot,
  *       Skript nur auf Seiten mit Formular; keine Mandanten-IDs im Markup
- *   R3  Turnstile-Container + Skript nur mit Site-Key
+ *   R3  Turnstile nur mit Site-Key, hinter Einwilligungsschranke: der
+ *       Seitenaufruf lädt nichts von Cloudflare (§ 25 Abs. 1 TDDDG)
  *   R4  Ungültige Optionen (http, kaputte site_ref) → keine Anbindung
  *   R5  Bestehende Prüfungen (Labels, H1) bleiben grün
  *   R6  Turnstile-Container trägt data-action="site-inbox" (Server prüft sie)
@@ -20,6 +21,8 @@ import {
   INBOX_TURNSTILE_ACTION,
   buildDeploymentArtifact,
   TURNSTILE_SCRIPT_SRC,
+  TURNSTILE_SCRIPT_SRC_EXPLICIT,
+  INBOX_TURNSTILE_NOTICE,
   analyzeObservation,
   normalizeInboxOptions,
   parseBrief,
@@ -106,10 +109,21 @@ describe('renderForm mit Anfragen-Eingang', () => {
     const bp = blueprint();
     const page = pageWithForm(bp);
     const html = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '0x4AAAAAAAtestKey' } });
-    expect(html).toContain('<div class="cf-turnstile" data-sitekey="0x4AAAAAAAtestKey" data-action="site-inbox"></div>');
-    expect(html).toContain(`<script src="${TURNSTILE_SCRIPT_SRC}" async defer></script>`);
+    expect(html).toContain('<div class="inbox-ts" data-inbox-turnstile data-sitekey="0x4AAAAAAAtestKey" data-action="site-inbox">');
+    expect(html).toContain('<button type="button" data-turnstile-consent>Sicherheitsprüfung laden</button>');
+    expect(html).toContain('Cloudflare (Turnstile)');
+    expect(INBOX_TURNSTILE_NOTICE).toContain('IP-Adresse');
+    // Einwilligungsschranke: kein Skript-Tag auf Cloudflare, kein Auto-Render-Container.
+    expect(html).not.toMatch(/<script[^>]+src=["']https:\/\/challenges\.cloudflare\.com/);
+    expect(html).not.toContain('class="cf-turnstile"');
+    // Nachladen nur explizit und erst auf Klick (im Inline-Skript).
+    expect(TURNSTILE_SCRIPT_SRC_EXPLICIT).toBe(`${TURNSTILE_SCRIPT_SRC}?render=explicit`);
+    expect(html).toContain(JSON.stringify(TURNSTILE_SCRIPT_SRC_EXPLICIT));
+    expect(html).toContain('[data-turnstile-consent]');
+    // Absenden ohne Token wird im Browser abgefangen (Server lehnt ohnehin ab).
+    expect(html).toContain('Bitte zuerst die Sicherheitsprüfung laden und abschließen.');
     const injected = renderPage(bp, page, { inbox: { siteRef: SITE_REF, endpoint: ENDPOINT, turnstileSiteKey: '"><script>' } });
-    expect(injected).not.toContain('cf-turnstile"');
+    expect(injected).not.toContain('data-inbox-turnstile');
     expect(injected).not.toContain('"><script>');
   });
 

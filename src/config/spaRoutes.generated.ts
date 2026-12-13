@@ -167,6 +167,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/overview",
   "/app/policies/templates",
   "/app/policy-packs",
+  "/app/programme/:program",
   "/app/provenance",
   "/app/remediation",
   "/app/remediation/:planId",

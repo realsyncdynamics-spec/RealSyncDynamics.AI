@@ -24,6 +24,7 @@ import {
   buildResearchInput,
   normalizeSourceUrl,
   parseResearchRequest,
+  parseSearchAuth,
   parseSearchBaseUrl,
   sanitizeHits,
   type SearchHit,
@@ -251,6 +252,25 @@ describe('webResearch — reine Funktionen', () => {
     expect(u.searchParams.get('q')).toBe('KI & Recht');
     expect(u.searchParams.get('format')).toBe('json');
     expect(calls[0].init?.redirect).toBe('error');
+  });
+
+  it('parseSearchAuth baut den BasicAuth-Header und lehnt Unvollständiges ab', () => {
+    expect(parseSearchAuth('sync-gateway:geheim')).toBe(`Basic ${btoa('sync-gateway:geheim')}`);
+    expect(parseSearchAuth('ohne-doppelpunkt')).toBeNull();
+    expect(parseSearchAuth(':nurpasswort')).toBeNull();
+    expect(parseSearchAuth('nutzer:')).toBeNull();
+    expect(parseSearchAuth(undefined)).toBeNull();
+  });
+
+  it('SearxngSearchProvider sendet die Zugangsdaten mit', async () => {
+    let seen: Record<string, string> | undefined;
+    const fakeFetch = (async (_url: string, init?: RequestInit) => {
+      seen = init?.headers as Record<string, string>;
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new SearxngSearchProvider('https://search.example.eu', fakeFetch, undefined, 'de', 'Basic abc');
+    await p.search('abc', 3);
+    expect(seen?.authorization).toBe('Basic abc');
   });
 
   it('SearxngSearchProvider meldet HTTP-Fehler als SearchProviderError', async () => {

@@ -132,6 +132,22 @@ export function parseSearchBaseUrl(raw: string | undefined | null): string | nul
   return u.toString().replace(/\/+$/, '');
 }
 
+/**
+ * Zugangsdaten für die SearXNG-Instanz (Traefik-BasicAuth), Format
+ * `benutzer:passwort` aus dem Secret AI_RESEARCH_SEARCH_AUTH. Ungültig → null.
+ */
+export function parseSearchAuth(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  const v = raw.trim();
+  const i = v.indexOf(':');
+  if (i < 1 || i === v.length - 1 || /[\s]/.test(v)) return null;
+  try {
+    return `Basic ${btoa(v)}`; // nur Latin-1; sonst null (fail-closed)
+  } catch {
+    return null;
+  }
+}
+
 /** SearXNG-JSON-API (`/search?format=json`). Die Instanz muss `json` als Format erlauben. */
 export class SearxngSearchProvider implements SearchProviderLike {
   readonly id = 'searxng';
@@ -141,6 +157,7 @@ export class SearxngSearchProvider implements SearchProviderLike {
     private readonly fetchImpl: typeof fetch,
     private readonly timeoutMs: number = RESEARCH_SEARCH_TIMEOUT_MS,
     private readonly language: string = 'de',
+    private readonly authorization: string | null = null,
   ) {}
 
   async search(query: string, limit: number): Promise<SearchHit[]> {
@@ -155,7 +172,9 @@ export class SearxngSearchProvider implements SearchProviderLike {
     try {
       res = await this.fetchImpl(url.toString(), {
         method: 'GET',
-        headers: { accept: 'application/json' },
+        headers: this.authorization
+          ? { accept: 'application/json', authorization: this.authorization }
+          : { accept: 'application/json' },
         signal: ctrl.signal,
         redirect: 'error',
       });

@@ -1,0 +1,38 @@
+# SearXNG-Einstellungen für SYNC Research (AP-GS-05a).
+# Geheimnis kommt aus SEARXNG_SECRET (Umgebung), nicht aus dieser Datei.
+# E-V1 Option A (Vorschlag VIO 13.12.2026): nur Suchmaschinen aus der EU bzw.
+# mit Angemessenheitsbeschluss. Option B = diesen Block durch
+# "use_default_settings: true" ersetzen.
+use_default_settings:
+  engines:
+    keep_only:
+      - qwant
+      - startpage
+      - mojeek
+
+general:
+  instance_name: "SYNC Research"
+  enable_metrics: false
+
+server:
+  # wird durch SEARXNG_SECRET überschrieben
+  secret_key: "ersetzt-durch-umgebung"
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "POST"
+
+search:
+  safe_search: 1
+  default_lang: "de"
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+ui:
+  query_in_title: false
+
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 6.0

@@ -95,7 +95,7 @@ describe('WorkspaceGuide – Frontend-Zustand, Persistenz und Tenant-Wechsel', (
       focus: 'voice',
       completed_steps: ['focus'],
     });
-    expect(screen.getByRole('link', { name: /Modul öffnen/i })).toHaveAttribute('href', '/app/voice');
+    expect(screen.getByRole('link', { name: /Modul öffnen/i })).toHaveAttribute('href', '/app/bots');
   });
 
   it('lädt den gespeicherten Fortschritt nach erneutem Mounten', async () => {
@@ -124,7 +124,7 @@ describe('WorkspaceGuide – Frontend-Zustand, Persistenz und Tenant-Wechsel', (
     expect(screen.queryByText('2 von 5 Schritten markiert')).not.toBeInTheDocument();
     expect(screen.queryByText('Team einladen')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Governance & Audit/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Governance OS/i }));
     await waitFor(() => expect(runtime.records['tenant-b:member-a']?.focus).toBe('governance'));
     expect(runtime.records['tenant-a:member-a']?.completed_steps).toEqual(['profile', 'focus']);
   });

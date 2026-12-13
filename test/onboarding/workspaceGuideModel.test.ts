@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { workspaceGuideSteps, workspaceGuideProgress } from '../../src/features/onboarding/workspaceGuideModel';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { FOCUS_OPTIONS, workspaceGuideSteps, workspaceGuideProgress } from '../../src/features/onboarding/workspaceGuideModel';
+import { PRODUCTS } from '../../src/components/landing/v3/landingV3Data';
 
 describe('RealSync Workspace Guide', () => {
   it('does not offer team invite to users without invite permissions', () => {
@@ -8,7 +11,18 @@ describe('RealSync Workspace Guide', () => {
   });
   it('uses real existing routes for selected products', () => {
     const steps = workspaceGuideSteps('voice', true);
-    expect(steps.find((step) => step.id === 'first-result')?.href).toBe('/app/voice');
+    expect(steps.find((step) => step.id === 'first-result')?.href).toBe('/app/bots');
+  });
+  it('führt die vier Produkte zuerst, in der Reihenfolge und mit den Namen des Startseiten-Katalogs', () => {
+    expect(FOCUS_OPTIONS.slice(0, 4).map((o) => o.title)).toEqual(PRODUCTS.map((p) => p.name));
+    expect(FOCUS_OPTIONS.map((o) => o.id)).toEqual(['voice', 'builder', 'governance', 'optimizer', 'landing', 'creative']);
+  });
+  it('jedes Ziel ist eine echte Route in src/App.tsx', () => {
+    const app = readFileSync(resolve(__dirname, '../../src/App.tsx'), 'utf8');
+    for (const o of FOCUS_OPTIONS) {
+      const path = o.href.split('?')[0];
+      expect(app, `${o.id} → ${path}`).toContain(`<Route path="${path}"`);
+    }
   });
   it('never counts duplicate or hidden completion keys', () => {
     const steps = workspaceGuideSteps('none', false);

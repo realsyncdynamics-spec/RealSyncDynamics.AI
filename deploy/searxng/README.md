@@ -18,7 +18,8 @@ bleibt unangetastet; die Dateien kommen nach `/opt/sync-searxng`.
 # 0) Ist-Stand: läuft schon ein Traefik (Ports 80/443)? Welche Projekte?
 docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
 docker compose ls
-# Erwartet: genau ein Traefik mit 0.0.0.0:80 und :443. Gibt es keinen, hier STOPP.
+# Erwartet: genau ein Traefik. Läuft er im Host-Netz (wie auf srv1622293), zeigt
+# docker ps keine Ports; dann prüfen: ss -ltnp | grep -E ":(80|443) ". Kein Traefik → STOPP.
 
 # Repo auf dem VPS finden (Pfad merken)
 REPO=$(dirname "$(find / -maxdepth 4 -type d -name .git -ipath '*realsyncdynamics*' 2>/dev/null | head -1)"); echo "$REPO"
@@ -30,18 +31,19 @@ mkdir -p /opt/sync-searxng
 git -C "$REPO" archive FETCH_HEAD deploy/searxng | tar -x -C /opt/sync-searxng --strip-components=2
 cd /opt/sync-searxng && ls -la
 
-# 2) Laufenden Traefik untersuchen: Netz, Resolver, Entrypoints
-TRAEFIK=$(docker ps --format '{{.Names}}' | grep -i traefik | head -1); echo "$TRAEFIK"
-docker inspect "$TRAEFIK" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}'
-docker inspect "$TRAEFIK" --format '{{join .Args "\n"}}' | grep -E 'certificatesresolvers\.[^.]+\.acme\.(httpchallenge|tlschallenge)|entrypoints\.[^.]+\.address'
-# Keine Ausgabe in der letzten Zeile? Dann steht es in einer Datei:
-# docker exec "$TRAEFIK" sh -c 'cat /etc/traefik/traefik.y*ml'
+# 2) Resolver und Entrypoint von einem FUNKTIONIERENDEN Router abschreiben
+#    (Traefik läuft auf srv1622293 separat unter /docker/traefik im Host-Netz;
+#     gemeinsames Netz: ollama-traefik_internal)
+grep -nE 'certificatesresolvers|entrypoints|network_mode' /docker/traefik/docker-compose.y*ml /docker/traefik/*.y*ml 2>/dev/null
+for c in $(docker ps -q); do docker inspect "$c" --format '{{.Name}}{{range $k,$v := .Config.Labels}}{{"\n  "}}{{$k}}={{$v}}{{end}}' | grep -E '^/|certresolver|entrypoints|traefik.docker.network'; done
+# Erwartet: Werte wie certresolver=<NAME> und entrypoints=<NAME> bei realsync.
+# Genau diese beiden Namen in Schritt 3 verwenden.
 
 # 3) .env anlegen (Werte aus Schritt 2 eintragen)
 cp .env.example .env && chmod 600 .env
-NET=<netz-aus-schritt-2>
+NET=ollama-traefik_internal
 RESOLVER=<resolver-name-aus-schritt-2>      # z. B. letsencrypt
-ENTRY=<https-entrypoint-aus-schritt-2>      # meist websecure
+ENTRY=<entrypoint-aus-schritt-2>           # der HTTPS-Entrypoint von realsync
 PASS=$(openssl rand -base64 32 | tr -d '/+=')
 HASH=$(docker run --rm httpd:2.4-alpine htpasswd -nbB sync-gateway "$PASS" | sed 's/\$/\$\$/g')
 sed -i "s|^SEARXNG_SECRET=.*|SEARXNG_SECRET=$(openssl rand -hex 32)|" .env

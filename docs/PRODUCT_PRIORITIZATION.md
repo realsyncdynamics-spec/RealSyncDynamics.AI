@@ -180,13 +180,18 @@ Steuerberatung). Handwerk ist eine Vorlage, keine Zielgruppen-Einschränkung.
 danach weitere Branchen“. Positionierung, Produktebenen und Leitplanken von K4
 bleiben gültig.
 
-**Vorläufige Voice-Zielwerte (Owner, 25.11.2026, ersetzen 0,18 € für Starter):**
+**Verbindliche Voice-Werte (Founder-Entscheidung 13.12.2026, ersetzen die
+vorläufigen K5-Zielwerte vom 25.11.2026 mit 500/1.200/2.500 Min. und
+Zusatzminuten 0,19/0,17/0,16 €):**
 
 | Paket | Monat | Inklusivminuten | Zusatzminute |
 |---|---|---|---|
-| Starter | 89 € | 500 | 0,19 € |
-| Professional | 199 € | 1.200 | 0,17 € |
-| Kanzlei / Praxis | 349 € | 2.500 | 0,16 € |
+| Starter | 89 € | 300 | keine (Fixpreis) |
+| Professional | 199 € | 1.000 | keine (Fixpreis) |
+| Kanzlei / Praxis | 349 € | 1.200 | keine (Fixpreis) |
+
+59 € / 150 Min. ist nur ein Kalkulationsentwurf. Gleiche Werte wie
+`tarife.json` im Repo vertical-voice-agent.
 
 Quelle im Code: `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS`.
 

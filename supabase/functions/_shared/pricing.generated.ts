@@ -3192,15 +3192,18 @@ export interface StandaloneVoiceOffer {
   bullets: readonly string[];
 }
 
-// K5 (Owner-Entscheidung 2026-11-25): vorläufige Zielwerte für Kontingent und
-// Zusatzminute, vorbehaltlich der Wirtschaftlichkeitsprüfung (Vollkosten,
-// Marge, Stressszenario) in `docs/pricing/voice-k5-kalkulation.md`.
+// Founder-Entscheidung 2026-12-13 (ersetzt die K5-Zielwerte vom 2026-11-25
+// mit 500/1.200/2.500 Min. und Zusatzminuten 0,19/0,17/0,16 €):
+// Starter 89 €/300 Min., Professional 199 €/1.000 Min., Kanzlei/Praxis
+// 349 €/1.200 Min., Fixpreis ohne Zusatzminuten (extraMinuteEur = null).
+// Gleiche Werte wie `tarife.json` im Repo vertical-voice-agent.
+// 59 €/150 Min. ist nur ein Kalkulationsentwurf und steht hier bewusst nicht.
 // Ohne `bullets` bleibt jedes Paket unfreigegeben (OFFER_NOT_RELEASED);
 // Checkout-Schalter und Stripe bleiben unverändert.
 export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
-  { id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: 500, extraMinuteEur: 0.19, bullets: [] },
-  { id: 'professional', name: 'Professional', monthlyEur: 199, availability: 'preview', monthlyMinutes: 1200, extraMinuteEur: 0.17, bullets: [] },
-  { id: 'kanzlei_praxis', name: 'Kanzlei / Praxis', monthlyEur: 349, availability: 'preview', monthlyMinutes: 2500, extraMinuteEur: 0.16, bullets: [] },
+  { id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: 300, extraMinuteEur: null, bullets: [] },
+  { id: 'professional', name: 'Professional', monthlyEur: 199, availability: 'preview', monthlyMinutes: 1000, extraMinuteEur: null, bullets: [] },
+  { id: 'kanzlei_praxis', name: 'Kanzlei / Praxis', monthlyEur: 349, availability: 'preview', monthlyMinutes: 1200, extraMinuteEur: null, bullets: [] },
 ];
 
 export function standaloneVoiceOfferById(id: string | null | undefined): StandaloneVoiceOffer | undefined {

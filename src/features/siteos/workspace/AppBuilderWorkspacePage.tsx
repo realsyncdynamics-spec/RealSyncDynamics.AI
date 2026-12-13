@@ -2,8 +2,8 @@
 //
 // Eine Site des Mandanten, adressiert über ihren Slug. Der Slug ist heute der
 // Identifikator: `siteos_blueprints` führt je (tenant_id, slug) eine
-// append-only Versionskette; `website_projects` ist leer und wird nirgends
-// verknüpft (gemessen 2026-09-07). Ein Projekt ist also die Kette.
+// append-only Versionskette. Ein `website_projects`-Eintrag entsteht erst
+// beim ersten Vorschau-Deploy über `siteos/project-bind` (`project_id`).
 //
 // Was diese Seite tut: den jüngsten Stand laden, den Block-Editor aus #1248
 // darauf setzen, Bearbeitungen als `PageEdit` an `siteos/edit` schicken,
@@ -14,9 +14,10 @@
 // `docs/product/app-builder-zielbild.md` §4.
 //
 // Was sie nicht tut: keinen Blueprint aus dem Browser speichern (die
-// Sicherheitsbasis aus #1248 bleibt), keinen ungeprüften Deploy und keinen
-// Production-Cutover aus dem Editor. Eine reale Cloudflare-Preview läuft
-// ausschließlich über den serverseitig bewerteten SiteOS-Publish-Pfad.
+// Sicherheitsbasis aus #1248 bleibt) und keinen ungeprüften Deploy. Vorschau
+// (`siteos/publish-preview`) und Production (`siteos/publish-production`)
+// laufen ausschließlich über den serverseitig bewerteten Publish-Pfad; der
+// Browser liefert nur Absicht und Bestätigung, nie Dateien oder Ziel.
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';

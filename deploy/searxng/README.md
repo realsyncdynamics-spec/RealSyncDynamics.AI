@@ -56,6 +56,11 @@ echo "Für Supabase-Secret AI_RESEARCH_SEARCH_AUTH sicher notieren: sync-gateway
 # 4) Prüfen und starten (nur dieser Container)
 docker compose config -q && docker compose up -d
 docker compose ps
+# Hash im Label prüfen: erwartet EINFACHE $ (sync-gateway:$2y$05$...).
+# Hinweis: `docker compose config` zeigt $ zur Anzeige verdoppelt, das ist normal;
+# maßgeblich ist docker inspect. In .env müssen die $ verdoppelt stehen (Schritt 3),
+# sonst ersetzt Compose Teile des Hashes ($abc… gilt als Variable).
+docker inspect sync-searxng --format '{{ index .Config.Labels "traefik.http.middlewares.sync-searxng-auth.basicauth.users" }}'
 docker logs "$TRAEFIK" 2>&1 | grep -iE 'sync-searxng|acme|search\.' | tail -20
 ```
 

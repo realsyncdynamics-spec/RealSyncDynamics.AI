@@ -297,11 +297,11 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
   '/': {
     title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
     description:
-      'Websites, KI-Agenten und Automatisierungen, die Ihrem Betrieb Arbeit abnehmen und Kunden schneller zum Ziel bringen. Berechtigungen, Regeln und Nachweise laufen mit. Einstieg mit dem kostenlosen Website-Check.',
+      'Unternehmenswebsite entwerfen, Chat-Assistenten vorbereiten oder die bestehende Website kostenlos prüfen. Entdecken Sie die Werkzeuge von Sync & AI und ihren aktuellen Produktstatus.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Ihre Ideen. In Bewegung. – Sync & AI',
+    ogTitle: 'Ihre Website. Ihr KI-Empfang. – Sync & AI',
     ogDescription:
-      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb – mit Kontrollschicht für Berechtigungen, Regeln und Nachweise. Betrieben in der EU.',
+      'Website-Entwurf, Chat-Assistent und kostenloser Website-Check: Finden Sie das passende Werkzeug für Ihren Betrieb. Verfügbarkeit und Produktstatus direkt im Überblick.',
     jsonLd: HOME_JSONLD,
   },
   '/design/landing-v2': {
@@ -368,9 +368,11 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     ],
   },
   '/claude-code-optimizer': {
-    title: 'Claude Code Optimizer — DSGVO- & AI-Act-Audit direkt im Code | RealSync Dynamics AI',
+    // 06.12.2026: an die Registry angeglichen (`cloud-code-optimizer`, Preview): Website-Audit
+    // mit Befunden; keine Repository-Analyse, keine Code-Fixes, keine Pull Requests.
+    title: 'Claude Code Optimizer — Website-Audit mit Befundübersicht | RealSync Dynamics AI',
     description:
-      'Der Claude Code Optimizer prüft Ihr Repository auf Datenschutz- und AI-Act-Verstöße, liefert einfügbaren Fix-Code und sichert jeden Merge als auditfähige Evidenz. Offene Beta: kostenlos bis 31.01.2027.',
+      'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten. Repository-Analyse und automatische Code-Korrekturen sind noch nicht verfügbar.',
     canonical: `${SITE_URL}/claude-code-optimizer`,
     jsonLd: breadcrumbs([
       { name: 'Home', url: '/' },
@@ -610,6 +612,12 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     title: 'Governance OS',
     description: 'Befunde, Zuständigkeiten und Freigaben verfolgen.',
     canonical: `${SITE_URL}/governance-os`,
+    noIndex: true,
+  },
+  '/claude-code-optimizer/ueberblick': {
+    title: 'Claude Code Optimizer — Überblick',
+    description: 'Schritt 1 des geführten Optimizer-Ablaufs: Überblick vor dem Website-Scan.',
+    canonical: `${SITE_URL}/claude-code-optimizer`,
     noIndex: true,
   },
   '/unternehmen': {

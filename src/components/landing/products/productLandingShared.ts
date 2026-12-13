@@ -2,11 +2,13 @@
  * Gemeinsame Grundlage der vier Produkt-Landingpages (Entwurf, Stand 19.11.2026).
  *
  * Website-Architektur laut Owner (19.11.2026): eine Unternehmensstartseite auf
- * `/` plus vier eigenständige Produktseiten unter der bestehenden Domain.
- * Alle vier sind als Entwurf gebaut (noindex): `/telefonassistent` (eigene Seite) und
+ * `/` plus vier eigenständige Produktseiten unter der bestehenden Domain, in
+ * derselben Reihenfolge wie der Produktkatalog der Startseite (Definition A,
+ * 21.11.2026): `/ki-bots` (eigene Seite, auch `/telefonassistent`) sowie
  * `/app-builder`, `/governance-os`, `/claude-code-optimizer` (ProductLanding.tsx).
- * Auf `/claude-code-optimizer` ersetzt die Landingpage die frühere Übersicht;
- * der Ablauf darunter (`/scan`, `/ergebnis`, `/anmelden`, `/bericht`) bleibt.
+ * Auf `/claude-code-optimizer` ersetzt die Landingpage seit 06.12.2026 die frühere
+ * Übersicht; diese liegt jetzt unter `/claude-code-optimizer/ueberblick`, der
+ * Ablauf darunter (`/scan`, `/ergebnis`, `/anmelden`, `/bericht`) bleibt.
  *
  * Quellen wie auf der Startseite v3:
  *   - Status  → src/product/implementation-status.ts (über registryStatus)
@@ -16,6 +18,7 @@
 import { tierById } from '../../../config/pricing';
 import type { ChannelId } from '@/shared/pricing';
 import { STATUS_TEXT, registryStatus } from '../v3/landingV3Data';
+import { PUBLIC_PRICING_VISIBLE } from '../../../config/public-pricing';
 
 export interface ProductPage {
   key: 'ki-bots' | 'landingpage-builder' | 'app-builder' | 'governance-os' | 'claude-code-optimizer';
@@ -29,11 +32,20 @@ export interface ProductPage {
 }
 
 export const PRODUCT_PAGES: readonly ProductPage[] = [
-  { key: 'ki-bots', name: 'Telefonassistent', plannedPath: '/telefonassistent', href: '/telefonassistent', built: true },
-  { key: 'landingpage-builder', name: 'Landingpage-Builder', plannedPath: '/landingpage-builder', href: '/landingpage-builder', built: true },
-  { key: 'app-builder', name: 'App-Builder', plannedPath: '/app-builder', href: '/app-builder', built: true },
+  { key: 'ki-bots', name: 'KI-Bots & Voice-Agenten', plannedPath: '/ki-bots', href: '/ki-bots', built: true },
+  { key: 'app-builder', name: 'App Builder', plannedPath: '/app-builder', href: '/app-builder', built: true },
   { key: 'governance-os', name: 'Governance OS', plannedPath: '/governance-os', href: '/governance-os', built: true },
+  { key: 'claude-code-optimizer', name: 'Claude Code Optimizer', plannedPath: '/claude-code-optimizer', href: '/claude-code-optimizer', built: true },
 ];
+
+/**
+ * Seiten ohne eigenen Navigationseintrag zeigen auf ihr Kernprodukt: Der
+ * Landingpage-Builder ist der Website-Modus des App Builders (Owner 21.11.2026,
+ * Definition A) und markiert darum den App Builder als aktuelle Seite.
+ */
+export function navProductKey(key: ProductPage['key']): ProductPage['key'] {
+  return key === 'landingpage-builder' ? 'app-builder' : key;
+}
 
 /** Statuslabel aus der Registry; `null`, wenn es keinen Eintrag gibt (dann kein Badge). */
 export function statusLabel(registryId: string): string | null {
@@ -64,4 +76,27 @@ export function planChannels(planId: 'starter' | 'growth' | 'agency' | 'enterpri
       ? `${CHANNEL_LABEL.voice} (${STATUS_TEXT[telephony]})`
       : CHANNEL_LABEL[c],
   );
+}
+
+export interface ProductLinkLike {
+  label: string;
+  to: string;
+}
+
+const SHOW_FLOW: ProductLinkLike = { label: 'So läuft es ab', to: '#ablauf' };
+
+/**
+ * Ersetzt Preis- und Kauf-Links, solange öffentliche Preispakete ausgeblendet
+ * sind (PUBLIC_PRICING_VISIBLE, Owner 03.12.2026): `/pricing…` führt zum Ablauf,
+ * `/checkout/…` zum bestehenden Produkteinstieg. Sichtbare Preise: unverändert.
+ */
+export function visibleLink<T extends ProductLinkLike>(
+  link: T,
+  entry: T | undefined,
+  pricingVisible: boolean = PUBLIC_PRICING_VISIBLE,
+): ProductLinkLike {
+  if (pricingVisible) return link;
+  if (link.to.startsWith('/pricing')) return SHOW_FLOW;
+  if (link.to.startsWith('/checkout/')) return entry ?? SHOW_FLOW;
+  return link;
 }

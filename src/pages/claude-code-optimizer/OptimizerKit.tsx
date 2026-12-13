@@ -31,7 +31,7 @@ export interface OptimizerStep {
 }
 
 export const OPTIMIZER_STEPS: OptimizerStep[] = [
-  { id: 'ueberblick', index: 1, label: 'Überblick',  path: `${OPTIMIZER_BASE}` },
+  { id: 'ueberblick', index: 1, label: 'Überblick',  path: `${OPTIMIZER_BASE}/ueberblick` },
   { id: 'scan',       index: 2, label: 'Scan',       path: `${OPTIMIZER_BASE}/scan` },
   { id: 'ergebnis',   index: 3, label: 'Ergebnis',   path: `${OPTIMIZER_BASE}/ergebnis` },
   { id: 'anmeldung',  index: 4, label: 'Anmeldung',  path: `${OPTIMIZER_BASE}/anmelden` },

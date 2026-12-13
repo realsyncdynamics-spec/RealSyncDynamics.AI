@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LandingV3 } from '../../src/pages/LandingV3';
 import {
   faqs, FEATURED_PRODUCTS, hasOwnProductPage, LOGIN_TO_DASHBOARD_HREF, NO_PAGE_NOTE,
@@ -16,6 +16,18 @@ import { IMPLEMENTATION_ITEMS } from '../../src/product/implementation-status';
 import { pricingTaxNote } from '../../shared/pricing';
 import { COMPANY } from '../../src/config/company';
 import { PUBLIC_PRICING_VISIBLE } from '../../src/config/public-pricing';
+import { requestFreeAudit, sendFreeAuditReportEmail } from '../../src/features/audit/freeAudit';
+
+// Inline-Scan: kein Netz im Test — derselbe Helfer wie auf /audit wird gemockt.
+vi.mock('../../src/features/audit/freeAudit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/features/audit/freeAudit')>()),
+  requestFreeAudit: vi.fn(),
+  sendFreeAuditReportEmail: vi.fn(),
+}));
+
+/** Fehler wie aus `postEdgeFunction` (`EdgeFunctionError`): Meldung, Status, Code. */
+const edgeError = (message: string, status: number, code: string) =>
+  Object.assign(new Error(message), { status, code });
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
@@ -70,7 +82,7 @@ describe('Startseite v3 — `/`', () => {
 
   it('rendert alle neun SYNC-Produkte, Voice als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Ideen. In Bewegung.');
+    expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Website. Ihr KI-Empfang.');
     for (const p of PRODUCTS) {
       fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
       expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('aria-selected', 'true');
@@ -137,6 +149,7 @@ describe('Startseite v3 — `/`', () => {
     const src = [
       'src/pages/LandingV3.tsx',
       'src/components/landing/v3/landingV3Data.ts',
+      'src/components/landing/v3/LandingInlineScan.tsx',
       'src/components/landing/v3/HeroStage.tsx',
       'src/components/landing/v3/SyncHeroStage.tsx',
     ]
@@ -170,17 +183,37 @@ describe('Startseite v3 — `/`', () => {
     expect(within(stage).getByRole('img', { name: /SYNC, der KI-Assistent/ })).toHaveAttribute('src', '/landing-v3/sync-still.jpg');
   });
 
-  it('Hero stellt SYNC als KI-Assistenten vor, ohne Hilfe-Versprechen', () => {
+  it('Hero erklärt das Angebot und kennzeichnet SYNC als KI-Assistenten', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const intro = screen.getByTestId('v3-sync-intro');
-    expect(intro).toHaveTextContent('Hallo, ich bin SYNC – der KI-Assistent von Sync & AI.');
+    expect(intro).toHaveTextContent('KI-Werkzeuge für Selbstständige und kleine Unternehmen');
     expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
     expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
   });
 
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Kostenlosen Check starten' })).toHaveAttribute('data-hero-cta', 'landing-v3');
+    const primary = screen.getAllByRole('link', { name: /^Website-Builder ansehen$/ })
+      .filter((link) => link.hasAttribute('data-hero-cta'));
+    expect(primary).toHaveLength(1);
+    expect(primary[0]).toHaveAttribute('data-hero-cta', 'landing-v3');
+  });
+
+  it('zeigt drei konkrete Einstiege mit echten Zielen und Status aus der Registry', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    const offers = screen.getByRole('group', { name: 'Das bekommen Sie bei Sync & AI' });
+    expect(within(offers).getAllByRole('link')).toHaveLength(3);
+    for (const [testId, key] of [['v3-hero-pages', 'pages'], ['v3-hero-voice', 'bots']]) {
+      const product = PRODUCTS.find((p) => p.key === key)!;
+      const offer = screen.getByTestId(testId!);
+      expect(offer).toHaveAttribute('href', product.href);
+      const status = productStatus(product);
+      if (status) expect(offer).toHaveTextContent(status.label);
+    }
+    expect(screen.getByTestId('v3-hero-voice')).toHaveTextContent('Telefonie: In Vorbereitung');
+    expect(screen.getByTestId('v3-hero-pages')).toHaveTextContent('Ihre Website erhält passende Schriften, fotografische Bildwelten und dezente Bewegung – abgestimmt auf Ihren Betrieb.');
+    expect(screen.getByTestId('v3-hero-check')).toHaveAttribute('href', '#start');
+    expect(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' })).toHaveAttribute('href', '#katalog');
   });
 });
 
@@ -188,7 +221,7 @@ describe('AP-02 Dachmarke Sync & AI', () => {
   it('Startseiten-Titel trägt die Dachmarke ohne zweiten Marken-Suffix', async () => {
     const { SEO_CONFIG } = await import('../../src/config/seo');
     expect(SEO_CONFIG['/'].title).toMatch(/\| Sync & AI$/);
-    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Ideen. In Bewegung. – Sync & AI');
+    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Website. Ihr KI-Empfang. – Sync & AI');
   });
 
   it('rechtliche Unternehmensbezeichnung bleibt unverändert', async () => {
@@ -240,5 +273,151 @@ describe('Datenschutz Anfrageformular 3D-Vorlagen', () => {
     expect(privacy).toContain('id="anfrage-3d-vorlagen"');
     expect(privacy).toContain('landingpages.realsyncdynamicsai.de');
     expect(privacy).toMatch(/Netlify \(USA/);
+  });
+
+  describe('Governance Scan inline in #start', () => {
+    const AUDIT_SEITE = 'AUDIT-SEITE';
+    const renderStart = () =>
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<LandingV3 />} />
+            <Route path="/audit" element={<div>{AUDIT_SEITE}</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    const fill = (site: string, email: string) => {
+      fireEvent.change(screen.getByLabelText('Ihre Website'), { target: { value: site } });
+      fireEvent.change(screen.getByLabelText('E-Mail für den Bericht'), { target: { value: email } });
+      fireEvent.click(screen.getByTestId('v3-scan-submit'));
+    };
+
+    it('scannt auf der Startseite und zeigt das Ergebnis dort, ohne nach /audit zu wechseln', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockResolvedValue({
+        audit_id: 'a1b2',
+        domain: 'muster.de',
+        score: 64,
+        severity: 'high',
+        issues: [
+          { id: 'i1', severity: 'low', title: 'Niedriger Befund', detail: '' },
+          { id: 'i2', severity: 'high', title: 'Kein Cookie-Banner vor Tracking', detail: '' },
+          { id: 'i3', severity: 'critical', title: 'Kein Impressum gefunden', detail: '' },
+        ],
+      });
+      vi.mocked(sendFreeAuditReportEmail).mockReset();
+      renderStart();
+      fill('https://www.Muster.de/kontakt', 'info@muster.de');
+
+      expect(requestFreeAudit).toHaveBeenCalledWith({
+        domain: 'muster.de',
+        email: 'info@muster.de',
+        marketingConsent: false,
+        honeypot: '',
+        source: 'landing-v3',
+      });
+      const result = await screen.findByTestId('v3-scan-result');
+      expect(within(result).getByTestId('v3-scan-score')).toHaveTextContent('64 / 100');
+      const risks = within(result).getAllByRole('listitem').map((li) => li.textContent);
+      expect(risks).toEqual(['Kritisch Kein Impressum gefunden', 'Hoch Kein Cookie-Banner vor Tracking']);
+      expect(within(result).getByTestId('v3-scan-report-link')).toHaveAttribute('href', '/audit/result/a1b2');
+      expect(sendFreeAuditReportEmail).toHaveBeenCalledWith('a1b2');
+      expect(screen.queryByText(AUDIT_SEITE)).toBeNull();
+    });
+
+    it('fragt E-Mail und optionale Einwilligung ab, Datenschutzhinweis bleibt', () => {
+      vi.mocked(requestFreeAudit).mockReset();
+      renderStart();
+      const consent = screen.getByTestId('v3-scan-consent');
+      expect(consent).not.toBeChecked();
+      expect(consent).toHaveAttribute('form', 'lv3-scan-form');
+      const privacy = screen.getByTestId('v3-scan-privacy');
+      expect(within(privacy).getByRole('link', { name: 'Datenschutzerklärung' })).toHaveAttribute('href', '/datenschutz');
+
+      fill('muster.de', '');
+      expect(screen.getByRole('alert')).toHaveTextContent('Bitte eine gültige E-Mail-Adresse');
+      fill('keine domain', 'info@muster.de');
+      expect(screen.getByRole('alert')).toHaveTextContent('Bitte eine Website-Adresse wie ihr-betrieb.de eingeben.');
+      expect(requestFreeAudit).not.toHaveBeenCalled();
+    });
+
+    it('übergibt die Einwilligung nur, wenn sie angehakt ist', () => {
+      vi.mocked(requestFreeAudit).mockReset().mockReturnValue(new Promise(() => {}));
+      renderStart();
+      fireEvent.click(screen.getByTestId('v3-scan-consent'));
+      fill('muster.de', 'info@muster.de');
+      expect(vi.mocked(requestFreeAudit).mock.calls[0]?.[0]).toMatchObject({ marketingConsent: true });
+      expect(screen.getByTestId('v3-scan-submit')).toBeDisabled();
+    });
+
+    it('/audit bleibt erreichbar: ausführlicher Ablauf mit Domain, Rückfall bei Serverfehler', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(
+        edgeError('Audit konnte nicht abgeschlossen werden. Bitte später erneut versuchen.', 500, 'INTERNAL'),
+      );
+      renderStart();
+      expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?source=landing-v3');
+      fill('muster.de', 'info@muster.de');
+      expect(screen.getByTestId('v3-scan-audit-link')).toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
+      const error = await screen.findByTestId('v3-scan-error');
+      expect(error).toHaveTextContent('Audit konnte nicht abgeschlossen werden.');
+      expect(within(error).getByRole('link', { name: 'Auf der Audit-Seite erneut versuchen' }))
+        .toHaveAttribute('href', '/audit?domain=muster.de&source=landing-v3');
+      expect(screen.getByTestId('v3-scan-audit-link').getAttribute('href')).not.toMatch(/email/);
+    });
+
+    it('Rate-Limit (429): deutscher Hinweis, kein Rückfall nach /audit (gleiches Limit)', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockRejectedValue(
+        edgeError('too many audits, retry later', 429, 'RATE_LIMITED'),
+      );
+      renderStart();
+      fill('muster.de', 'info@muster.de');
+      const error = await screen.findByTestId('v3-scan-error');
+      expect(error).toHaveTextContent('Zu viele Scans in kurzer Zeit. Bitte in einer Stunde erneut versuchen.');
+      expect(error).not.toHaveTextContent('too many');
+      expect(within(error).queryByRole('link')).toBeNull();
+    });
+
+    it('zeigt bei einer HTTP-Fehlerseite trotz gelieferten Scores keine Bewertung und versendet keinen Bericht', async () => {
+      vi.mocked(sendFreeAuditReportEmail).mockClear();
+      vi.mocked(requestFreeAudit).mockReset().mockResolvedValue({
+        audit_id: 'http-error', domain: 'unavailable.example', fetched_status: 503,
+        score: 88, severity: 'high', issues: [], coverage: 'full',
+      });
+      renderStart();
+      fill('unavailable.example', 'info@example.org');
+      const result = await screen.findByTestId('v3-scan-result');
+      expect(within(result).queryByTestId('v3-scan-score')).toBeNull();
+      expect(result).toHaveTextContent('HTTP 503');
+      expect(sendFreeAuditReportEmail).not.toHaveBeenCalled();
+    });
+
+    it('nicht erreichbare Seite (coverage failed): kein Score, kein „keine kritischen Befunde“', async () => {
+      vi.mocked(requestFreeAudit).mockReset().mockResolvedValue({
+        audit_id: 'f1',
+        domain: 'offline.de',
+        score: 92,
+        severity: 'info',
+        issues: [],
+        coverage: 'failed',
+        coverage_notice: null,
+      });
+      renderStart();
+      fill('offline.de', 'info@offline.de');
+      const result = await screen.findByTestId('v3-scan-result');
+      expect(within(result).queryByTestId('v3-scan-score')).toBeNull();
+      expect(result).not.toHaveTextContent('92');
+      expect(within(result).getByTestId('v3-scan-coverage')).toHaveTextContent('kein belastbares Scan-Ergebnis');
+      expect(result).not.toHaveTextContent('Befunde insgesamt');
+    });
+
+    it('Link „Zum ausführlichen Scan“ ist während des Scans gesperrt', () => {
+      vi.mocked(requestFreeAudit).mockReset().mockReturnValue(new Promise(() => {}));
+      renderStart();
+      fill('muster.de', 'info@muster.de');
+      const link = screen.getByTestId('v3-scan-audit-link');
+      expect(link).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(link);
+      expect(screen.queryByText(AUDIT_SEITE)).toBeNull();
+      expect(requestFreeAudit).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -27,3 +27,18 @@ for (const width of [390, 768, 1143]) {
     expect(new URL(page.url()).searchParams.get('next')).toBe('/build?kind=landing&vorlage=ignite');
   });
 }
+
+test('Startseite → interne Galerie → Builder behält die gewählte Vorlage bis zur Anmeldung', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const decline = page.getByTestId('consent-reject-all');
+  if (await decline.isVisible()) await decline.click();
+  await page.getByRole('link', { name: '3D-Landingpage-Vorlagen ansehen', exact: true }).click();
+  await expect(page).toHaveURL(/\/landingpages$/);
+  await page.locator('.rg-band [data-pick="aurum"]').click();
+  const start = page.locator('a[data-start]');
+  await expect(start).toHaveAttribute('href', '/build?kind=landing&vorlage=aurum');
+  await start.click();
+  await expect(page).toHaveURL(/\/welcome\?next=/);
+  expect(new URL(page.url()).searchParams.get('next')).toBe('/build?kind=landing&vorlage=aurum');
+});

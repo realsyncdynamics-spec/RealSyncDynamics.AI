@@ -37,6 +37,7 @@ html:has(.lv3)::-webkit-scrollbar-thumb:hover { background: #4b4b4b; }
 .lv3-skip { position: absolute; left: -9999px; top: 0; }
 .lv3-skip:focus { left: 16px; top: 16px; z-index: 100; padding: 12px 16px; background: var(--lv3-fg-1); color: var(--lv3-bg-0); border-radius: var(--lv3-radius); }
 
+.lv3-gallery-links a { text-decoration: underline; text-underline-offset: 3px; }
 .lv3-ribbon { margin: 0; padding: 10px var(--lv3-pad-x); background: var(--lv3-bg-2); font-size: 14px; text-align: center; }
 .lv3-ribbon a { font-weight: 600; }
 
@@ -330,9 +331,13 @@ a.lv3-card:hover { background: var(--lv3-bg-1); border-color: var(--lv3-fg-2); }
   .lv3-wheel-wrap { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
+  .lv3-nav { padding-block: 8px; gap: 4px 12px; justify-content: space-between; }
+  .lv3-nav .lv3-btn { padding-inline: 10px; }
+  .lv3-hero-copy { gap: 14px; }
+  .lv3-hero-copy .lv3-btn { width: 100%; }
   /* Product choices precede the decorative stage on phones. */
   .lv3-hero-grid { display: contents; }
-  .lv3-hero-copy { order: 1; padding: 28px var(--lv3-pad-x); }
+  .lv3-hero-copy { order: 1; padding: 18px var(--lv3-pad-x); }
   .lv3-hero-offers { order: 2; }
   .lv3-hero-visual { order: 3; width: auto; margin: 24px var(--lv3-pad-x) 0; }
   .lv3-scroll-cue { order: 4; }

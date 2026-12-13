@@ -164,12 +164,10 @@ export function LandingV3() {
             active={active}
             onSelect={(i) => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
           />
-          <p className="lv3-text" data-testid="v3-3d-vorlagen">
-            Beispiele für den Landingpage-Builder:{' '}
-            <a href="https://landingpages.realsyncdynamicsai.de" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>
-              3D-Landingpage-Vorlagen ansehen
-            </a>
-            <span aria-hidden="true"> →</span>
+          <p className="lv3-text lv3-gallery-links" data-testid="v3-3d-vorlagen">
+            <Link to="/landingpages">3D-Landingpage-Vorlagen ansehen</Link>
+            <span aria-hidden="true"> · </span>
+            <a href="https://landingpages.realsyncdynamicsai.de">Weitere externe Beispiele</a>
           </p>
         </section>
 

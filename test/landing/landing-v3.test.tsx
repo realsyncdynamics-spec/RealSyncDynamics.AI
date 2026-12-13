@@ -263,6 +263,8 @@ describe('AP-03 FEATURED_PRODUCTS und Planungsstand', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const row = screen.getByTestId('v3-3d-vorlagen');
     expect(within(row).getByRole('link', { name: '3D-Landingpage-Vorlagen ansehen' }))
+      .toHaveAttribute('href', '/landingpages');
+    expect(within(row).getByRole('link', { name: 'Weitere externe Beispiele' }))
       .toHaveAttribute('href', 'https://landingpages.realsyncdynamicsai.de');
   });
 });

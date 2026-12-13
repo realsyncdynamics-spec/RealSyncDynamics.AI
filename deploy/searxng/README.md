@@ -9,6 +9,12 @@ wie `deploy/ollama-traefik`. Der laufende Stack wird nicht verändert.
 - Zugriff nur mit BasicAuth, Limiter (20/min je IP) **vor** der BasicAuth
 - Suchmaschinen: nur qwant, startpage, mojeek (E-V1 Option A, `settings.yml`)
 
+## Kurzweg ohne git (srv1622293)
+
+`install.sh` legt alle Dateien per Heredoc unter `/opt/sync-searxng` an,
+erzeugt `.env` samt Passwort und prüft die Konfiguration, **ohne zu starten**.
+Danach: `cd /opt/sync-searxng && docker compose up -d`.
+
 ## Schritte auf dem VPS
 
 Alles in einem SSH-Terminal als root. Der Checkout von RealSyncDynamics.AI

@@ -90,6 +90,8 @@ function toFieldValue(shape: FieldShape, value: unknown): unknown {
         return Object.fromEntries(Object.entries(shape.item).map(([k, s]) => [k, toFieldValue(s, source[k])]));
       });
     }
+    case 'color':
+      return typeof value === 'string' ? value : '';
     case 'hero-media':
       // Das Bildfeld arbeitet mit dem Medienobjekt selbst (Platzhalter oder
       // generiertes Bild); `null`, wenn der Block keins führt.
@@ -154,9 +156,13 @@ function fieldUnchanged(shape: FieldShape, props: BlockProps, key: string): bool
   return JSON.stringify(props[key]) === JSON.stringify(stored);
 }
 
-/** IDs aus `blockId()` tragen ihre Art zwischen Doppelstrichen. */
+/**
+ * IDs aus `blockId()` tragen ihre Art zwischen Doppelstrichen. Arten dürfen
+ * Ziffern enthalten (`scene3d`) — sonst gälte jede gespeicherte Bühne beim
+ * Speichern als neuer Block.
+ */
 export function isStoredId(id: unknown): id is string {
-  return typeof id === 'string' && /^[a-z0-9-]+--[a-z-]+--\d+$/.test(id);
+  return typeof id === 'string' && /^[a-z0-9-]+--[a-z0-9-]+--\d+$/.test(id);
 }
 
 /**

@@ -18,6 +18,7 @@ import type {
 } from '../types.ts';
 import type { SiteBrief } from './brief.ts';
 import { getIndustryPreset } from './industries.ts';
+import { SCENE3D_WORLDS, scene3dWorldForIndustry } from './scene3d.ts';
 
 const EPOCH_ISO = new Date(0).toISOString();
 
@@ -256,6 +257,23 @@ export function buildBlock(
 
     case 'cta':
       return { ...base, content: { headline: 'Sprechen Sie uns an', href: contactPath(brief) } };
+
+    case 'scene3d': {
+      // Vorbelegung aus der Welt, die zur Branche passt. Farben bleiben leer
+      // (= Farben der Welt), bis ein Redakteur sie ändert.
+      const world = SCENE3D_WORLDS[scene3dWorldForIndustry(brief.industry)];
+      return {
+        ...base,
+        content: {
+          world: world.id,
+          eyebrow: world.defaults.eyebrow,
+          headline: world.defaults.headline,
+          subline: world.defaults.subline,
+          primaryCta: { label: world.defaults.ctaLabel, href: contactPath(brief) },
+          colors: { background: '', ink: '', accent: '' },
+        },
+      };
+    }
 
     case 'legal-text':
       // Rechtstexte werden nie generiert, sondern aus dem Legal-Modul der

@@ -12,10 +12,13 @@
 import type { ReactElement } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
 import { SITEOS_AI_IMAGE_ENABLED } from '../../../config/siteosAiImage';
+import { SITEOS_SCENE3D_ENABLED } from '../../../config/siteosScene3d';
 import {
   ADDABLE_KINDS,
   EDITABLE_CONTENT,
   FORM_FIELD_NAMES,
+  SCENE3D_WORLDS,
+  SCENE3D_WORLD_IDS,
   briefFromBlueprint,
   buildBlock,
   isPinnedKind,
@@ -28,6 +31,9 @@ import {
 import { blockToProps, propsToBlock, type BlockProps } from './blueprintPuckAdapter';
 import { BLOCK_WRAPPER_ATTR } from './editorCss';
 import { HeroImageField } from './HeroImageField';
+import { ColorField } from './scene3d/ColorField';
+import { Scene3dLive } from './scene3d/Scene3dLive';
+import { applyScene3dWorldSwitch } from './scene3d/worldSwitch';
 
 /** Was der Editor jedem Block beim Rendern mitgibt (Puck: `metadata`). */
 export interface CanvasMetadata {
@@ -58,6 +64,12 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   fields: 'Formularfelder',
   consentText: 'Einwilligungstext',
   media: 'Bild',
+  world: 'Welt (Vorlage)',
+  eyebrow: 'Kopfzeile',
+  colors: 'Farben',
+  background: 'Hintergrund',
+  ink: 'Text',
+  accent: 'Akzent',
 });
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -72,6 +84,8 @@ const EMPHASIS_LABELS: Readonly<Record<string, string>> = Object.freeze({
   '': 'Standard',
   compact: 'Kompakt',
   tall: 'Hoch',
+  // Welten der 3D-Bühne: Branche · Name aus dem Showcase.
+  ...Object.fromEntries(SCENE3D_WORLD_IDS.map((id) => [id, `${SCENE3D_WORLDS[id].label} · ${SCENE3D_WORLDS[id].name}`])),
 });
 
 function labelOf(key: string): string {
@@ -125,6 +139,15 @@ export function toPuckField(key: string, shape: FieldShape): Field {
           <HeroImageField value={value} onChange={onChange} readOnly={readOnly} />
         ),
       };
+    case 'color':
+      // Leer = Farbe der Vorlage; der Renderer erzwingt lesbaren Kontrast.
+      return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, readOnly }) => (
+          <ColorField label={label} value={typeof value === 'string' ? value : ''} onChange={onChange} readOnly={readOnly} />
+        ),
+      };
     case 'form-fields':
       return {
         type: 'array',
@@ -162,6 +185,11 @@ function BlockCanvas({ kind, props, metadata }: { kind: BlockKind; props: BlockP
   const html = renderBlockHtml(metadata.blueprint, block, heading);
   const wrapperProps = { [BLOCK_WRAPPER_ATTR]: kind } as Record<string, string>;
 
+  if (kind === 'scene3d') {
+    // Standbild wie ausgeliefert; die 3D-Szene kommt nur nachgeladen dazu.
+    return <Scene3dLive block={block} html={html} wrapperProps={wrapperProps} />;
+  }
+
   if (html === '') {
     // Der Renderer lässt leere Referenzlisten bewusst weg (§ 5 UWG). In der
     // Leinwand bleibt der Block sichtbar, damit klar ist, warum nichts
@@ -196,16 +224,30 @@ export function createSiteOsPuckConfig(blueprint: SiteBlueprint): Config<Record<
       fields: fieldsFor(kind),
       defaultProps: defaultProps as Omit<BlockProps, 'id'>,
       permissions: pinned ? { drag: false, delete: false, duplicate: false } : { duplicate: false },
+      // Weltwechsel der 3D-Bühne zieht unveränderte Vorbelegungen mit.
+      ...(kind === 'scene3d'
+        ? {
+            resolveData: (
+              data: { props: BlockProps },
+              params: { lastData?: { props?: Record<string, unknown> } | null },
+            ) => ({ props: applyScene3dWorldSwitch(params.lastData?.props, data.props) }),
+          }
+        : {}),
       render: ({ puck, ...props }) => (
         <BlockCanvas kind={kind} props={props as unknown as BlockProps} metadata={puck.metadata as CanvasMetadata} />
       ),
     }];
   })) as Config<Record<BlockKind, BlockProps>>['components'];
 
+  const addable = ADDABLE_KINDS.filter((k) => k !== 'scene3d');
+
   return {
     components,
     categories: {
-      inhalt: { title: 'Bausteine', components: [...ADDABLE_KINDS], defaultExpanded: true },
+      inhalt: { title: 'Bausteine', components: addable, defaultExpanded: true },
+      // Die 3D-Bühne erst mit Schalter einfügbar (siehe config/siteosScene3d).
+      // Gespeicherte Bühnen rendern und bearbeiten sich trotzdem.
+      vorlagen3d: { title: '3D-Vorlagen', components: ['scene3d'], defaultExpanded: true, visible: SITEOS_SCENE3D_ENABLED },
       // Angeheftete Blöcke lassen sich nicht einfügen — sie sind auf jeder
       // Seite genau einmal da (Navigation, Fuß) oder folgen dem Bauplan.
       fest: { title: 'Fest', components: kinds.filter((k) => !ADDABLE_KINDS.includes(k)), visible: false },

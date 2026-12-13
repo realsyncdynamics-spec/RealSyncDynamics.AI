@@ -46,6 +46,8 @@ export type BlockKind =
   | 'booking'
   | 'map'
   | 'cta'
+  /** 3D-Bühne nach Branchen-Welt (Standbild in der Auslieferung, siehe render/scene3d.ts). */
+  | 'scene3d'
   | 'legal-text'
   | 'ai-disclosure'
   | 'footer';

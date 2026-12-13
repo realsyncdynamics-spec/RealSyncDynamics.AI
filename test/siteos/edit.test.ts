@@ -197,7 +197,8 @@ describe('applyPageEdits — Redaktion ändert Inhalt, nicht Merkmale', () => {
 describe('Vokabular', () => {
   it('führt jeden Block-Typ genau einmal und hält Angeheftetes von Anlegbarem getrennt', () => {
     const kinds = Object.keys(EDITABLE_CONTENT);
-    expect(kinds).toHaveLength(15);
+    // 16 seit P1-02 (`scene3d`, 3D-Bühne).
+    expect(kinds).toHaveLength(16);
     for (const kind of PINNED_KINDS) expect(ADDABLE_KINDS).not.toContain(kind);
   });
 

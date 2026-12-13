@@ -99,6 +99,12 @@ function renderShell(initial = '/app/home', extra?: React.ReactNode) {
   );
 }
 
+// Seit #2633 liegt die Adresszeile im Seiten-OS: erst das Panel öffnen.
+function openWebsite() {
+  fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+}
+
 describe('GovernanceBrowserShell — Command Center', () => {
   beforeEach(() => {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
@@ -257,12 +263,6 @@ describe('GovernanceBrowserShell — Command Center', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
-  // Seit #2633 liegt die Adresszeile im Seiten-OS: erst das Panel öffnen.
-  const openWebsite = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Seiten-OS öffnen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
-  };
-
   // SYNC Browser (AP-01): externe Tabs bleiben neben dem Produkt-Tab offen.
   it('behält den externen Tab nach einem Modulwechsel und wechselt zurück', () => {
     renderShell('/app/home');
@@ -413,7 +413,7 @@ describe('GovernanceBrowserShell — Aufgaben-Tabs', () => {
 
   it('zeigt Programm- und externe Tabs in einer Leiste', () => {
     renderShell('/app/voice');
-    fireEvent.click(screen.getByRole('button', { name: 'Website öffnen' }));
+    openWebsite();
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
     expect(screen.getByTestId('sync-access-remote-1')).toHaveTextContent('SYNC: kein Zugriff');
 

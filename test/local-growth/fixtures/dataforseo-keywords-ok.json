@@ -1,0 +1,50 @@
+{
+  "_hinweis": "SYNTHETISCHE TESTDATEN – erfundene Werte, keine echte DataForSEO-Antwort, keine Marktdaten.",
+  "version": "0.1.test",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "time": "0.1 sec.",
+  "cost": 0.075,
+  "tasks_count": 1,
+  "tasks_error": 0,
+  "tasks": [
+    {
+      "id": "synthetic-task-kw-1",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.075,
+      "result_count": 2,
+      "result": [
+        {
+          "keyword": "entrümpelung testort",
+          "location_code": 1000001,
+          "language_code": "de",
+          "competition": "LOW",
+          "competition_index": 12,
+          "search_volume": 110,
+          "cpc": 1.5,
+          "low_top_of_page_bid": 0.4,
+          "high_top_of_page_bid": 2.1,
+          "monthly_searches": [
+            { "year": 2026, "month": 11, "search_volume": 90 },
+            { "year": 2026, "month": 10, "search_volume": 140 }
+          ]
+        },
+        {
+          "keyword": "haushaltsauflösung testort",
+          "location_code": 1000001,
+          "language_code": "de",
+          "competition": "HIGH",
+          "competition_index": 88,
+          "search_volume": 0,
+          "cpc": 3.2,
+          "low_top_of_page_bid": 1.1,
+          "high_top_of_page_bid": 4.4,
+          "monthly_searches": [
+            { "year": 2026, "month": 11, "search_volume": 0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

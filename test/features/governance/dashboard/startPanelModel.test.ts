@@ -106,7 +106,8 @@ describe('Dashboard-Verdrahtung', () => {
     expect(COMMAND).not.toContain('<TrialBanner');
     expect(COMMAND.indexOf('<CustomerStartPanel')).toBeLessThan(COMMAND.indexOf('<HandoffOverview'));
     expect(COMMAND).toContain('dashboard-details');
-    expect(COMMAND).toContain('open={!activeTenantId || startModel.complete}');
+    expect(COMMAND).not.toContain('open={!activeTenantId || startModel.complete}');
+    expect(COMMAND).toContain('dashboard-setup-details');
   });
 
   it('Startansicht hat genau eine Hauptaktion', () => {

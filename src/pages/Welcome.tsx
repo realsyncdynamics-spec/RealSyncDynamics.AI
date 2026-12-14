@@ -5,11 +5,12 @@ import {
   CheckCircle2, ArrowRight, Copy, Check, AlertTriangle, ArrowLeft, Loader2, Mail,
 } from 'lucide-react';
 import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
+import { isDefaultDashboardNext, resolvePostLoginDestination } from '../features/auth/postLoginDestination';
 import { Logo } from '../components/Logo';
 import { PhotorealEarthGlobe } from '../components/visual/PhotorealEarthGlobe';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { claimPendingAudit } from '../core/onboarding/claimAudit';
-import { welcomeReturnTarget } from '../core/onboarding/welcomeReturnTarget';
+import { welcomeOnboardingState } from '../core/onboarding/welcomeReturnTarget';
 import { claimPendingAuditWithStatus, type ClaimOutcome } from '../features/audit/pendingAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
@@ -94,10 +95,12 @@ export function Welcome() {
       const nextParam = safeInternalPath(
         new URLSearchParams(window.location.search).get('next'),
       );
-      if (nextParam) {
-        // Mit `?next=` verlässt die Person /welcome sofort; die Übernahme läuft
-        // hier im Hintergrund. Ohne `next` übernimmt die Mandanten-Auflösung
-        // unten — einmal und abgewartet, damit das Ziel zum Ausgang passt (#1865).
+      // Echter Rücksprung gewinnt sofort. `next` auf /app/dashboard (Beta-CTA)
+      // läuft durch die Onboarding-Prüfung unten (postLoginDestination.ts).
+      if (nextParam && !isDefaultDashboardNext(nextParam)) {
+        // Die Person verlässt /welcome sofort; die Übernahme läuft hier im
+        // Hintergrund. Sonst übernimmt die Mandanten-Auflösung unten — einmal
+        // und abgewartet, damit das Ziel zum Ausgang passt (#1865).
         void claimPendingAudit().catch(() => null);
         navigate(nextParam, { replace: true });
         return;
@@ -295,7 +298,7 @@ export function Welcome() {
         const nextParam = safeInternalPath(
           new URLSearchParams(window.location.search).get('next'),
         );
-        if (nextParam) {
+        if (nextParam && !isDefaultDashboardNext(nextParam)) {
           navigate(nextParam, { replace: true });
           return;
         }
@@ -313,18 +316,22 @@ export function Welcome() {
           return;
         }
 
-        const target = welcomeReturnTarget({
-          onboarded: !tenant || Boolean(tenant.onboarded_at),
+        // Offene Übernahme (#1865) zählt wie „nicht eingerichtet“ → /app/activation.
+        const onboarded = welcomeOnboardingState({
+          tenantOnboarded: tenant ? Boolean(tenant.onboarded_at) : null,
           claimOutcome: claimOutcomeRef.current,
         });
-        if (target === '/app/activation') {
-          navigate('/app/activation', { replace: true });
-          return;
-        }
-        navigate('/app/dashboard', { replace: true });
+        navigate(resolvePostLoginDestination(nextParam, onboarded), { replace: true });
       } catch {
         if (!cancelled && !sessionId) {
-          navigate('/app/dashboard', { replace: true });
+          const nextParam = safeInternalPath(
+            new URLSearchParams(window.location.search).get('next'),
+          );
+          const onboarded = welcomeOnboardingState({
+            tenantOnboarded: null,
+            claimOutcome: claimOutcomeRef.current,
+          });
+          navigate(resolvePostLoginDestination(nextParam, onboarded), { replace: true });
         }
       }
     })();

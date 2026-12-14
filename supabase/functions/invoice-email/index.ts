@@ -14,6 +14,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { requireServiceRole } from '../_shared/auth.ts';
 
 interface InvoiceRow {
   stripe_invoice_id: string;
@@ -43,6 +44,12 @@ Deno.serve(async (req) => {
   const preflight = handleOptions(req);
   if (preflight) return preflight;
   if (req.method !== 'POST') return jsonError(405, 'BAD_REQUEST', 'POST only');
+
+  // Sicherheitsbefund N3 (29.11.2026): Jeder mit gültigem JWT konnte für eine
+  // beliebige tenant_id Rechnungs-Mails auslösen. Einziger Aufrufer ist
+  // stripe-webhook, und der sendet bereits den Service-Role-Bearer.
+  const denied = requireServiceRole(req);
+  if (denied) return denied;
 
   let body: { stripe_invoice_id?: string; tenant_id?: string };
   try {

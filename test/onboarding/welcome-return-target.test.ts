@@ -9,8 +9,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   claimNeedsAttention,
-  welcomeReturnTarget,
+  welcomeOnboardingState,
 } from '../../src/core/onboarding/welcomeReturnTarget';
+import { resolvePostLoginDestination } from '../../src/features/auth/postLoginDestination';
 import type { ClaimOutcome } from '../../src/features/audit/pendingAudit';
 
 const failed = (code: string, retryable: boolean): ClaimOutcome =>
@@ -21,34 +22,47 @@ const claimed: ClaimOutcome = {
   result: { ok: true, already_claimed: false, audit_id: 'a', tenant_id: 't' },
 };
 
-describe('welcomeReturnTarget', () => {
+/** Ziel wie in Welcome.tsx: Einrichtungsstand → resolvePostLoginDestination. */
+const target = (
+  next: string | null,
+  tenantOnboarded: boolean | null,
+  claimOutcome: ClaimOutcome | null,
+) => resolvePostLoginDestination(next, welcomeOnboardingState({ tenantOnboarded, claimOutcome }));
+
+describe('welcomeOnboardingState + resolvePostLoginDestination', () => {
   it('nicht eingerichtet → /app/activation, unabhängig vom Claim', () => {
-    expect(welcomeReturnTarget({ onboarded: false, claimOutcome: null })).toBe('/app/activation');
-    expect(welcomeReturnTarget({ onboarded: false, claimOutcome: claimed })).toBe('/app/activation');
+    expect(target(null, false, null)).toBe('/app/activation');
+    expect(target(null, false, claimed)).toBe('/app/activation');
   });
 
   it('eingerichtet ohne offenen Bericht → /app/dashboard', () => {
-    expect(welcomeReturnTarget({ onboarded: true, claimOutcome: null })).toBe('/app/dashboard');
-    expect(welcomeReturnTarget({ onboarded: true, claimOutcome: { status: 'none' } })).toBe('/app/dashboard');
-    expect(welcomeReturnTarget({ onboarded: true, claimOutcome: claimed })).toBe('/app/dashboard');
+    expect(target(null, true, null)).toBe('/app/dashboard');
+    expect(target(null, true, { status: 'none' })).toBe('/app/dashboard');
+    expect(target(null, true, claimed)).toBe('/app/dashboard');
   });
 
   it('eingerichtet, mehrere Arbeitsbereiche → /app/activation (bewusste Auswahl)', () => {
-    expect(
-      welcomeReturnTarget({ onboarded: true, claimOutcome: failed('TENANT_SELECTION_REQUIRED', true) }),
-    ).toBe('/app/activation');
+    expect(target(null, true, failed('TENANT_SELECTION_REQUIRED', true))).toBe('/app/activation');
   });
 
   it('eingerichtet, E-Mail unbestätigt → /app/activation', () => {
-    expect(
-      welcomeReturnTarget({ onboarded: true, claimOutcome: failed('EMAIL_UNVERIFIED', true) }),
-    ).toBe('/app/activation');
+    expect(target(null, true, failed('EMAIL_UNVERIFIED', true))).toBe('/app/activation');
+  });
+
+  it('Mandant unbekannt, offene Übernahme → /app/activation', () => {
+    expect(target(null, null, failed('TENANT_SELECTION_REQUIRED', true))).toBe('/app/activation');
+    expect(target(null, null, null)).toBe('/app/dashboard');
+  });
+
+  it('Beta-CTA (next=/app/dashboard?beta=1) behält Parameter auch bei offener Übernahme', () => {
+    expect(target('/app/dashboard?beta=1&plan=growth', true, failed('EMAIL_UNVERIFIED', true))).toBe(
+      '/app/activation?beta=1&plan=growth',
+    );
+    expect(target('/app/dashboard?beta=1', true, claimed)).toBe('/app/dashboard?beta=1');
   });
 
   it('endgültiger Fehler (Notiz bereits entfernt) → /app/dashboard', () => {
-    expect(
-      welcomeReturnTarget({ onboarded: true, claimOutcome: failed('ALREADY_CLAIMED', false) }),
-    ).toBe('/app/dashboard');
+    expect(target(null, true, failed('ALREADY_CLAIMED', false))).toBe('/app/dashboard');
     expect(claimNeedsAttention(failed('NOT_FOUND', false))).toBe(false);
   });
 });
@@ -63,15 +77,17 @@ describe('Welcome.tsx — Übernahme vor der Weiterleitung', () => {
     expect(setTenantIdx).toBeGreaterThan(awaitIdx);
   });
 
-  it('wählt das Ziel über welcomeReturnTarget mit dem Claim-Ausgang', () => {
-    expect(src).toMatch(/welcomeReturnTarget\(\{[\s\S]*claimOutcome: claimOutcomeRef\.current/);
+  it('bestimmt den Einrichtungsstand mit dem Claim-Ausgang vor der Zielwahl', () => {
+    expect(src).toMatch(
+      /welcomeOnboardingState\(\{[\s\S]*claimOutcome: claimOutcomeRef\.current[\s\S]*resolvePostLoginDestination\(nextParam, onboarded\)/,
+    );
   });
 
   it('claimt ohne next nicht doppelt im Hintergrund', () => {
     const fireAndForget = src.match(/void claimPendingAudit\(\)\.catch/g) ?? [];
     expect(fireAndForget).toHaveLength(1);
     const idx = src.indexOf('void claimPendingAudit().catch');
-    const nextGuard = src.lastIndexOf('if (nextParam)', idx);
+    const nextGuard = src.lastIndexOf('if (nextParam && !isDefaultDashboardNext(nextParam))', idx);
     expect(nextGuard).toBeGreaterThan(-1);
     expect(idx - nextGuard).toBeLessThan(400);
   });

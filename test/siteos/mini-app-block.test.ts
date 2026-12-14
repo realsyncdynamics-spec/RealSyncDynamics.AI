@@ -72,6 +72,12 @@ const SAMPLES: Record<string, Array<Record<string, unknown>>> = {
   ],
 };
 
+/** Inhalte der Inline-Skripte einer Seite, gelesen mit dem HTML-Parser (jsdom). */
+function inlineScripts(html: string): string[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return Array.from(doc.querySelectorAll('script:not([src])')).map((el) => el.textContent ?? '');
+}
+
 function baseBlueprint(): SiteBlueprint {
   const brief = parseBrief('Erstelle eine Website für einen Malerbetrieb in Köln.');
   return synthesizeBlueprint(brief, { model: 'test-model', createdAt: '2026-12-14T08:00:00.000Z' });
@@ -181,9 +187,61 @@ describe('B6 Skript', () => {
   it('ist gültiges JavaScript', () => {
     const { bp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
     const html = renderPage(bp, bp.pages[0]);
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-    const mini = scripts.find((s) => s.includes('rsdMiniEval'));
+    const mini = inlineScripts(html).find((s) => s.includes('rsdMiniEval'));
     expect(mini).toBeDefined();
     expect(() => new Function(mini as string)).not.toThrow();
+  });
+});
+
+describe('B7 Übernahme in die Anfrage', () => {
+  it('findet das Nachrichtenfeld des Kontaktformulars (input oder textarea)', () => {
+    const { bp: withApp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const page = withApp.pages[0];
+    const contact = buildBlock('contact-form', 8, page.path, briefFromBlueprint(withApp), false);
+    contact.content = { ...contact.content, fields: ['name', 'email', 'message'] };
+    const bp = { ...withApp, pages: [{ ...page, blocks: [...page.blocks, contact] }, ...withApp.pages.slice(1)] };
+    const html = renderPage(bp, bp.pages[0]);
+    // Das Kontaktformular liefert `message` als <input> (renderForm).
+    expect(html).toMatch(/<input[^>]*name="message"/);
+    expect(html).toContain('textarea[name=message],input[name=message]');
+  });
+});
+
+describe('B8 Seite im DOM (jsdom)', () => {
+  it('rechnet bei Eingabe und übernimmt das Ergebnis per Klick in die Anfrage', () => {
+    const { bp: withApp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const page = withApp.pages[0];
+    const contact = buildBlock('contact-form', 8, page.path, briefFromBlueprint(withApp), false);
+    contact.content = { ...contact.content, fields: ['name', 'email', 'message'] };
+    const bp = { ...withApp, pages: [{ ...page, blocks: [...page.blocks, contact] }, ...withApp.pages.slice(1)] };
+    const html = renderPage(bp, bp.pages[0]);
+    // Seite mit dem HTML-Parser lesen (kein Regex): Skripte entnehmen, Rumpf ohne Skripte einsetzen.
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const script = inlineScripts(html).find((s) => s.includes('rsdMiniEval'));
+    parsed.querySelectorAll('script').forEach((el) => el.remove());
+    document.body.replaceChildren(...Array.from(parsed.body.childNodes).map((n) => document.importNode(n, true)));
+    new Function(script as string)();
+
+    const box = document.querySelector('[data-mini-app]') as HTMLElement;
+    const form = box.querySelector('[data-mini-app-form]') as HTMLFormElement;
+    const set = (name: string, value: string) => {
+      (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value = value;
+    };
+    set('stunden', '8');
+    set('stundensatz', '65');
+    set('material', '230,50');
+    set('km', '30');
+    set('km_satz', '0,30');
+    set('zuschlag', '15');
+    set('ust', 'regel');
+    form.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(box.querySelector('[data-mini-app-output]')?.textContent).toBe('1.039,38 €');
+    const button = box.querySelector('[data-mini-app-transfer]') as HTMLButtonElement;
+    expect(button.hidden).toBe(false);
+    button.click();
+    const message = document.querySelector('input[name=message]') as HTMLInputElement;
+    expect(message.value).toContain('Angebotsrechner Handwerk (eigene Angaben, unverbindlich):');
+    expect(message.value).toContain('Richtpreis gesamt: 1.039,38 €');
   });
 });

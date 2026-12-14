@@ -23,15 +23,28 @@ function lines(result: ReturnType<typeof evaluateMiniApp>): Record<string, strin
 
 describe('T1/T2 Materialrechner', () => {
   it('rechnet Verschnitt und rundet auf ganze Gebinde auf', () => {
-    // 42,5 m² × 0,15 = 6,375 ⇒ 6,38; +10 % ⇒ 7,02; Gebinde 2,5 ⇒ 7,5 ⇒ 3 Stück × 39,90 €
+    // 42,5 m² × 0,15 = 6,375 (Anzeige 6,38); +10 % = 7,0125 (Anzeige 7,01, ohne
+    // Zwischenrundung); Gebinde 2,5 ⇒ 7,5 ⇒ 3 Stück × 39,90 €
     const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '42,5', verbrauch: '0,15', gebinde: '2,5', preis_gebinde: '39,90' }));
-    expect(out).toMatchObject({ grundbedarf: '6,38', bedarf: '7,02', anzahl: '3 Stück', kosten: '119,70 €' });
+    expect(out).toMatchObject({ grundbedarf: '6,38', bedarf: '7,01', anzahl: '3 Stück', kosten: '119,70 €' });
   });
 
   it('braucht bei genau passender Menge kein zusätzliches Gebinde', () => {
     const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: 10, verbrauch: 1, verschnitt: 0, gebinde: 5 }));
     expect(out.anzahl).toBe('2 Stück');
     expect(out.kosten).toBe('0,00 €');
+  });
+
+  it('rundet vor dem Aufrunden auf Gebinde nicht ab (Bedarf knapp über einem Vielfachen)', () => {
+    // 10,01 m² × 0,1 = 1,001 ⇒ zwei Gebinde à 1, nicht eins.
+    const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '10,01', verbrauch: '0,1', verschnitt: 0, gebinde: 1, preis_gebinde: 20 }));
+    expect(out.anzahl).toBe('2 Stück');
+    expect(out.kosten).toBe('40,00 €');
+  });
+
+  it('kleine Mengen ergeben mindestens ein Gebinde', () => {
+    const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '0,01', verbrauch: '0,01', verschnitt: 0, gebinde: 5 }));
+    expect(out.anzahl).toBe('1 Stück');
   });
 
   it('lehnt Gebindeinhalt 0 ab', () => {

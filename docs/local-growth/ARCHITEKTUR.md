@@ -42,4 +42,4 @@ Wert `NULL` + `state = 'unknown'` statt 0 (gleiche Regel wie `types.ts`).
 ## Agenten
 
 Zuständigkeit: ATLAS (externe Recherche), MIRA (SEO), REA (Umsetzung),
-NOVA (Governance-Gates), DATA (Wirtschaftlichkeit). Skills: `.claude/skills/{nischenfinder,standortanalyse,serp-analyse,seitenplaner,microsite-bauer,local-seo-audit,microsite-expansion,partnerfinder,lead-management,rank-and-rent,revenue-analyse}`.
+NOVA (Governance-Gates), DATA (Wirtschaftlichkeit). Skills: `.claude/skills/lg-{nischenfinder,standortanalyse,serp-analyse,seitenplaner,microsite-bauer,local-seo-audit,microsite-expansion,partnerfinder,lead-management,rank-and-rent,revenue-analyse}` (Präfix `lg-` = gezielte Ausnahme in `.gitignore`; `aios-*` bleibt dem AI-OS-Register `packages/ai-os-core/src/skills.ts` vorbehalten).

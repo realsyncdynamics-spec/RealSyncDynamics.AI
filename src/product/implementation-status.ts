@@ -336,6 +336,19 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: false,
   },
   {
+    id: 'sync-research-mode',
+    name: 'SYNC Research — Recherche mit Quellen',
+    status: 'coming-soon',
+    group: 'runtime',
+    description:
+      'Modus „Research“ im SYNC-Eingabefeld ist sichtbar, aber gesperrt: Es ist keine Websuche angebunden, Ergebnisse mit Quellenpflicht gibt es noch nicht. Einbau später als Operation im bestehenden ai-gateway (keine neue Edge Function).',
+    evidence: [
+      'src/components/governance-os/syncModes.ts',
+      'src/components/governance-os/SyncComposer.tsx',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'creative-studio',
     name: 'AI Creative Studio — Bild und Video',
     status: 'coming-soon',
@@ -826,6 +839,20 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     showOnRoadmap: true,
   },
   {
+    id: 'agent-os-api',
+    name: 'Agent OS API',
+    status: 'preview',
+    group: 'runtime',
+    description:
+      'API-Schlüssel und Einrichtung für kontrollierte Agentenausführung über die API unter /app/keys und /app/api/*; nur angemeldet, Zugriff über Entitlement api.access. Nicht öffentlich beworben.',
+    route: '/app/keys',
+    evidence: [
+      'src/App.tsx#/app/keys',
+      'src/App.tsx#/app/api/setup',
+    ],
+    showOnRoadmap: false,
+  },
+  {
     id: 'operations-inventory',
     name: 'Lager (Operations)',
     status: 'preview',
@@ -852,6 +879,64 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'supabase/migrations/20260518000000_tax_evidence_runtime.sql',
       'test/features/finance/evidenceExport.test.ts',
     ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'sync-pages-inbox',
+    name: 'SYNC Pages — Anfragen-Inbox',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Formulare veröffentlichter Seiten (Kontakt, Terminwunsch) senden an die Edge Function `site-inbox`; Mandant/Projekt nur serverseitig aus dem Site-Schlüssel, Turnstile Pflicht (ohne Secret abgelehnt), Honeypot, Größen- und Rate-Limits, Einwilligung laut veröffentlichtem Blueprint. Liste unter /app/anfragen. Noch nicht in Betrieb: Migration nicht angewendet, Function nicht deployt, Turnstile-Schlüssel nicht gesetzt; keine E-Mail-Benachrichtigung (Mailweg offen).',
+    route: '/app/anfragen',
+    evidence: [
+      'supabase/functions/site-inbox/handler.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'supabase/migrations/20261207150500_site_inbox.sql',
+      'packages/siteos-core/src/render/renderer.ts',
+      'src/features/site-inbox/SiteInboxView.tsx',
+      'test/edge/site-inbox.test.ts',
+      'test/siteos/render-inbox-form.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'sync-pages-price-calculator',
+    name: 'SYNC Pages — Preisrechner',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Baustein „Preisrechner" im Block-Editor: Betrieb pflegt Leistungen, Einheit und Preisspanne je Einheit; Besucher sehen einen Richtpreis mit festem Hinweis „Unverbindliche Schätzung". Anfragen laufen über denselben Eingang wie Kontaktformulare (`site-inbox`); der Richtpreis wird serverseitig aus dem veröffentlichten Blueprint neu berechnet. Optionale KI-Einleitung nur über `ai-gateway`, auf der Website als „KI-formuliert" gekennzeichnet. Noch nicht in Betrieb: hängt an der Inbetriebnahme des Anfragen-Eingangs (Migration, Deploy, Turnstile); kein Ende-zu-Ende-Test auf einer pages.dev-Seite.',
+    route: '/app/anfragen',
+    evidence: [
+      'packages/siteos-core/src/blueprint/price-calculator.ts',
+      'packages/siteos-core/src/render/renderer.ts',
+      'packages/siteos-core/src/blueprint/edit.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'src/features/siteos/editor/AiTextField.tsx',
+      'test/siteos/price-calculator.test.ts',
+      'test/edge/site-inbox-price-calculator.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'local-growth-engine',
+    name: 'SYNC Local Growth Engine',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden: DataForSEO-Adapter (Keywords Data, SERP) implementiert und mit Mock-Transport getestet, aber nicht produktiv angebunden (keine Zugangsdaten, kein Budget freigegeben, keine Edge Function). Keine Datenbank, keine Microsites, keine Leads.',
+    route: '/app/local-growth',
+    evidence: [
+      'src/features/local-growth/LocalGrowthPage.tsx',
+      'src/lib/local-growth/scoring.ts',
+      'src/lib/local-growth/economics.ts',
+      'test/local-growth/local-growth.test.ts',
+      'src/lib/local-growth/providers/dataforseo.ts',
+      'test/local-growth/dataforseo-adapter.test.ts',
+      'docs/local-growth/IST_ZUSTAND.md',
+    ],
+    showOnPlatform: false,
     showOnRoadmap: false,
   },
 ] as const;

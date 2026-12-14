@@ -19,6 +19,10 @@ on:
         description: 'Comma-separated existing slugs, maximum 12; required when deploy_functions=true'
         type: string
         default: ''
+      new_function_slots:
+        description: 'Ausnahme (Einzel-Freigabe): neue, noch nicht deployte Slugs, kommagetrennt, max 2, jeder auch in function_names'
+        type: string
+        default: ''
       push_migrations:
         description: 'Explicitly apply database migrations? Requires separate production approval.'
         type: boolean
@@ -173,6 +177,7 @@ jobs:
         env:
           REQUESTED_FUNCTIONS: ${{ inputs.function_names }}
           DEPLOY_FUNCTIONS: ${{ inputs.deploy_functions }}
+          NEW_SLOTS: ${{ inputs.new_function_slots }}
           PUSH_BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
@@ -180,6 +185,7 @@ jobs:
           ok=0
           failed=""
           functions=()
+          new_slots=""
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             # Dispatch is explicit, bounded and never infers a full redeploy.
@@ -211,6 +217,13 @@ jobs:
             if [ "${#functions[@]}" -gt 12 ]; then
               echo "::error::Mehr als 12 Functions: separaten Batch- und Rollback-Plan prüfen."
               exit 1
+            fi
+            # Ausnahme für neue Slots: nur per manuellem Dispatch, nur benannte Slugs,
+            # Prüfung (Teilmenge, max 2, Kapazität) in check-live-edge-scope.mjs.
+            new_slots="${NEW_SLOTS//[[:space:]]/}"
+            if [ -n "$new_slots" ]; then
+              echo "::warning::Neue Edge-Function-Slots angefordert: $new_slots"
+              echo "- neue Slots (Einzel-Freigabe): $new_slots" >> "$GITHUB_STEP_SUMMARY"
             fi
           else
             # Changed _shared files must never imply redeploy-all. Static
@@ -244,7 +257,16 @@ jobs:
             echo "::error::Live Edge Function Inventar nicht lesbar; Deploy gestoppt."
             exit 1
           fi
-          if ! node scripts/ops/check-live-edge-scope.mjs "$targets_file" "$live_inventory"; then
+          scope_args=("$targets_file" "$live_inventory")
+          if [ -n "$new_slots" ]; then
+            max_total="$(sed -n 's/^export const EDGE_FUNCTIONS_OBSERVED_MAX = \([0-9][0-9]*\);$/\1/p' src/config/production-edge-functions.ts)"
+            if [ -z "$max_total" ]; then
+              echo "::error::EDGE_FUNCTIONS_OBSERVED_MAX nicht lesbar; keine neuen Slots."
+              exit 1
+            fi
+            scope_args+=("$new_slots" "$max_total")
+          fi
+          if ! node scripts/ops/check-live-edge-scope.mjs "${scope_args[@]}"; then
             echo "::error::Function fehlt live oder ist nicht ACTIVE; kein Deployment neuer Slots ohne Einzel-Freigabe."
             exit 1
           fi

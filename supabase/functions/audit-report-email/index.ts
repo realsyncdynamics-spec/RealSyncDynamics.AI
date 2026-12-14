@@ -24,6 +24,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { decideSend } from './gate.ts';
+import { isUnassessableAudit } from '../_shared/scan-coverage.ts';
 
 const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
 
@@ -44,6 +45,7 @@ interface AuditRow {
   score: number;
   severity: string;
   issues: Issue[];
+  fetched_status: number | null;
   email_sent_at: string | null;
   created_at: string;
 }
@@ -78,6 +80,13 @@ Deno.serve(async (req) => {
 
   if (audit.email_sent_at) {
     return jsonResponse({ ok: true, skipped: 'already_sent', sent_at: audit.email_sent_at }, 200, corsHeaders);
+  }
+
+  // Nicht auswertbar (Seite nicht geladen, Fehlerseite, nur JS-Geruest): Es
+  // gibt keinen Score. Eine Mail „Score 88/100“ fuer eine Domain, die es
+  // nicht gibt, waere eine falsche Entwarnung (siehe PR #2589).
+  if (isUnassessableAudit(audit)) {
+    return jsonResponse({ ok: true, skipped: 'not_assessable' }, 200, corsHeaders);
   }
 
   // Mandanten- und Optimizer-Scans speichern email = '' (keine Adresse).

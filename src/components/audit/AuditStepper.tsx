@@ -1,3 +1,5 @@
+import { ScanUnavailable } from './ScanUnavailable';
+import { assessAuditResult, type ScanAssessmentInput } from '../../features/audit/scanAssessment';
 import { showsNetPriceLabel } from '@/shared/pricing';
 /**
  * Free Audit — Stepper aus dem Governance-OS-Handoff v2 (§ 3).
@@ -37,7 +39,7 @@ export interface AuditStepperIssue {
   paragraph_ref?: string;
 }
 
-export interface AuditStepperReport {
+export interface AuditStepperReport extends ScanAssessmentInput {
   domain: string;
   score: number;
   issues: AuditStepperIssue[];
@@ -239,6 +241,7 @@ export function AuditStepper({
   };
 
   const done = Boolean(report);
+  const assessment = report ? assessAuditResult(report) : null;
   const log: HandoffKey[] = started ? ['runStart', 'runRequest', 'runWaiting'] : [];
   if (started && report) log.push('runDone');
   if (started && error && !running) log.push('runFailed');
@@ -297,6 +300,12 @@ export function AuditStepper({
                 </div>
               )}
             </>
+          )}
+
+          {step > 0 && step < 4 && started && (
+            <button type="button" className="rs-btn rs-btn--outline rs-btn--h44" onClick={reveal} data-testid="audit-skip-questions">
+              {lang === 'de' ? 'Direkt zum Scan-Ergebnis' : 'Go straight to scan result'}
+            </button>
           )}
 
           {step === 0 && (
@@ -500,7 +509,11 @@ export function AuditStepper({
             </div>
           )}
 
-          {step === 4 && report && (
+          {step === 4 && report && assessment && !assessment.assessable && (
+            <ScanUnavailable assessment={assessment} domain={report.domain} onRetry={newScan} />
+          )}
+
+          {step === 4 && report && assessment?.assessable && (
             <div data-testid="audit-result">
               <h2 className="rs-audit__q">{t('scoreLabel')}</h2>
               <p className="rs-audit__hint">{t('scoreSource', { domain: report.domain })}</p>

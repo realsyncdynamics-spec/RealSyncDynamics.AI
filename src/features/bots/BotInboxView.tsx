@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Inbox, CalendarClock, ShoppingCart, MessageSquare } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
@@ -38,7 +38,10 @@ function money(value: number, currency: string): string {
 
 function BotInboxInner() {
   const { activeTenantId } = useTenant();
-  const [tab, setTab] = useState<Tab>('conversations');
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get('tab');
+  const tab: Tab = rawTab === 'appointments' || rawTab === 'orders' ? rawTab : 'conversations';
+  const setTab = (next: Tab) => setParams((previous) => { const updated = new URLSearchParams(previous); updated.set('tab', next); return updated; });
 
   return (
     <div className="min-h-screen bg-obsidian-950 text-titanium-100">

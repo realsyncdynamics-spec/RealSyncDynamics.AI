@@ -3,6 +3,8 @@
 // Unterstützt zwei Modi:
 //
 //  A) Twilio (application/x-www-form-urlencoded)
+//     Abschaltbar per VOICE_TWILIO_GATHER_DISABLED=true (neue Anrufe → Reject,
+//     laufende zu Ende, Abrechnung bleibt) — _shared/twilio-gather-switch.ts.
 //     Antwortet mit TwiML. Beim ersten Hit (kein SpeechResult) wird der
 //     Greeting gesprochen und per <Gather input="speech"> auf Spracheingabe
 //     gewartet; das action-Attribut zeigt zurück auf diesen Webhook. Bei
@@ -64,6 +66,7 @@ import { enforceBotMessage } from '../_shared/pdp/botmessage.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
 import { verifyTwilioSignature } from '../_shared/twilio-signature.ts';
 import { resolveVoiceNumberBinding } from '../_shared/voice-number-binding.ts';
+import { isTwilioGatherDisabled, twilioGatherDecision } from '../_shared/twilio-gather-switch.ts';
 import { runRestaurantConversationTurn } from '../_shared/restaurant-conversation.ts';
 import {
   TWILIO_TERMINAL_STATUSES, createBotAiBudgetGuard, planSecondsFromEntitlement,
@@ -84,6 +87,8 @@ const TWILIO_AUTH_TOKEN = Deno.env.get('TWILIO_AUTH_TOKEN');
 // Öffentliche URL dieser Function, exakt wie bei Twilio hinterlegt (ohne
 // Query). req.url ist hinter dem Supabase-Gateway nicht die signierte URL.
 const TWILIO_WEBHOOK_URL = Deno.env.get('TWILIO_WEBHOOK_URL');
+// Stilllegung zugunsten des Voice-Gateways (_shared/twilio-gather-switch.ts).
+const TWILIO_GATHER_DISABLED = isTwilioGatherDisabled(Deno.env.get('VOICE_TWILIO_GATHER_DISABLED'));
 
 if (!TWILIO_AUTH_TOKEN || !TWILIO_WEBHOOK_URL) {
   console.error(JSON.stringify({
@@ -338,6 +343,12 @@ Deno.serve(async (req) => {
           await meterMinutes(admin, { tenant_id: tenantId, id: binding.bot_id }, callDuration, callSid);
         }
         return twiml('');
+      }
+
+      // Pfad stillgelegt: neue Anrufe nicht annehmen, laufende zu Ende führen.
+      if (twilioGatherDecision(TWILIO_GATHER_DISABLED, speech) === 'reject_new_call') {
+        console.error(JSON.stringify({ level: 'info', scope: 'bot_voice_twilio_gather_disabled', tenant_id: tenantId }));
+        return rejectCall();
       }
 
       let bot: BotRow;

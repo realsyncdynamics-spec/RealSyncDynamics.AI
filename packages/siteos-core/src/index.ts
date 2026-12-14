@@ -42,3 +42,6 @@ export { buildSiteFromPrompt } from './pipeline.ts';
 
 // Rebuild-Workflow (bestehende Website → gestalteter Neubau mit Nachweisen).
 export * from './rebuild/index.ts';
+
+// Mini-App-Vorlagen (MA-02): Eingaben → Rechenschritte → Ergebnis, ohne Code.
+export * from './mini-apps/index.ts';

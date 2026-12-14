@@ -7,14 +7,16 @@
 //                          gespeichert, Freigabe verbraucht
 //   revoke_sync_action   → offene Freigabe widerrufen
 //
-// Eingeschaltet nur mit VITE_SYNC_ACTION_SERVER_BINDING=on, und erst nachdem
-// die Migration angewendet ist. Ist der Schalter an, gibt es keinen Rückweg
-// über das direkte Speichern (fail-closed).
+// Standardmäßig AN (Migration seit 08.12.2026 in Prod, Freigabe Dominik
+// 14.12.2026). Nur VITE_SYNC_ACTION_SERVER_BINDING=off (oder false/0) schaltet
+// zurück auf direktes Speichern – als Notschalter, falls die RPCs ausfallen.
+// Ist die Bindung an, gibt es keinen Rückweg über das direkte Speichern
+// (fail-closed).
 import type { SyncActionRequest } from './syncAction';
 
 export function serverBindingEnabled(): boolean {
   const raw = (import.meta.env?.VITE_SYNC_ACTION_SERVER_BINDING ?? '').toString().trim().toLowerCase();
-  return raw === 'on' || raw === 'true' || raw === '1';
+  return !(raw === 'off' || raw === 'false' || raw === '0');
 }
 
 /** Minimale Schnittstelle des Supabase-Clients, damit Tests ihn ersetzen können. */

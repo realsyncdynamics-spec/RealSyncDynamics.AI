@@ -13,6 +13,12 @@ export type ProviderLocation =
   /** z. B. "Erfurt,Thuringia,Germany" (Schreibweise des Providers). */
   | { kind: 'name'; name: string };
 
+/** Standort: entweder Provider-Location-Code ODER Name — nie beides. */
+export type ProviderLocation =
+  | { kind: 'code'; code: number }
+  /** z. B. "Erfurt,Thuringia,Germany" (Schreibweise des Providers). */
+  | { kind: 'name'; name: string };
+
 export interface KeywordQuery {
   keyword: string;
   location: ProviderLocation;

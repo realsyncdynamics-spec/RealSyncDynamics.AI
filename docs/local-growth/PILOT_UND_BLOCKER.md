@@ -20,7 +20,7 @@ höchstens Klasse C. Eine Preview-Microsite folgt erst nach Auswahl.
 
 | Nr. | Blocker | Wirkung |
 |---|---|---|
-| B-1 | Keine DataForSEO-Zugangsdaten / kein Budget / keine Edge Function; Adapter implementiert (S-2), SERP-Preis unbelegt | keine Marktdaten, kein Scoring mit Werten |
+| B-1 | S-3 implementiert, nicht aktiv: Migration nicht angewendet, Function nicht deployt, Secrets (Zugangsdaten, Budgetbeträge) nicht gesetzt | keine Marktdaten, kein Scoring mit Werten |
 | B-2 | Migrationen `site_inbox`, `sync_action_approvals` nicht angewendet | kein Lead-Eingang, kein serverseitiges Approval Gate |
 | B-3 | Kein CRM (`/app/crm` fehlt) | Partnerverwaltung nur als Entwurf |
 | B-4 | Kein Zugriff auf Supabase-Live-Schema in dieser Sitzung | Datenmodell ungeprüft gegen Bestand |
@@ -32,9 +32,11 @@ höchstens Klasse C. Eine Preview-Microsite folgt erst nach Auswahl.
   SERP Desktop/Mobil getrennt, Laufzeitvalidierung, HTTP- und Task-Status getrennt, Timeout, Retry nur bei
   429/5xx/Netzfehler, Drossel, Budgetreservierung vor dem Aufruf und Abrechnung mit `cost`. Tests nur mit
   Mock-Transport (`test/local-growth/dataforseo-adapter.test.ts`). Keine echten Aufrufe.
-- **S-3 (nächster Schritt, nach E-LG-1 + E-LG-6):** Edge Function mit Secrets, Persistenz von Läufen und
-  Kostenereignissen (`lg_provider_runs`, analog `ai_quota_reservations`), Monatsverbrauch aus der DB.
-- **S-3 Persistenz (Teil von S-3):** Migration nach Entwurf in `ARCHITEKTUR.md` (E-LG-6), RLS-Tests.
+- **S-3 Edge Function + Persistenz — implementiert, nicht aktiv (gestapelt auf S-2):** Function
+  `local-growth-provider` (JWT, Plattform-Operator, Mandant aus `memberships`, Not-Aus, Secrets/Budget aus
+  der Konfiguration), Migration `20261214130000_local_growth_provider_runs.sql` (Läufe, Keyword-Messwerte,
+  SERP-Snapshots, RLS, Reservierung/Abrechnung atomar) mit Rollback; Tests mit Mock-Transport und Test-DB.
+  Inbetriebnahme: `BETRIEB.md`.
 - **S-4 Integration SiteOS / `site-inbox`:** Seitenplan → Blueprint, Formular → `site_inquiries`;
   setzt die P1-01-Freigaben (Migration, Deploy, Turnstile) voraus.
 
@@ -45,15 +47,22 @@ am jeweiligen Head des PRs und Owner-Freigabe; Merge ≠ Deploy.
 
 ## Entscheidungen für Dominik
 
-- **E-LG-1** DataForSEO (oder Alternative) als Provider freigeben, Budget je Lauf und Monat festlegen,
-  Zugangsdaten als Edge-Function-Secrets hinterlegen.
+- **E-LG-1 — freigegeben 14.12.2026:** DataForSEO als Provider, Zugang und Budget. Offen: Budgetbeträge
+  (`LG_BUDGET_RUN_USD`, `LG_BUDGET_MONTH_USD`) und Zugangsdaten setzt Dominik selbst als Secrets.
 - **E-LG-2** Rechtliche Prüfung: Vermittlungsmodell, Lead-Weitergabe, Partnerkontakt (§ 7 UWG),
   Impressum/Datenschutz je Microsite — wer prüft, wann gilt das Gate „freigegeben“?
 - **E-LG-3** Geschäftsmodelle für den Pilot (Lead-Verkauf, Miete, Provision); Preise erst danach
   (nur über `shared/pricing.ts` mit Einzel-Freigabe).
 - **E-LG-4** Local Growth als Programm im Arbeitsbereich (`programs.ts`) oder internes Werkzeug?
 - **E-LG-5** Design: Repo-Regel Hard-Edge/Security-Blue vs. Masterprompt (Bernstein, kein Blau).
-- **E-LG-6** Datenmodell-Migration (Entwurf in `ARCHITEKTUR.md`) beauftragen.
+- **E-LG-6 — freigegeben 14.12.2026 (Bau):** Migration im PR gebaut und in CI validiert. Anwenden auf
+  Produktion ist ein eigener Schritt nach Merge (Merge auf `main` löst `db push` aus → Deploy-Freigabe nötig).
 - **E-LG-7** Branch-Name: Masterprompt `feat/sync-local-growth-engine`, REA-Regel `claude/…` — umsetzen wie gewählt?
-- **E-LG-8** Preise für die Reservierung bestätigen: Keywords Data Live (Annahme 0,09 USD je Request) und
-  SERP Live Advanced (unbelegt, Default `null` = SERP blockiert); Quelle in `API_KOSTEN.md` nachtragen.
+- **E-LG-8 — freigegeben 14.12.2026:** Preise bestätigt (Keywords Live 0,09 USD je Task, SERP Live
+  0,002 USD je 10 Ergebnisse); Quellen und Abrufdatum in `API_KOSTEN.md`, im Code `DATAFORSEO_PRICE_EVIDENCE`.
+- **E-LG-9 (offen, Freigabe Dominik — Workflow-Änderung):** `deploy.yml`-Pfadfilter und
+  `scripts/ops/plan-edge-deploy.mjs` kennen Laufzeit-Imports aus `src/lib/local-growth/` nicht; Änderungen
+  dort deployen `local-growth-provider` nicht automatisch. Optionen: Pfadfilter + Abhängigkeitsgraph um
+  `src/`-Imports erweitern, oder Adapter nach `supabase/functions/_shared/` verlagern (mit Drift-Check).
+  Bis dahin manueller `workflow_dispatch` (`BETRIEB.md`).
+

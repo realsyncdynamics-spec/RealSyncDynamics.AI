@@ -5,7 +5,7 @@
 // (VITE_* ist öffentlich) oder dem Request-Body stammen. Die Browser-Seite
 // importiert ausschließlich `./status`.
 
-import type { Metric } from '../types';
+import type { Metric } from '../types.ts';
 
 /** Standort: entweder Provider-Location-Code ODER Name — nie beides. */
 export type ProviderLocation =

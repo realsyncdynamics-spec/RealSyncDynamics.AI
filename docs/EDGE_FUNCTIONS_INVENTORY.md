@@ -13,13 +13,13 @@
 |---|---:|---|
 | AKTIV | 155 | Deployt **und** mit mindestens einem Caller/Trigger im Repo (invoke/fetch/cron/function-call/public) |
 | DEPLOYT-OHNE-CALLER | 36 | Deployt, aber kein Code-Caller im Repo gefunden → Pruef-Kandidat fuer #16 (nicht automatisch „tot") |
-| REPO-ONLY (nicht deployt) | 14 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
+| REPO-ONLY (nicht deployt) | 15 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
 | DRIFT: deployt ohne Quelle | 0 | In Prod-Liste, aber kein Verzeichnis (sollte 0 sein — sonst Drift-Guard) |
-| **Summe** | **205** | Vereinigung aus Prod-Liste (191) und Verzeichnissen (205) |
+| **Summe** | **206** | Vereinigung aus Prod-Liste (191) und Verzeichnissen (206) |
 
 ### Einordnung
 
-- ⚠️ Repo und Produktion weichen ab (14 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
+- ⚠️ Repo und Produktion weichen ab (15 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
 - **Grenze der Repo-Sicht:** Cron-Jobs, die nur in der Produktions-DB angelegt wurden (nicht in `supabase/migrations/`), externe Webhook-Ziele und manuelle Aufrufe sind hier unsichtbar. Vor #16 deshalb `cron.job`, die Aufruf-Logs und die Webhook-Konfiguration der Anbieter gegenpruefen.
 - Das einzige verbleibende „tot?"-Signal ist **DEPLOYT-OHNE-CALLER** (36): deployt, aber im Repo ruft nichts sie auf. Das ist die Arbeitsliste fuer #16 — **nicht** eine Loeschfreigabe. Vor jeder Deprecation gilt weiterhin: fetch- *und* invoke-bewusst gegenpruefen, Out-of-band-/Admin-Nutzung ausschliessen.
 - Alle oeffentlichen Functions (`verify_jwt=false`, z. B. Webhooks von Stripe/Shopify/Telegram) tragen den Trigger `public/webhook` und zaehlen damit als AKTIV, auch ohne internen Caller.
@@ -69,7 +69,7 @@
 | `cloudflare-deployer` | Website/Betrieb | kein interner Caller/Trigger |
 | `hostinger-agent-brief` | Website/Betrieb | kein interner Caller/Trigger |
 
-## REPO-ONLY — im Repo, nicht in der Prod-Liste (14)
+## REPO-ONLY — im Repo, nicht in der Prod-Liste (15)
 
 | Function | Cluster | Erreichbarkeit |
 |---|---|---|
@@ -79,6 +79,7 @@
 | `governance-evidence-handler` | Governance-OS | — |
 | `governance-gap-analyzer` | Governance-OS | — |
 | `governance-workflow-intake` | Governance-OS | — |
+| `local-growth-provider` | Sonstige | — |
 | `notify-terminal-event` | Sonstige | — |
 | `platform-intelligence-orchestrator` | Sonstige | — |
 | `report-generator` | Sonstige | — |
@@ -375,7 +376,7 @@
 | `social-orchestrator-persistence` | AKTIV | frontend-invoke |
 | `social-publisher-worker` | DEPLOYT-OHNE-CALLER | — |
 
-### Sonstige (26)
+### Sonstige (27)
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
@@ -386,6 +387,7 @@
 | `browser-execute` | AKTIV | frontend-fetch, public/webhook |
 | `create-trial-subscription` | AKTIV | frontend-wrapper |
 | `email-notify-send` | DEPLOYT-OHNE-CALLER | — |
+| `local-growth-provider` | REPO-ONLY (nicht deployt) | — |
 | `log-tool-run` | AKTIV | frontend-fetch |
 | `notify-terminal-event` | REPO-ONLY (nicht deployt) | — |
 | `onboarding-orchestrator` | DEPLOYT-OHNE-CALLER | — |
@@ -429,4 +431,4 @@
 
 ---
 
-_Erzeugt am 2026-12-12 · 205 Functions · 155 AKTIV · 36 ohne Caller._
+_Erzeugt am 2026-12-14 · 206 Functions · 155 AKTIV · 36 ohne Caller._

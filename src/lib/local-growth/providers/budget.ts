@@ -4,7 +4,7 @@
 // parallele Aufrufe innerhalb eines Laufs das Budget nicht doppelt verplanen.
 // Persistenz (analog `ai_quota_reservations`) folgt in S-3.
 
-import type { ProviderBudget } from './types';
+import type { ProviderBudget } from './types.ts';
 
 export interface BudgetReservation {
   readonly id: number;

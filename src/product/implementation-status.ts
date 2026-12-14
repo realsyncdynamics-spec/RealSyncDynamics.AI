@@ -925,7 +925,7 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     status: 'preview',
     group: 'surface',
     description:
-      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden: DataForSEO-Adapter (Keywords Data, SERP) implementiert und mit Mock-Transport getestet, aber nicht produktiv angebunden (keine Zugangsdaten, kein Budget freigegeben, keine Edge Function). Keine Datenbank, keine Microsites, keine Leads.',
+      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden: DataForSEO-Abfrage serverseitig implementiert (Edge Function local-growth-provider, Budget-Reservierung und Persistenz in lg_provider_runs), aber nicht aktiv (Migration nicht angewendet, Function nicht deployt, Secrets nicht gesetzt). Tests nur mit Mock-Transport und Test-DB. Keine Microsites, keine Leads.',
     route: '/app/local-growth',
     evidence: [
       'src/features/local-growth/LocalGrowthPage.tsx',
@@ -934,6 +934,10 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
       'test/local-growth/local-growth.test.ts',
       'src/lib/local-growth/providers/dataforseo.ts',
       'test/local-growth/dataforseo-adapter.test.ts',
+      'supabase/functions/local-growth-provider/handler.ts',
+      'supabase/migrations/20261214130000_local_growth_provider_runs.sql',
+      'test/edge/local-growth-provider.test.ts',
+      'test/runtime/db/local-growth-provider-runs.db.test.ts',
       'docs/local-growth/IST_ZUSTAND.md',
     ],
     showOnPlatform: false,

@@ -137,6 +137,11 @@ const FORBIDDEN_CLIENT = [
   // 20261026090000: vertraute einem clientgelieferten p_user_id und
   // aktivierte damit Packs in fremden Mandanten. Kein Client-Aufrufer.
   'onboarding_tenant_policy_packs',
+  // 20261214130000 (S-3 Local Growth): Budget-Reservierung und Abrechnung
+  // kostenpflichtiger Provider-Läufe. Client-aufrufbar wäre das ein Weg am
+  // Monatsbudget und an der Mandantenbindung vorbei — nur service_role.
+  'lg_reserve_provider_run',
+  'lg_finish_provider_run',
 ];
 
 // ── Ausfuehrung ──────────────────────────────────────────────────────────────

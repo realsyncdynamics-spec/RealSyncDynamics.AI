@@ -63,8 +63,80 @@ export const HANDWERKER_ANGEBOT: MiniAppTemplate = {
   notice: MINI_APP_ESTIMATE_NOTICE,
 };
 
+/** Fester Hinweis für Rechenhilfen ohne Angebotsbezug. */
+export const MINI_APP_TOOL_NOTICE =
+  'Rechenhilfe auf Basis Ihrer Angaben. Ergebnis ohne Gewähr; ersetzt keine Fach-, Steuer- oder Unternehmensberatung.';
+
+/**
+ * Materialbedarf: Fläche × Verbrauch je m² plus Verschnitt, aufgerundet auf
+ * ganze Gebinde. Für Farbe, Fliesenkleber, Estrich, Dämmung usw.
+ */
+export const MATERIALBEDARF: MiniAppTemplate = {
+  id: 'materialbedarf',
+  version: 1,
+  name: 'Materialrechner',
+  summary: 'Berechnet aus Fläche, Verbrauch je m² und Verschnitt, wie viele Gebinde benötigt werden und was sie kosten.',
+  audience: 'Handwerksbetriebe und ihre Kunden',
+  fields: [
+    { id: 'flaeche', label: 'Fläche', kind: 'number', unit: 'm²', required: true, min: 0.01, max: 1_000_000 },
+    { id: 'verbrauch', label: 'Verbrauch je m²', kind: 'number', unit: 'je m²', required: true, min: 0.01, max: 10_000 },
+    { id: 'verschnitt', label: 'Verschnitt / Reserve', kind: 'percent', unit: '%', required: false, default: 10, max: 100 },
+    { id: 'gebinde', label: 'Inhalt je Gebinde', kind: 'number', unit: 'je Gebinde', required: true, min: 0.01, max: 100_000 },
+    { id: 'preis_gebinde', label: 'Preis je Gebinde', kind: 'currency', unit: '€', required: false, default: 0, max: 1_000_000 },
+  ],
+  steps: [
+    { id: 'grundbedarf', label: 'Bedarf ohne Verschnitt', format: 'number', expr: { op: 'mul', args: [{ field: 'flaeche' }, { field: 'verbrauch' }] } },
+    {
+      id: 'bedarf',
+      label: 'Bedarf mit Verschnitt',
+      format: 'number',
+      expr: { op: 'add', args: [{ ref: 'grundbedarf' }, { op: 'percent', args: [{ ref: 'grundbedarf' }, { field: 'verschnitt' }] }] },
+    },
+    { id: 'gebinde_menge', label: 'Menge in ganzen Gebinden', format: 'number', expr: { op: 'ceilTo', args: [{ ref: 'bedarf' }, { field: 'gebinde' }] } },
+    { id: 'anzahl', label: 'Benötigte Gebinde', format: 'number', unit: 'Stück', expr: { op: 'div', args: [{ ref: 'gebinde_menge' }, { field: 'gebinde' }] } },
+    { id: 'kosten', label: 'Materialkosten', format: 'currency', expr: { op: 'mul', args: [{ ref: 'anzahl' }, { field: 'preis_gebinde' }] } },
+  ],
+  result: { primary: 'anzahl', lines: ['grundbedarf', 'bedarf', 'kosten'] },
+  notice: MINI_APP_TOOL_NOTICE,
+};
+
+/**
+ * Stundensatz: Welcher Satz deckt Wunschgewinn und Fixkosten bei den
+ * tatsächlich abrechenbaren Stunden? Steuern und Sozialabgaben rechnet die
+ * Vorlage bewusst nicht ein (siehe Beschreibung).
+ */
+export const STUNDENSATZ: MiniAppTemplate = {
+  id: 'stundensatz',
+  version: 1,
+  name: 'Stundensatz-Rechner',
+  summary:
+    'Berechnet den Mindeststundensatz aus Wunschgewinn, Fixkosten und abrechenbaren Stunden. Steuern und Sozialabgaben sind nicht eingerechnet.',
+  audience: 'Selbstständige und kleine Betriebe',
+  fields: [
+    { id: 'gewinn', label: 'Wunschgewinn pro Jahr', kind: 'currency', unit: '€', required: true, max: 100_000_000 },
+    { id: 'fixkosten', label: 'Fixkosten pro Jahr', kind: 'currency', unit: '€', required: false, default: 0, max: 100_000_000 },
+    { id: 'arbeitstage', label: 'Arbeitstage pro Jahr', kind: 'number', unit: 'Tage', required: true, min: 1, max: 366 },
+    { id: 'stunden_tag', label: 'Arbeitsstunden pro Tag', kind: 'number', unit: 'Std.', required: true, min: 0.5, max: 24 },
+    { id: 'produktiv', label: 'Anteil abrechenbarer Stunden', kind: 'percent', unit: '%', required: false, default: 70, min: 1, max: 100 },
+  ],
+  steps: [
+    { id: 'jahresbedarf', label: 'Zu deckender Betrag pro Jahr', format: 'currency', expr: { op: 'add', args: [{ field: 'gewinn' }, { field: 'fixkosten' }] } },
+    { id: 'stunden_jahr', label: 'Arbeitsstunden pro Jahr', format: 'number', unit: 'Std.', expr: { op: 'mul', args: [{ field: 'arbeitstage' }, { field: 'stunden_tag' }] } },
+    {
+      id: 'abrechenbar',
+      label: 'Abrechenbare Stunden pro Jahr',
+      format: 'number',
+      unit: 'Std.',
+      expr: { op: 'percent', args: [{ ref: 'stunden_jahr' }, { field: 'produktiv' }] },
+    },
+    { id: 'satz', label: 'Mindeststundensatz', format: 'currency', expr: { op: 'div', args: [{ ref: 'jahresbedarf' }, { ref: 'abrechenbar' }] } },
+  ],
+  result: { primary: 'satz', lines: ['jahresbedarf', 'stunden_jahr', 'abrechenbar'] },
+  notice: MINI_APP_TOOL_NOTICE,
+};
+
 /** Alle freigegebenen Vorlagen, Reihenfolge = Anzeige im Editor. */
-export const MINI_APP_TEMPLATES: readonly MiniAppTemplate[] = Object.freeze([HANDWERKER_ANGEBOT]);
+export const MINI_APP_TEMPLATES: readonly MiniAppTemplate[] = Object.freeze([HANDWERKER_ANGEBOT, MATERIALBEDARF, STUNDENSATZ]);
 
 export function miniAppTemplateById(id: string): MiniAppTemplate | undefined {
   return MINI_APP_TEMPLATES.find((t) => t.id === id);

@@ -14,8 +14,8 @@
 //
 // Grenze: Diese Prüfungen laufen im Browser. Ohne Serverbindung setzt beim
 // Speichern nur RLS den Mandanten durch. Die serverseitige Bindung
-// (syncActionServer.ts, Migration 20261207150000) wird mit
-// VITE_SYNC_ACTION_SERVER_BINDING=on eingeschaltet, sobald sie angewendet ist.
+// (syncActionServer.ts, Migration 20261207150000) ist standardmäßig an;
+// VITE_SYNC_ACTION_SERVER_BINDING=off schaltet sie als Notschalter ab.
 import type { ProgramId } from '../../core/workspace/programs';
 
 export type SyncActionKind = 'bot.update_greeting';

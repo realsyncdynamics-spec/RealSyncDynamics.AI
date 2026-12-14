@@ -34,6 +34,7 @@ import { recompileCompliance } from './pages.ts';
 import { briefFromBlueprint } from './refine.ts';
 import { buildBlock, slugify } from './synthesize.ts';
 import { sanitizeHeroMedia } from './media.ts';
+import { PRICE_CALCULATOR_LIMITS } from './price-calculator.ts';
 
 // ─────────────────────────────────────────────────────────────────────
 // Vokabular: was je Block redaktionell ist
@@ -49,7 +50,15 @@ export type FieldShape =
   | { type: 'object'; fields: Readonly<Record<string, FieldShape>> }
   | { type: 'form-fields' }
   /** Hero-Bild: Platzhalter oder KI-generiertes Bild (`media.ts`). */
-  | { type: 'hero-media' };
+  | { type: 'hero-media' }
+  /** Zahl mit Grenzen, zwei Nachkommastellen (Preisspannen im Preisrechner). */
+  | { type: 'number'; min: number; max: number }
+  /**
+   * Text, der optional über `ai-gateway` vorformuliert wurde:
+   * `{ text, aiDrafted }`. `aiDrafted` hält die Kennzeichnung nach Art. 50
+   * EU AI Act fest — auch nach redaktioneller Änderung (siehe `applyToPage`).
+   */
+  | { type: 'ai-text'; maxLength: number };
 
 const TEXT: FieldShape = { type: 'text', maxLength: 160 };
 const LONG: FieldShape = { type: 'textarea', maxLength: 2000 };
@@ -85,6 +94,24 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
   faq: { heading: TEXT, items: { type: 'list', max: 24, item: { question: TEXT, answer: LONG_NULLABLE } } },
   'contact-form': { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
   booking: { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
+  // MA-01: Leistungen mit Einheit und Preisspanne je Einheit (Euro). Der Hinweis
+  // „Unverbindliche Schätzung" ist fest im Renderer und nicht redaktionell.
+  'price-calculator': {
+    heading: TEXT,
+    intro: { type: 'ai-text', maxLength: 600 },
+    items: {
+      type: 'list',
+      max: PRICE_CALCULATOR_LIMITS.items,
+      item: {
+        label: TEXT,
+        unit: { type: 'text', maxLength: PRICE_CALCULATOR_LIMITS.unitMax },
+        priceMin: { type: 'number', min: 0, max: PRICE_CALCULATOR_LIMITS.priceMaxEuro },
+        priceMax: { type: 'number', min: 0, max: PRICE_CALCULATOR_LIMITS.priceMaxEuro },
+      },
+    },
+    fields: { type: 'form-fields' },
+    consentText: LONG_NULLABLE,
+  },
   map: { heading: TEXT },
   cta: { headline: TEXT, href: URL },
   'legal-text': {},
@@ -98,7 +125,7 @@ export const FORM_FIELD_NAMES = Object.freeze(['name', 'email', 'phone', 'messag
 /** Blocktypen, die ein Redakteur einer Seite hinzufügen darf. */
 export const ADDABLE_KINDS: readonly BlockKind[] = Object.freeze([
   'hero', 'features', 'services', 'about', 'team', 'testimonials', 'faq',
-  'contact-form', 'booking', 'map', 'cta',
+  'contact-form', 'booking', 'price-calculator', 'map', 'cta',
 ]);
 
 /**
@@ -280,7 +307,10 @@ function applyToPage(page: SitePage, edit: PageEdit, brief: SiteBrief, changes: 
       content,
       // Ein Mensch hat den Inhalt geändert ⇒ er ist nicht mehr generiert.
       // Umgekehrt bleibt ein unveränderter generierter Block gekennzeichnet.
-      aiGenerated: added || edited ? false : base.aiGenerated,
+      // Ein über `ai-gateway` vorformulierter Text (`ai-text`, `aiDrafted`)
+      // hält die Kennzeichnung, bis der Text verworfen wird — eine
+      // Kennzeichnung zu viel ist unschädlich, eine fehlende nicht.
+      aiGenerated: hasAiDraftedText(base.kind, content) || (added || edited ? false : base.aiGenerated),
     };
     usedIds.add(block.id);
     next.push(block);
@@ -436,6 +466,20 @@ export function sanitizeValue(shape: FieldShape, value: unknown): unknown {
     }
     case 'hero-media':
       return sanitizeHeroMedia(value, undefined);
+    case 'number': {
+      const n = typeof value === 'number' ? value
+        : typeof value === 'string' && value.trim() !== '' ? Number(value.trim().replace(',', '.'))
+        : NaN;
+      if (!Number.isFinite(n)) return shape.min;
+      return Math.round(Math.min(Math.max(n, shape.min), shape.max) * 100) / 100;
+    }
+    case 'ai-text': {
+      // Leer ⇒ `null` (Feld verworfen, Kennzeichnung entfällt mit dem Text).
+      const source = typeof value === 'object' && value !== null ? (value as { text?: unknown; aiDrafted?: unknown }) : null;
+      const text = cleanText(source ? source.text : value, shape.maxLength, true);
+      if (text === '') return null;
+      return { text, aiDrafted: source?.aiDrafted === true };
+    }
     case 'form-fields': {
       if (!Array.isArray(value)) return [];
       const seen = new Set<string>();
@@ -492,6 +536,7 @@ export function labelFor(kind: BlockKind): string {
     case 'faq': return 'Häufige Fragen';
     case 'contact-form': return 'Kontaktformular';
     case 'booking': return 'Terminbuchung';
+    case 'price-calculator': return 'Preisrechner';
     case 'map': return 'Anfahrtskarte';
     case 'cta': return 'Handlungsaufforderung';
     case 'legal-text': return 'Rechtstext';
@@ -501,13 +546,26 @@ export function labelFor(kind: BlockKind): string {
 }
 
 function complianceNoteFor(block: SiteBlock): string | null {
-  if (block.kind === 'contact-form' || block.kind === 'booking') {
+  if (block.kind === 'contact-form' || block.kind === 'booking' || block.kind === 'price-calculator') {
     return 'Das Formular verarbeitet personenbezogene Daten — Rechtsgrundlage und Datenschutz-Link sind gesetzt.';
   }
   if (block.kind === 'map') {
     return 'Die Karte bindet einen Drittanbieter ein und lädt erst nach Einwilligung (§ 25 TDDDG).';
   }
   return null;
+}
+
+/**
+ * Trägt ein Block einen über `ai-gateway` vorformulierten Text? Liest nur
+ * Felder der Form `ai-text` — der Wert kommt bereinigt aus `sanitizeValue`.
+ */
+export function hasAiDraftedText(kind: BlockKind, content: Record<string, unknown>): boolean {
+  for (const [key, shape] of Object.entries(EDITABLE_CONTENT[kind])) {
+    if (shape.type !== 'ai-text') continue;
+    const value = content[key];
+    if (typeof value === 'object' && value !== null && (value as { aiDrafted?: unknown }).aiDrafted === true) return true;
+  }
+  return false;
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {

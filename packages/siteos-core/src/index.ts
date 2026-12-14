@@ -15,6 +15,7 @@ export * from './blueprint/refine.ts';
 export * from './blueprint/edit.ts';
 export * from './blueprint/media.ts';
 export * from './blueprint/pages.ts';
+export * from './blueprint/price-calculator.ts';
 
 export * from './analysis/blueprint.ts';
 export * from './analysis/observation.ts';

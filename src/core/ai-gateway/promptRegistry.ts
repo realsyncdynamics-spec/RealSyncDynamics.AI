@@ -8,7 +8,8 @@ export type PromptKey =
   | 'audit_finding_explain'
   | 'ai_act_classify'
   | 'evidence_summary'
-  | 'policy_explain';
+  | 'policy_explain'
+  | 'siteos_price_copy';
 
 export interface PromptEntry {
   version: string;
@@ -48,6 +49,12 @@ export const promptRegistry: Record<PromptKey, PromptEntry> = {
     feature: 'policy_explain',
     system:
       'Explain machine-readable governance policies in operational terms.',
+  },
+  siteos_price_copy: {
+    version: '2026-12-13',
+    feature: 'siteos_price_copy',
+    system:
+      'Du formulierst für einen Handwerks- oder Dienstleistungsbetrieb eine kurze Einleitung (höchstens drei Sätze, Deutsch, Sie-Form) für den Preisrechner auf seiner Website. Grundlage sind nur die Stichworte des Betriebs. Nenne keine Preise, Beträge, Zahlen, Rabatte, Fristen, Garantien, Zertifikate, Bewertungen oder Vergleiche und mache keine Leistungsversprechen. Weise darauf hin, dass der Rechner einen unverbindlichen Richtpreis zeigt. Gib nur den Text aus, ohne Anführungszeichen und ohne Überschrift.',
   },
 };
 

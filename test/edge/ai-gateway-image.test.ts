@@ -297,3 +297,29 @@ describe('XMP-Kennzeichnung', () => {
       .toThrow(/not a JPEG/);
   });
 });
+
+describe('ai-gateway siteos_price_copy — Builder-Entitlement (MA-01)', () => {
+  function priceCopyReq(): Request {
+    return new Request(URL_OP, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${USER_TOKEN}` },
+      body: JSON.stringify({ op: 'generate', feature: 'siteos_price_copy', tenant_id: T1, task_type: 'draft', model_profile: 'fast-local', input: 'Stichworte des Betriebs: Malerarbeiten', max_tokens: 300 }),
+    });
+  }
+
+  it('lehnt ohne siteos.builder mit 403 ab, bevor ein Anbieter gerufen wird', async () => {
+    const h = makeHarness({ entitled: false });
+    const res = await h.handler(priceCopyReq());
+    expect(res.status).toBe(403);
+    expect(h.gateCalls).toBe(1);
+    expect(h.providerCalls).toBe(0);
+    expect(h.evidence).toEqual([]);
+  });
+
+  it('prüft das Entitlement auch bei gebuchtem Builder', async () => {
+    const h = makeHarness({ entitled: true });
+    // Der Test-Gateway ist leer; hier zählt nur, dass das Gate durchlaufen wird.
+    await h.handler(priceCopyReq()).catch(() => null);
+    expect(h.gateCalls).toBe(1);
+  });
+});

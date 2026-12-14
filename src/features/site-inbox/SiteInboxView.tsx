@@ -6,6 +6,7 @@ import { useTenant } from '../../core/access/TenantProvider';
 import { Button } from '../../enterprise-os/components/Button';
 import {
   deleteSiteInquiry,
+  inquiryKindLabel,
   listSiteInboxProjects,
   listSiteInquiries,
   setSiteInboxEnabled,
@@ -117,7 +118,7 @@ function InquiryList({ tenantId, canManage }: { tenantId: string; canManage: boo
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-titanium-100">{q.contact_name ?? q.contact_email ?? q.contact_phone ?? 'Ohne Namen'}</p>
                 <span className="font-mono text-[10px] text-titanium-500">
-                  {q.form_kind === 'booking' ? 'Terminwunsch' : 'Kontakt'} · {fmt(q.created_at)}
+                  {inquiryKindLabel(q)} · {fmt(q.created_at)}
                 </span>
               </div>
               <p className="font-mono text-[10px] text-titanium-500">

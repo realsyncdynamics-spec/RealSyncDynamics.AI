@@ -1,5 +1,6 @@
-// provision-voice-agent — stellt je Mandant einen ElevenLabs-Voice-Agenten aus
-// der Vorlage bereit bzw. sperrt ihn, sobald `bots.voice` entfällt.
+// provision-voice-agent — stellt je Mandant einen Voice-Agenten bereit
+// (Grok über voice_bot_configs oder ElevenLabs aus der Vorlage) bzw. sperrt
+// ihn, sobald `bots.voice` entfällt.
 //
 // Aufrufer (intern, nie der Browser):
 //   * stripe-webhook nach einem Abo-Ereignis: { tenant_id }
@@ -20,12 +21,20 @@
 //   ELEVENLABS_API_BASE                 (Env; Default EU-Residenz)
 //   VOICE_AVG_CALL_MINUTES              (Env; Default 3, für das Tageslimit)
 //   VOICE_PROVISIONING_ENABLED          (Env; nur 'true' schaltet scharf)
+//   VOICE_GROK_PROVISIONING_ENABLED     (Env; nur 'true': neue Mandanten → Grok,
+//                                        Kanzlei/Praxis bleibt ElevenLabs)
+//   VOICE_GROK_MODEL / VOICE_GROK_VOICE (Env; Default grok-voice-latest / eve)
 //
 // Logik: handler.ts, getestet in test/edge/provision-voice-agent.test.ts.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
-import { DEFAULT_AVG_CALL_MINUTES } from '../_shared/voice-agent-provisioning.ts';
+import {
+  DEFAULT_AVG_CALL_MINUTES,
+  GROK_DEFAULT_MODEL,
+  GROK_DEFAULT_POLICY_REF,
+  GROK_DEFAULT_VOICE,
+} from '../_shared/voice-agent-provisioning.ts';
 import { ELEVENLABS_EU_BASE, createElevenLabsClient } from './elevenlabs.ts';
 import { handleProvisionVoiceAgent } from './handler.ts';
 import { createSupabaseRepo } from './repo.ts';
@@ -67,6 +76,12 @@ Deno.serve(async (req) => {
       enabled: Deno.env.get('VOICE_PROVISIONING_ENABLED') === 'true',
       templateAgentId: Deno.env.get('ELEVENLABS_VOICE_TEMPLATE_AGENT_ID') || undefined,
       avgCallMinutes: avg,
+      grokEnabled: Deno.env.get('VOICE_GROK_PROVISIONING_ENABLED') === 'true',
+      grok: {
+        model: Deno.env.get('VOICE_GROK_MODEL') || GROK_DEFAULT_MODEL,
+        voice: Deno.env.get('VOICE_GROK_VOICE') || GROK_DEFAULT_VOICE,
+        policyRef: GROK_DEFAULT_POLICY_REF,
+      },
       repo: createSupabaseRepo(admin),
       provider: apiKey
         ? createElevenLabsClient(apiKey, Deno.env.get('ELEVENLABS_API_BASE') || ELEVENLABS_EU_BASE)

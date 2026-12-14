@@ -7,6 +7,9 @@
 //   2. Plattform-Rolle is_platform_operator() mit dem Nutzer-JWT (ADR 0011 D5),
 //      Fehler → 503, nein → 403. Grund: ein DataForSEO-Konto, ein Budget —
 //      nur Operatoren dürfen kostenpflichtige Abfragen auslösen.
+//   2b. MFA: `aal`-Claim des (von der Plattform verifizierten) JWT muss `aal2`
+//      sein — gleicher Helfer wie ai-os-control (decodeAalFromJwt). aal1 oder
+//      fehlender Claim → 403 mfa_required, vor Reservierung und Aufruf.
 //   3. Mandant serverseitig aus memberships (owner/admin). Ein `tenant_id` im
 //      Body wird nie gelesen. Mehrere Mandanten → Header `x-tenant-id`, der nur
 //      gilt, wenn er einer dieser Mitgliedschaften entspricht.
@@ -23,6 +26,7 @@
 import { buildCorsHeaders, handleOptions, jsonResponse } from '../_shared/gateway.ts';
 import { decideKillSwitch } from '../_shared/agentKillSwitch.ts';
 import { readCappedText } from '../_shared/readCappedBody.ts';
+import { decodeAalFromJwt } from '../_shared/requireAal2.ts';
 import {
   DATAFORSEO_DEFAULT_PRICES,
   DATAFORSEO_ENDPOINTS,
@@ -268,6 +272,11 @@ export async function handleLocalGrowthProvider(req: Request, deps: LgDeps): Pro
     return reply({ status: 'error', code: 'role_check_failed' }, 503);
   }
   if (!operator) return reply({ status: 'error', code: 'not_operator' }, 403);
+
+  // 2b. MFA (AAL2) für kostenpflichtige Abfragen — fail-closed
+  if (decodeAalFromJwt(authHeader) !== 'aal2') {
+    return reply({ status: 'mfa_required', code: 'mfa_required', message: 'Kostenpflichtige Abfragen nur mit MFA (AAL2).' }, 403);
+  }
 
   // 3. Mandant serverseitig (nie aus dem Body)
   let memberships: Membership[];

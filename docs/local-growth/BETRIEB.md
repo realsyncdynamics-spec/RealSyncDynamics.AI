@@ -21,7 +21,9 @@ deshalb erst nach den Schritten 1–2 mergen und den Merge als Deploy-Freigabe b
 
    Budget in USD (Abrechnungswährung von DataForSEO), beide Werte > 0. Fehlt einer → `blocked_missing_budget`.
 5. Function deployen, falls Schritt 2 sie nicht deployt hat: `supabase functions deploy local-growth-provider`.
-6. Erster Testlauf mit kleinem Budget (Beträge wählst du; der Code schlägt keine vor): eine Keywords-Abfrage
+6. **MFA:** Die Function verlangt AAL2 (`aal`-Claim im JWT). Dein Operator-Konto braucht aktive MFA, und
+   der Testlauf muss mit einer MFA-bestätigten Sitzung erfolgen — sonst 403 `mfa_required`.
+7. Erster Testlauf mit kleinem Budget (Beträge wählst du; der Code schlägt keine vor): eine Keywords-Abfrage
    mit wenigen Keywords und einem Standort, als Plattform-Operator, POST auf
    `/functions/v1/local-growth-provider` mit Nutzer-JWT, Body z. B.
    `{"op":"keywords","keywords":["entrümpelung erfurt"],"location":{"name":"Erfurt,Thuringia,Germany"}}`.
@@ -33,6 +35,7 @@ deshalb erst nach den Schritten 1–2 mergen und den Merge als Deploy-Freigabe b
 | Situation | Antwort | Provider-Aufruf |
 |---|---|---|
 | kein/ungültiges JWT, kein Plattform-Operator | 401 / 403 | nein |
+| Sitzung ohne MFA (`aal1` oder kein `aal`-Claim) | 403 `mfa_required` | nein |
 | Mandant nicht eindeutig (mehrere owner/admin-Mitgliedschaften) | 409 → Header `x-tenant-id` | nein |
 | Not-Aus des Mandanten aktiv / nicht lesbar | 403 / 503 | nein |
 | Zugangsdaten bzw. Budget fehlen | 503 `blocked_missing_credentials` / `blocked_missing_budget` | nein |

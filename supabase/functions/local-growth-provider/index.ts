@@ -2,7 +2,7 @@
 // Engine (S-3). Migration: supabase/migrations/20261214130000_local_growth_provider_runs.sql.
 //
 // POST /functions/v1/local-growth-provider
-// Authorization: Bearer <Nutzer-JWT>   (verify_jwt = true in supabase/config.toml)
+// Authorization: Bearer <Nutzer-JWT>   (verify_jwt = true in supabase/config.toml; AAL2/MFA Pflicht)
 // Optional: x-tenant-id (nur wirksam, wenn der Nutzer dort owner/admin ist)
 // Body: { op: 'keywords', keywords: string[], location: {code}|{name} }
 //     | { op: 'serp', keyword, location, device: 'desktop'|'mobile', depth? }

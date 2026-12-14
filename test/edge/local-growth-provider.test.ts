@@ -39,6 +39,13 @@ const NOW = new Date('2026-12-14T12:00:00.000Z');
 
 type Reply = { status: number; body: unknown };
 
+/** JWT-förmiges Token (Signatur prüft die Plattform, hier nur der Claim). */
+const b64url = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (claims: Record<string, unknown>) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: USER, role: 'authenticated', ...claims })}.sig`;
+const AAL2 = `Bearer ${jwt({ aal: 'aal2' })}`;
+const AAL1 = `Bearer ${jwt({ aal: 'aal1' })}`;
+const NO_AAL = `Bearer ${jwt({})}`;
+
 /** In-Memory-Nachbildung von lg_reserve_provider_run / lg_finish_provider_run (Semantik wie SQL). */
 class MemoryRepo implements LgRepo {
   runs: Array<{ id: string; tenantId: string; hash: string; status: string; reserved: number; cost: number | null }> = [];
@@ -101,7 +108,7 @@ function setup(opts: { replies?: Reply[]; env?: LgEnv; operator?: boolean | 'err
   const logs: Array<Record<string, unknown>> = [];
   const deps: LgDeps = {
     auth: {
-      getUserId: async (h) => (h === 'Bearer valid-jwt' ? (opts.user === undefined ? USER : opts.user) : null),
+      getUserId: async (h) => (h === 'Bearer forged' ? null : (opts.user === undefined ? USER : opts.user)),
       isPlatformOperator: async () => {
         if (opts.operator === 'error') throw new Error('rpc failed');
         return opts.operator ?? true;
@@ -120,7 +127,7 @@ function setup(opts: { replies?: Reply[]; env?: LgEnv; operator?: boolean | 'err
 function post(body: unknown, headers: Record<string, string> = {}) {
   return new Request('https://fn.example/local-growth-provider', {
     method: 'POST',
-    headers: { Authorization: 'Bearer valid-jwt', 'content-type': 'application/json', ...headers },
+    headers: { Authorization: AAL2, 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -193,6 +200,31 @@ describe('Authentifizierung und Berechtigung (fail-closed)', () => {
     err.repo.kill = 'error';
     expect((await run(err.deps, post(KW_BODY))).status).toBe(503);
     expect(off.calls.length + err.calls.length).toBe(0);
+  });
+});
+
+describe('MFA (AAL2) für kostenpflichtige Abfragen', () => {
+  it.each([['aal1', AAL1], ['fehlender aal-Claim', NO_AAL]])('%s → 403 mfa_required, keine Reservierung, kein Aufruf', async (_l, token) => {
+    const { deps, repo, calls } = setup({ replies: [{ status: 200, body: keywordsOk }] });
+    const res = await run(deps, post(KW_BODY, { Authorization: token }));
+    expect(res.status).toBe(403);
+    expect(res.json.code).toBe('mfa_required');
+    expect(repo.reserveCalls).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('aal2 → normaler Ablauf', async () => {
+    const { deps, repo, calls } = setup({ replies: [{ status: 200, body: keywordsOk }] });
+    const res = await run(deps, post(KW_BODY, { Authorization: AAL2 }));
+    expect(res.status).toBe(200);
+    expect(repo.reserveCalls).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('nutzt den Repo-Helfer decodeAalFromJwt (keine zweite Implementierung)', () => {
+    const handler = readFileSync(resolve(__dirname, '../../supabase/functions/local-growth-provider/handler.ts'), 'utf8');
+    expect(handler).toContain("import { decodeAalFromJwt } from '../_shared/requireAal2.ts';");
+    expect(handler).not.toMatch(/atob\(/);
   });
 });
 

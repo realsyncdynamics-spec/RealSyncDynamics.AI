@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const botsApi = vi.hoisted(() => ({
@@ -37,8 +37,11 @@ async function proposeWith(fields: string[]) {
 }
 
 describe('SyncActionsSection — Bot-Begrüßung mit Freigabekarte', () => {
+  // Diese Tests prüfen den Rückfallweg ohne Serverbindung (Notschalter aus).
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     tenantState.id = 'tenant-a';
+    vi.stubEnv('VITE_SYNC_ACTION_SERVER_BINDING', 'off');
     botsApi.listBots.mockReset().mockResolvedValue([BOT_A]);
     botsApi.updateBot.mockReset().mockImplementation(async (_t: string, id: string, patch: { greeting: string }) => ({
       ...BOT_A,

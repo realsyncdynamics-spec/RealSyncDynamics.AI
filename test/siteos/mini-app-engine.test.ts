@@ -88,6 +88,27 @@ describe('M2 Vorlagenprüfung', () => {
     expect(validateMiniAppTemplate(unknownOp).length).toBeGreaterThan(0);
   });
 
+  it('prüft Optionswerte gegen Wertebereich und Betragsgrenze', () => {
+    const t = tiny({
+      fields: [{
+        id: 'a', label: 'A', kind: 'select', required: true, max: 10,
+        options: [{ value: 'gross', label: 'Groß', amount: 2_000_000_000 }, { value: 'neg', label: 'Negativ', amount: -5 }],
+      }],
+      steps: [{ id: 'q', label: 'Q', format: 'number', expr: { op: 'add', args: [{ field: 'a' }, { const: 0 }] } }],
+    });
+    expect(validateMiniAppTemplate(t).filter((e) => e.message.includes('Optionswert'))).toHaveLength(2);
+    expect(evaluateMiniApp(t, { a: 'gross' }).ok).toBe(false);
+  });
+
+  it('wirft bei ungültigen Feldgrenzen nicht, sondern meldet einen Vorlagenfehler', () => {
+    for (const bad of [{ min: Number.NaN }, { max: Number.POSITIVE_INFINITY }]) {
+      const t = tiny({ fields: [{ id: 'a', label: 'A', kind: 'number', required: true, default: 1, ...bad }, { id: 'b', label: 'B', kind: 'number', required: true }] });
+      expect(() => validateMiniAppTemplate(t)).not.toThrow();
+      expect(validateMiniAppTemplate(t).some((e) => e.message.includes('Wertebereich'))).toBe(true);
+      expect(() => evaluateMiniApp(t, { a: 1, b: 1 })).not.toThrow();
+    }
+  });
+
   it('verlangt einen Hinweis am Ergebnis', () => {
     expect(validateMiniAppTemplate(tiny({ notice: '  ' })).some((e) => e.message.includes('Hinweis'))).toBe(true);
   });

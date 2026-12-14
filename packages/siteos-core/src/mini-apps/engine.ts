@@ -3,8 +3,12 @@
 // Grundsätze:
 //   • Kein `eval`, keine Zeichenketten-Formeln: Rechenschritte sind ein
 //     geschlossener Ausdrucksbaum (`MiniAppExpr`).
-//   • Festkomma mit zwei Nachkommastellen (Wert × 100), Zwischenrechnung in
-//     BigInt — bit-identisch in Browser, Deno und Node.
+//   • Eingaben mit höchstens zwei Nachkommastellen. Gerechnet wird intern
+//     mit zehn Nachkommastellen in BigInt (bit-identisch in Browser, Deno,
+//     Node). Geldschritte (`format: 'currency'`) werden je Schritt
+//     kaufmännisch auf Cent gerundet; Mengen bleiben ungerundet, damit z. B.
+//     ein Aufrunden auf ganze Gebinde nicht an einer Zwischenrundung scheitert.
+//     Angezeigt wird immer auf zwei Nachkommastellen.
 //   • Fail-closed: ungültige Vorlage, fehlende Pflichtangabe, Bereichs-
 //     verletzung, Division durch 0 oder Überlauf ergeben KEIN Ergebnis.
 //   • Keine personenbezogenen Daten: Felder sind ausschließlich Zahlen bzw.
@@ -35,8 +39,13 @@ export const MINI_APP_LIMITS = Object.freeze({
   valueMax: 1_000_000_000,
 });
 
+/** Skala der Ein- und Ausgabe (Cent bzw. Hundertstel). */
 const SCALE = 100n;
-const VALUE_MAX_SCALED = BigInt(MINI_APP_LIMITS.valueMax) * SCALE;
+/** Faktor von der Ein-/Ausgabeskala zur internen Rechenskala. */
+const K = 100_000_000n;
+/** Interne Rechenskala: zehn Nachkommastellen. */
+const ISCALE = SCALE * K;
+const VALUE_MAX_INTERNAL = BigInt(MINI_APP_LIMITS.valueMax) * ISCALE;
 const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 const OPS: ReadonlySet<MiniAppOp> = new Set<MiniAppOp>(['add', 'sub', 'mul', 'div', 'percent', 'min', 'max', 'ceilTo']);
 
@@ -120,7 +129,10 @@ function checkExpr(
     return;
   }
   if ('const' in expr) {
-    if (toScaled(expr.const) === null) errors.push(templateError(`${at}: Konstante ungültig`));
+    const c = toScaled(expr.const);
+    if (c === null || c > BigInt(MINI_APP_LIMITS.valueMax) * SCALE || c < -BigInt(MINI_APP_LIMITS.valueMax) * SCALE) {
+      errors.push(templateError(`${at}: Konstante ungültig`));
+    }
     return;
   }
   if ('field' in expr) {
@@ -149,9 +161,12 @@ function checkField(field: MiniAppField, errors: MiniAppError[]): void {
   if (!checkText(field.label, MINI_APP_LIMITS.labelMax)) errors.push(templateError(`${at}: Bezeichnung fehlt`));
   const min = field.min ?? 0;
   const max = field.max ?? MINI_APP_LIMITS.valueMax;
-  if (min < 0 || max > MINI_APP_LIMITS.valueMax || min > max || toScaled(min) === null || toScaled(max) === null) {
-    errors.push(templateError(`${at}: Wertebereich ungültig`));
-  }
+  const minS = toScaled(min);
+  const maxS = toScaled(max);
+  const boundsValid = minS !== null && maxS !== null && min >= 0 && max <= MINI_APP_LIMITS.valueMax && min <= max;
+  if (!boundsValid) errors.push(templateError(`${at}: Wertebereich ungültig`));
+  /** Liegt ein Festkommawert im Wertebereich des Felds? Bei ungültigem Bereich nie. */
+  const inRange = (v: bigint | null): boolean => boundsValid && v !== null && v >= (minS as bigint) && v <= (maxS as bigint);
   if (field.kind === 'select') {
     const options = field.options ?? [];
     if (options.length < 1 || options.length > MINI_APP_LIMITS.options) {
@@ -162,7 +177,7 @@ function checkField(field: MiniAppField, errors: MiniAppError[]): void {
       if (!ID_PATTERN.test(option.value) || values.has(option.value)) errors.push(templateError(`${at}: Optionsschlüssel ungültig`));
       values.add(option.value);
       if (!checkText(option.label, MINI_APP_LIMITS.labelMax)) errors.push(templateError(`${at}: Optionsbezeichnung fehlt`));
-      if (toScaled(option.amount) === null) errors.push(templateError(`${at}: Optionswert ungültig`));
+      if (!inRange(toScaled(option.amount))) errors.push(templateError(`${at}: Optionswert ungültig oder außerhalb des Wertebereichs`));
     }
     if (field.default !== undefined && !values.has(String(field.default))) {
       errors.push(templateError(`${at}: Vorbelegung ist keine Option`));
@@ -170,8 +185,7 @@ function checkField(field: MiniAppField, errors: MiniAppError[]): void {
   } else if (field.options !== undefined) {
     errors.push(templateError(`${at}: Optionen nur bei Auswahlfeldern`));
   } else if (field.default !== undefined) {
-    const d = toScaled(field.default);
-    if (d === null || d < BigInt(Math.round(min * 100)) || d > BigInt(Math.round(max * 100))) {
+    if (!inRange(toScaled(field.default))) {
       errors.push(templateError(`${at}: Vorbelegung außerhalb des Wertebereichs`));
     }
   }
@@ -288,12 +302,17 @@ class EvalError extends Error {
 }
 
 function guard(v: bigint): bigint {
-  if (v > VALUE_MAX_SCALED || v < -VALUE_MAX_SCALED) throw new EvalError('overflow');
+  if (v > VALUE_MAX_INTERNAL || v < -VALUE_MAX_INTERNAL) throw new EvalError('overflow');
   return v;
 }
 
+/** Interner Wert ⇒ Ein-/Ausgabeskala (kaufmännisch gerundet). */
+function toOuter(v: bigint): bigint {
+  return divRound(v, K);
+}
+
 function evalExpr(expr: MiniAppExpr, inputs: Map<string, bigint>, steps: Map<string, bigint>): bigint {
-  if ('const' in expr) return guard(toScaled(expr.const) as bigint);
+  if ('const' in expr) return guard((toScaled(expr.const) as bigint) * K);
   if ('field' in expr) return inputs.get(expr.field) ?? 0n;
   if ('ref' in expr) return steps.get(expr.ref) ?? 0n;
   const args = expr.args.map((a) => evalExpr(a, inputs, steps));
@@ -303,12 +322,12 @@ function evalExpr(expr: MiniAppExpr, inputs: Map<string, bigint>, steps: Map<str
     case 'sub':
       return guard(args.slice(1).reduce((a, b) => a - b, args[0]));
     case 'mul':
-      return guard(args.slice(1).reduce((a, b) => guard(divRound(a * b, SCALE)), args[0]));
+      return guard(args.slice(1).reduce((a, b) => guard(divRound(a * b, ISCALE)), args[0]));
     case 'div':
       if (args[1] === 0n) throw new EvalError('division_by_zero');
-      return guard(divRound(args[0] * SCALE, args[1]));
+      return guard(divRound(args[0] * ISCALE, args[1]));
     case 'percent':
-      return guard(divRound(args[0] * args[1], SCALE * 100n));
+      return guard(divRound(args[0] * args[1], ISCALE * 100n));
     case 'min':
       return args.reduce((a, b) => (b < a ? b : a));
     case 'max':
@@ -323,7 +342,8 @@ function evalExpr(expr: MiniAppExpr, inputs: Map<string, bigint>, steps: Map<str
   }
 }
 
-function line(step: MiniAppStep, scaled: bigint): MiniAppResultLine {
+function line(step: MiniAppStep, internal: bigint): MiniAppResultLine {
+  const scaled = toOuter(internal);
   return { id: step.id, label: step.label, scaled: Number(scaled), formatted: formatValue(scaled, step.format, step.unit) };
 }
 
@@ -339,10 +359,14 @@ export function evaluateMiniApp(template: MiniAppTemplate, raw: Record<string, u
   const parsed = parseMiniAppInputs(template, raw);
   if (!parsed.ok) return parsed;
 
+  const inputs = new Map<string, bigint>();
+  for (const [id, v] of parsed.values) inputs.set(id, v * K);
   const results = new Map<string, bigint>();
   for (const step of template.steps) {
     try {
-      results.set(step.id, evalExpr(step.expr, parsed.values, results));
+      const raw = evalExpr(step.expr, inputs, results);
+      // Geldschritte je Schritt auf Cent (kaufmännisch), Mengen ungerundet.
+      results.set(step.id, step.format === 'currency' ? toOuter(raw) * K : raw);
     } catch (error) {
       const code = error instanceof EvalError ? error.code : 'overflow';
       const message = code === 'division_by_zero' ? `${step.label}: Division durch 0` : `${step.label}: Wert zu groß`;

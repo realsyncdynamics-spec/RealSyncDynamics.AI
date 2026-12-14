@@ -181,9 +181,19 @@ describe('B6 Skript', () => {
   it('ist gültiges JavaScript', () => {
     const { bp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
     const html = renderPage(bp, bp.pages[0]);
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]);
     const mini = scripts.find((s) => s.includes('rsdMiniEval'));
     expect(mini).toBeDefined();
     expect(() => new Function(mini as string)).not.toThrow();
+  });
+});
+
+describe('B7 Übernahme in die Anfrage', () => {
+  it('findet das Nachrichtenfeld des Kontaktformulars (input oder textarea)', () => {
+    const { bp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const html = renderPage(bp, bp.pages[0]);
+    // Das Kontaktformular der Seite liefert `message` als <input>.
+    expect(html).toMatch(/<input[^>]*name="message"/);
+    expect(html).toContain('textarea[name=message],input[name=message]');
   });
 });

@@ -34,6 +34,18 @@ describe('T1/T2 Materialrechner', () => {
     expect(out.kosten).toBe('0,00 €');
   });
 
+  it('rundet vor dem Aufrunden auf Gebinde nicht ab (Bedarf knapp über einem Vielfachen)', () => {
+    // 10,01 m² × 0,1 = 1,001 ⇒ zwei Gebinde à 1, nicht eins.
+    const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '10,01', verbrauch: '0,1', verschnitt: 0, gebinde: 1, preis_gebinde: 20 }));
+    expect(out.anzahl).toBe('2 Stück');
+    expect(out.kosten).toBe('40,00 €');
+  });
+
+  it('kleine Mengen ergeben mindestens ein Gebinde', () => {
+    const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '0,01', verbrauch: '0,01', verschnitt: 0, gebinde: 5 }));
+    expect(out.anzahl).toBe('1 Stück');
+  });
+
   it('lehnt Gebindeinhalt 0 ab', () => {
     const result = evaluateMiniApp(MATERIALBEDARF, { flaeche: 1, verbrauch: 1, gebinde: 0 });
     expect(result.ok).toBe(false);

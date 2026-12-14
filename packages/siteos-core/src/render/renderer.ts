@@ -703,7 +703,8 @@ function renderMiniApp(id: string, content: Record<string, unknown>, template: M
  * Rechenskript für Mini-Apps: keine Bibliothek, keine Cookies, kein Netz.
  * Rechnet mit `rsdMiniEval` (Spiegel von `evaluateMiniApp`). Die Schaltfläche
  * „Ergebnis in Anfrage übernehmen" erscheint nur, wenn die Seite ein
- * Nachrichtenfeld hat, und schreibt dort nur auf Klick des Besuchers.
+ * Nachrichtenfeld (`<input>` oder `<textarea>` mit `name="message"`) hat,
+ * und schreibt dort nur auf Klick des Besuchers.
  */
 function renderMiniAppScript(): string {
   return [
@@ -714,7 +715,8 @@ function renderMiniAppScript(): string {
     'var t;try{t=JSON.parse(box.getAttribute("data-mini-app"));}catch(e){return;}',
     'var form=box.querySelector("[data-mini-app-form]"),out=box.querySelector("[data-mini-app-output]"),dl=box.querySelector("[data-mini-app-lines]"),er=box.querySelector("[data-mini-app-errors]"),btn=box.querySelector("[data-mini-app-transfer]");',
     'if(!form||!out||!dl||!er)return;var last=null;',
-    'var msg=document.querySelector("textarea[name=message]");',
+    // Das Kontaktformular liefert `message` als <input> (renderForm), andere Formulare ggf. als <textarea>.
+    'var msg=document.querySelector("textarea[name=message],input[name=message]");',
     'function upd(){var raw={};t.fields.forEach(function(f){var el=form.elements[f.id];if(el)raw[f.id]=el.value;});',
     'var r=rsdMiniEval(t,raw);while(dl.firstChild)dl.removeChild(dl.firstChild);',
     'if(!r.ok){last=null;out.textContent="\u2013";er.textContent=r.errors.map(function(x){return x.message;}).join(" \u00b7 ");if(btn)btn.hidden=true;return;}',
@@ -723,7 +725,7 @@ function renderMiniAppScript(): string {
     'form.addEventListener("input",upd);form.addEventListener("change",upd);form.addEventListener("submit",function(e){e.preventDefault();});',
     'if(btn&&msg){btn.addEventListener("click",function(){if(!last)return;var lines=[t.name+" (eigene Angaben, unverbindlich):"];',
     'last.lines.concat([last.primary]).forEach(function(l){lines.push("- "+l.label+": "+l.formatted);});',
-    'msg.value=(msg.value?msg.value+"\\n\\n":"")+lines.join("\\n");msg.focus();});}',
+    'var sep=msg.tagName==="TEXTAREA"?"\\n":"; ";msg.value=(msg.value?msg.value+(msg.tagName==="TEXTAREA"?"\\n\\n":"; "):"")+lines.join(sep);msg.focus();});}',
     'upd();});',
     '})();',
     '</script>',

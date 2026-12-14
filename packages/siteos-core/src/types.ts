@@ -44,6 +44,8 @@ export type BlockKind =
   | 'faq'
   | 'contact-form'
   | 'booking'
+  /** Preisrechner mit Anfrage (MA-01): Leistungen, Preisspannen, Richtpreis. */
+  | 'price-calculator'
   | 'map'
   | 'cta'
   | 'legal-text'

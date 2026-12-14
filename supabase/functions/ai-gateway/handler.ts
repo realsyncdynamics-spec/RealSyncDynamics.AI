@@ -91,6 +91,9 @@ import {
 } from '../_shared/aiGateway/callEvidence.ts';
 import { serviceTenantFrom, verifyTenantAssertion } from '../_shared/aiGateway/serviceTenant.ts';
 import { sha256Hex } from '../_shared/hash.ts';
+
+/** MA-01: KI-Formulierung der Preisrechner-Einleitung (Builder-Funktion). */
+export const PRICE_COPY_FEATURE = 'siteos_price_copy';
 import {
   IMAGE_FEATURE,
   IMAGE_MAX_BYTES,
@@ -415,6 +418,13 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       const gate = await deps.gateBuilder(auth.admin, auth.tenantId);
       if (gate) return gate;
       builderEntitled = true;
+    }
+    // Preisrechner-Einleitung (MA-01) ist eine Builder-Funktion: gleiches
+    // Entitlement wie M6, aber ohne die erweiterte Builder-Politik
+    // (`builderEntitled` bleibt false → normale Profil-/Token-Grenzen).
+    if (feature === PRICE_COPY_FEATURE) {
+      const gate = await deps.gateBuilder(auth.admin, auth.tenantId);
+      if (gate) return gate;
     }
     return { kind: 'user', userId: auth.user.id, tenantId: auth.tenantId, builderEntitled };
   }

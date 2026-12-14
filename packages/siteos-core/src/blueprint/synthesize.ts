@@ -240,6 +240,28 @@ export function buildBlock(
         },
       };
 
+    case 'price-calculator':
+      // Leer angelegt: Preise sind Angaben des Betriebs. Erfundene Spannen
+      // wären irreführend (§ 5 UWG) — der Block erscheint erst, wenn der
+      // Betrieb mindestens eine Leistung mit Preisspanne gepflegt hat.
+      return {
+        ...base,
+        // Nichts daran ist generiert; KI-formulierte Einleitungen setzen die
+        // Kennzeichnung über `intro.aiDrafted` (blueprint/edit.ts).
+        aiGenerated: false,
+        processesPersonalData: true,
+        content: {
+          heading: 'Preisrechner',
+          intro: null,
+          items: [],
+          requiresRealContent: true,
+          fields: ['name', 'email', 'message'],
+          legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO',
+          consentText: 'Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Angaben zu.',
+          privacyHref: '/datenschutz',
+        },
+      };
+
     case 'map':
       return {
         ...base,

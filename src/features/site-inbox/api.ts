@@ -33,6 +33,17 @@ export interface SiteInboxProject {
   binding: { id: string; enabled: boolean } | null;
 }
 
+/**
+ * Art der Anfrage für die Liste. Preisrechner-Anfragen (MA-01) liegen als
+ * `contact-form` in derselben Tabelle; erkennbar am serverseitig berechneten
+ * `richtpreis` (site-inbox schreibt ihn nur für `price-calculator`-Blöcke).
+ */
+export function inquiryKindLabel(q: Pick<SiteInquiry, 'form_kind' | 'extra_fields'>): string {
+  if (q.form_kind === 'booking') return 'Terminwunsch';
+  if (q.extra_fields && typeof q.extra_fields.richtpreis === 'string') return 'Preisanfrage';
+  return 'Kontakt';
+}
+
 const INQUIRY_COLUMNS =
   'id, website_project_id, form_kind, contact_name, contact_email, contact_phone, message, preferred_slot, extra_fields, consent_at, created_at, delete_after';
 

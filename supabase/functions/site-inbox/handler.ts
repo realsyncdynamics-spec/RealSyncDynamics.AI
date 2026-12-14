@@ -36,6 +36,7 @@ import {
   parseBody,
   parseEnvelope,
   returnUrl,
+  storedFormKind,
   validateFields,
 } from './logic.ts';
 
@@ -134,7 +135,7 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
   const result = await deps.repo.submitInquiry({
     binding_id: site.binding_id,
     form_ref: spec.formRef,
-    form_kind: spec.kind,
+    form_kind: storedFormKind(spec.kind),
     contact_name: f.contact_name,
     contact_email: f.contact_email,
     contact_phone: f.contact_phone,
@@ -163,7 +164,7 @@ export async function handleSiteInbox(req: Request, deps: HandlerDeps): Promise<
       inquiryId: id,
       tenantId: site.tenant_id,
       websiteProjectId: site.website_project_id,
-      formKind: spec.kind,
+      formKind: storedFormKind(spec.kind),
       receivedAt: now.toISOString(),
     });
   }

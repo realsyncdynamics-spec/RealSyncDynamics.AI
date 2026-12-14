@@ -189,6 +189,7 @@ describe('economics', () => {
   it('lehnt ungültige Raten ab', () => {
     expect(() => calculateEconomics({ ...input, conversionRate: 1.2 })).toThrow();
     expect(() => calculateEconomics({ ...input, leadPrice: -1 })).toThrow();
+    expect(() => calculateScenarios({ ...input, conversionRate: 1.5 })).toThrow();
   });
 
   it('Anzeigenwert trägt den Hinweis, dass er kein Umsatz ist', () => {

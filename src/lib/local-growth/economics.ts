@@ -88,7 +88,7 @@ export const ECONOMICS_DISCLAIMER =
   'Alle Eingaben sind Annahmen. Rechenmodell, keine Umsatzprognose. Vor Steuern und ohne nicht erfasste Unternehmens-, Personal- und Vertriebskosten. Bei Vermietung wird volle Auslastung angenommen.';
 
 function rate(n: number, name: string): number {
-  if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`${name} muss zwischen 0 und 1 liegen.`);
+  if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`${name} muss zwischen 0 % und 100 % liegen.`);
   return n;
 }
 
@@ -157,6 +157,7 @@ export const SCENARIO_FACTORS: Record<ScenarioId, number> = {
 };
 
 export function calculateScenarios(i: EconomicsInput): Record<ScenarioId, EconomicsResult> {
+  validateEconomicsInput(i); // vor der Kappung auf 1 prüfen, sonst würden ungültige Raten still korrigiert
   const apply = (f: number): EconomicsInput => ({
     ...i,
     trafficShare: Math.min(1, i.trafficShare * f),

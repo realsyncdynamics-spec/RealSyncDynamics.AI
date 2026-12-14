@@ -26,7 +26,7 @@ import {
   type RevenueModel,
   type ScenarioId,
 } from '../../lib/local-growth';
-import { DATAFORSEO_BROWSER_STATUS } from '../../lib/local-growth/providers/dataforseo';
+import { DATAFORSEO_BROWSER_STATUS } from '../../lib/local-growth/providers/status';
 
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const num = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });

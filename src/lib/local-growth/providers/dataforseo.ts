@@ -18,7 +18,8 @@ import type {
   SerpSnapshot,
 } from './types';
 
-export const DATAFORSEO_PROVIDER_ID = 'dataforseo';
+export { DATAFORSEO_PROVIDER_ID } from './status';
+import { DATAFORSEO_PROVIDER_ID } from './status';
 
 export class DataForSeoAdapter implements KeywordProvider, SerpProvider {
   readonly id = DATAFORSEO_PROVIDER_ID;
@@ -51,10 +52,3 @@ export class DataForSeoAdapter implements KeywordProvider, SerpProvider {
     return { status: 'error', provider: this.id, message: 'Abfrage im MVP nicht implementiert (wartet auf Freigabe E-LG-1).' };
   }
 }
-
-/** Status für die UI ohne Zugangsdaten — der Browser kennt nie Schlüssel. */
-export const DATAFORSEO_BROWSER_STATUS = {
-  status: 'blocked_missing_credentials' as const,
-  provider: DATAFORSEO_PROVIDER_ID,
-  missing: ['DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD'] as const,
-};

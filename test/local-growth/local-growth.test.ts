@@ -22,7 +22,8 @@ import {
   type EconomicsInput,
 } from '../../src/lib/local-growth/economics';
 import { comparePages, jaccard, normalizeText, shingles } from '../../src/lib/local-growth/quality';
-import { DataForSeoAdapter, DATAFORSEO_BROWSER_STATUS } from '../../src/lib/local-growth/providers/dataforseo';
+import { DataForSeoAdapter } from '../../src/lib/local-growth/providers/dataforseo';
+import { DATAFORSEO_BROWSER_STATUS } from '../../src/lib/local-growth/providers/status';
 
 const AT = '2026-12-14T00:00:00Z';
 const m = (v: number) => known(v, 'test:fixture', AT, 'measured');

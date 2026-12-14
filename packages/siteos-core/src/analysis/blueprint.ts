@@ -61,7 +61,7 @@ function checkLegalPages(bp: SiteBlueprint): RuntimeFinding[] {
 
 // ── DSGVO: Formulare ────────────────────────────────────────────────────
 
-const DATA_ENTRY_KINDS = new Set(['contact-form', 'booking']);
+const DATA_ENTRY_KINDS = new Set(['contact-form', 'booking', 'price-calculator']);
 
 function checkForms(bp: SiteBlueprint): RuntimeFinding[] {
   const findings: RuntimeFinding[] = [];

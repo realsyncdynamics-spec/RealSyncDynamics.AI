@@ -1,0 +1,9 @@
+{
+  "_hinweis": "SYNTHETISCHE TESTDATEN – Hülle Ok, Task mit Fehlercode.",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0,
+  "tasks": [
+    { "id": "synthetic-task-err", "status_code": 40501, "status_message": "Invalid Field: 'location_name'.", "cost": 0, "result": null }
+  ]
+}

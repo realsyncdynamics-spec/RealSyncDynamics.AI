@@ -15,6 +15,12 @@ interface ImportMetaEnv {
   /** 'true' schaltet Governance AI (/app/assistant) ein. Standard: aus. */
   readonly VITE_GOVERNANCE_AI_ENABLED?: string;
   /**
+   * 'on' schaltet die serverseitige Freigabebindung des SYNC Agent ein
+   * (Migration 20261207150000_sync_action_approvals). Erst setzen, wenn die
+   * Migration angewendet ist. Standard: aus (Prüfung nur im Browser).
+   */
+  readonly VITE_SYNC_ACTION_SERVER_BINDING?: string;
+  /**
    * Reserviert für einen späteren ElevenLabs-Browser-Adapter.
    * Dieser Stand lädt kein SDK und keinen Key. Standard: nicht gesetzt.
    */

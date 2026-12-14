@@ -8,7 +8,7 @@ Grundsatz: Wiederverwendung statt Neubau (`AGENTS.md`). Ist-Zustand: `IST_ZUSTAN
 |---|---|---|---|
 | Niche/Local SEO Intelligence | Katalog, Kombinationen, Scoring | `src/lib/local-growth/{catalog,scoring}.ts` | implementiert; Unit-Tests lokal `TEILWEISE`, maßgeblich CI am Head |
 | Wirtschaftlichkeit | Rechner §18, Szenarien | `src/lib/local-growth/economics.ts` | implementiert; Tests lokal `TEILWEISE` |
-| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | **implementiert, nicht produktiv angebunden** (S-2): Keywords Data + SERP mit injiziertem Transport, Budgetreservierung, Retry/Timeout/Drossel; nur Mock-Tests; keine Zugangsdaten, keine Edge Function (S-3, E-LG-1) |
+| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | **implementiert, nicht aktiv** (S-2 Adapter, S-3 Edge Function `local-growth-provider` + Migration `lg_*`): Migration nicht angewendet, Function nicht deployt, Secrets nicht gesetzt; Tests mit Mock-Transport und Test-DB |
 | Seitenplaner / Microsite Factory | SiteOS-Blueprint je Nische × Ort | `packages/siteos-core`, `/builder/:slug` | nicht begonnen, **keine Integration** in diesem PR |
 | Inhaltsqualität | Shingle-Jaccard, Doorway-Hinweis | `src/lib/local-growth/quality.ts` | implementiert (Indikator, keine Garantie) |
 | Lead Engine | Formular → `site-inbox` → `site_inquiries` | vorhanden, nicht in Betrieb | **nicht integriert** in diesem PR; Inbetriebnahme = P1-01-Freigaben |
@@ -21,18 +21,18 @@ Ablauf (Zielbild, §26): Branche/Region → Provider-Job (Edge Function, Budget-
 Qualitätsprüfung → Preview (`*.pages.dev`) → **Freigabe** → Veröffentlichung → `site-inbox` → Partner.
 Keine Stufe veröffentlicht, kontaktiert oder bucht ohne Approval Gate.
 
-## Datenmodell (Entwurf — KEINE Migration in diesem PR)
+## Datenmodell (Entwurf; `lg_provider_runs`, `lg_keyword_metrics`, `lg_serp_snapshots` als Migration in S-3)
 
 Alle Tabellen `tenant_id NOT NULL`, RLS: Lesen Mitglieder (`is_tenant_member`), Schreiben nur
 Edge Functions (service_role) bzw. `is_tenant_writer`; Mandant nie aus Request-Body.
 
 | Tabelle | Zweck | Pflichtfelder (Auszug) |
 |---|---|---|
-| `lg_keyword_metrics` | Messwerte je Keyword/Ort | `keyword, location, metric, value NULL, state ('known'/'unknown'), source, collected_at, quality` |
-| `lg_serp_snapshots` | SERP je Gerät | `keyword, location, device, source, collected_at, payload jsonb` |
+| `lg_keyword_metrics` | Messwerte je Keyword/Ort (S-3) | `run_id, keyword, location_code/location_name, search_volume, cpc_usd, competition, competition_index NULL = unbekannt, monthly_searches, source, collected_at` |
+| `lg_serp_snapshots` | SERP je Gerät (S-3) | `run_id, keyword, location_*, device, depth, items jsonb, check_url, source, collected_at` |
 | `lg_opportunities` | Scoring-Ergebnis | `service_id, city_id, score_min, score_max, coverage, class, reasons jsonb, weights jsonb` |
 | `lg_gate_reviews` | rechtliche/technische Prüfung | `opportunity_id, gate, state, reviewer, note, decided_at` |
-| `lg_provider_runs` | Kosten-/Budget-Nachweis | `provider, cost_eur, budget_eur, status, started_at` |
+| `lg_provider_runs` | Kosten-/Budget-Nachweis (S-3) | `provider, endpoint, status, reserved_usd, cost_usd, cost_basis, request_hash, started_at, finished_at, error_code` (USD, Abrechnungswährung) |
 | `lg_partners`, `lg_contact_permissions` | Partner + Kontaktberechtigung/Widerspruch | `legal_basis, objection_at` |
 | `lg_agreements`, `lg_revenue_events` | Miete/Provision/Lead-Verkauf | erst nach E-LG-3 |
 

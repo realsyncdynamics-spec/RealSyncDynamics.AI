@@ -1,5 +1,6 @@
-// DataForSEO-Adapter — implementiert, NICHT produktiv angebunden
-// (keine Zugangsdaten hinterlegt, keine Edge Function; Anbindung = Slice S-3).
+// DataForSEO-Adapter — implementiert, NICHT aktiv. Serverseitiger Aufrufer:
+// supabase/functions/local-growth-provider (S-3); aktiv erst nach Migration,
+// Secrets und Deploy. Imports mit `.ts`-Endung, weil Deno diese Dateien direkt lädt.
 //
 // SERVERSEITIG. Wird nicht im Browser instanziiert; die UI importiert nur
 // `./status`. Zugangsdaten kommen ausschließlich als Function-Secrets über
@@ -10,7 +11,7 @@
 // Request mit Timeout → Abrechnung mit `cost` aus der Antwort → Mapping.
 // Ohne Zugangsdaten oder ohne Budget erfolgt KEIN Netzwerkaufruf.
 
-import { BudgetLedger, isBudgetConfigured } from './budget';
+import { BudgetLedger, isBudgetConfigured } from './budget.ts';
 import {
   DATAFORSEO_OK,
   keywordTaskBody,
@@ -19,7 +20,7 @@ import {
   parseEnvelope,
   serpTaskBody,
   type DfsTask,
-} from './dataforseo-schema';
+} from './dataforseo-schema.ts';
 import {
   attemptRequest,
   backoffDelayMs,
@@ -28,7 +29,7 @@ import {
   RequestThrottle,
   type HttpTransport,
   type RetryPolicy,
-} from './transport';
+} from './transport.ts';
 import type {
   KeywordData,
   KeywordProvider,
@@ -42,10 +43,10 @@ import type {
   SerpProvider,
   SerpQuery,
   SerpSnapshot,
-} from './types';
+} from './types.ts';
 
-export { DATAFORSEO_PROVIDER_ID } from './status';
-import { DATAFORSEO_PROVIDER_ID } from './status';
+export { DATAFORSEO_PROVIDER_ID } from './status.ts';
+import { DATAFORSEO_PROVIDER_ID } from './status.ts';
 
 export const DATAFORSEO_API_BASE = 'https://api.dataforseo.com';
 export const DATAFORSEO_ENDPOINTS = {
@@ -69,15 +70,68 @@ export interface DataForSeoPriceTable {
 }
 
 /**
- * ANNAHME, NICHT VERIFIZIERT. Quelle: docs/local-growth/API_KOSTEN.md
- * (Recherche 14.12.2026: Google Ads Search Volume Live 0,09 USD je Task).
- * SERP-Preis ist dort nicht belegt → `null`: SERP-Abfragen bleiben blockiert,
- * bis ein verifizierter Preis konfiguriert ist (fail-closed, keine erfundene Zahl).
+ * Herkunftsnachweis der Preise (E-LG-8, von Dominik am 14.12.2026 bestätigt).
+ * Preise ändern sich: vor jeder Budgetänderung erneut auf den Quellseiten prüfen.
  */
+export const DATAFORSEO_PRICE_EVIDENCE = {
+  keywordSearchVolumeLive: {
+    usd: 0.09,
+    unit: 'je Task (Live, bis 1.000 Keywords; Standard-Queue 0,06 USD)',
+    source: 'https://dataforseo.com/pricing/keywords-data/google-ads',
+    retrieved: '2026-12-13/2026-12-14',
+    pageAsOf: '2026-11-26',
+  },
+  serpOrganicLiveAdvanced: {
+    usd: 0.002,
+    unit: 'je SERP = je angefangene 10 Ergebnisse (Live; Standard 0,0006, Priority 0,0012 USD)',
+    source: 'https://dataforseo.com/pricing/serp/google-organic-serp-api',
+    retrieved: '2026-12-13/2026-12-14',
+    pageAsOf: null,
+  },
+} as const;
+
+/** Verifizierte Defaults (Quelle: `DATAFORSEO_PRICE_EVIDENCE`). */
 export const DATAFORSEO_DEFAULT_PRICES: DataForSeoPriceTable = {
-  keywordSearchVolumeLiveUsdPerRequest: 0.09,
-  serpOrganicLiveAdvancedUsdPer10Results: null,
+  keywordSearchVolumeLiveUsdPerRequest: DATAFORSEO_PRICE_EVIDENCE.keywordSearchVolumeLive.usd,
+  serpOrganicLiveAdvancedUsdPer10Results: DATAFORSEO_PRICE_EVIDENCE.serpOrganicLiveAdvanced.usd,
 };
+
+const roundUsd = (n: number) => Math.round(n * 1e6) / 1e6;
+const validPrice = (p: number | null | undefined): p is number => typeof p === 'number' && Number.isFinite(p) && p >= 0;
+
+/**
+ * Kostenschätzung Keywords Data für EINEN Standort: je angefangene 1.000 Keywords
+ * ein Task. `null` = kein gültiger Preis (Reservierung unmöglich → fail-closed).
+ */
+export function estimateKeywordCostUsd(keywordCount: number, prices: DataForSeoPriceTable = DATAFORSEO_DEFAULT_PRICES): number | null {
+  const price = prices.keywordSearchVolumeLiveUsdPerRequest;
+  if (!validPrice(price) || !Number.isInteger(keywordCount) || keywordCount < 1) return null;
+  return roundUsd(Math.ceil(keywordCount / KEYWORD_LIMITS.maxPerTask) * price);
+}
+
+/**
+ * Kostenschätzung SERP Live Advanced: Basispreis je SERP (10 Ergebnisse), jede
+ * weitere angefangene 10 Ergebnisse +1× Basispreis → `ceil(depth/10) × Basis`.
+ * Aufpreis-Optionen (calculate_rectangles, load_async_ai_overview,
+ * resolve_poisoned_results je +1×) sendet der Adapter nie; Suchoperatoren (5×)
+ * werden bei der Validierung abgewiesen. `null` = ungültig/kein Preis.
+ */
+export function estimateSerpCostUsd(depth: number, prices: DataForSeoPriceTable = DATAFORSEO_DEFAULT_PRICES): number | null {
+  const per10 = prices.serpOrganicLiveAdvancedUsdPer10Results;
+  if (!validPrice(per10) || !Number.isInteger(depth) || depth < 1 || depth > SERP_LIMITS.maxDepth) return null;
+  return roundUsd(Math.ceil(depth / 10) * per10);
+}
+
+/**
+ * Suchoperatoren lösen bei DataForSEO den 5-fachen SERP-Preis aus. Statt den
+ * Aufpreis zu schätzen, werden sie abgewiesen (fail-closed). Erkannt werden
+ * `operator:`-Formen und Anführungszeichen (Phrasensuche).
+ */
+const SEARCH_OPERATOR = /(^|[\s(])-?(?:site|inurl|allinurl|intitle|allintitle|intext|allintext|inanchor|allinanchor|filetype|ext|related|cache|info|define|before|after|source|location|loc|map|movie|stocks|weather)\s*:|["“”„]/i;
+
+export function hasSearchOperator(keyword: string): boolean {
+  return SEARCH_OPERATOR.test(keyword);
+}
 
 /**
  * Drossel-Default: 12 Requests/Minute (Live-Endpunkte, Angabe laut Doku pro Konto;
@@ -294,7 +348,7 @@ export class DataForSeoAdapter implements KeywordProvider, SerpProvider {
       for (let s = 0; s < idx.length; s += KEYWORD_LIMITS.maxPerTask) batches.push(idx.slice(s, s + KEYWORD_LIMITS.maxPerTask));
     }
 
-    const overBudget = this.budgetCheck(batches.length * price);
+    const overBudget = this.budgetCheck(roundUsd(batches.length * price));
     if (overBudget) return overBudget;
 
     const costs: ProviderCostEvent[] = [];
@@ -330,13 +384,15 @@ export class DataForSeoAdapter implements KeywordProvider, SerpProvider {
     if (query.languageCode !== 'de') issues.push('language_code muss "de" sein');
     if (query.device !== 'desktop' && query.device !== 'mobile') issues.push('device muss desktop oder mobile sein');
     if (!Number.isInteger(depth) || depth < 1 || depth > SERP_LIMITS.maxDepth) issues.push(`depth muss 1–${SERP_LIMITS.maxDepth} sein`);
+    if (typeof query.keyword === 'string' && hasSearchOperator(query.keyword)) {
+      issues.push('keyword: Suchoperatoren/Anführungszeichen nicht zulässig (5-facher SERP-Preis, wird nicht geschätzt)');
+    }
     if (issues.length) return { status: 'invalid_request', provider: this.id, issues };
 
-    const per10 = this.prices.serpOrganicLiveAdvancedUsdPer10Results;
-    if (per10 === null || !Number.isFinite(per10) || per10 < 0) {
+    const estimate = estimateSerpCostUsd(depth, this.prices);
+    if (estimate === null) {
       return { status: 'error', provider: this.id, message: 'Keine verifizierte Preisannahme für SERP konfiguriert (Reservierung unmöglich).' };
     }
-    const estimate = Math.ceil(depth / 10) * per10;
     const overBudget = this.budgetCheck(estimate);
     if (overBudget) return overBudget;
 

@@ -93,7 +93,8 @@ function SourcesSection() {
         Keyword-Daten abrufen
       </button>
       <p id="lg-abruf-grund" className="mt-1 font-mono text-[10px] text-titanium-500">
-        Deaktiviert: Zugangsdaten und Budget-Freigabe fehlen (serverseitig, Entscheidung E-LG-1).
+        Deaktiviert: serverseitige Abfrage implementiert, aber nicht aktiv — Migration nicht angewendet, Function nicht
+        deployt, Zugangsdaten und Budget nicht gesetzt.
       </p>
     </section>
   );

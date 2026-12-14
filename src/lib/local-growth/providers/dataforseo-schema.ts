@@ -3,7 +3,7 @@
 // Handgeschriebene Guards (keine neue Abhängigkeit; zod wird im Repo nicht genutzt).
 // Grundregel: fehlende oder ungültige Felder → `unknown`, NIE 0.
 
-import { known, unknown, type Metric } from '../types';
+import { known, unknown, type Metric } from '../types.ts';
 import type {
   AdCompetitionLevel,
   KeywordData,
@@ -13,7 +13,7 @@ import type {
   SerpItem,
   SerpQuery,
   SerpSnapshot,
-} from './types';
+} from './types.ts';
 
 export const DATAFORSEO_OK = 20000;
 export const KEYWORD_SOURCE = 'dataforseo:google_ads';

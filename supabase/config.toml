@@ -474,6 +474,13 @@ verify_jwt = false
 
 # legal-retrieve is called from the SPA with a user Bearer JWT — default verify_jwt=true applies.
 
+# local-growth-provider (S-3 Local Growth): kostenpflichtige DataForSEO-Abfragen.
+# Nur Plattform-Operatoren (is_platform_operator() mit dem Nutzer-JWT), Mandant
+# serverseitig aus memberships, Budget/Reservierung in lg_provider_runs.
+# Ohne DATAFORSEO_* bzw. LG_BUDGET_* → blocked_*, kein Provider-Aufruf.
+[functions.local-growth-provider]
+verify_jwt = true
+
 # ── Bots (Konversations-Bots: Chat + Voice) ──
 # bot-chat, appointment-book, order-intake werden vom öffentlichen Web-Widget
 # ohne JWT aufgerufen; bot-voice-webhook vom Telefonie-Provider (Twilio o.ä.).

@@ -7,6 +7,10 @@ import {
   DataForSeoAdapter,
   DATAFORSEO_DEFAULT_PRICES,
   DATAFORSEO_ENDPOINTS,
+  DATAFORSEO_PRICE_EVIDENCE,
+  estimateKeywordCostUsd,
+  estimateSerpCostUsd,
+  hasSearchOperator,
   type DataForSeoAdapterOptions,
 } from '../../src/lib/local-growth/providers/dataforseo';
 import { BudgetLedger } from '../../src/lib/local-growth/providers/budget';
@@ -250,7 +254,7 @@ describe('DataForSEO SERP (Mock-Transport)', () => {
   });
 
   it('ohne verifizierte SERP-Preisannahme → kein Request (fail-closed)', async () => {
-    const { a, calls } = adapter([], { prices: {} });
+    const { a, calls } = adapter([], { prices: { serpOrganicLiveAdvancedUsdPer10Results: null } });
     const r = await a.serp(serpQ('desktop'));
     expect(r.status).toBe('error');
     expect(calls).toHaveLength(0);
@@ -310,5 +314,50 @@ describe('Browser-Trennung', () => {
     expect(page).toContain("providers/status'");
     expect(page).not.toMatch(/providers\/(dataforseo|transport|budget)/);
     expect(index).not.toMatch(/from '\.\/providers/);
+  });
+});
+
+describe('Verifizierte Preise (E-LG-8) und depth-Berechnung', () => {
+  it('Defaults tragen Herkunftsnachweis und sind nicht mehr null', () => {
+    expect(DATAFORSEO_DEFAULT_PRICES).toEqual({
+      keywordSearchVolumeLiveUsdPerRequest: 0.09,
+      serpOrganicLiveAdvancedUsdPer10Results: 0.002,
+    });
+    expect(DATAFORSEO_PRICE_EVIDENCE.keywordSearchVolumeLive.source).toBe('https://dataforseo.com/pricing/keywords-data/google-ads');
+    expect(DATAFORSEO_PRICE_EVIDENCE.serpOrganicLiveAdvanced.source).toBe('https://dataforseo.com/pricing/serp/google-organic-serp-api');
+  });
+
+  it('SERP: ceil(depth/10) × 0,002 USD', () => {
+    expect(estimateSerpCostUsd(1)).toBe(0.002);
+    expect(estimateSerpCostUsd(10)).toBe(0.002);
+    expect(estimateSerpCostUsd(11)).toBe(0.004);
+    expect(estimateSerpCostUsd(30)).toBe(0.006);
+    expect(estimateSerpCostUsd(700)).toBe(0.14);
+    for (const bad of [0, -1, 1.5, 701, Number.NaN]) expect(estimateSerpCostUsd(bad)).toBeNull();
+    expect(estimateSerpCostUsd(10, { ...DATAFORSEO_DEFAULT_PRICES, serpOrganicLiveAdvancedUsdPer10Results: null })).toBeNull();
+  });
+
+  it('Keywords: je angefangene 1.000 Keywords ein Task à 0,09 USD', () => {
+    expect(estimateKeywordCostUsd(1)).toBe(0.09);
+    expect(estimateKeywordCostUsd(1000)).toBe(0.09);
+    expect(estimateKeywordCostUsd(1001)).toBe(0.18);
+    expect(estimateKeywordCostUsd(0)).toBeNull();
+  });
+
+  it('SERP mit Default-Preis reserviert depth-genau (ohne explizite Preisoption)', async () => {
+    const { transport, calls } = mockTransport([]);
+    const a = new DataForSeoAdapter(CREDS, { maxUsdPerRun: 0.005, maxUsdPerMonth: 1, spentUsdThisMonth: 0 }, { transport, minIntervalMs: 0 });
+    expect(await a.serp(serpQ('mobile', 21))).toMatchObject({ status: 'budget_exceeded', requiredUsd: 0.006 });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('Suchoperatoren (5-facher Preis) → invalid_request, kein Request', async () => {
+    const { a, calls } = adapter([]);
+    for (const keyword of ['site:example.org entrümpelung', 'intitle:test', '"entrümpelung erfurt"', 'a -inurl:x']) {
+      expect((await a.serp({ ...serpQ('desktop'), keyword })).status).toBe('invalid_request');
+    }
+    expect(hasSearchOperator('entrümpelung erfurt')).toBe(false);
+    expect(hasSearchOperator('dach: reinigung')).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 });

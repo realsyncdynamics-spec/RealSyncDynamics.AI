@@ -887,6 +887,45 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     ],
     showOnRoadmap: false,
   },
+  {
+    id: 'sync-pages-price-calculator',
+    name: 'SYNC Pages — Preisrechner',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Baustein „Preisrechner" im Block-Editor: Betrieb pflegt Leistungen, Einheit und Preisspanne je Einheit; Besucher sehen einen Richtpreis mit festem Hinweis „Unverbindliche Schätzung". Anfragen laufen über denselben Eingang wie Kontaktformulare (`site-inbox`); der Richtpreis wird serverseitig aus dem veröffentlichten Blueprint neu berechnet. Optionale KI-Einleitung nur über `ai-gateway`, auf der Website als „KI-formuliert" gekennzeichnet. Noch nicht in Betrieb: hängt an der Inbetriebnahme des Anfragen-Eingangs (Migration, Deploy, Turnstile); kein Ende-zu-Ende-Test auf einer pages.dev-Seite.',
+    route: '/app/anfragen',
+    evidence: [
+      'packages/siteos-core/src/blueprint/price-calculator.ts',
+      'packages/siteos-core/src/render/renderer.ts',
+      'packages/siteos-core/src/blueprint/edit.ts',
+      'supabase/functions/site-inbox/logic.ts',
+      'src/features/siteos/editor/AiTextField.tsx',
+      'test/siteos/price-calculator.test.ts',
+      'test/edge/site-inbox-price-calculator.test.ts',
+    ],
+    showOnRoadmap: false,
+  },
+  {
+    id: 'local-growth-engine',
+    name: 'SYNC Local Growth Engine',
+    status: 'preview',
+    group: 'surface',
+    description:
+      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden: DataForSEO-Adapter (Keywords Data, SERP) implementiert und mit Mock-Transport getestet, aber nicht produktiv angebunden (keine Zugangsdaten, kein Budget freigegeben, keine Edge Function). Keine Datenbank, keine Microsites, keine Leads.',
+    route: '/app/local-growth',
+    evidence: [
+      'src/features/local-growth/LocalGrowthPage.tsx',
+      'src/lib/local-growth/scoring.ts',
+      'src/lib/local-growth/economics.ts',
+      'test/local-growth/local-growth.test.ts',
+      'src/lib/local-growth/providers/dataforseo.ts',
+      'test/local-growth/dataforseo-adapter.test.ts',
+      'docs/local-growth/IST_ZUSTAND.md',
+    ],
+    showOnPlatform: false,
+    showOnRoadmap: false,
+  },
 ] as const;
 
 export const LIVE_IMPLEMENTATION = IMPLEMENTATION_ITEMS.filter((i) => i.status === 'live');

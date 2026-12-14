@@ -153,6 +153,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/legal-rag",
   "/app/local-ai",
   "/app/local-ai/onboarding",
+  "/app/local-growth",
   "/app/mappings",
   "/app/marketplace",
   "/app/mein-geschaeft",

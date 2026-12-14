@@ -15,11 +15,18 @@ Recherche 14.12.2026 per WebFetch. Preise ändern sich; vor Budget-Freigabe erne
 
 ## Stand im Code
 
-`providers/dataforseo.ts` ist ein **Stub (IN ENTWICKLUNG)**: Er prüft nur Zugangsdaten und Budget und
-sendet keine Requests. Echte Abfragen: Slice S-2 in `PILOT_UND_BLOCKER.md`.
+`providers/dataforseo.ts` ist **implementiert, nicht produktiv angebunden** (S-2): Requests nur über einen
+injizierten Transport, getestet ausschließlich mit Mock-Transport. Keine Zugangsdaten, keine Edge Function.
+
+Preistabelle `DATAFORSEO_DEFAULT_PRICES` (Reservierung vor dem Aufruf, **Annahme, nicht verifiziert**):
+Keywords Data Live 0,09 USD je Request (Zeile oben). SERP-Preis ist hier nicht belegt → Default `null`;
+SERP-Abfragen bleiben blockiert, bis ein verifizierter Preis konfiguriert ist. Abgerechnet wird mit dem
+`cost` der Antwort; fehlt er, bleibt die Reservierung konservativ abgebucht (`reservation_fallback`).
+Drossel-Default 5 s Abstand (12 Requests/Minute für Live-Endpunkte, vor Produktivnahme prüfen).
 
 ## Kostenregel im Code
 
-`DataForSeoAdapter` fragt nichts ab ohne `ProviderBudget.maxEurPerRun > 0`. Rechenbeispiel (nur zur
+`DataForSeoAdapter` fragt nichts ab ohne Budget (`maxUsdPerRun`, `maxUsdPerMonth` > 0 → sonst
+`blocked_missing_budget`); Budget in USD, keine stille Währungsumrechnung. Rechenbeispiel (nur zur
 Einordnung, kein Budgetvorschlag): 2.016 Kombinationen in Paketen zu 1.000 Keywords = 3 Tasks
 ≈ 0,18 USD (Standard) für Suchvolumen; SERP-Abfragen je Keyword/Gerät kommen hinzu (Preis nicht verifiziert).

@@ -8,7 +8,7 @@ Grundsatz: Wiederverwendung statt Neubau (`AGENTS.md`). Ist-Zustand: `IST_ZUSTAN
 |---|---|---|---|
 | Niche/Local SEO Intelligence | Katalog, Kombinationen, Scoring | `src/lib/local-growth/{catalog,scoring}.ts` | implementiert; Unit-Tests lokal `TEILWEISE`, maßgeblich CI am Head |
 | Wirtschaftlichkeit | Rechner §18, Szenarien | `src/lib/local-growth/economics.ts` | implementiert; Tests lokal `TEILWEISE` |
-| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | **IN ENTWICKLUNG — Stub:** nur Zugangs-/Budget-Precheck, keine echten Requests (nächster Slice S-2, E-LG-1) |
+| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | **implementiert, nicht produktiv angebunden** (S-2): Keywords Data + SERP mit injiziertem Transport, Budgetreservierung, Retry/Timeout/Drossel; nur Mock-Tests; keine Zugangsdaten, keine Edge Function (S-3, E-LG-1) |
 | Seitenplaner / Microsite Factory | SiteOS-Blueprint je Nische × Ort | `packages/siteos-core`, `/builder/:slug` | nicht begonnen, **keine Integration** in diesem PR |
 | Inhaltsqualität | Shingle-Jaccard, Doorway-Hinweis | `src/lib/local-growth/quality.ts` | implementiert (Indikator, keine Garantie) |
 | Lead Engine | Formular → `site-inbox` → `site_inquiries` | vorhanden, nicht in Betrieb | **nicht integriert** in diesem PR; Inbetriebnahme = P1-01-Freigaben |

@@ -11,10 +11,12 @@
 
 import type { ReactElement } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
+import { SITEOS_AI_IMAGE_ENABLED } from '../../../config/siteosAiImage';
 import {
   ADDABLE_KINDS,
   EDITABLE_CONTENT,
   FORM_FIELD_NAMES,
+  MINI_APP_TEMPLATES,
   briefFromBlueprint,
   buildBlock,
   isPinnedKind,
@@ -26,6 +28,8 @@ import {
 } from '../../../../packages/siteos-core/src/index';
 import { blockToProps, propsToBlock, type BlockProps } from './blueprintPuckAdapter';
 import { BLOCK_WRAPPER_ATTR } from './editorCss';
+import { HeroImageField } from './HeroImageField';
+import { AiTextField } from './AiTextField';
 
 /** Was der Editor jedem Block beim Rendern mitgibt (Puck: `metadata`). */
 export interface CanvasMetadata {
@@ -55,7 +59,18 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   answer: 'Antwort',
   fields: 'Formularfelder',
   consentText: 'Einwilligungstext',
+  media: 'Bild',
+  intro: 'Einleitung',
+  unit: 'Einheit (z. B. m², Stunde, Stück)',
+  priceMin: 'Preis je Einheit von (€)',
+  priceMax: 'Preis je Einheit bis (€)',
+  template: 'Vorlage',
 });
+
+/** Anzeigenamen der Mini-App-Vorlagen (MA-04) für die Auswahl im Editor. */
+const MINI_APP_TEMPLATE_LABELS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(MINI_APP_TEMPLATES.map((t) => [t.id, t.name])),
+);
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   name: 'Name',
@@ -90,7 +105,7 @@ export function toPuckField(key: string, shape: FieldShape): Field {
         label,
         options: [
           ...(shape.optional ? [{ label: EMPHASIS_LABELS[''], value: '' }] : []),
-          ...shape.values.map((value) => ({ label: EMPHASIS_LABELS[value] ?? value, value })),
+          ...shape.values.map((value) => ({ label: EMPHASIS_LABELS[value] ?? MINI_APP_TEMPLATE_LABELS[value] ?? value, value })),
         ],
       };
     case 'object':
@@ -106,13 +121,33 @@ export function toPuckField(key: string, shape: FieldShape): Field {
         label,
         max: shape.max,
         arrayFields: Object.fromEntries(Object.entries(shape.item).map(([k, s]) => [k, toPuckField(k, s)])),
-        defaultItemProps: Object.fromEntries(Object.keys(shape.item).map((k) => [k, ''])),
+        defaultItemProps: Object.fromEntries(Object.entries(shape.item).map(([k, s]) => [k, s.type === 'number' ? 0 : ''])),
         getItemSummary: (item: Record<string, unknown>, index?: number) => {
           const value = item[firstKey];
           return typeof value === 'string' && value.trim() !== '' ? value : `${label} ${(index ?? 0) + 1}`;
         },
       };
     }
+    case 'number':
+      return { type: 'number', label, min: shape.min, max: shape.max };
+    case 'ai-text':
+      // Eigenes Feld: Text optional über ai-gateway vorformulieren, gekennzeichnet.
+      return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, readOnly }) => (
+          <AiTextField value={value} onChange={onChange} readOnly={readOnly} maxLength={shape.maxLength} label={label} />
+        ),
+      };
+    case 'hero-media':
+      // Eigenes Feld: Bild über ai-gateway erzeugen, Ergebnis gekennzeichnet.
+      return {
+        type: 'custom',
+        label,
+        render: ({ value, onChange, readOnly }) => (
+          <HeroImageField value={value} onChange={onChange} readOnly={readOnly} />
+        ),
+      };
     case 'form-fields':
       return {
         type: 'array',
@@ -133,7 +168,10 @@ export function toPuckField(key: string, shape: FieldShape): Field {
 
 function fieldsFor(kind: BlockKind): Fields<BlockProps> {
   return Object.fromEntries(
-    Object.entries(EDITABLE_CONTENT[kind]).map(([key, shape]) => [key, toPuckField(key, shape)]),
+    Object.entries(EDITABLE_CONTENT[kind])
+      // KI-Bildfeld nur bei eingeschaltetem Schalter; gespeicherte Werte bleiben unberührt.
+      .filter(([, shape]) => shape.type !== 'hero-media' || SITEOS_AI_IMAGE_ENABLED)
+      .map(([key, shape]) => [key, toPuckField(key, shape)]),
   ) as Fields<BlockProps>;
 }
 

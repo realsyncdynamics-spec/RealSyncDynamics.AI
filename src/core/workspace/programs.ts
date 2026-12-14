@@ -37,14 +37,14 @@ export interface WorkspaceProgram {
 /** Reihenfolge der Leiste: zuerst die Verkaufsprodukte nach K6. */
 export const WORKSPACE_PROGRAMS: readonly WorkspaceProgram[] = [
   { id: 'pages', label: 'Landingpage-Builder', summary: 'Landingpages und Websites erstellen, ansehen und veröffentlichen.', appRoute: '/app/siteos', entitlementKey: 'siteos.builder', statusId: 'web-builder' },
-  { id: 'app_builder', label: 'App Builder', summary: 'Anwendungen und Oberflächen aus vorhandenen Bausteinen bauen.', appRoute: '/app/siteos', entitlementKey: 'siteos.builder', statusId: 'web-builder' },
+  { id: 'app_builder', label: 'App Builder', summary: 'Anwendungen und Oberflächen aus vorhandenen Bausteinen bauen.', appRoute: '/build', entitlementKey: 'siteos.builder', statusId: 'web-builder' },
   { id: 'voice', label: 'Voice & KI-Bots', summary: 'Telefonassistent, WhatsApp und Website-Chat einrichten.', appRoute: '/app/voice', entitlementKey: 'bots.voice', statusId: 'voice-agent-onboarding' },
   { id: 'governance_os', label: 'Governance OS', summary: 'KI-Systeme erfassen, bewerten, Regeln durchsetzen und Nachweise führen.', appRoute: '/app/dashboard', entitlementKey: null, statusId: 'governance-activation' },
   { id: 'code_optimizer', label: 'Claude Code Optimizer', summary: 'Claude-Code-Projekte prüfen und Kosten senken.', appRoute: '/claude-code-optimizer', entitlementKey: null, statusId: 'cloud-code-optimizer' },
   { id: 'compliance', label: 'Compliance', summary: 'Prüfungen, Berichte und Nachweise für DSGVO und EU AI Act.', appRoute: '/app/compliance', entitlementKey: 'compliance.export', statusId: 'gdpr-audit-module' },
   { id: 'creatorseal', label: 'CreatorSeal', summary: 'Herkunft digitaler Inhalte nachweisen und prüfen.', appRoute: '/app/provenance', entitlementKey: 'provenance.basic', statusId: 'provenance' },
   { id: 'workflow', label: 'Workflow', summary: 'Abläufe mit Auslösern, Freigaben und Integrationen.', appRoute: '/app/workflows', entitlementKey: null, statusId: 'automation-n8n' },
-  { id: 'agent_os_api', label: 'Agent OS API', summary: 'Kontrollierte Agentenausführung über die API.', appRoute: '/app/keys', entitlementKey: 'api.access', statusId: null },
+  { id: 'agent_os_api', label: 'Agent OS API', summary: 'Kontrollierte Agentenausführung über die API.', appRoute: '/app/keys', entitlementKey: 'api.access', statusId: 'agent-os-api' },
   { id: 'operations', label: 'Lager', summary: 'Artikel, Bestände, Lieferanten, Lagerorte und Barcodes verwalten.', appRoute: '/operations', entitlementKey: null, statusId: 'operations-inventory' },
   { id: 'finance', label: 'Finanzen', summary: 'Steuerbelege sammeln, Fristen im Blick behalten und Nachweise exportieren.', appRoute: '/finance', entitlementKey: null, statusId: 'finance-tax-evidence' },
   { id: 'kodee', label: 'Kodee', summary: 'Server-Assistent: Zustand prüfen, Diagnosen und Empfehlungen.', appRoute: '/kodee', entitlementKey: null, statusId: 'kodee' },

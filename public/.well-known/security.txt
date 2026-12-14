@@ -1,0 +1,7 @@
+# Sicherheitslücken in RealSync-Diensten bitte vertraulich melden.
+# Please report security vulnerabilities in RealSync services confidentially.
+Contact: mailto:security@realsyncdynamicsai.de
+Expires: 2027-12-07T00:00:00.000Z
+Preferred-Languages: de, en
+Canonical: https://realsyncdynamicsai.de/.well-known/security.txt
+Policy: https://realsyncdynamicsai.de/security

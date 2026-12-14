@@ -33,6 +33,10 @@ services:
       - SCANNER_API_KEY=${SCANNER_API_KEY:?SCANNER_API_KEY required}
       - MAX_CONCURRENT=${MAX_CONCURRENT:-3}
       - NODE_ENV=production
+      # SYNC Browser AP-02: Standard bleibt lokal. Browserless nur mit Freigabe und Token aus .env.
+      - BROWSER_PROVIDER=${BROWSER_PROVIDER:-local}
+      - BROWSERLESS_HOST=${BROWSERLESS_HOST:-}
+      - BROWSERLESS_TOKEN=${BROWSERLESS_TOKEN:-}
 
     # Host-only health/debug port; public traffic continues through Traefik.
     ports:

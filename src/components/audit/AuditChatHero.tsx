@@ -1,3 +1,5 @@
+import { ScanUnavailable } from './ScanUnavailable';
+import { assessAuditResult } from '../../features/audit/scanAssessment';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AudioLines, Loader2, AlertTriangle, ShieldCheck, ArrowRight, Send, ExternalLink } from 'lucide-react';
@@ -182,7 +184,7 @@ export function AuditChatHero({
 
       trackConversion('Lead', { content_name: 'dsgvo_audit' });
 
-      if (report.audit_id) {
+      if (report.audit_id && assessAuditResult(report).assessable) {
         fetch(`${SUPABASE_URL}/functions/v1/audit-report-email?id=${report.audit_id}`, {
           method: 'GET',
           keepalive: true,
@@ -314,6 +316,10 @@ function ScanningIndicator({ domain }: { domain: string }) {
 }
 
 function ScanSummary({ report }: { report: Report }) {
+  const assessment = assessAuditResult(report);
+  if (!assessment.assessable) {
+    return <ScanUnavailable assessment={assessment} domain={report.domain} auditId={report.audit_id} />;
+  }
   const top = report.issues.slice(0, 3);
   return (
     <div className="space-y-3 min-w-[260px]">

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { safeInternalPath } from '../../src/lib/safeInternalPath';
+import { resolvePostLoginDestination } from '../../src/features/auth/postLoginDestination';
 
 const WELCOME = readFileSync(resolve('src/pages/Welcome.tsx'), 'utf8');
 const SETUP = readFileSync(resolve('src/features/onboarding/SetupAssistant.tsx'), 'utf8');
@@ -38,11 +39,15 @@ describe('Welcome — ?next= resume', () => {
   });
 
   it('never forces activation when next is present (WP10 canonical /app/activation)', () => {
-    expect(WELCOME).toContain("navigate('/app/activation'");
+    // Seit 07.12.2026 entscheidet postLoginDestination.ts; next=/app/dashboard
+    // (Beta-CTA) läuft durch die Onboarding-Prüfung, jeder andere next gewinnt.
+    expect(resolvePostLoginDestination('/checkout/starter', false)).toBe('/checkout/starter');
+    expect(resolvePostLoginDestination(null, false)).toBe('/app/activation');
     expect(WELCOME).not.toContain("navigate('/setup-assistant'");
-    // /app/activation navigation must be gated after nextParam early-return
-    const activationIdx = WELCOME.indexOf("navigate('/app/activation'");
-    const nextGuardIdx = WELCOME.lastIndexOf('if (nextParam)', activationIdx);
+    // Die Aktivierungs-Entscheidung muss hinter dem frühen next-Rücksprung liegen.
+    const activationIdx = WELCOME.indexOf('navigate(resolvePostLoginDestination(nextParam, onboarded)');
+    expect(activationIdx).toBeGreaterThan(-1);
+    const nextGuardIdx = WELCOME.lastIndexOf('if (nextParam && !isDefaultDashboardNext(nextParam))', activationIdx);
     expect(nextGuardIdx).toBeGreaterThan(-1);
     expect(nextGuardIdx).toBeLessThan(activationIdx);
   });

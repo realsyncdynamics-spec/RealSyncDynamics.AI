@@ -3182,14 +3182,61 @@ export interface StandaloneVoiceOffer {
    * setzte die Bereitstellung beim Provider kein Tageslimit.
    */
   monthlyMinutes: number | null;
+  /**
+   * Preis je Minute über dem Inklusivkontingent (Endpreis, € je Minute).
+   * `null` = noch nicht bestätigt. Rein informativ: Checkout und Freigabe
+   * hängen nicht daran.
+   */
+  extraMinuteEur: number | null;
   /** Leistungsumfang laut Stripe-Produktbeschreibung. Leer = noch nicht bestätigt. */
   bullets: readonly string[];
 }
 
+// Founder-Entscheidung 2026-12-13 (ersetzt die K5-Zielwerte vom 2026-11-25
+// mit 500/1.200/2.500 Min. und Zusatzminuten 0,19/0,17/0,16 €):
+// Starter 89 €/300 Min., Professional 199 €/1.000 Min., Kanzlei/Praxis
+// 349 €/1.200 Min., Fixpreis ohne Zusatzminuten (extraMinuteEur = null).
+// Gleiche Werte wie `tarife.json` im Repo vertical-voice-agent.
+// 59 €/150 Min. ist nur ein Kalkulationsentwurf und steht hier bewusst nicht.
+// Leistungsumfang (bullets): ENTWURF zur Claims-Freigabe durch den Owner
+// (AGENTS.md → Preise/Recht/Claims). Nur belegte Funktionen: Kontingent,
+// Kanäle laut `tarife.json`, Anliegen/Terminwunsch aufnehmen (keine
+// verbindliche Buchung, Kalender nicht angebunden), Übergabe an Mitarbeitende.
+// Mit bullets gilt ein Paket als freigegeben; der Kauf bleibt trotzdem hinter
+// VITE_VOICE_CHECKOUT_ENABLED, dem Deploy von checkout-voice-agent und den
+// Stripe-Price-Secrets. Vorher muss die Minuten-Migration
+// 20261213160000_voice_standalone_minutes.sql angewendet sein, sonst lehnt der
+// Gateway Anrufe ab (UNLIMITED_MINUTES_NOT_ENFORCEABLE).
 export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
-  { id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: null, bullets: [] },
-  { id: 'professional', name: 'Professional', monthlyEur: 199, availability: 'preview', monthlyMinutes: null, bullets: [] },
-  { id: 'kanzlei_praxis', name: 'Kanzlei / Praxis', monthlyEur: 349, availability: 'preview', monthlyMinutes: null, bullets: [] },
+  {
+    id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: 300, extraMinuteEur: null,
+    bullets: [
+      '300 Gesprächsminuten pro Monat, Festpreis ohne Zusatzminuten',
+      'KI-Sprachassistent auf Ihrer Website (Web-Kanal, ohne Telefonie)',
+      'Nimmt Anliegen und Terminwünsche auf, keine verbindliche Terminbuchung',
+      'Übergabe an Ihre Mitarbeitenden',
+    ],
+  },
+  {
+    id: 'professional', name: 'Professional', monthlyEur: 199, availability: 'preview', monthlyMinutes: 1000, extraMinuteEur: null,
+    bullets: [
+      '1.000 Gesprächsminuten pro Monat, Festpreis ohne Zusatzminuten',
+      'Website-Kanal plus Telefonie-Option',
+      'Rufnummer und Verbindungsentgelte des Telefonie-Anbieters sind nicht enthalten',
+      'Nimmt Anliegen und Terminwünsche auf, keine verbindliche Terminbuchung',
+      'Übergabe an Ihre Mitarbeitenden',
+    ],
+  },
+  {
+    id: 'kanzlei_praxis', name: 'Kanzlei / Praxis', monthlyEur: 349, availability: 'preview', monthlyMinutes: 1200, extraMinuteEur: null,
+    bullets: [
+      '1.200 Gesprächsminuten pro Monat, Festpreis ohne Zusatzminuten',
+      'Website-Kanal plus Telefonie-Option',
+      'Rufnummer und Verbindungsentgelte des Telefonie-Anbieters sind nicht enthalten',
+      'Nimmt Anliegen und Terminwünsche auf, keine verbindliche Terminbuchung',
+      'Übergabe an Ihre Mitarbeitenden',
+    ],
+  },
 ];
 
 export function standaloneVoiceOfferById(id: string | null | undefined): StandaloneVoiceOffer | undefined {

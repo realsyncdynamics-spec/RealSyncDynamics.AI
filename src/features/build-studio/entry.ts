@@ -42,6 +42,31 @@ export function readCodeEntryPrompt(state: unknown): string | null {
   return prompt && prompt.length <= CODE_ENTRY_PROMPT_MAX_CHARS ? prompt : null;
 }
 
+/**
+ * Beschreibung aus dem SYNC-Eingabefeld (Modus Build) für `/build`.
+ * Nur Navigationszustand im selben Tab, nie in der URL; kein Mandant, keine Rechte.
+ */
+export interface SyncBuildDraftState {
+  syncBuildDraft: { source: 'sync-composer'; text: string };
+}
+
+export function syncBuildDraftState(description: string): SyncBuildDraftState | null {
+  const text = description.trim();
+  if (!text || text.length > CODE_ENTRY_PROMPT_MAX_CHARS) return null;
+  return { syncBuildDraft: { source: 'sync-composer', text } };
+}
+
+/** Fehlender, fremder oder zu langer Zustand ergibt null. */
+export function readSyncBuildDraft(state: unknown): string | null {
+  if (!state || typeof state !== 'object') return null;
+  const value = (state as { syncBuildDraft?: unknown }).syncBuildDraft;
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as { source?: unknown; text?: unknown };
+  if (candidate.source !== 'sync-composer' || typeof candidate.text !== 'string') return null;
+  const text = candidate.text.trim();
+  return text && text.length <= CODE_ENTRY_PROMPT_MAX_CHARS ? text : null;
+}
+
 export const BUILD_KIND_LABEL: Readonly<Record<BuildProjectKind, string>> = {
   landing: 'Landingpage',
   website: 'Website',

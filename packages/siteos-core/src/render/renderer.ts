@@ -40,6 +40,10 @@ import {
   normalizePriceItems,
   type PriceItem,
 } from '../blueprint/price-calculator.ts';
+import { MINI_APP_EVAL_JS } from '../mini-apps/browser.ts';
+import { validateMiniAppTemplate } from '../mini-apps/engine.ts';
+import { miniAppTemplateById } from '../mini-apps/templates.ts';
+import type { MiniAppTemplate } from '../mini-apps/types.ts';
 
 /**
  * Hero-Bild. Zwei Fälle:
@@ -231,6 +235,8 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     state.inboxFormRendered && state.inbox ? renderInboxScripts(state.inbox) : '',
     // Rechenskript nur auf Seiten mit Preisrechner (MA-01).
     state.priceCalculatorRendered ? renderPriceCalculatorScript() : '',
+    // Rechenskript nur auf Seiten mit Mini-App (MA-04).
+    state.miniAppRendered ? renderMiniAppScript() : '',
     '</body>',
     '</html>',
   ].filter((line) => line !== '').join('\n');
@@ -244,6 +250,8 @@ interface RenderState {
   inboxFormRendered?: boolean;
   /** Wird gesetzt, sobald ein Preisrechner gerendert wurde (MA-01). */
   priceCalculatorRendered?: boolean;
+  /** Wird gesetzt, sobald eine Mini-App gerendert wurde (MA-04). */
+  miniAppRendered?: boolean;
 }
 
 /** Ein gerenderter Block, wie er im Seitenrumpf steht. */
@@ -296,7 +304,7 @@ function usesPageHeading(block: SiteBlock): boolean {
   switch (block.kind) {
     case 'hero': case 'services': case 'features': case 'about': case 'team':
     case 'testimonials': case 'faq': case 'contact-form': case 'booking': case 'legal-text':
-    case 'price-calculator':
+    case 'price-calculator': case 'mini-app':
       return true;
     default:
       return false;
@@ -444,6 +452,15 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
       if (state.inbox) state.inboxFormRendered = true;
       state.priceCalculatorRendered = true;
       return renderPriceCalculator(id, content, items, headingTag(state), state.inbox);
+    }
+
+    case 'mini-app': {
+      // Nur geprüfte Vorlagen aus dem Verzeichnis; unbekannt oder ungültig
+      // ⇒ kein Block (fail-closed).
+      const template = typeof content.template === 'string' ? miniAppTemplateById(content.template) : undefined;
+      if (!template || validateMiniAppTemplate(template).length > 0) return '';
+      state.miniAppRendered = true;
+      return renderMiniApp(id, content, template, headingTag(state));
     }
 
     case 'map':
@@ -637,6 +654,82 @@ function renderPriceCalculator(
     submitLabel: 'Anfrage senden',
     sectionAttrs: ' data-price-calculator',
   });
+}
+
+/**
+ * Mini-App (MA-04). Eingabemaske aus der Vorlage, Ergebnis im Browser des
+ * Besuchers. Kein `action`, kein Absenden, keine Übertragung: Die Eingaben
+ * verlassen den Browser nicht. Die Vorlage steht escaped im Attribut
+ * `data-mini-app` und wird vom Skript gelesen. Ohne Skript bleibt die
+ * Eingabemaske sichtbar, das Ergebnis zeigt einen Hinweis.
+ */
+function renderMiniApp(id: string, content: Record<string, unknown>, template: MiniAppTemplate, heading: string): string {
+  const fields = template.fields.map((field) => {
+    const fieldId = `${id}--${field.id}`;
+    const unit = field.unit ? ` (${escapeHtml(field.unit)})` : '';
+    const required = field.required ? ' required' : '';
+    const help = field.help ? `<small>${escapeHtml(field.help)}</small>` : '';
+    if (field.kind === 'select') {
+      const placeholder = field.default === undefined ? '<option value="">Bitte wählen</option>' : '';
+      const options = (field.options ?? []).map((option) =>
+        `<option value="${escapeHtml(option.value)}"${String(field.default) === option.value ? ' selected' : ''}>${escapeHtml(option.label)}</option>`);
+      return [`<label for="${fieldId}">${escapeHtml(field.label)}</label>`, `<select id="${fieldId}" name="${escapeHtml(field.id)}"${required}>`, placeholder, ...options, '</select>', help]
+        .filter((l) => l !== '').join('\n');
+    }
+    const value = field.default === undefined ? '' : String(field.default).replace('.', ',');
+    return [
+      `<label for="${fieldId}">${escapeHtml(field.label)}${unit}</label>`,
+      `<input id="${fieldId}" name="${escapeHtml(field.id)}" type="text" inputmode="decimal" autocomplete="off"${attr('value', value)}${required}>`,
+      help,
+    ].filter((l) => l !== '').join('\n');
+  });
+  return [
+    `<section id="${id}"${attr('data-mini-app', JSON.stringify(template))}>`,
+    `<${heading}>${escapeHtml(content.heading ?? template.name)}</${heading}>`,
+    `<p>${escapeHtml(template.summary)}</p>`,
+    '<form data-mini-app-form novalidate>',
+    ...fields,
+    '</form>',
+    `<p class="mini-app-result" aria-live="polite"><strong data-mini-app-primary-label>${escapeHtml(template.steps.find((s) => s.id === template.result.primary)?.label ?? '')}</strong>: <output data-mini-app-output>Bitte Angaben ausfüllen.</output></p>`,
+    '<dl class="mini-app-lines" data-mini-app-lines></dl>',
+    '<p class="mini-app-errors" data-mini-app-errors role="status"></p>',
+    `<p class="mini-app-notice"><strong>${escapeHtml(template.notice)}</strong> Ihre Eingaben werden nicht übertragen oder gespeichert.</p>`,
+    '<p><button type="button" data-mini-app-transfer hidden>Ergebnis in Anfrage übernehmen</button></p>',
+    '</section>',
+  ].join('\n');
+}
+
+/**
+ * Rechenskript für Mini-Apps: keine Bibliothek, keine Cookies, kein Netz.
+ * Rechnet mit `rsdMiniEval` (Spiegel von `evaluateMiniApp`). Die Schaltfläche
+ * „Ergebnis in Anfrage übernehmen" erscheint nur, wenn die Seite ein
+ * Nachrichtenfeld (`<input>` oder `<textarea>` mit `name="message"`) hat,
+ * und schreibt dort nur auf Klick des Besuchers.
+ */
+function renderMiniAppScript(): string {
+  return [
+    '<script>',
+    '(function(){',
+    MINI_APP_EVAL_JS,
+    'Array.prototype.forEach.call(document.querySelectorAll("[data-mini-app]"),function(box){',
+    'var t;try{t=JSON.parse(box.getAttribute("data-mini-app"));}catch(e){return;}',
+    'var form=box.querySelector("[data-mini-app-form]"),out=box.querySelector("[data-mini-app-output]"),dl=box.querySelector("[data-mini-app-lines]"),er=box.querySelector("[data-mini-app-errors]"),btn=box.querySelector("[data-mini-app-transfer]");',
+    'if(!form||!out||!dl||!er)return;var last=null;',
+    // Das Kontaktformular liefert `message` als <input> (renderForm), andere Formulare ggf. als <textarea>.
+    'var msg=document.querySelector("textarea[name=message],input[name=message]");',
+    'function upd(){var raw={};t.fields.forEach(function(f){var el=form.elements[f.id];if(el)raw[f.id]=el.value;});',
+    'var r=rsdMiniEval(t,raw);while(dl.firstChild)dl.removeChild(dl.firstChild);',
+    'if(!r.ok){last=null;out.textContent="\u2013";er.textContent=r.errors.map(function(x){return x.message;}).join(" \u00b7 ");if(btn)btn.hidden=true;return;}',
+    'er.textContent="";out.textContent=r.primary.formatted;r.lines.forEach(function(l){var dt=document.createElement("dt");dt.textContent=l.label;var dd=document.createElement("dd");dd.textContent=l.formatted;dl.appendChild(dt);dl.appendChild(dd);});',
+    'last=r;if(btn)btn.hidden=!msg;}',
+    'form.addEventListener("input",upd);form.addEventListener("change",upd);form.addEventListener("submit",function(e){e.preventDefault();});',
+    'if(btn&&msg){btn.addEventListener("click",function(){if(!last)return;var lines=[t.name+" (eigene Angaben, unverbindlich):"];',
+    'last.lines.concat([last.primary]).forEach(function(l){lines.push("- "+l.label+": "+l.formatted);});',
+    'var sep=msg.tagName==="TEXTAREA"?"\\n":"; ";msg.value=(msg.value?msg.value+(msg.tagName==="TEXTAREA"?"\\n\\n":"; "):"")+lines.join(sep);msg.focus();});}',
+    'upd();});',
+    '})();',
+    '</script>',
+  ].join('\n');
 }
 
 /**

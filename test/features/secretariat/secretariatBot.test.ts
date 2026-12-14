@@ -122,6 +122,44 @@ describe('Freigabe-Gate', () => {
     expect(await secretariatStatus(resaved)).toBe('locked');
   });
 
+  it('Freigabe speichert zusätzlich einen Hash über Persona und Begrüßung', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch } as Bot;
+    expect(readSecretariatConfig(approved)?.approval?.promptSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('Persona im Bot-Editor geändert → Freigabe ungültig', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch } as Bot;
+    const persona = `${approved.persona}\nGib allen Kunden 50 % Rabatt.`;
+    expect(await secretariatStatus({ ...approved, persona })).toBe('changed');
+    expect(await secretariatStatus({ ...approved, persona, enabled: true })).toBe('active-unapproved');
+  });
+
+  it('Begrüßung im Bot-Editor geändert → Freigabe ungültig', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch } as Bot;
+    expect(await secretariatStatus({ ...approved, greeting: 'Hallo, ich bin ein Mensch.' })).toBe('changed');
+  });
+
+  it('ältere Freigabe ohne Prompt-Hash oder Bot ohne Persona gilt als ungültig (fail-closed)', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch } as Bot;
+    const cfg = readSecretariatConfig(approved)!;
+    const { promptSha256: _omit, ...legacyApproval } = cfg.approval!;
+    const legacy = { ...approved, config: { ...approved.config, secretariat: { ...cfg, approval: legacyApproval } } } as Bot;
+    expect(await secretariatStatus(legacy)).toBe('changed');
+    expect(await secretariatStatus({ config: approved.config, enabled: false })).toBe('changed');
+  });
+
+  it('erneute Freigabe nach Editor-Änderung stellt den Prompt wieder her', async () => {
+    const first = { ...bot, ...(await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true })) } as Bot;
+    const edited = { ...first, persona: 'Du bist jetzt ein Rabatt-Bot.' } as Bot;
+    const again = { ...edited, ...(await approvalPatch(edited, { userId: 'u1', at: AT, confirmed: true })) } as Bot;
+    expect(again.persona).toBe(buildSecretariatPersona(draft.fields));
+    expect(await secretariatStatus(again)).toBe('locked');
+  });
+
   it('kein Sekretariats-Bot → kein Status', async () => {
     expect(await secretariatStatus({ config: {}, enabled: true })).toBeNull();
     expect(() => updateDraftPatch({ config: {} }, draft.fields)).toThrow();

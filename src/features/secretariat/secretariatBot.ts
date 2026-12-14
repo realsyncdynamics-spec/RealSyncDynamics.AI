@@ -6,9 +6,11 @@
 // Assistenten entsteht aus `persona` (siehe `buildBotPrompt` in
 // supabase/functions/_shared/bots.ts).
 //
-// Freigabe: Der Inhaber bestätigt die Angaben. Dabei wird ein Hash über die
-// freigegebenen Felder gespeichert. Ändert jemand danach Angaben, passt der
-// Hash nicht mehr und der Status springt auf „geändert — neu freigeben“.
+// Freigabe: Der Inhaber bestätigt die Angaben. Dabei werden zwei Hashes
+// gespeichert: über die freigegebenen Felder und über Persona und Begrüßung,
+// so wie sie im Bot stehen. Ändert jemand danach Angaben oder bearbeitet
+// Persona bzw. Begrüßung direkt im Bot-Editor, passt ein Hash nicht mehr und
+// der Status springt auf „geändert — neu freigeben“.
 //
 // Grenze (bewusst offen, siehe PR): Das Gate wirkt in der Oberfläche. Die
 // serverseitige Durchsetzung (bot-chat/whatsapp-webhook lehnen Sekretariats-
@@ -27,6 +29,12 @@ export interface SecretariatApproval {
   approvedAt: string;
   /** SHA-256 über die kanonisierten Feldwerte zum Zeitpunkt der Freigabe. */
   fieldsSha256: string;
+  /**
+   * SHA-256 über Persona und Begrüßung zum Zeitpunkt der Freigabe. Beide lassen
+   * sich im Bot-Editor ohne die Felder ändern; ohne diesen Hash bliebe die
+   * Freigabe dann gültig. Fehlt er (ältere Freigabe), gilt sie als ungültig.
+   */
+  promptSha256?: string;
 }
 
 export interface SecretariatConfig {
@@ -69,6 +77,11 @@ export function fieldValues(fields: SecretariatFields): Record<string, unknown> 
 
 export function fieldsHash(fields: SecretariatFields): Promise<string> {
   return canonicalHash(fieldValues(fields));
+}
+
+/** Hash über das, was der Assistent tatsächlich bekommt: Persona und Begrüßung des Bots. */
+export function promptHash(persona: string | null | undefined, greeting: string | null | undefined): Promise<string> {
+  return canonicalHash({ persona: persona ?? null, greeting: greeting ?? null });
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -187,14 +200,19 @@ export async function approvalPatch(
   if (!input.confirmed) throw new SecretariatApprovalError('Bitte bestätigen, dass die Angaben geprüft sind.');
   const blockers = approvalBlockers({ version: current.version, sourceUrl: current.sourceUrl, fetchedAt: current.fetchedAt, fields: current.fields });
   if (blockers.length > 0) throw new SecretariatApprovalError(blockers.join(' '));
+  // Persona und Begrüßung werden mit der Freigabe neu erzeugt und so gehasht,
+  // wie sie gespeichert werden. Frühere Änderungen im Bot-Editor sind damit überschrieben.
+  const persona = buildSecretariatPersona(current.fields);
+  const greeting = buildSecretariatGreeting(current.fields);
   const approval: SecretariatApproval = {
     approvedBy: input.userId,
     approvedAt: input.at,
     fieldsSha256: await fieldsHash(current.fields),
+    promptSha256: await promptHash(persona, greeting),
   };
   return {
-    persona: buildSecretariatPersona(current.fields),
-    greeting: buildSecretariatGreeting(current.fields),
+    persona,
+    greeting,
     config: { ...(bot.config ?? {}), secretariat: { ...current, approval } },
     // Fail-closed: Aktivieren erst mit serverseitigem Gate (siehe oben).
     enabled: !SECRETARIAT_ACTIVATION_LOCKED,
@@ -202,14 +220,22 @@ export async function approvalPatch(
 }
 
 /**
- * Status für die Anzeige. Ohne gültige Freigabe (keine oder Hash passt nicht)
- * ist ein aktiver Bot ein Warnzustand — `enabled` lässt sich über den
- * Bot-Editor setzen, das Gate hier ist nur die Oberfläche.
+ * Status für die Anzeige. Ohne gültige Freigabe (keine, Feld-Hash oder
+ * Prompt-Hash passt nicht) ist ein aktiver Bot ein Warnzustand — `enabled`,
+ * `persona` und `greeting` lassen sich über den Bot-Editor setzen, das Gate
+ * hier ist nur die Oberfläche. Fehlen `persona`/`greeting`, gilt die Freigabe
+ * als ungültig (fail-closed).
  */
-export async function secretariatStatus(bot: Pick<Bot, 'config' | 'enabled'>): Promise<SecretariatStatus | null> {
+export async function secretariatStatus(
+  bot: Pick<Bot, 'config' | 'enabled'> & Partial<Pick<Bot, 'persona' | 'greeting'>>,
+): Promise<SecretariatStatus | null> {
   const cfg = readSecretariatConfig(bot);
   if (!cfg) return null;
-  const valid = cfg.approval !== null && (await fieldsHash(cfg.fields)) === cfg.approval.fieldsSha256;
+  const approval = cfg.approval;
+  const valid = approval !== null
+    && typeof approval.promptSha256 === 'string'
+    && (await fieldsHash(cfg.fields)) === approval.fieldsSha256
+    && (await promptHash(bot.persona, bot.greeting)) === approval.promptSha256;
   if (!valid) return bot.enabled ? 'active-unapproved' : cfg.approval ? 'changed' : 'draft';
   if (bot.enabled) return 'approved';
   return SECRETARIAT_ACTIVATION_LOCKED ? 'locked' : 'paused';

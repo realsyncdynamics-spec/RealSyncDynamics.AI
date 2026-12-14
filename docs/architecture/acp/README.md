@@ -9,15 +9,19 @@
 
 ## Dokumente
 
+Die sieben Ergebnisdokumente aus dem Auftrag liegen in drei Dateien. Architektur, Risk Register, Test-Matrix,
+WP/AP-Mapping und Umsetzungsplan stehen als Teile A–E in `ACP-PLAN-V1.md`, damit die Doku-Ratsche
+(`npm run check:context`) eingehalten bleibt.
+
 | Datei | Inhalt |
 |---|---|
 | [ACP-BESTAND-V1.md](ACP-BESTAND-V1.md) | Klassifikation aller Bausteine mit Belegen, Abgleich mit Lauf 1 |
-| [ACP-ARCHITEKTUR-V1.md](ACP-ARCHITEKTUR-V1.md) | Zielarchitektur aus vorhandenen Bausteinen |
+| [ACP-PLAN-V1.md (Teil A: Architektur)](ACP-PLAN-V1.md) | Zielarchitektur aus vorhandenen Bausteinen |
 | [ACP-BUDGET-ADR-V1.md](ACP-BUDGET-ADR-V1.md) | Budget-Autorität: Optionen und Empfehlung |
-| [ACP-RISK-REGISTER-V1.md](ACP-RISK-REGISTER-V1.md) | Risiken R-01…R-20, Sicherheitslücken nur als Kennung |
-| [ACP-TEST-MATRIX-V1.md](ACP-TEST-MATRIX-V1.md) | ACP-T01…T18 gegen vorhandene Tests |
-| [ACP-WP-AP-MAPPING-V1.md](ACP-WP-AP-MAPPING-V1.md) | Abgleich mit WP/AP, ADRs, Widersprüche |
-| [ACP-IMPLEMENTATION-PLAN-V1.md](ACP-IMPLEMENTATION-PLAN-V1.md) | Umsetzungsschritte mit Abnahme |
+| [ACP-PLAN-V1.md (Teil B: Risk Register)](ACP-PLAN-V1.md) | Risiken R-01…R-20, Sicherheitslücken nur als Kennung |
+| [ACP-PLAN-V1.md (Teil C: Test-Matrix)](ACP-PLAN-V1.md) | ACP-T01…T18 gegen vorhandene Tests |
+| [ACP-PLAN-V1.md (Teil D: WP/AP-Mapping)](ACP-PLAN-V1.md) | Abgleich mit WP/AP, ADRs, Widersprüche |
+| [ACP-PLAN-V1.md (Teil E: Umsetzungsplan)](ACP-PLAN-V1.md) | Umsetzungsschritte mit Abnahme |
 
 ## 1. Nachgewiesener IST-Zustand
 
@@ -77,12 +81,12 @@ Migrationsfreigaben → Kill Switch, Ledger-Sperre; ADR 0011 D2 → keine Limits
 
 ## 7. Konkrete nächste Schritte
 
-Siehe [ACP-IMPLEMENTATION-PLAN-V1.md](ACP-IMPLEMENTATION-PLAN-V1.md): Schritt 0 Security, 1 Budget, 2 ein
+Siehe [ACP-PLAN-V1.md (Teil E: Umsetzungsplan)](ACP-PLAN-V1.md): Schritt 0 Security, 1 Budget, 2 ein
 Ausführungskern mit ACP-T14, 3 Kill Switch, 4 Freigabe, 5 Identität, 6 Policy, 7 Zuverlässigkeit.
 
 ## 8. Messbare Abnahmekriterien
 
-ACP-T01…T18 nach [ACP-TEST-MATRIX-V1.md](ACP-TEST-MATRIX-V1.md); heute **abgedeckt 1**, **teilweise 13**,
+ACP-T01…T18 nach [ACP-PLAN-V1.md (Teil C: Test-Matrix)](ACP-PLAN-V1.md); heute **abgedeckt 1**, **teilweise 13**,
 **fehlt 4** (T01, T14, T15, T17). Produktionsfreigabe erst bei 18/18 grün in CI und unabhängiger Prüfung.
 
 ## 9. Prüfpfad dieses Laufs
@@ -91,5 +95,6 @@ ACP-T01…T18 nach [ACP-TEST-MATRIX-V1.md](ACP-TEST-MATRIX-V1.md); heute **abged
   nachgeprüft (u. a. Budget-RPCs, Mandantenlücken, PDP-Defaults, Freigabe-RPC, Evidence-Policy).
 - Korrigierte Fremdaussagen: Evidence-Insert durch Mitglieder ist seit `20260927120000:143-151` auf
   `ai_act_classification` beschränkt; `agent_token_budget` ist ein Migrationsname.
-- Ausgeführt: `npm run check:context` (Doku-Budget).
+- Ausgeführt: `npm run check:context` (Doku-Budget). Nach dem Abgleich mit `main` (14.12.2026) fünf
+  Einzelentwürfe zu `ACP-PLAN-V1.md` zusammengeführt, Inhalt unverändert.
 - Nicht ausgeführt: Tests, Build, Prod-Abfragen.

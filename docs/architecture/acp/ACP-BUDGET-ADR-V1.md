@@ -106,7 +106,7 @@ Reservierung). `agent_token_usage`, `agent_configuration`, `token_usage` und `sr
 werden zum Rückbau vorgemerkt, nur nach `npm run check:dead` und gesonderter Freigabe.
 
 Agentenbezug ohne neue Tabelle: `agent_ref` in M2 auf die Registry-ID setzen, sobald eine Registry
-führend ist (siehe `ACP-ARCHITEKTUR-V1.md` §3). Ein `budget_profile_id` je Agent ist erst nach
+führend ist (siehe `ACP-PLAN-V1.md` (Teil A: Architektur) §3). Ein `budget_profile_id` je Agent ist erst nach
 Owner-Entscheidung B4 vorzusehen.
 
 ## 6. Owner-Entscheidungen

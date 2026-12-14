@@ -81,8 +81,8 @@ describe('parseVoiceBudgetReport', () => {
 
 describe('Gateway-Regeln', () => {
   it('Lesen: nur Operatoren, ohne Bestätigung', () => {
-    expect(authorizeAction({ isOperator: false, aal: 'aal1' }, { actionId: 'cloudflare.voice_budget.read' }).allow).toBe(false);
-    expect(authorizeAction({ isOperator: true, aal: 'aal1' }, { actionId: 'cloudflare.voice_budget.read' }).allow).toBe(true);
+    expect(authorizeAction({ isOperator: false, aal: 'aal1' }, { actionId: 'cloudflare.voice_budget.read', confirmed: false }).allow).toBe(false);
+    expect(authorizeAction({ isOperator: true, aal: 'aal1' }, { actionId: 'cloudflare.voice_budget.read', confirmed: false }).allow).toBe(true);
   });
 
   it('Kill-Switch: Schreibaktion mit AAL2 und ausdrücklicher Bestätigung, protokollpflichtig', () => {
@@ -91,7 +91,7 @@ describe('Gateway-Regeln', () => {
     expect(action?.approval).toBe('confirm');
     const noMfa = authorizeAction({ isOperator: true, aal: 'aal1' }, { actionId: 'cloudflare.voice_budget.kill', confirmed: true });
     expect(noMfa.allow ? '' : noMfa.reason).toBe('mfa_required');
-    const noConfirm = authorizeAction({ isOperator: true, aal: 'aal2' }, { actionId: 'cloudflare.voice_budget.kill' });
+    const noConfirm = authorizeAction({ isOperator: true, aal: 'aal2' }, { actionId: 'cloudflare.voice_budget.kill', confirmed: false });
     expect(noConfirm.allow ? '' : noConfirm.reason).toBe('confirmation_required');
     const ok = authorizeAction({ isOperator: true, aal: 'aal2' }, { actionId: 'cloudflare.voice_budget.kill', confirmed: true });
     expect(ok.allow && ok.mustAudit).toBe(true);

@@ -8,6 +8,7 @@
 // Nicht-deterministisch sind allein `origin.createdAt` und `origin.model`;
 // beide sind Metadaten und werden vom Aufrufer gesetzt.
 
+import { MINI_APP_TEMPLATES } from '../mini-apps/templates.ts';
 import type {
   BlockKind,
   ComplianceProfile,
@@ -259,6 +260,19 @@ export function buildBlock(
           legalBasis: 'Art. 6 Abs. 1 lit. b DSGVO',
           consentText: 'Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Angaben zu.',
           privacyHref: '/datenschutz',
+        },
+      };
+
+    case 'mini-app':
+      // Rechner aus einer geprüften Vorlage. Keine Datenerhebung: Eingaben
+      // bleiben im Browser des Besuchers, es gibt kein eigenes Absenden.
+      return {
+        ...base,
+        aiGenerated: false,
+        processesPersonalData: false,
+        content: {
+          heading: MINI_APP_TEMPLATES[0].name,
+          template: MINI_APP_TEMPLATES[0].id,
         },
       };
 

@@ -197,9 +197,10 @@ describe('applyPageEdits — Redaktion ändert Inhalt, nicht Merkmale', () => {
 describe('Vokabular', () => {
   it('führt jeden Block-Typ genau einmal und hält Angeheftetes von Anlegbarem getrennt', () => {
     const kinds = Object.keys(EDITABLE_CONTENT);
-    // 16 seit MA-01 (`price-calculator`).
-    expect(kinds).toHaveLength(16);
+    // 16 seit MA-01 (`price-calculator`), 17 seit MA-04 (`mini-app`).
+    expect(kinds).toHaveLength(17);
     expect(kinds).toContain('price-calculator');
+    expect(kinds).toContain('mini-app');
     for (const kind of PINNED_KINDS) expect(ADDABLE_KINDS).not.toContain(kind);
   });
 

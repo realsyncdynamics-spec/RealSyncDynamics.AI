@@ -51,8 +51,9 @@ describe('Produkt-Landingpages (Entwurf)', () => {
     const app = read('src/App.tsx');
     expect(app).toContain('<Route path="/app-builder" element={<ProductLanding key="app-builder" product="app-builder" />} />');
     expect(app).toContain('<Route path="/governance-os" element={<ProductLanding key="governance-os" product="governance-os" />} />');
+    // Angemeldete sehen den Optimizer im Arbeitsbereich (ShellIfSignedIn), öffentlich bleibt er erreichbar.
     expect(app).toContain(
-      '<Route path="/claude-code-optimizer" element={<OptimizerOverview />} />',
+      '<Route path="/claude-code-optimizer" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />',
     );
     // Der Optimizer-Ablauf unter der Landingpage bleibt erreichbar.
     for (const step of ['scan', 'ergebnis', 'anmelden', 'bericht']) {

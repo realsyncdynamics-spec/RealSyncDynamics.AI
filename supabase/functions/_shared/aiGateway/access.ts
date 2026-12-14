@@ -70,6 +70,9 @@ export const KNOWN_INTERNAL_CALLERS = [
   'governance-agent',
   'classify-document',
   'telegram-webhook',
+  // Cron-Lauf run-daily-maintenance (M1 CP-03): KI-Vorschläge je Projekt
+  // über den Service-Pfad mit signierter Tenant-Bestätigung.
+  'website-maintenance-agent',
 ] as const;
 export type InternalCaller = (typeof KNOWN_INTERNAL_CALLERS)[number] | 'unknown';
 

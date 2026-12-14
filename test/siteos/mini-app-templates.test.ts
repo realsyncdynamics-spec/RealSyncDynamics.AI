@@ -23,9 +23,10 @@ function lines(result: ReturnType<typeof evaluateMiniApp>): Record<string, strin
 
 describe('T1/T2 Materialrechner', () => {
   it('rechnet Verschnitt und rundet auf ganze Gebinde auf', () => {
-    // 42,5 m² × 0,15 = 6,375 ⇒ 6,38; +10 % ⇒ 7,02; Gebinde 2,5 ⇒ 7,5 ⇒ 3 Stück × 39,90 €
+    // 42,5 m² × 0,15 = 6,375 (Anzeige 6,38); +10 % = 7,0125 (Anzeige 7,01, ohne
+    // Zwischenrundung); Gebinde 2,5 ⇒ 7,5 ⇒ 3 Stück × 39,90 €
     const out = lines(evaluateMiniApp(MATERIALBEDARF, { flaeche: '42,5', verbrauch: '0,15', gebinde: '2,5', preis_gebinde: '39,90' }));
-    expect(out).toMatchObject({ grundbedarf: '6,38', bedarf: '7,02', anzahl: '3 Stück', kosten: '119,70 €' });
+    expect(out).toMatchObject({ grundbedarf: '6,38', bedarf: '7,01', anzahl: '3 Stück', kosten: '119,70 €' });
   });
 
   it('braucht bei genau passender Menge kein zusätzliches Gebinde', () => {

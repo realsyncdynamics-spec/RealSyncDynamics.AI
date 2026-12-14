@@ -188,10 +188,7 @@ jobs:
     # db-push success (inkl. „keine Migrationen“) oder skipped ist zulässig;
     # failure/cancelled blockiert. !cancelled() statt always().
     needs: [db-push]
-    if: >-
-      !cancelled() &&
-      github.ref == 'refs/heads/main' &&
-      (needs.db-push.result == 'success' || needs.db-push.result == 'skipped')
+    if: github.ref == 'refs/heads/main' && !cancelled() && (needs.db-push.result == 'success' || needs.db-push.result == 'skipped')
     runs-on: ubuntu-latest
     # R1 (Phase 0, 18.11.2026): Prod-Wirkung nur nach Freigabe in der GitHub-Environment `production`.
     environment: production

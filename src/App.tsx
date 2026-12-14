@@ -367,6 +367,7 @@ const BotsView                  = lazy(() => import('./features/bots/BotsView').
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
 const SiteInboxView             = lazy(() => import('./features/site-inbox/SiteInboxView').then((m) => ({ default: m.SiteInboxView })));
+const LocalGrowthPage = lazy(() => import('./features/local-growth/LocalGrowthPage').then((m) => ({ default: m.LocalGrowthPage })));
 const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
 const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
@@ -962,6 +963,8 @@ function RoutesWithTracking() {
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
       {/* P1-01: Anfragen-Inbox für SYNC Pages (preview). */}
       <Route path="/app/anfragen" element={<AppGate><GovernanceBrowserShell><SiteInboxView /></GovernanceBrowserShell></AppGate>} />
+      {/* SYNC Local Growth Engine (Vorschau): Katalog, Scoring, Rechner — keine DB, keine Marktdaten ohne Freigabe. */}
+      <Route path="/app/local-growth" element={<AppGate><GovernanceBrowserShell><LocalGrowthPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/whatsapp" element={<AppGate><GovernanceBrowserShell><WhatsAppChannelsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/:botId" element={<AppGate><GovernanceBrowserShell><BotBuilderView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/monitoring/legacy" element={<AppGate><GovernanceBrowserShell><MonitoringSurface embedded /></GovernanceBrowserShell></AppGate>} />

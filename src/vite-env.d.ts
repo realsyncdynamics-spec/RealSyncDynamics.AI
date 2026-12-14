@@ -21,6 +21,12 @@ interface ImportMetaEnv {
    */
   readonly VITE_SYNC_ACTION_SERVER_BINDING?: string;
   /**
+   * 'true' zeigt die Spracheingabe im SYNC-Eingabefeld (Web Speech API).
+   * Chrome schickt das Audio zur Erkennung an Google: erst nach
+   * Datenschutzhinweis und VIO-Prüfung setzen. Standard: aus.
+   */
+  readonly VITE_SYNC_VOICE_INPUT?: string;
+  /**
    * Reserviert für einen späteren ElevenLabs-Browser-Adapter.
    * Dieser Stand lädt kein SDK und keinen Key. Standard: nicht gesetzt.
    */

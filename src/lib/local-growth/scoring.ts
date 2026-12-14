@@ -4,14 +4,20 @@
 //   * Ein unbekanntes Kriterium wird NICHT als 0 gewertet. Stattdessen wird eine
 //     Spanne berechnet: `min` (unbekannt = schlechtester Fall) und `max`
 //     (unbekannt = bester Fall). Die UI zeigt die Spanne, nie eine Scheingenauigkeit.
-//   * Die Klasse richtet sich nach `min` (konservativ).
+//   * Ungültige Messwerte (NaN, ±Infinity, außerhalb 0..1) gelten als unbekannt.
 //   * Das Kriterium „Datenqualität“ wird nicht eingegeben, sondern aus dem Anteil
 //     bekannter Gewichte berechnet (Abdeckung).
-//   * Abdeckung < 60 % → höchstens Klasse C („nur nach vertiefter Analyse“).
+//   * Eine Klasse A–D wird nur vergeben, wenn die unbekannten Kriterien sie nicht
+//     mehr ändern können (Klasse aus `min` = Klasse aus `max`) und die Abdeckung
+//     mindestens 60 % beträgt. Sonst lautet das Ergebnis „Daten unzureichend“
+//     (`INSUFFICIENT`) — ausdrücklich NICHT D/„ungeeignet“.
 //
 // Gates: Fehlt die rechtliche oder technische Freigabe oder liegt ein
 // erheblicher Risikofaktor vor, ist höchstens Klasse C möglich — eine hohe
-// Punktzahl überstimmt das nie.
+// Punktzahl überstimmt das nie. Eine abgelehnte Prüfung ergibt immer D.
+//
+// Eingaben werden zur Laufzeit geprüft (Gewichte endlich, ≥ 0, vollständig,
+// Summe > 0; alle Kriterien vorhanden). Verstöße werfen `ScoringInputError`.
 
 import type { LocalService, ServiceRiskFlag } from './catalog';
 import { isKnown, type Metric } from './types';
@@ -80,8 +86,18 @@ export interface ScoringInput {
 }
 
 export type OpportunityClass = 'A' | 'B' | 'C' | 'D';
+/** Ergebnis ohne belastbare Klasse: unbekannte Daten könnten die Klasse noch ändern. */
+export type ScoringOutcome = OpportunityClass | 'INSUFFICIENT';
 
-export const CLASS_LABELS: Record<OpportunityClass, string> = {
+export class ScoringInputError extends Error {}
+
+export const CRITERION_IDS: readonly Exclude<CriterionId, 'dataQuality'>[] = [
+  'demand', 'commercialIntent', 'organicOpportunity', 'serpQuality', 'orderValue', 'partnerAvailability', 'regionalScalability',
+];
+const WEIGHT_IDS: readonly CriterionId[] = [...CRITERION_IDS, 'dataQuality'];
+
+export const CLASS_LABELS: Record<ScoringOutcome, string> = {
+  INSUFFICIENT: 'Daten unzureichend',
   A: 'Besonders interessanter Pilotkandidat',
   B: 'Geeigneter Entwicklungskandidat',
   C: 'Nur nach vertiefter Analyse',
@@ -94,9 +110,9 @@ export interface ScoringResult {
   /** Anteil der bekannten Gewichte (ohne dataQuality), 0..1. */
   coverage: number;
   unknownCriteria: CriterionId[];
-  cls: OpportunityClass;
-  /** Klasse allein nach Punktzahl, vor Gates/Risiken (für Transparenz). */
-  scoreClass: OpportunityClass;
+  cls: ScoringOutcome;
+  /** Ergebnis allein nach Punktzahl und Datenlage, vor Gates/Risiken (für Transparenz). */
+  scoreClass: ScoringOutcome;
   reasons: string[];
 }
 
@@ -108,18 +124,38 @@ function classFor(points: number): OpportunityClass {
   return 'D';
 }
 
-function capAtC(cls: OpportunityClass): OpportunityClass {
+function capAtC(cls: ScoringOutcome): ScoringOutcome {
   return cls === 'A' || cls === 'B' ? 'C' : cls;
 }
 
-function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n));
+function validateWeights(weights: ScoringWeights): number {
+  let total = 0;
+  for (const id of WEIGHT_IDS) {
+    const w = (weights as Partial<ScoringWeights>)[id];
+    if (typeof w !== 'number' || !Number.isFinite(w) || w < 0) {
+      throw new ScoringInputError(`Gewicht „${id}“ muss eine endliche Zahl ≥ 0 sein.`);
+    }
+    total += w;
+  }
+  if (!(total > 0)) throw new ScoringInputError('Summe der Gewichte muss größer als 0 sein.');
+  return total;
+}
+
+/** Normierter Messwert ist nur gültig, wenn endlich und in 0..1. */
+function validValue(metric: Metric<number>): { ok: true; value: number } | { ok: false; reason: string } {
+  if (!isKnown(metric)) return { ok: false, reason: metric.reason };
+  const v = metric.value;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, reason: 'ungültiger Messwert (nicht endlich)' };
+  if (v < 0 || v > 1) return { ok: false, reason: `ungültiger Messwert (${v} außerhalb 0..1)` };
+  return { ok: true, value: v };
 }
 
 export function scoreOpportunity(input: ScoringInput): ScoringResult {
   const weights = input.weights ?? DEFAULT_WEIGHTS;
-  const total = Object.values(weights).reduce((a, b) => a + b, 0);
-  if (total <= 0) throw new Error('Gewichtung muss positiv sein.');
+  const total = validateWeights(weights);
+  const criteria = input.criteria as Partial<CriterionInputs>;
+  const missing = CRITERION_IDS.filter((id) => !criteria[id] || typeof criteria[id] !== 'object');
+  if (missing.length) throw new ScoringInputError(`Kriterien fehlen: ${missing.join(', ')}.`);
 
   const reasons: string[] = [];
   const unknownCriteria: CriterionId[] = [];
@@ -127,17 +163,18 @@ export function scoreOpportunity(input: ScoringInput): ScoringResult {
   let unknownWeight = 0;
   let knownWeight = 0;
 
-  for (const [id, metric] of Object.entries(input.criteria) as [Exclude<CriterionId, 'dataQuality'>, Metric<number>][]) {
+  for (const id of CRITERION_IDS) {
+    const metric = criteria[id]!;
     const w = weights[id];
-    if (isKnown(metric)) {
-      const v = clamp01(metric.value);
-      knownPoints += v * w;
+    const v = validValue(metric);
+    if (v.ok && isKnown(metric)) {
+      knownPoints += v.value * w;
       knownWeight += w;
-      reasons.push(`${CRITERION_LABELS[id]}: ${(v * w).toFixed(1)} von ${w} (Quelle ${metric.source}, ${metric.quality}).`);
+      reasons.push(`${CRITERION_LABELS[id]}: ${(v.value * w).toFixed(1)} von ${w} (Quelle ${metric.source}, ${metric.quality}).`);
     } else {
       unknownWeight += w;
       unknownCriteria.push(id);
-      reasons.push(`${CRITERION_LABELS[id]}: unbekannt (${metric.reason}) — nicht als 0 gewertet.`);
+      reasons.push(`${CRITERION_LABELS[id]}: unbekannt (${v.ok ? '' : v.reason}) — nicht als 0 gewertet.`);
     }
   }
 
@@ -150,13 +187,17 @@ export function scoreOpportunity(input: ScoringInput): ScoringResult {
   const min = round1((knownPoints + dqPoints) * scale);
   const max = round1((knownPoints + unknownWeight + dqPoints) * scale);
 
-  const scoreClass = classFor(min);
-  let cls = scoreClass;
-
-  if (coverage < MIN_COVERAGE_FOR_AB && (cls === 'A' || cls === 'B')) {
-    cls = capAtC(cls);
-    reasons.push(`Abdeckung unter ${MIN_COVERAGE_FOR_AB * 100} % — höchstens Klasse C.`);
+  let scoreClass: ScoringOutcome = classFor(min);
+  if (unknownCriteria.length > 0 && (coverage < MIN_COVERAGE_FOR_AB || classFor(min) !== classFor(max))) {
+    scoreClass = 'INSUFFICIENT';
+    reasons.push(
+      coverage < MIN_COVERAGE_FOR_AB
+        ? `Abdeckung unter ${MIN_COVERAGE_FOR_AB * 100} % — Daten unzureichend, keine Klasse.`
+        : `Unbekannte Kriterien könnten die Klasse noch ändern (${classFor(min)}–${classFor(max)}) — Daten unzureichend.`,
+    );
   }
+  let cls: ScoringOutcome = scoreClass;
+
   if (input.gates.legal === 'abgelehnt' || input.gates.technical === 'abgelehnt') {
     cls = 'D';
     reasons.push('Rechtliche oder technische Prüfung abgelehnt — Klasse D.');

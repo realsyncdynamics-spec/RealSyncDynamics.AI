@@ -6,12 +6,12 @@ Grundsatz: Wiederverwendung statt Neubau (`AGENTS.md`). Ist-Zustand: `IST_ZUSTAN
 
 | Stufe | Baustein | Umsetzung | Status |
 |---|---|---|---|
-| Niche/Local SEO Intelligence | Katalog, Kombinationen, Scoring | `src/lib/local-growth/{catalog,scoring}.ts` | implementiert, getestet (Unit) |
-| Wirtschaftlichkeit | Rechner §18, Szenarien | `src/lib/local-growth/economics.ts` | implementiert, getestet |
-| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | Schnittstelle; Abfrage blockiert (E-LG-1) |
-| Seitenplaner / Microsite Factory | SiteOS-Blueprint je Nische × Ort | `packages/siteos-core`, `/builder/:slug` | nicht begonnen |
+| Niche/Local SEO Intelligence | Katalog, Kombinationen, Scoring | `src/lib/local-growth/{catalog,scoring}.ts` | implementiert; Unit-Tests lokal `TEILWEISE`, maßgeblich CI am Head |
+| Wirtschaftlichkeit | Rechner §18, Szenarien | `src/lib/local-growth/economics.ts` | implementiert; Tests lokal `TEILWEISE` |
+| Datenquellen | Provider-Schnittstelle, DataForSEO-Adapter | `src/lib/local-growth/providers/` — nur serverseitig (Edge Function), Zugangsdaten als Function-Secrets | **IN ENTWICKLUNG — Stub:** nur Zugangs-/Budget-Precheck, keine echten Requests (nächster Slice S-2, E-LG-1) |
+| Seitenplaner / Microsite Factory | SiteOS-Blueprint je Nische × Ort | `packages/siteos-core`, `/builder/:slug` | nicht begonnen, **keine Integration** in diesem PR |
 | Inhaltsqualität | Shingle-Jaccard, Doorway-Hinweis | `src/lib/local-growth/quality.ts` | implementiert (Indikator, keine Garantie) |
-| Lead Engine | Formular → `site-inbox` → `site_inquiries` | vorhanden, nicht in Betrieb | Inbetriebnahme = P1-01-Freigaben |
+| Lead Engine | Formular → `site-inbox` → `site_inquiries` | vorhanden, nicht in Betrieb | **nicht integriert** in diesem PR; Inbetriebnahme = P1-01-Freigaben |
 | Freigaben / Kill Switch | `sync_action_approvals`, `set_sync_agent_paused` | vorhanden, nicht angewendet | Approval Gate für Veröffentlichung/Kontakt |
 | Partner-CRM, Verträge, Abrechnung | fehlt; Stripe nur nach Freigabe | — | E-LG-3 |
 | Oberfläche | `/app/local-growth` hinter `AppGate` + `GovernanceBrowserShell` | `src/features/local-growth/LocalGrowthPage.tsx` | Vorschau |
@@ -37,7 +37,8 @@ Edge Functions (service_role) bzw. `is_tenant_writer`; Mandant nie aus Request-B
 | `lg_agreements`, `lg_revenue_events` | Miete/Provision/Lead-Verkauf | erst nach E-LG-3 |
 
 Leads: bestehende `site_inquiries` + Zuordnungstabelle (`lead_assignments`), keine zweite Lead-Tabelle.
-Wert `NULL` + `state = 'unknown'` statt 0 (gleiche Regel wie `types.ts`).
+Wert `NULL` + `state = 'unknown'` statt 0 (gleiche Regel wie `types.ts`). Scoring-Ergebnis `INSUFFICIENT`
+(„Daten unzureichend“) ist ein eigener Zustand, nicht Klasse D.
 
 ## Agenten
 

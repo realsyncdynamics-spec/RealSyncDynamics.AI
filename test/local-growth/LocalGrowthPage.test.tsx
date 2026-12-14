@@ -27,6 +27,7 @@ describe('LocalGrowthPage', () => {
     expect(rows).toHaveLength(49); // Kopf + 48 Leistungen
     expect(within(rows[1]).getAllByText('unbekannt')).toHaveLength(2);
     expect(within(rows[1]).getByText('0–95')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Daten unzureichend')).toBeInTheDocument();
     expect(screen.getByText(/2\.016 primäre Keyword-Kombinationen/)).toBeInTheDocument();
   });
 

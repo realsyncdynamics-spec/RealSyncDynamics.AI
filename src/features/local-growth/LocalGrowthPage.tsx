@@ -241,7 +241,7 @@ function CatalogSection() {
       <SectionTitle id="lg-katalog">Nischen- und Standortkatalog</SectionTitle>
       <p className="mb-3 text-xs text-titanium-400">
         {LOCAL_SERVICES.length} Leistungen × {LOCAL_CITIES.length} Orte = {comboCount.toLocaleString('de-DE')} primäre Keyword-Kombinationen.
-        Punktzahlen erscheinen als Spanne, solange Kriterien unbekannt sind; die Klasse folgt dem unteren Wert.
+        Punktzahlen erscheinen als Spanne, solange Kriterien unbekannt sind. Eine Klasse A–D gibt es erst, wenn fehlende Daten sie nicht mehr ändern können — sonst „Daten unzureichend“.
       </p>
       <label className="mb-3 block max-w-xs text-xs text-titanium-300">
         Ort
@@ -268,7 +268,7 @@ function CatalogSection() {
                 <td className="px-3 py-1.5 text-right font-mono text-titanium-500">unbekannt</td>
                 <td className="px-3 py-1.5 text-right font-mono text-titanium-500">unbekannt</td>
                 <td className="px-3 py-1.5 text-right font-mono text-titanium-300">{score.min}–{score.max}</td>
-                <td className="px-3 py-1.5 font-mono text-titanium-300" title={CLASS_LABELS[score.cls]}>{score.cls}</td>
+                <td className="px-3 py-1.5 font-mono text-titanium-300" title={CLASS_LABELS[score.cls]}>{score.cls === 'INSUFFICIENT' ? CLASS_LABELS.INSUFFICIENT : score.cls}</td>
                 <td className="px-3 py-1.5 text-[11px] text-titanium-400">
                   {svc.risk.length === 0 ? '—' : svc.risk.map((r) => RISK_LABELS[r]).join(' · ')}
                 </td>

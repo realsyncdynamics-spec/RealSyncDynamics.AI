@@ -20,10 +20,26 @@ höchstens Klasse C. Eine Preview-Microsite folgt erst nach Auswahl.
 
 | Nr. | Blocker | Wirkung |
 |---|---|---|
-| B-1 | Keine DataForSEO-Zugangsdaten / kein Budget | keine Marktdaten, kein Scoring mit Werten |
+| B-1 | Keine DataForSEO-Zugangsdaten / kein Budget; Adapter ist Stub (S-2) | keine Marktdaten, kein Scoring mit Werten |
 | B-2 | Migrationen `site_inbox`, `sync_action_approvals` nicht angewendet | kein Lead-Eingang, kein serverseitiges Approval Gate |
 | B-3 | Kein CRM (`/app/crm` fehlt) | Partnerverwaltung nur als Entwurf |
 | B-4 | Kein Zugriff auf Supabase-Live-Schema in dieser Sitzung | Datenmodell ungeprüft gegen Bestand |
+
+## Nächste Slices (Plan, nicht umgesetzt)
+
+- **S-2 DataForSEO-Requests (Edge Function):** heute nur Stub/Precheck. Umfang: Eingabevalidierung
+  (Keyword-/Standortformat, max. 1.000 Keywords je Task), Timeouts, begrenzte Retries mit Backoff nur
+  bei 5xx/429, Budgetreservierung vor dem Aufruf (`lg_provider_runs`, analog `ai_quota_reservations`)
+  und Abrechnung danach, Antwort-Mapping auf `Metric` (fehlende Felder → `unknown`), Tests ausschließlich
+  mit Mock-Transport. Keine kostenpflichtigen Aufrufe vor E-LG-1.
+- **S-3 Persistenz:** Migration nach Entwurf in `ARCHITEKTUR.md` (E-LG-6), RLS-Tests.
+- **S-4 Integration SiteOS / `site-inbox`:** Seitenplan → Blueprint, Formular → `site_inquiries`;
+  setzt die P1-01-Freigaben (Migration, Deploy, Turnstile) voraus.
+
+## Abnahme
+
+Lokale Prüfungen dieser Sitzung sind `TEILWEISE` (separate Testumgebung). Abnahme nur mit grüner CI
+am jeweiligen Head des PRs und Owner-Freigabe; Merge ≠ Deploy.
 
 ## Entscheidungen für Dominik
 

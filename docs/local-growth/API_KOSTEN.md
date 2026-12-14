@@ -13,6 +13,11 @@ Recherche 14.12.2026 per WebFetch. Preise ändern sich; vor Budget-Freigabe erne
 | OpenStreetMap / Overpass (öffentliche Instanz) | Strukturdaten, Anbieterdichte | ohne Key | Nutzungsregeln: kommerzielle Nutzung der Hauptinstanz „in fast allen Fällen“ gegen die Policy; eigener Server oder kommerzieller Anbieter nötig. Daten: ODbL (Namensnennung) | https://wiki.openstreetmap.org/wiki/Overpass_API |
 | Wikidata | Orts-Stammdaten | ohne Key | CC0; Limits nicht verifiziert | — |
 
+## Stand im Code
+
+`providers/dataforseo.ts` ist ein **Stub (IN ENTWICKLUNG)**: Er prüft nur Zugangsdaten und Budget und
+sendet keine Requests. Echte Abfragen: Slice S-2 in `PILOT_UND_BLOCKER.md`.
+
 ## Kostenregel im Code
 
 `DataForSeoAdapter` fragt nichts ab ohne `ProviderBudget.maxEurPerRun > 0`. Rechenbeispiel (nur zur

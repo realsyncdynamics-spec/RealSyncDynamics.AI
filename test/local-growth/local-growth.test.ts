@@ -12,6 +12,7 @@ import {
   allUnknownCriteria,
   risksForService,
   scoreOpportunity,
+  ScoringInputError,
   type CriterionInputs,
 } from '../../src/lib/local-growth/scoring';
 import {
@@ -99,15 +100,54 @@ describe('scoring', () => {
     expect(r.max).toBe(95);
     expect(r.unknownCriteria).toHaveLength(7);
     expect(r.reasons.some((x) => x.includes('nicht als 0 gewertet'))).toBe(true);
+    expect(r.cls).toBe('INSUFFICIENT');
   });
 
-  it('niedrige Abdeckung kappt eine hohe Punktzahl auf C', () => {
+  it('vergibt eine Klasse trotz Lücke, wenn die Lücke die Klasse nicht ändern kann', () => {
+    const r = scoreOpportunity({ criteria: { ...allKnown(1), regionalScalability: unknown('fehlt') }, gates: OPEN });
+    expect(r.min).toBeLessThan(r.max);
+    expect(r.cls).toBe('A');
+  });
+
+  it('Lücke, die die Klasse ändern könnte → Daten unzureichend', () => {
+    const r = scoreOpportunity({ criteria: { ...allKnown(0.7), demand: unknown('fehlt') }, gates: OPEN });
+    expect(r.coverage).toBeGreaterThanOrEqual(0.6);
+    expect(r.cls).toBe('INSUFFICIENT');
+  });
+
+  it('NaN, Infinity und Werte außerhalb 0..1 gelten als unbekannt, nicht als Zahl', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1.5, -0.1]) {
+      const r = scoreOpportunity({ criteria: { ...allKnown(1), demand: m(bad) }, gates: OPEN });
+      expect(r.unknownCriteria).toContain('demand');
+      expect(Number.isFinite(r.min) && Number.isFinite(r.max)).toBe(true);
+      expect(r.reasons.some((x) => x.includes('ungültiger Messwert'))).toBe(true);
+    }
+  });
+
+  it('fehlende Kriterien werfen', () => {
+    const { demand: _omit, ...rest } = allKnown(1);
+    expect(() => scoreOpportunity({ criteria: rest as unknown as CriterionInputs, gates: OPEN })).toThrow(ScoringInputError);
+  });
+
+  it('ungültige Gewichte werfen', () => {
+    for (const w of [
+      { ...DEFAULT_WEIGHTS, demand: Number.NaN },
+      { ...DEFAULT_WEIGHTS, demand: Number.POSITIVE_INFINITY },
+      { ...DEFAULT_WEIGHTS, demand: -1 },
+      Object.fromEntries(Object.keys(DEFAULT_WEIGHTS).map((k) => [k, 0])),
+      (({ dataQuality: _d, ...r }) => r)(DEFAULT_WEIGHTS),
+    ]) {
+      expect(() => scoreOpportunity({ criteria: allKnown(1), gates: OPEN, weights: w as typeof DEFAULT_WEIGHTS })).toThrow(ScoringInputError);
+    }
+  });
+
+  it('niedrige Abdeckung → „Daten unzureichend“, nicht D', () => {
     const criteria = { ...allUnknownCriteria('fehlt'), demand: m(1), organicOpportunity: m(1), serpQuality: m(1), commercialIntent: m(1) };
     // bekannt: 70 von 95 Gewicht → Abdeckung ~74 % → reicht; daher Teilmenge prüfen
     const low = { ...allUnknownCriteria('fehlt'), demand: m(1), organicOpportunity: m(1) };
     const r = scoreOpportunity({ criteria: low, gates: OPEN });
     expect(r.coverage).toBeLessThan(0.6);
-    expect(r.cls === 'C' || r.cls === 'D').toBe(true);
+    expect(r.cls).toBe('INSUFFICIENT');
     expect(scoreOpportunity({ criteria, gates: OPEN }).coverage).toBeGreaterThan(0.6);
   });
 

@@ -1,4 +1,5 @@
-// DataForSEO-Adapter (MVP-Stufe: nur Zugangs- und Budgetprüfung).
+// DataForSEO-Adapter — STUB, Status IN ENTWICKLUNG (nur Zugangs- und Budgetprüfung).
+// Echte Requests folgen in Slice S-2 (docs/local-growth/PILOT_UND_BLOCKER.md).
 //
 // SERVERSEITIG. Wird nicht im Browser instanziiert; die UI zeigt nur den
 // Status `blocked_missing_credentials`. Ohne Login/Passwort und ohne

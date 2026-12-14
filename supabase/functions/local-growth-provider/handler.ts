@@ -13,7 +13,8 @@
 //   3. Mandant serverseitig aus memberships (owner/admin). Ein `tenant_id` im
 //      Body wird nie gelesen. Mehrere Mandanten → Header `x-tenant-id`, der nur
 //      gilt, wenn er einer dieser Mitgliedschaften entspricht.
-//   4. Not-Aus des Mandanten (agent_configuration.enabled), frisch, fail-closed.
+//   4. Not-Aus des Mandanten (agent_configuration.enabled), frisch, fail-closed —
+//      und ein zweites Mal direkt nach der Reservierung, vor dem Provider-Aufruf.
 //   5. Body-Validierung (Keywords/Standort/Gerät/depth).
 //   6. Zugangsdaten und Budget aus der Function-Konfiguration; fehlt etwas →
 //      blocked_missing_credentials / blocked_missing_budget, kein Aufruf.
@@ -372,8 +373,27 @@ export async function handleLocalGrowthProvider(req: Request, deps: LgDeps): Pro
     return reply({ status: 'budget_exceeded', provider: DATAFORSEO_PROVIDER_ID, scope, limitUsd, remainingUsd, requiredUsd: estimate }, 409);
   }
 
-  // 8. Ein Provider-Request, dann Abrechnung + Persistenz atomar
   const runId = reserved.runId;
+
+  // 7b. Not-Aus erneut, unmittelbar vor dem kostenpflichtigen Aufruf: Zwischen
+  // Schritt 4 und hier liegen Body-Lesen, Hashing und Reservierung. Gesperrt
+  // oder nicht lesbar → kein Aufruf; Lauf als failed / not_sent / 0 USD schließen.
+  const killAgain = await decideKillSwitch(() => deps.repo.readKillSwitch(tenantId));
+  if (!killAgain.ok) {
+    const errorCode = killAgain.status === 403 ? 'kill_switch' : 'kill_switch_unavailable';
+    let closed = false;
+    try {
+      closed = await deps.repo.finish({
+        runId, tenantId, status: 'failed', costUsd: 0, costBasis: 'not_sent', errorCode, keywords: [], serp: [],
+      });
+    } catch {
+      closed = false;
+    }
+    log({ scope: 'local_growth_provider', event: 'run_blocked_before_call', run_id: runId, tenant_id: tenantId, op, error_code: errorCode, closed });
+    return reply({ status: 'error', code: killAgain.code, message: killAgain.message, runId }, killAgain.status);
+  }
+
+  // 8. Ein Provider-Request, dann Abrechnung + Persistenz atomar
   const adapter = new DataForSeoAdapter(
     { login: deps.env.DATAFORSEO_LOGIN, password: deps.env.DATAFORSEO_PASSWORD },
     { maxUsdPerRun: budget.runUsd, maxUsdPerMonth: budget.monthUsd, spentUsdThisMonth: reserved.monthSpentUsd },

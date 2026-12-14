@@ -54,6 +54,9 @@ class MemoryRepo implements LgRepo {
   stored = new Map<string, StoredResults>();
   memberships: Membership[] = [{ tenant_id: TENANT_A, role: 'owner' }];
   kill: 'active' | 'disabled' | 'error' = 'active';
+  /** Optionale Folge je Leseaufruf (1. Prüfung, 2. Prüfung vor dem Aufruf). */
+  killSequence: Array<'active' | 'disabled' | 'error'> | null = null;
+  killReads = 0;
   monthSpentSeed = 0;
   finishFails = false;
   reserveFails = false;
@@ -63,8 +66,10 @@ class MemoryRepo implements LgRepo {
     return this.memberships;
   }
   async readKillSwitch() {
-    if (this.kill === 'error') throw new Error('db down');
-    return this.kill;
+    const state = this.killSequence ? (this.killSequence[this.killReads] ?? this.kill) : this.kill;
+    this.killReads++;
+    if (state === 'error') throw new Error('db down');
+    return state;
   }
   async reserve(i: ReserveInput): Promise<ReserveOutcome> {
     this.reserveCalls.push(i);
@@ -225,6 +230,31 @@ describe('MFA (AAL2) für kostenpflichtige Abfragen', () => {
     const handler = readFileSync(resolve(__dirname, '../../supabase/functions/local-growth-provider/handler.ts'), 'utf8');
     expect(handler).toContain("import { decodeAalFromJwt } from '../_shared/requireAal2.ts';");
     expect(handler).not.toMatch(/atob\(/);
+  });
+});
+
+describe('Not-Aus unmittelbar vor dem Provider-Aufruf (Copilot-Review #2690)', () => {
+  it.each([
+    ['disabled', 403, 'AGENT_DISABLED', 'kill_switch'],
+    ['error', 503, 'KILL_SWITCH_UNAVAILABLE', 'kill_switch_unavailable'],
+  ] as const)('zweite Prüfung %s → %i, kein Aufruf, Lauf failed/not_sent/0 USD', async (second, status, code, errorCode) => {
+    const { deps, repo, calls } = setup({ replies: [{ status: 200, body: keywordsOk }] });
+    repo.killSequence = ['active', second];
+    const res = await run(deps, post(KW_BODY));
+    expect(res.status).toBe(status);
+    expect(res.json.code).toBe(code);
+    expect(calls).toHaveLength(0);
+    expect(repo.reserveCalls).toHaveLength(1);
+    expect(repo.killReads).toBe(2);
+    expect(repo.finishCalls).toEqual([expect.objectContaining({ status: 'failed', costUsd: 0, costBasis: 'not_sent', errorCode, keywords: [], serp: [] })]);
+    expect(repo.runs[0]).toMatchObject({ status: 'failed', cost: 0 });
+  });
+
+  it('Normalfall liest den Not-Aus zweimal (vor Reservierung und vor Aufruf)', async () => {
+    const { deps, repo, calls } = setup({ replies: [{ status: 200, body: keywordsOk }] });
+    await run(deps, post(KW_BODY));
+    expect(repo.killReads).toBe(2);
+    expect(calls).toHaveLength(1);
   });
 });
 

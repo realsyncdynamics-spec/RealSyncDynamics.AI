@@ -124,13 +124,34 @@ export function estimateSerpCostUsd(depth: number, prices: DataForSeoPriceTable 
 
 /**
  * Suchoperatoren lösen bei DataForSEO den 5-fachen SERP-Preis aus. Statt den
- * Aufpreis zu schätzen, werden sie abgewiesen (fail-closed). Erkannt werden
- * `operator:`-Formen und Anführungszeichen (Phrasensuche).
+ * Aufpreis zu schätzen, werden sie abgewiesen (fail-closed).
+ *
+ * DataForSEO dekodiert `%xx` und `+` im Keyword. Deshalb wird zuerst genauso
+ * (wiederholt) dekodiert und erst dann geprüft. Gesperrt ist danach JEDER
+ * Doppelpunkt (deckt `site:`, `link:`, `id:`, `definition:`, `info:`,
+ * `inanchor:`, `intext:`, `intitle:`, `inurl:`, `allin…:`, `filetype:`,
+ * `cache:`, `related:` und künftige `wort:`-Operatoren ab), jedes
+ * Anführungszeichen (Phrasensuche) und ein verbleibendes `%xx`.
  */
-const SEARCH_OPERATOR = /(^|[\s(])-?(?:site|inurl|allinurl|intitle|allintitle|intext|allintext|inanchor|allinanchor|filetype|ext|related|cache|info|define|before|after|source|location|loc|map|movie|stocks|weather)\s*:|["“”„]/i;
+export function decodeProviderKeyword(keyword: string): string {
+  let cur = keyword;
+  for (let i = 0; i < 5; i++) {
+    const bytes: number[] = [];
+    for (const part of cur.replace(/\+/g, ' ').split(/(%[0-9a-fA-F]{2})/)) {
+      if (/^%[0-9a-fA-F]{2}$/.test(part)) bytes.push(parseInt(part.slice(1), 16));
+      else bytes.push(...new TextEncoder().encode(part));
+    }
+    const next = new TextDecoder().decode(new Uint8Array(bytes));
+    if (next === cur) return next;
+    cur = next;
+  }
+  return cur;
+}
+
+const OPERATOR_CHARS = /[:："“”„«»]|%[0-9a-f]{2}/i;
 
 export function hasSearchOperator(keyword: string): boolean {
-  return SEARCH_OPERATOR.test(keyword);
+  return OPERATOR_CHARS.test(decodeProviderKeyword(keyword));
 }
 
 /**

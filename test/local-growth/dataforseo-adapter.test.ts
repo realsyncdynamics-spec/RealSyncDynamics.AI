@@ -10,6 +10,7 @@ import {
   DATAFORSEO_PRICE_EVIDENCE,
   estimateKeywordCostUsd,
   estimateSerpCostUsd,
+  decodeProviderKeyword,
   hasSearchOperator,
   type DataForSeoAdapterOptions,
 } from '../../src/lib/local-growth/providers/dataforseo';
@@ -357,7 +358,37 @@ describe('Verifizierte Preise (E-LG-8) und depth-Berechnung', () => {
       expect((await a.serp({ ...serpQ('desktop'), keyword })).status).toBe('invalid_request');
     }
     expect(hasSearchOperator('entrümpelung erfurt')).toBe(false);
-    expect(hasSearchOperator('dach: reinigung')).toBe(false);
+    // fail-closed: jeder Doppelpunkt gilt als möglicher Operator
+    expect(hasSearchOperator('dach: reinigung')).toBe(true);
+    expect(hasSearchOperator('c++ kurs erfurt')).toBe(false);
+    expect(hasSearchOperator('50% rabatt reinigung')).toBe(false);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('Suchoperatoren: kodierte und weitere Formen (Copilot-Review #2690)', () => {
+  it.each([
+    'site%3Aexample.org%20reinigung',
+    'site%3aexample.org+reinigung',
+    'site%253Aexample.org',
+    'link:example.org',
+    'id:example.org',
+    'definition:reinigung',
+    'info:example.org',
+    'inanchor:reinigung',
+    'allinurl:reinigung',
+    'reinigung+filetype%3Apdf',
+    '%22entr%C3%BCmpelung%20erfurt%22',
+    'reinigung «erfurt»',
+  ])('%s → abgewiesen, kein Request', async (keyword) => {
+    expect(hasSearchOperator(keyword)).toBe(true);
+    const { a, calls } = adapter([]);
+    expect((await a.serp({ ...serpQ('desktop'), keyword })).status).toBe('invalid_request');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('dekodiert wie der Provider: %xx und +', () => {
+    expect(decodeProviderKeyword('entr%C3%BCmpelung+erfurt')).toBe('entrümpelung erfurt');
+    expect(decodeProviderKeyword('site%253A')).toBe('site:');
   });
 });

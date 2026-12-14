@@ -60,3 +60,9 @@ am jeweiligen Head des PRs und Owner-Freigabe; Merge ≠ Deploy.
 - **E-LG-7** Branch-Name: Masterprompt `feat/sync-local-growth-engine`, REA-Regel `claude/…` — umsetzen wie gewählt?
 - **E-LG-8 — freigegeben 14.12.2026:** Preise bestätigt (Keywords Live 0,09 USD je Task, SERP Live
   0,002 USD je 10 Ergebnisse); Quellen und Abrufdatum in `API_KOSTEN.md`, im Code `DATAFORSEO_PRICE_EVIDENCE`.
+- **E-LG-9 (offen, Freigabe Dominik — Workflow-Änderung):** `deploy.yml`-Pfadfilter und
+  `scripts/ops/plan-edge-deploy.mjs` kennen Laufzeit-Imports aus `src/lib/local-growth/` nicht; Änderungen
+  dort deployen `local-growth-provider` nicht automatisch. Optionen: Pfadfilter + Abhängigkeitsgraph um
+  `src/`-Imports erweitern, oder Adapter nach `supabase/functions/_shared/` verlagern (mit Drift-Check).
+  Bis dahin manueller `workflow_dispatch` (`BETRIEB.md`).
+

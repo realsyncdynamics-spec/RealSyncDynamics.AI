@@ -190,10 +190,51 @@ describe('B6 Skript', () => {
 
 describe('B7 Übernahme in die Anfrage', () => {
   it('findet das Nachrichtenfeld des Kontaktformulars (input oder textarea)', () => {
-    const { bp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const { bp: withApp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const page = withApp.pages[0];
+    const contact = buildBlock('contact-form', 8, page.path, briefFromBlueprint(withApp), false);
+    contact.content = { ...contact.content, fields: ['name', 'email', 'message'] };
+    const bp = { ...withApp, pages: [{ ...page, blocks: [...page.blocks, contact] }, ...withApp.pages.slice(1)] };
     const html = renderPage(bp, bp.pages[0]);
-    // Das Kontaktformular der Seite liefert `message` als <input>.
+    // Das Kontaktformular liefert `message` als <input> (renderForm).
     expect(html).toMatch(/<input[^>]*name="message"/);
     expect(html).toContain('textarea[name=message],input[name=message]');
+  });
+});
+
+describe('B8 Seite im DOM (jsdom)', () => {
+  it('rechnet bei Eingabe und übernimmt das Ergebnis per Klick in die Anfrage', () => {
+    const { bp: withApp } = withMiniApp({ template: HANDWERKER_ANGEBOT.id });
+    const page = withApp.pages[0];
+    const contact = buildBlock('contact-form', 8, page.path, briefFromBlueprint(withApp), false);
+    contact.content = { ...contact.content, fields: ['name', 'email', 'message'] };
+    const bp = { ...withApp, pages: [{ ...page, blocks: [...page.blocks, contact] }, ...withApp.pages.slice(1)] };
+    const html = renderPage(bp, bp.pages[0]);
+    const body = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'));
+    const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]).find((s) => s.includes('rsdMiniEval'));
+    document.body.innerHTML = body.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '');
+    new Function(script as string)();
+
+    const box = document.querySelector('[data-mini-app]') as HTMLElement;
+    const form = box.querySelector('[data-mini-app-form]') as HTMLFormElement;
+    const set = (name: string, value: string) => {
+      (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value = value;
+    };
+    set('stunden', '8');
+    set('stundensatz', '65');
+    set('material', '230,50');
+    set('km', '30');
+    set('km_satz', '0,30');
+    set('zuschlag', '15');
+    set('ust', 'regel');
+    form.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(box.querySelector('[data-mini-app-output]')?.textContent).toBe('1.039,38 €');
+    const button = box.querySelector('[data-mini-app-transfer]') as HTMLButtonElement;
+    expect(button.hidden).toBe(false);
+    button.click();
+    const message = document.querySelector('input[name=message]') as HTMLInputElement;
+    expect(message.value).toContain('Angebotsrechner Handwerk (eigene Angaben, unverbindlich):');
+    expect(message.value).toContain('Richtpreis gesamt: 1.039,38 €');
   });
 });

@@ -925,13 +925,15 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     status: 'preview',
     group: 'surface',
     description:
-      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden (DataForSEO u. a. blockiert, Zugang und Budget nicht freigegeben), keine Datenbank, keine Microsites, keine Leads.',
+      'Interner Arbeitsbereich unter /app/local-growth: Katalog (48 Leistungen × 42 Orte), Opportunity-Scoring mit Spanne bei unbekannten Daten, Wirtschaftlichkeitsrechner. Keine Marktdaten angebunden: DataForSEO-Adapter (Keywords Data, SERP) implementiert und mit Mock-Transport getestet, aber nicht produktiv angebunden (keine Zugangsdaten, kein Budget freigegeben, keine Edge Function). Keine Datenbank, keine Microsites, keine Leads.',
     route: '/app/local-growth',
     evidence: [
       'src/features/local-growth/LocalGrowthPage.tsx',
       'src/lib/local-growth/scoring.ts',
       'src/lib/local-growth/economics.ts',
       'test/local-growth/local-growth.test.ts',
+      'src/lib/local-growth/providers/dataforseo.ts',
+      'test/local-growth/dataforseo-adapter.test.ts',
       'docs/local-growth/IST_ZUSTAND.md',
     ],
     showOnPlatform: false,

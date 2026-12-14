@@ -260,14 +260,14 @@ describe('quality', () => {
 
 describe('providers', () => {
   it('blockiert ohne Zugangsdaten, liefert keine Daten', async () => {
-    const r = await new DataForSeoAdapter(null, null).keywordData([{ keyword: 'entrümpelung erfurt', location: 'Erfurt', languageCode: 'de' }]);
+    const r = await new DataForSeoAdapter(null, null).keywordData([{ keyword: 'entrümpelung erfurt', location: { kind: 'name', name: 'Erfurt,Thuringia,Germany' }, languageCode: 'de' }]);
     expect(r.status).toBe('blocked_missing_credentials');
     expect('data' in r).toBe(false);
   });
 
   it('blockiert ohne Budget', async () => {
-    const r = await new DataForSeoAdapter({ login: 'x', password: 'y' }, null).serp({ keyword: 'k', location: 'l', languageCode: 'de', device: 'mobile' });
-    expect(r.status).toBe('budget_exceeded');
+    const r = await new DataForSeoAdapter({ login: 'x', password: 'y' }, null).serp({ keyword: 'k', location: { kind: 'name', name: 'l' }, languageCode: 'de', device: 'mobile' });
+    expect(r.status).toBe('blocked_missing_budget');
   });
 
   it('Browserstatus nennt fehlende Zugangsdaten, keine Werte', () => {

@@ -10,9 +10,19 @@
  *
  * ## Stand der Messung
  *
+ * 2026-12-12, Abgleich gegen RealSyncDynamicsLive (von Dominik verifiziert):
+ * **191 ACTIVE**, Liste führte 199. Der Drift-Guard meldete acht Slugs als
+ * OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen:
+ * `evidence-r2`, `governance-audit-report-gen`, `governance-evidence-handler`,
+ * `governance-gap-analyzer`, `governance-workflow-intake`, `notify-terminal-event`,
+ * `report-generator`, `seed-integrations`. Quellcode bleibt im Repo; kein
+ * Frontend-, Cron- oder Function-Aufrufer im Repo (daher kein `UNBACKED_CALLERS`-Eintrag).
+ * Der Höchststand 200 bleibt unverändert (Messzahl und Höchststand sind getrennt, #2514).
+ *
  * 2026-12-02T08:21Z, Drift-Guard (Lauf 46840548037, PR #2511) gegen RealSyncDynamicsLive:
  * **199 ACTIVE**, `webhook-deliver` als OVERSTATED_PROD_LIST (in der Liste, nicht deployt) — aus der Liste genommen.
- * Die Function liegt weiter im Repo; kein Aufrufer in `src/` (siehe docs/EDGE_FUNCTIONS_INVENTORY.md).
+ * 2026-12-05: Quellordner `supabase/functions/webhook-deliver/` im PR `fix/sec-tenant-guards`
+ * entfernt (Sicherheitsbefund K1, Entscheidung E-06). Für interne Zustellung bleibt `api-webhook-deliver`.
  *
  * 2026-10-30T11:46Z, Drift-Guard (Lauf 41050437804) gegen RealSyncDynamicsLive:
  * **200 ACTIVE**, neu `agent-questions` (#2095) als STALE_PROD_LIST — Liste nachgezogen.
@@ -103,10 +113,10 @@
 export const EDGE_FUNCTIONS_OBSERVED_MAX = 200;
 
 /** Datum der letzten Messung gegen das Live-Projekt. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-02T08:21Z';
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_AT = '2026-12-12';
 
 /** Anzahl aktiver Functions bei dieser Messung, getrennt vom historischen Höchststand. */
-export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 199;
+export const PRODUCTION_EDGE_FUNCTIONS_MEASURED_COUNT = 191;
 
 /**
  * Die in Produktion aktiven Function-Slugs — alphabetisch, damit ein Diff
@@ -176,7 +186,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'enterprise-ai-os-founding-access',
   'evidence-anchor',
   'evidence-export',
-  'evidence-r2',
   'evidence-vault',
   'evidence-vault-export',
   'export-audit',
@@ -192,15 +201,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-analytics-aggregator',
   'governance-analytics-export',
   'governance-approvals',
-  'governance-audit-report-gen',
   'governance-connectors',
   'governance-deadline-monitor',
   'governance-decide',
   'governance-dpias',
   'governance-dsr',
   'governance-erasure-sweeper',
-  'governance-evidence-handler',
-  'governance-gap-analyzer',
   'governance-incidents',
   'governance-ingest',
   'governance-keys',
@@ -214,7 +220,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'governance-score-calculator',
   'governance-vendors',
   'governance-webhooks',
-  'governance-workflow-intake',
   'health',
   'hostinger-agent-brief',
   'integration-credentials',
@@ -244,7 +249,6 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'newsletter-confirm',
   'newsletter-subscribe',
   'nis2-deadline-calculator',
-  'notify-terminal-event',
   'oauth2-apps',
   'oauth2-token',
   'onboarding-orchestrator',
@@ -261,14 +265,12 @@ export const PRODUCTION_EDGE_FUNCTIONS: readonly string[] = [
   'rebuild-website',
   'remediation-agent',
   'remediation-workflow',
-  'report-generator',
   'sales-lead',
   'save-company-profile',
   'schedule-data-syncs',
   'scheduler',
   'scheduler-dispatch',
   'security-signal-ingest',
-  'seed-integrations',
   'seo-dashboard-data',
   'share-dashboard',
   'shopify-callback',

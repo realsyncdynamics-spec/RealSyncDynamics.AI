@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 import type { Answers, RecommendationId } from './model';
 import { isArea, isGoal } from './model';
+import { assessAuditResult } from '../audit/scanAssessment';
 
 export type ApiError =
   | { kind: 'unavailable' }
@@ -158,10 +159,23 @@ export async function runWebsiteScan(url: string, deps?: Deps): Promise<Result<S
   }
   const d = data as {
     ok?: boolean; audit_id?: string; domain?: string; score?: number; coverage_notice?: string | null;
-    issues?: Array<{ title?: string; severity?: string; paragraph_ref?: string }>;
+    coverage?: 'full' | 'limited' | 'failed'; fetched?: boolean; fetched_status?: number | null; fetch_error?: string | null;
+    issues?: Array<{ id?: string; title?: string; severity?: string; paragraph_ref?: string; detail?: string }>;
   } | null;
   if (!d?.ok || !d.audit_id || typeof d.score !== 'number') {
     return { ok: false, error: { kind: 'failed', message: 'Die Prüfung hat kein Ergebnis geliefert.' } };
+  }
+  // Nicht auswertbar (z. B. Domain existiert nicht → sonst 88/100): kein Score.
+  const assessment = assessAuditResult({
+    coverage: d.coverage,
+    coverage_notice: d.coverage_notice,
+    fetched: d.fetched,
+    fetched_status: d.fetched_status,
+    fetch_error: d.fetch_error,
+    issues: (d.issues ?? []).map((i) => ({ id: i.id ?? '', detail: i.detail })),
+  });
+  if (!assessment.assessable) {
+    return { ok: false, error: { kind: 'failed', message: assessment.notice ?? 'Die Prüfung hat kein belastbares Ergebnis geliefert.' } };
   }
   const issues = (d.issues ?? [])
     .slice()

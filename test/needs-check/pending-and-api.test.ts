@@ -147,6 +147,22 @@ describe('api.runWebsiteScan', () => {
     expect(r.ok).toBe(false);
   });
 
+  it('zeigt für eine nicht ladbare Seite keinen Score (sonst 88/100)', async () => {
+    const { client } = fakeClient({
+      invoke: {
+        data: {
+          ok: true, audit_id: 'id2', domain: 'gibt-es-nicht.invalid', score: 88, coverage: 'failed',
+          fetched: false, fetched_status: null, fetch_error: 'dns error', coverage_notice: null,
+          issues: [{ id: 'fetch_failed', title: 'Site nicht erreichbar', severity: 'high' }],
+        },
+        error: null,
+      },
+    });
+    const r = await runWebsiteScan('https://gibt-es-nicht.invalid', { client });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error.kind).toBe('failed');
+  });
+
   it('nutzt den Optimizer-Modus ohne E-Mail und sortiert Befunde nach Schwere', async () => {
     const { client } = fakeClient({
       invoke: {

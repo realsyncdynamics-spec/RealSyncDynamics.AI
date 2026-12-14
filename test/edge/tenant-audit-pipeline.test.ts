@@ -271,6 +271,26 @@ describe('Gate 2 · website anchor', () => {
 });
 
 describe('Gate 2 · fail-closed', () => {
+  it.each([
+    { fetched_status: 404 },
+    { fetched_status: 500 },
+    { coverage: 'limited' },
+    { issues: [{ id: 'fetch_failed', severity: 'high' as const, title: 'Nicht erreichbar', detail: 'DNS' }] },
+    { issues: [{ id: 'scan_coverage_limited', severity: 'info' as const, title: 'Grundgerüst', detail: 'JS' }] },
+  ])('non-assessable response %j never becomes dashboard evidence or resolves findings', async (diagnostic) => {
+    const { db, deps, events } = setup({}, async () => ({ ...AUDIT, ...diagnostic, score: 88 }));
+    db.findings.push({ id: 'f-old', tenant_id: TENANT, detector: 'gdpr-audit', status: 'open', dedupe_key: dedupeKey('csp_missing', 'example.de'), raw_payload: {} });
+    const r = await runTenantAuditPipeline(deps, input);
+    expect(r).toMatchObject({ ok: false, status: 422, code: 'TARGET_NOT_ASSESSABLE' });
+    expect(r).not.toHaveProperty('score');
+    expect(db.scan_runs[0].status).toBe('failed');
+    expect(db.evidence).toEqual([]);
+    expect(db.findings).toHaveLength(1);
+    expect(db.findings[0].status).toBe('open');
+    expect(events.some((e) => e.type === 'audit.scan_completed')).toBe(false);
+    expect(events.at(-1)?.payload).not.toHaveProperty('score');
+  });
+
   it('unfetched target → failed run, no findings, no evidence, nothing resolved', async () => {
     const { db, deps } = setup({}, async () => ({ ...AUDIT, fetched: false, fetched_status: null, fetch_error: 'timeout', coverage: 'failed' }));
     db.findings.push({ id: 'f-old', tenant_id: TENANT, detector: 'gdpr-audit', status: 'open', dedupe_key: dedupeKey('csp_missing', 'example.de'), raw_payload: {} });
@@ -357,12 +377,12 @@ describe('Gate 2 · re-scan dedupe', () => {
     expect(gone.resolved_at).toBeTruthy();
   });
 
-  it('limited coverage proves no absence → nothing resolved', async () => {
+  it('limited coverage returns no score and proves no absence → nothing resolved', async () => {
     const { db, deps } = setup();
     await runTenantAuditPipeline(deps, input);
     deps.callGdprAudit = async () => ({ ...AUDIT, coverage: 'limited', issues: [AUDIT.issues[0]] });
     const r = await runTenantAuditPipeline(deps, input);
-    expect(r).toMatchObject({ ok: true, findings: { resolved: 0 } });
+    expect(r).toMatchObject({ ok: false, status: 422, code: 'TARGET_NOT_ASSESSABLE' });
     expect(db.findings.every((f) => f.status === 'open')).toBe(true);
   });
 

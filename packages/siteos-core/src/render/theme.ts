@@ -140,6 +140,10 @@ export function renderThemeCss(theme: Partial<SiteTheme> | undefined): string {
     'ul{padding-left:1.25rem;}',
     '[data-placeholder]{background:color-mix(in srgb,var(--foreground) 12%,transparent);',
     'aspect-ratio:16/9;border-radius:var(--radius);}',
+    // KI-generiertes Hero-Bild (M6): Bild und sichtbarer Hinweis bleiben zusammen.
+    'figure[data-ai-generated]{margin:0;}',
+    'figure[data-ai-generated] img{display:block;width:100%;height:auto;border-radius:var(--radius);}',
+    'figure[data-ai-generated] figcaption{font-size:.8rem;margin-top:.4rem;opacity:.75;}',
     '[data-consent-required]{border:1px dashed var(--foreground);padding:1rem;border-radius:var(--radius);}',
     // Bewegung nur, wenn der Nutzer sie nicht abbestellt hat (WCAG 2.3.3).
     '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}',

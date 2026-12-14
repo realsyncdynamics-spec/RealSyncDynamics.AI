@@ -1,33 +1,72 @@
-# RealSyncDynamics.AI — Produkt-Fokus
+# Sync & AI: Produktfokus
 
-> Diese Datei ist die Scope-Disziplin. Bevor neuer Code zu einer ungelisteten
-> Domäne hinzugefügt wird, muss diese Datei zuerst geändert werden — als
-> bewusster Architektur-Entscheid, nicht beiläufig.
+> Dieses Dokument definiert den Produktumfang. Grundlage sind die [Founder-Entscheidungen K4 vom 27.10.2026 (Positionierung) und K6 vom 25.11.2026 (Produktreihenfolge)](./PRODUCT_PRIORITIZATION.md), harmonisiert durch [AP-AA-00](./architecture/agentic-ai-scope-harmonisierung-2026-12-04.md). Strategischer Ausbau, Umsetzungsfreigabe und nachgewiesene Produktreife sind getrennte Entscheidungen. Neue Domänen brauchen weiterhin eine ausdrückliche Owner-Entscheidung, bevor dafür Code hinzugefügt wird.
 
 ## Was wir sind
 
-**Realtime Governance Runtime.**
+**Eine Plattform für KI-Mitarbeiter mit eingebauter Governance** für KMU mit Kundenkontakt. Kunden sollen mehr Anfragen erreichen, Terminwünsche erfassen und Routinearbeit abgeben können. Berechtigungen, Freigaben, Monitoring und Nachweise sind Teil der Plattform, kein separates Produkt. Es bleibt bei einem Produkt, einer Codebase, einem gemeinsamen Dashboard und einem Billing. Kostenlose Checks bleiben ein Einstieg, nicht das einzige Angebot.
 
-Eine laufzeit-getriebene Plattform, die bestehende Systeme der Kunden
-revisionssicher und AI-Governance-fähig macht. Jedes Business-Event wird zu
-einem Governance-Event mit Evidence, Severity und (wenn nötig) Remediation.
+## Produktreihenfolge (K6)
+
+| Priorität | Produkt | Rolle |
+|---|---|---|
+| P0 | Governance OS | Verpflichtende Kontrollschicht unter allen Produkten; keine eigene Vermarktungspriorität |
+| P1 | Landingpage-Builder | Erstes Verkaufsprodukt, Teil des App Builders |
+| P2 | Voice Agent / AI Receptionist | Zweites Verkaufsprodukt |
+| P3 | App Builder, Automation OS, Software Factory | Danach |
+| P4 | Creative Studio | Danach |
+
+Diese Reihenfolge ist keine Aussage zur heutigen Verfügbarkeit.
+
+## Erster kommerzieller Kundenablauf: Landingpage-Builder (P1)
+
+Ein Betrieb erstellt eine geführte Landingpage, prüft und veröffentlicht sie. Freigaben, Monitoring und Nachweise laufen über die Governance-Schicht (P0). Der konkrete Abnahmeablauf wird in einem eigenen Arbeitspaket festgelegt.
+
+## Zweiter Kundenablauf: AI Receptionist (P2)
+
+1. Anfrage entgegennehmen.
+2. Anliegen und Kontaktdaten erfassen.
+3. Terminwunsch aufnehmen, klar getrennt von einer bestätigten Buchung.
+4. Anliegen und Kontext an einen Menschen übergeben. Einen Termin erst nach nachweislich erfolgreicher Buchung bestätigen; bei Unsicherheit übergeben.
+
+Branchen und Zielwerte des Voice Agents regelt K5 (PR #2441).
+
+## Strategisches Ausbauziel
+
+Die neun Module sind das gemeinsame strategische Ausbauziel, kein paralleles Bau- oder Releaseprogramm. Die Tabelle definiert Zielrollen, keinen aktuellen Lieferstand, keine neuen Entitlements und keine kommerzielle Aktivierung.
+
+| Modul | Zielrolle |
+|---|---|
+| SYNC Pages | Geführte Landingpages und Websites für Kundenabläufe. |
+| App Builder | Geführte Erstellung von Anwendungen in der gemeinsamen Oberfläche. |
+| Voice | Sprach- und Telefonassistenten, beginnend mit dem AI Receptionist (P2). |
+| Ads | Unterstützte Werbeabläufe im selben Workspace. |
+| Insights | Gemeinsame Auswertung von Anfragen und Abläufen. |
+| CreatorSeal | Herkunftsnachweise für digitale Inhalte; nicht Teil der ersten Abnahme. |
+| Compliance | Prüfungen, Freigaben und Nachweise in Kundenabläufen. |
+| Workflow | Kontrollierte Automatisierung von Kundenabläufen. |
+| Agent OS API | Schnittstelle für autorisierte, kontrollierte Agentenausführung. |
+
+## Gemeinsame Zielarchitektur
+
+- **Agent OS** führt typisierte Kundenagenten und Abläufe mit klaren Fähigkeiten aus. Die [Kernel-Architektur](./product/realsync-os-kernel.md) beschreibt den Zielpfad von Absicht und Policy bis Verifikation und Evidence. App Studio und Workspace sind Oberflächen, keine eigenen Runtimes. Agent OS API ist ein Modul, nicht eine zweite Plattform.
+- **Context Engineering** stellt pro Auftrag nur die benötigten, mandantengebundenen und zulässigen Quellen mit nachvollziehbarer Herkunft bereit. Kontext erteilt keine Berechtigung. Interne Entwicklungsagenten bleiben von Kundenagenten und Kundendaten getrennt.
+- **Agent Control Plane (ACP)** ist die gemeinsame Steuerung für Identität, Mandant, Policy, Budget, Freigaben, Kill Switch und Audit/Evidence. Vorhandene Identität, Policy, Ledger und Tenant-RLS wiederverwenden. Ziel ist eine einheitliche Kontrolle, keine Behauptung, dass jeder Pfad bereits angebunden ist. Detailentscheidungen zu Budgets und Limits bleiben separat.
+- Die **Governance Runtime** ist der technische Kontrollkern unter den Kundenabläufen. Kein zweites Backend, keine zweite Datenbank und kein zweites Billing aus dieser Entscheidung ableiten.
 
 ## Was wir nicht sind
 
-| Nicht | Warum |
+| Nicht | Abgrenzung |
 |---|---|
-| ERP / Warenwirtschaft | Connector-Ziele, nicht Kern. |
-| Buchhaltung | Connector-Ziele, nicht Kern. |
-| Eigenes CRM | Wir konsumieren CRM-Events, wir bauen keins. |
-| Eigenes IAM | Wir nutzen Supabase Auth + Tenant-RLS. |
-| Eigenes Ticket-System | Wir öffnen Tickets in Jira/Linear/GitHub via Webhook. |
-| AI-OS für allgemeine Agentenausführung | Wir führen Governance-Skills aus, keine offenen Workflows. |
-| LLM-only-Datenschutzerklärungen | Regelengine + Templates + Evidence, kein Freitext-LLM. |
-| Generische Website-Builder | Wir verkaufen Risikoreduktion, keine Webseiten. |
+| ERP, Warenwirtschaft, Buchhaltung oder eigenes CRM | Bestehende Systeme anbinden statt ersetzen. |
+| Eigenes IAM oder Ticket-System | Vorhandene Identität, Mandantentrennung und Übergabekanäle nutzen. |
+| Allgemeine, unkontrollierte Agentenplattform | Nur klar abgegrenzte Kundenabläufe mit expliziten Rechten und Nachweisen. |
+| Beliebiger Website- oder App-Baukasten | Geführte Builder unterstützen konkrete Kundenabläufe. |
+| LLM-only-Datenschutzerklärungen | Regelengine, Vorlagen und Evidence statt bloßer Freitextgenerierung. |
 
 ## Kern-Bausteine (Phase A — laufend)
 
-Diese vier Komponenten sind der Kern. Alles andere ist Anwendung darauf.
+Diese vier vorhandenen Governance-Bausteine bilden den technischen Unterbau. Die Liste ist keine Betriebsabnahme.
 
 1. **Event-Bus mit eingefrorenen Schemata**
    - Quelle: `src/core/runtime/governanceEvents.ts`
@@ -49,40 +88,14 @@ Diese vier Komponenten sind der Kern. Alles andere ist Anwendung darauf.
    - Erkanntes Problem → typisierter Fix-Vorschlag → Delivery-Kanal
      (Webhook / Ticket / Snippet / manueller Review). Niemals nur Alert.
 
-## Was *nicht* in Phase A gehört
+## Reihenfolge und Abgrenzung
 
-Diese Features sind später wichtig — aber sie blockieren Phase A nicht:
-
-- CMS-Plugins (WordPress, Shopify, Webflow) — Phase 3.
-- Vollständiges Evidence-Vault mit Ledger-Anchoring — Phase 4.
-- AI-Act-Modul mit allen Art.-52-Pflichten — Phase 4.
-- DSB-Dashboards, Meldepflicht-Timer — Phase 4.
-- CreatorSeal / C2PA / Provenance-Branding — separate Positionierung, nicht jetzt.
-
-## Monetarisierungsachsen (Reihenfolge, nicht parallel)
-
-1. Free Audit Funnel — Reichweite.
-2. Monitoring Subscription — wiederkehrender Umsatz.
-3. Remediation Packs — direkte Problemlösung, höchste Marge.
-4. Agency Runtime — Skalierung über Partner.
-5. Enterprise Runtime — hohe MRR.
-
-## Kategorie-Positionierung
-
-Langfristig näher an: **Datadog · Vanta · CrowdStrike · ServiceNow.**
-Nicht an: Cookiebot, generische DSGVO-Scanner.
-
-## Entscheidungs-Heuristik
-
-Bevor ein neues Feature, Modul oder Dependency in den Kern wandert:
-
-1. Lässt sich das als **Event** ausdrücken? (Wenn ja: Governance-Event-Schema erweitern.)
-2. Lässt sich das als **Connector** ausdrücken? (Wenn ja: in `connectors/`.)
-3. Lässt sich das als **Remediation-Aktion** ausdrücken? (Wenn ja: in `remediation.ts`.)
-4. Wenn keines davon: ist es wirklich Kern — oder eigentlich Phase 3/4?
+- Produktreihenfolge nach K6 (siehe oben). Innerhalb von P2 bleiben die K4-Schritte gültig: Sicherheit und Kostenkontrolle der Bot-Kanäle (PR A), Dokumentation (PR B), danach Anfragen-Posteingang und menschliche Übergabe (PR C). Das ist keine Aussage über den Abschluss dieser Schritte.
+- Erster Abnahmepunkt: der Landingpage-Builder (P1), zweiter: der AI Receptionist einschließlich nachvollziehbarer menschlicher Übergabe (P2). CMS-Plugins, das vollständige Evidence-Vault, umfassende AI-Act- und DSB-Funktionen sowie CreatorSeal blockieren diese Abläufe nicht. Die Abgrenzung verschiebt nicht den schlanken Evidence-Trail aus dem Governance-Unterbau.
+- Neue Funktionen zuerst auf K6-Priorität, K4-Nutzen, Anschluss an vorhandene Bausteine, Personal- und Mandantengrenzen, Nachweisbarkeit und reale Abnahme prüfen. Keine Parallelplattform aufbauen.
+- Produktstatus gemäß [`src/product/implementation-status.ts`](../src/product/implementation-status.ts); Preise und Angebote werden hier nicht definiert. Backend, Datenbank, Stripe, Preise, Verträge, Rechte und Produktion bleiben unverändert.
 
 ## Referenzen
 
-- `ROADMAP.md` — Phasen 1–4, Preisstruktur.
-- `docs/architecture/agent-os.md` — Runtime-Architektur (Quelle der DB-Migration).
-- `AGENTS.md` — Agent-Katalog.
+- [Founder-Entscheide K4 und K6](./PRODUCT_PRIORITIZATION.md) und [AP-AA-00](./architecture/agentic-ai-scope-harmonisierung-2026-12-04.md)
+- [ROADMAP.md](../ROADMAP.md), [Agent OS](./architecture/agent-os.md), [AGENTS.md](../AGENTS.md)

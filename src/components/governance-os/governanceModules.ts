@@ -50,6 +50,18 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Alias auf das Command Center (Auth erforderlich)',
   },
   {
+    id: 'builder',
+    label: 'App Builder',
+    icon: 'Sparkles',
+    // Kundenerlebnis-Check 07.12.2026: Der auf der Startseite beworbene
+    // App Builder war in der App nur über die Chat-Schnellaktion erreichbar.
+    // Zugriff prüft BuildStudioPage selbst (builder-entitlement-gate).
+    route: '/build',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Website, Landingpage oder App aus einer Beschreibung entwerfen (Vorschau)',
+  },
+  {
     id: 'modules',
     label: 'Module',
     icon: 'Layers',

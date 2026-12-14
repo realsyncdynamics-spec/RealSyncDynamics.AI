@@ -490,6 +490,12 @@ verify_jwt = false
 [functions.order-intake]
 verify_jwt = false
 
+# site-inbox (P1-01): öffentlicher Formular-Endpoint veröffentlichter
+# SiteOS-Seiten. Einziger Schlüssel ist die serverseitige site_ref; Auflösung
+# fail-closed über resolve_site_inbox. Ohne TURNSTILE_SECRET_KEY → 503.
+[functions.site-inbox]
+verify_jwt = false
+
 [functions.bot-voice-webhook]
 verify_jwt = false
 
@@ -517,3 +523,8 @@ verify_jwt = false
 # shopify-scan, skills, evidence-vault-export,
 # usage-increment, ceo-brief-pdf, pitch-deck-pdf) keep the default
 # verify_jwt = true — they require an authenticated user session.
+
+# Öffentliche Lese-Ersatzwege nach P0-REVOKE von platform_stats / audit_share_get.
+# Kein JWT; Schutz über Rate-Limit, minimierte Felder und service_role intern.
+# P0-Ersatzwege laufen seit 12.12.2026 als Unterpfade von gdpr-audit
+# (/gdpr-audit/share, /gdpr-audit/platform-stats); kein eigener Slot (Plan-Limit).

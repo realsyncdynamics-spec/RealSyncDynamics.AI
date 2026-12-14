@@ -8,6 +8,9 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { requireAuthAndTenant, requireServiceRole } from '../_shared/auth.ts';
+
+const DIGEST_ROLES = ['owner', 'admin'];
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -261,16 +264,33 @@ Deno.serve(async (req) => {
     return jsonError(405, 'BAD_REQUEST', 'POST only');
   }
 
-  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  });
-
   let body: DigestRequest;
   try {
     body = await req.json();
   } catch {
     return jsonError(400, 'BAD_REQUEST', 'invalid json');
   }
+
+  // Sicherheitsbefund N2 (29.11.2026): Bis hier reichte jedes gültige JWT
+  // (auch der öffentliche Anon-Key), um Digests für alle oder fremde Mandanten
+  // auszulösen. Jetzt gilt:
+  // - Lauf über alle Mandanten (ohne tenant_id): nur Service-Role (Cron).
+  // - Einzelmandant (mit tenant_id): Service-Role oder Mitglied des
+  //   Zielmandanten mit owner/admin, wie bei dashboard-intelligence. Das hält
+  //   die Admin-Ansicht /admin/compliance (triggerDigestRefresh) funktionsfähig.
+  // Die Prüfung läuft vor dem Service-Role-Client.
+  const isServiceCaller = requireServiceRole(req) === null;
+  if (!isServiceCaller) {
+    if (!body.tenant_id) {
+      return jsonError(401, 'UNAUTHORIZED', 'all-tenant digest run requires service role');
+    }
+    const ctx = await requireAuthAndTenant(req, body.tenant_id, DIGEST_ROLES);
+    if (ctx instanceof Response) return ctx;
+  }
+
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
+  });
 
   const validActions = ['generate_digests', 'generate_single'];
   if (!validActions.includes(body.action)) {

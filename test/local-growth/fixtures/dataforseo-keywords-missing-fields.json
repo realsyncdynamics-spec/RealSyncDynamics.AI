@@ -1,0 +1,24 @@
+{
+  "_hinweis": "SYNTHETISCHE TESTDATEN – erfundene Werte, prüft null/fehlende Felder.",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.075,
+  "tasks": [
+    {
+      "id": "synthetic-task-kw-2",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.075,
+      "result": [
+        {
+          "keyword": "gartenpflege testort",
+          "competition": null,
+          "competition_index": null,
+          "search_volume": null,
+          "cpc": null,
+          "monthly_searches": null
+        }
+      ]
+    }
+  ]
+}

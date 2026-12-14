@@ -18,9 +18,15 @@ describe('gdpr-audit fängt unbehandelte Fehler', () => {
     // Seit dem Lead-Trichter trägt der Aufruf einen Zustand pro Anfrage
     // (welcher Lead gerade gescannt wird), damit der Catch den Absturz am
     // Lead vermerken kann. Die Zusage bleibt: alles darunter wird gefangen.
-    expect(src).toMatch(/Deno\.serve\(async \(req\) => \{\s*const state: AuditRequestState = \{ leadId: null \};\s*try \{\s*return await handleAudit\(req, state\);/);
+    // Davor stehen nur die P0-Ersatzwege (/gdpr-audit/share, /platform-stats),
+    // ebenfalls in try/catch mit jsonError — siehe Test darunter.
+    expect(src).toMatch(/Deno\.serve\(async \(req\) => \{[\s\S]*?const state: AuditRequestState = \{ leadId: null \};\s*try \{\s*return await handleAudit\(req, state\);/);
     expect(src).toMatch(/catch \(e\) \{[\s\S]*?jsonError\(500, 'INTERNAL'/);
     expect(src).toMatch(/catch \(e\) \{[\s\S]*?jsonError\(500, 'SCAN_FAILED_LEAD_SAVED'/);
+  });
+
+  it('die P0-Ersatzwege vor handleAudit fangen ihre Fehler ebenfalls', () => {
+    expect(src).toMatch(/const replacement = matchPublicReplacementRoute\(new URL\(req\.url\)\.pathname\);\s*if \(replacement\) \{\s*try \{\s*return await handlePublicReplacement\(req, replacement\);\s*\} catch \(e\) \{[\s\S]*?jsonError\(500, 'INTERNAL'/);
   });
 
   it('die Antwort im Fehlerfall geht über jsonError, also mit CORS-Headern', () => {

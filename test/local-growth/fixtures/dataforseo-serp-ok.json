@@ -1,0 +1,32 @@
+{
+  "_hinweis": "SYNTHETISCHE TESTDATEN – erfundene Domains (example.*), keine echte SERP.",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.002,
+  "tasks": [
+    {
+      "id": "synthetic-task-serp-1",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.002,
+      "result": [
+        {
+          "keyword": "entrümpelung testort",
+          "type": "organic",
+          "se_domain": "google.de",
+          "location_code": 1000001,
+          "language_code": "de",
+          "check_url": "https://www.google.de/search?q=synthetic",
+          "item_types": ["paid", "local_pack", "organic"],
+          "items": [
+            { "type": "paid", "rank_group": 1, "rank_absolute": 1, "domain": "ads.example.com", "url": "https://ads.example.com/", "title": "Anzeige A" },
+            { "type": "local_pack", "rank_group": 1, "rank_absolute": 2, "domain": null, "url": null, "title": "Lokaler Anbieter" },
+            { "type": "organic", "rank_group": 1, "rank_absolute": 3, "domain": "a.example.de", "url": "https://a.example.de/", "title": "Treffer A" },
+            { "type": "organic", "rank_group": 2, "rank_absolute": 4, "domain": "b.example.de", "url": "https://b.example.de/x", "title": "Treffer B" },
+            { "rank_group": 9 }
+          ]
+        }
+      ]
+    }
+  ]
+}

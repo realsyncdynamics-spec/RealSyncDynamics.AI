@@ -21,7 +21,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
@@ -70,6 +70,7 @@ import {
   codeEntryHref,
   codeEntryState,
   parseBuildKind,
+  readSyncBuildDraft,
 } from '../../features/build-studio/entry';
 import { useEntitlements } from '../../core/billing/useEntitlements';
 import { useSupabaseAuth } from '../../features/supabase/SupabaseAuthContext';
@@ -200,8 +201,10 @@ export default function BuildStudioPage() {
     [params],
   );
 
+  // Beschreibung aus dem SYNC-Eingabefeld (Modus Build) kommt als Navigationszustand.
+  const syncDraft = readSyncBuildDraft(useLocation().state);
   const [draft, setDraft] = useState(
-    params.get('prompt') ?? (auditContext.domain ? `Neue Website für ${auditContext.domain}. ` : ''),
+    params.get('prompt') ?? syncDraft ?? (auditContext.domain ? `Neue Website für ${auditContext.domain}. ` : ''),
   );
   const [brand, setBrand] = useState('');
   const urlKind = params.get('kind');

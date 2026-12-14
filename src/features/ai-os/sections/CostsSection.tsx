@@ -5,6 +5,7 @@
 import React from 'react';
 import { useAiOsResource } from '../aiOsApi';
 import { Empty, Kpi, Note, Panel, ReloadButton, ResourceView } from '../ui';
+import { VoiceAcquisitionPanel } from './VoiceAcquisitionPanel';
 
 interface Bucket { key: string; amountUsd: number; rows: number }
 
@@ -89,6 +90,8 @@ export function CostsSection() {
           </>
         )}
       </ResourceView>
+      {/* Betreiberkosten für die Kundengewinnung – getrennt vom Kunden-Kosten-Ledger oben. */}
+      <VoiceAcquisitionPanel />
     </>
   );
 }

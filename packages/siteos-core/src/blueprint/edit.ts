@@ -35,6 +35,7 @@ import { briefFromBlueprint } from './refine.ts';
 import { buildBlock, slugify } from './synthesize.ts';
 import { sanitizeHeroMedia } from './media.ts';
 import { PRICE_CALCULATOR_LIMITS } from './price-calculator.ts';
+import { MINI_APP_TEMPLATES } from '../mini-apps/templates.ts';
 
 // ─────────────────────────────────────────────────────────────────────
 // Vokabular: was je Block redaktionell ist
@@ -112,6 +113,13 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
     fields: { type: 'form-fields' },
     consentText: LONG_NULLABLE,
   },
+  // MA-04: Rechner aus einer geprüften Vorlage. Redaktionell sind nur
+  // Überschrift und Wahl der Vorlage; Felder, Rechenschritte und Hinweis
+  // kommen unverändert aus `mini-apps/templates.ts`.
+  'mini-app': {
+    heading: TEXT,
+    template: { type: 'enum', values: MINI_APP_TEMPLATES.map((t) => t.id) },
+  },
   map: { heading: TEXT },
   cta: { headline: TEXT, href: URL },
   'legal-text': {},
@@ -125,7 +133,7 @@ export const FORM_FIELD_NAMES = Object.freeze(['name', 'email', 'phone', 'messag
 /** Blocktypen, die ein Redakteur einer Seite hinzufügen darf. */
 export const ADDABLE_KINDS: readonly BlockKind[] = Object.freeze([
   'hero', 'features', 'services', 'about', 'team', 'testimonials', 'faq',
-  'contact-form', 'booking', 'price-calculator', 'map', 'cta',
+  'contact-form', 'booking', 'price-calculator', 'mini-app', 'map', 'cta',
 ]);
 
 /**
@@ -537,6 +545,7 @@ export function labelFor(kind: BlockKind): string {
     case 'contact-form': return 'Kontaktformular';
     case 'booking': return 'Terminbuchung';
     case 'price-calculator': return 'Preisrechner';
+    case 'mini-app': return 'Rechner';
     case 'map': return 'Anfahrtskarte';
     case 'cta': return 'Handlungsaufforderung';
     case 'legal-text': return 'Rechtstext';

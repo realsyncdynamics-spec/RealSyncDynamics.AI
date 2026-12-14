@@ -16,6 +16,7 @@ import {
   ADDABLE_KINDS,
   EDITABLE_CONTENT,
   FORM_FIELD_NAMES,
+  MINI_APP_TEMPLATES,
   briefFromBlueprint,
   buildBlock,
   isPinnedKind,
@@ -63,7 +64,13 @@ const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   unit: 'Einheit (z. B. m², Stunde, Stück)',
   priceMin: 'Preis je Einheit von (€)',
   priceMax: 'Preis je Einheit bis (€)',
+  template: 'Vorlage',
 });
+
+/** Anzeigenamen der Mini-App-Vorlagen (MA-04) für die Auswahl im Editor. */
+const MINI_APP_TEMPLATE_LABELS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(MINI_APP_TEMPLATES.map((t) => [t.id, t.name])),
+);
 
 const FORM_FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
   name: 'Name',
@@ -98,7 +105,7 @@ export function toPuckField(key: string, shape: FieldShape): Field {
         label,
         options: [
           ...(shape.optional ? [{ label: EMPHASIS_LABELS[''], value: '' }] : []),
-          ...shape.values.map((value) => ({ label: EMPHASIS_LABELS[value] ?? value, value })),
+          ...shape.values.map((value) => ({ label: EMPHASIS_LABELS[value] ?? MINI_APP_TEMPLATE_LABELS[value] ?? value, value })),
         ],
       };
     case 'object':

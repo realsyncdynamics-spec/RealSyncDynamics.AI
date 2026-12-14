@@ -28,7 +28,8 @@ const OTHER = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
 // Produktionsnahe Abhängigkeiten der Migration. is_tenant_writer wie in
 // 20260927120000 (Schreibrollen); der Bootstrap kennt nur owner/admin/
-// member/viewer, deshalb hier owner/admin als Schreibrolle.
+// member/viewer; die Rolle heisst in memberships_role_check viewer_auditor.
+// Schreibrollen hier owner/admin.
 // tenant_entitlements_resolve als Attrappe über eine Testtabelle — die
 // echte Auflösung ist eigener Testgegenstand (tenant-entitlements-*.db.test).
 const SCHEMA = `
@@ -59,7 +60,7 @@ run('workspace_tasks + context_handoffs', () => {
     await c.query(`INSERT INTO public.tenants(id, name) VALUES ($1,'t1'),($2,'t2')`, [T1, T2]);
     await c.query(`INSERT INTO auth.users(id, email) VALUES ($1,'o@x.de'),($2,'v@x.de'),($3,'f@x.de')`, [OWNER, VIEWER, OTHER]);
     await c.query(
-      `INSERT INTO public.memberships(tenant_id, user_id, role) VALUES ($1,$3,'owner'),($1,$4,'viewer'),($2,$5,'owner')`,
+      `INSERT INTO public.memberships(tenant_id, user_id, role) VALUES ($1,$3,'owner'),($1,$4,'viewer_auditor'),($2,$5,'owner')`,
       [T1, T2, OWNER, VIEWER, OTHER],
     );
     await c.query(`INSERT INTO public._test_entitlements VALUES ($1,'bots.voice',1),($1,'siteos.builder',1)`, [T1]);

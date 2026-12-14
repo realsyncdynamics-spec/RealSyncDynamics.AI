@@ -1,5 +1,5 @@
 // website-operations-agent — AI-powered website creation orchestrator
-// Generates professional websites from industry + company info using Claude AI
+// Generates professional websites from industry + company info via ai-gateway (EU-lokaler Provider, M1 CP-03)
 //
 // POST /functions/v1/website-operations-agent
 // Body: { tenant_id, industry, company_name, description?, services?, images?, style_preferences?, existing_html? }
@@ -16,10 +16,21 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { withErrorHandling, generateRequestId, logOperation } from '../_shared/middleware.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
+import { type AiGatewayEdgeClient } from '../_shared/aiGateway/edgeClient.ts';
+import { USER_MAX_TOKENS_CAP } from '../_shared/aiGateway/access.ts';
+import {
+  AI_GATEWAY_NOT_CONFIGURED_MESSAGE,
+  bearerToken,
+  callGateway,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+  tenantGatewayClient,
+} from '../_shared/aiGateway/tenantGateway.ts';
+import { buildWebsitePrompt, parseGeneratedWebsite } from './prompt.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')!;
 
 const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
 
@@ -87,6 +98,20 @@ Deno.serve(async (req) => {
     if (auth instanceof Response) return auth;
     const tenantId = auth.tenantId;
 
+    // KI nur über den ai-gateway (M1 CP-03): Nutzer-JWT durchreichen, der
+    // Gateway prüft Mitgliedschaft, PDP, Kontingent und schreibt Evidence.
+    // Vor dem Projekt-Insert prüfen, damit ohne Gateway kein Entwurf entsteht.
+    const gw = tenantGatewayClient(
+      { kind: 'user', authToken: bearerToken(req.headers) },
+      (name) => Deno.env.get(name),
+      { timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS },
+    );
+    if (!gw.ok) {
+      // Fehlende Secrets nur ins Log (Namen, keine Werte).
+      console.error('[website-operations-agent] ai-gateway not available', gw.code, gw.missing);
+      return jsonError(503, gw.code, AI_GATEWAY_NOT_CONFIGURED_MESSAGE);
+    }
+
     // 2. Create website project entry
     const { data: project, error: projectErr } = await admin
       .from('website_projects')
@@ -117,7 +142,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. Generate website using AI
-    const website = await generateWebsiteWithAI(body, project.id);
+    const website = await generateWebsiteWithAI(body, project.id, tenantId, gw.client);
 
     if (website.success === false) {
       // Fail closed. Vorher lief der Ablauf hier weiter, und zwar bis zum Ende:
@@ -138,7 +163,12 @@ Deno.serve(async (req) => {
         triggered_by: 'automation',
       });
 
-      return jsonError(502, 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
+      // Fehler des Gateway-Aufrufs (402 Kontingent, 403 Policy, 503
+      // LOCAL_PROVIDER_UNREACHABLE, 504 Timeout) behalten Status und Code;
+      // unvollständige/ungültige Ausgabe → 502 AI_OUTPUT_INCOMPLETE;
+      // sonst wie bisher 502.
+      const status = website.gatewayStatus ?? 502;
+      return jsonError(status, website.gatewayCode ?? 'PROVIDER_UNAVAILABLE', website.error || 'ai generation failed');
     }
 
     // 4. Run compliance checks
@@ -233,7 +263,7 @@ Deno.serve(async (req) => {
 });
 
 // ============================================================================
-// AI Website Generation using Claude
+// AI Website Generation via ai-gateway
 // ============================================================================
 
 // Erfolg ist ein Literal: html/css existieren nur im Erfolgszweig, error nur
@@ -254,92 +284,42 @@ type AIGenerationResult =
       seo: Record<string, unknown>;
       aiDisclosures: string[];
       error: string;
+      /** Status/Code einer Gateway-Ablehnung (4xx/5xx), sonst undefined. */
+      gatewayStatus?: number;
+      gatewayCode?: string;
     };
 
 async function generateWebsiteWithAI(
   req: WebsiteGenerationRequest,
-  projectId: string
+  projectId: string,
+  tenantId: string,
+  ai: AiGatewayEdgeClient,
 ): Promise<AIGenerationResult> {
-  const industryTemplates: Record<string, string> = {
-    'tattoo-studio': 'professional portfolio with gallery, artist profiles, and booking CTA',
-    'handwerker': 'service showcase with project gallery and contact form',
-    'dienstleister': 'service-focused with process explanation and testimonials',
-    'einzelunternehmer': 'personal brand site with about section and services list',
-  };
-
-  const template = industryTemplates[req.industry] || 'professional business website';
-
-  const prompt = `You are a professional web designer creating a website for a ${req.industry} business.
-
-Company Details:
-- Name: ${req.company_name}
-- Description: ${req.description || 'Not provided'}
-- Services: ${req.services?.join(', ') || 'Not specified'}
-- Contact: ${req.contact_email || 'Not provided'}
-
-Template Style: ${template}
-
-Generate a complete, modern, mobile-responsive website. Return ONLY valid JSON (no markdown, no code blocks) with this exact structure:
-
-{
-  "html": "<html>...</html>",
-  "css": "<style>...</style>",
-  "sections": ["hero", "services", "about", ...],
-  "seo": {
-    "title": "...",
-    "description": "...",
-    "keywords": ["keyword1", "keyword2"]
-  },
-  "ai_disclosure": "This website was generated with AI assistance by RealSyncDynamics.AI"
-}
-
-Requirements:
-1. HTML must be complete, valid, and self-contained
-2. Include proper DSGVO placeholders (Privacy Policy, Impressum)
-3. Add cookie consent banner code
-4. Use semantic HTML5
-5. Responsive design (mobile-first)
-6. Accessibility (WCAG 2.1 AA)
-7. CSS must be embedded in <style> tag
-8. No external dependencies except fonts
-9. Include JSON-LD schema for SEO
-10. Include OG meta tags
-
-Return ONLY the JSON object, nothing else.`;
+  // Kompakter Prompt-/Antwortvertrag (D3=C): siehe ./prompt.ts.
+  const prompt = buildWebsitePrompt(req);
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 4096,
-        messages: [
-          {
-            role: 'user',
-            content: prompt,
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      return {
-        success: false,
-        sections: [],
-        seo: {},
-        aiDisclosures: [],
-        error: `Claude API error: ${response.status} - ${errorBody}`,
-      };
-    }
-
-    const data = await response.json() as Record<string, unknown>;
-    const content = (data.content as Array<Record<string, unknown>>)?.[0]?.text as string;
+    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic.
+    // max_tokens: Der Nutzerpfad klemmt serverseitig auf USER_MAX_TOKENS_CAP
+    // (2048). Das höhere Limit (4096) gibt es nur für den App-Builder
+    // (Feature app_builder_code + Entitlement siteos.builder) und den
+    // Service-Pfad — beides wäre hier eine Umgehung. Deshalb fordern wir
+    // ehrlich 2048 an; eine abgeschnittene Antwort ist kein gültiges JSON und
+    // endet unten als 502 AI_OUTPUT_INCOMPLETE statt als halbe Website.
+    // Entscheidung D3=C (PR #2523, 05.12.2026): bei 2048 bleiben, das
+    // Ausgabeformat ist so verschlankt, dass eine vollständige Antwort ins
+    // Budget passt (./prompt.ts, OUTPUT_TOKEN_BUDGET).
+    const resp = await callGateway(() => ai.generate({
+      tenant_id: tenantId,
+      feature: 'website_generation',
+      task_type: 'draft',
+      model_profile: 'quality-local',
+      max_tokens: USER_MAX_TOKENS_CAP,
+      timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+      input: prompt,
+      metadata: { project_id: projectId },
+    }));
+    const content = typeof resp.output === 'string' ? resp.output : '';
 
     if (!content) {
       return {
@@ -347,26 +327,35 @@ Return ONLY the JSON object, nothing else.`;
         sections: [],
         seo: {},
         aiDisclosures: [],
-        error: 'No content from Claude',
+        error: 'No content from ai-gateway',
       };
     }
 
-    // Parse JSON response
-    const generated = JSON.parse(content) as {
-      html: string;
-      css: string;
-      sections: string[];
-      seo: Record<string, unknown>;
-      ai_disclosure: string;
-    };
+    // Parse JSON response. Abgeschnittene Ausgabe (max_tokens erreicht) oder
+    // fehlendes html → klare Ablehnung statt einer kaputten Website.
+    const generated = parseGeneratedWebsite(content);
+    if (!generated) {
+      return {
+        success: false,
+        sections: [],
+        seo: {},
+        aiDisclosures: [],
+        error: 'Die KI-Antwort war unvollständig oder kein gültiges JSON (mögliche Ursache: Ausgabegrenze von '
+          + `${USER_MAX_TOKENS_CAP} Tokens erreicht). Es wurde keine Website erzeugt.`,
+        gatewayStatus: 502,
+        gatewayCode: 'AI_OUTPUT_INCOMPLETE',
+      };
+    }
 
     return {
       success: true,
       html: generated.html,
       css: generated.css,
-      sections: generated.sections || ['hero', 'services', 'contact'],
-      seo: generated.seo || {},
-      aiDisclosures: [generated.ai_disclosure],
+      sections: generated.sections.length > 0 ? generated.sections : ['hero', 'services', 'contact'],
+      seo: generated.seo,
+      // Leer, wenn der KI-Hinweis im html fehlt → Compliance-Befund statt
+      // einer still bestandenen Prüfung.
+      aiDisclosures: generated.ai_disclosure ? [generated.ai_disclosure] : [],
     };
   } catch (err) {
     console.error('AI generation error:', err);
@@ -376,6 +365,9 @@ Return ONLY the JSON object, nothing else.`;
       seo: {},
       aiDisclosures: [],
       error: err instanceof Error ? err.message : 'Unknown error',
+      ...(err instanceof GatewayCallFailed
+        ? { gatewayStatus: err.failure.status, gatewayCode: err.failure.code }
+        : {}),
     };
   }
 }

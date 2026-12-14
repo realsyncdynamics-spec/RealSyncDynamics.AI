@@ -1,3 +1,4 @@
+import { assessAuditResult } from '../features/audit/scanAssessment';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AuditResultView, type AuditResultFinding } from '../features/audit/AuditResultView';
@@ -124,7 +125,7 @@ export function AuditResultPage() {
         loading={loading}
         error={error}
       />
-      {domain && !loading && !error ? (
+      {domain && !loading && !error && assessAuditResult({ coverage: initialReport.coverage, issues: findings }).assessable ? (
         <div className="pl" data-testid="audit-next-steps">
           <section className="pl-section" aria-labelledby="audit-next-steps-title">
             <span className="pl-eyebrow">Nächster Schritt</span>

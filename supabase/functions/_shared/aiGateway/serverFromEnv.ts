@@ -1,6 +1,7 @@
 import { ServerAiGateway } from './router.ts';
 import { OllamaAdapter } from './ollamaAdapter.ts';
 import { NebiusAdapter, normalizeNebiusBaseUrl } from './nebiusAdapter.ts';
+import { NebiusImageAdapter } from './imageGeneration.ts';
 
 /**
  * Gemeinsamer Gateway-Bau für `ai-gateway` und `governance-router`.
@@ -191,6 +192,34 @@ async function buildNebiusGateway(opts: {
       lmStudioBaseUrl: 'http://127.0.0.1:1',
       // Keine Cloud-Kette: Anthropic/OpenAI werden hier nie gebaut.
       allowedFallbackIds: opts.allowedFallbackIds ?? [],
+    }),
+  };
+}
+
+export type ImageProviderBuild =
+  | { ok: true; provider: NebiusImageAdapter }
+  | { ok: false; status: number; code: 'IMAGE_GENERATION_DISABLED' | 'NEBIUS_NOT_CONFIGURED'; message: string };
+
+/**
+ * Bildanbieter für `op: 'generate_image'` (M6). Standardmäßig AUS: aktiv nur
+ * mit `AI_GATEWAY_IMAGE_PROVIDER=nebius` und `NEBIUS_API_KEY`. Modell über
+ * `NEBIUS_IMAGE_MODEL` (Default FLUX.1 schnell, Apache 2.0), Endpunkt über
+ * `NEBIUS_IMAGE_BASE_URL` bzw. `NEBIUS_BASE_URL`.
+ */
+export async function createImageProviderFromEnv(): Promise<ImageProviderBuild> {
+  if ((Deno.env.get('AI_GATEWAY_IMAGE_PROVIDER') ?? '').trim().toLowerCase() !== 'nebius') {
+    return { ok: false, status: 503, code: 'IMAGE_GENERATION_DISABLED', message: 'Bildgenerierung ist nicht eingeschaltet (AI_GATEWAY_IMAGE_PROVIDER).' };
+  }
+  const apiKey = Deno.env.get('NEBIUS_API_KEY')
+    ?? (await readVaultSecret('NEBIUS_API_KEY'))
+    ?? (await readVaultSecret('nebius_api_key'));
+  if (!apiKey) return { ok: false, status: 503, code: 'NEBIUS_NOT_CONFIGURED', message: 'NEBIUS_API_KEY not set' };
+  return {
+    ok: true,
+    provider: new NebiusImageAdapter({
+      apiKey,
+      baseUrl: normalizeNebiusBaseUrl(Deno.env.get('NEBIUS_IMAGE_BASE_URL') ?? Deno.env.get('NEBIUS_BASE_URL')),
+      model: Deno.env.get('NEBIUS_IMAGE_MODEL') ?? undefined,
     }),
   };
 }

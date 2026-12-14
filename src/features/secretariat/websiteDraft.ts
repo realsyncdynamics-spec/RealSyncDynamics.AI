@@ -246,8 +246,14 @@ const PHONE_RE = /(?:\+|00)(?:49|43|41)[\s/.\-()]*\d[\d\s/.\-()]{5,18}\d|\b0\d{2
 // viele Arten auf (gemessen quadratisch: 40 000 Zeichen ≈ 1,5 s; polynomielles ReDoS).
 // Jetzt schneidet `labelTail` Leerzeichen und einen Doppelpunkt zeichenweise ab, die
 // Muster prüfen nur noch feste Wörter am Ende – ohne Schleife.
-const PHONE_LABEL_RE = /(?:tel(?:efon)?\.?|fon|phone|anruf|ruf(?:en sie)? an)$/i;
+const PHONE_LABEL_RE = /(?:tel(?:efon)?\.?|fon|phone|mobil|handy|anruf|ruf(?:en sie)? an|(?:tel(?:efon)?\.?|fon) ?\/ ?fax)$/i;
 const FAX_LABEL_RE = /fax$/i;
+/**
+ * Ziffernfolgen, die wie Rufnummern aussehen, aber keine sind: Steuernummer,
+ * USt-IdNr., Bankverbindung, Handelsregister. Steht eine dieser Beschriftungen
+ * im Fenster vor dem Treffer, wird er verworfen.
+ */
+const NON_PHONE_LABEL_RE = /(?:steuer|st\.?-?nr|ust|iban|bic|blz|konto|hr[ab]\b|amtsgericht|register)/i;
 const LABEL_WINDOW = 20;
 const SPACE_CHAR_RE = /\s/;
 
@@ -276,6 +282,8 @@ export function normalizePhone(raw: string): string | null {
   if (count < 7 || count > 15) return null;
   // Datumsangaben und Postleitzahlbereiche schließen wir über die Länge und den Präfix aus.
   if (!/^(\+|00|0)/.test(digits)) return null;
+  // Zwei oder mehr Schrägstriche: Steuernummer-Format („027/123/45678“), keine Rufnummer.
+  if ((raw.match(/\//g) ?? []).length >= 2) return null;
   return cleanValue(raw, 40);
 }
 
@@ -285,16 +293,18 @@ function derivePhone(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fi
   for (const m of text.matchAll(PHONE_RE)) {
     const index = m.index ?? 0;
     const before = text.slice(Math.max(0, index - LABEL_WINDOW), index);
-    if (isFaxLabel(before)) continue;
+    const labelled = isPhoneLabel(before);
+    // „Telefon/Fax: …“ ist eine Rufnummer; nur reine Fax-Beschriftung wird übersprungen.
+    if (!labelled && (isFaxLabel(before) || NON_PHONE_LABEL_RE.test(before))) continue;
     const value = normalizePhone(m[0]);
     if (!value) continue;
-    const labelled = isPhoneLabel(before);
     if (!best || (labelled && !best.labelled)) best = { value, index, raw: m[0], labelled };
     if (labelled) break;
   }
   if (!best) return unknown('Keine Telefonnummer im Website-Text gefunden.');
   return {
-    status: 'known', value: best.value, confidence: best.labelled ? 'high' : 'medium',
+    // Ohne Beschriftung nur geringe Sicherheit: Die Karte zeigt dann „bitte prüfen“.
+    status: 'known', value: best.value, confidence: best.labelled ? 'high' : 'low',
     source: src('phone-pattern', excerptAround(text, best.index, best.raw.length)),
   };
 }
@@ -360,7 +370,8 @@ function deriveEmail(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => Fi
   return unknown('Keine E-Mail-Adresse im Website-Text gefunden.');
 }
 
-const DAY = '(?:Mo(?:ntag)?|Di(?:enstag)?|Mi(?:ttwoch)?|Do(?:nnerstag)?|Fr(?:eitag)?|Sa(?:mstag)?|So(?:nntag)?)\\.?';
+// `\b` davor: sonst wird „also 2-3“ zu „So 2-3“.
+const DAY = '\\b(?:Mo(?:ntag)?|Di(?:enstag)?|Mi(?:ttwoch)?|Do(?:nnerstag)?|Fr(?:eitag)?|Sa(?:mstag)?|So(?:nntag)?)\\.?';
 const TIME = '\\d{1,2}(?:[:.]\\d{2})?';
 // Kein `\s*X?\s*` und kein `\s*` am Segmentende vor einem `\s*` im nächsten Schritt:
 // Solche Folgen können dieselben Leerzeichen auf viele Arten aufteilen und liefen
@@ -384,7 +395,18 @@ function deriveOpeningHours(d: WebsiteDiscovery, src: (m: DraftMethod, e: string
 }
 
 // Begrenzte Quantoren ({1,40}, {0,3}): kein Backtracking über beliebig lange Fremdtext-Wörter.
-const ADDRESS_RE = /([A-ZÄÖÜ][a-zäöüß.-]{1,40}(?:\s[A-ZÄÖÜa-zäöüß.-]{1,40}){0,3}(?:straße|strasse|str\.|weg|gasse|platz|allee|ring|damm|ufer|chaussee)\s?\d{1,4}\s?[a-z]?)\s{0,3},?\s{0,3}((?:A-|D-)?\d{4,5})\s{1,3}([A-ZÄÖÜ][a-zäöüß-]{1,40}(?:\s(?:am|an der|im|bei)?\s?[A-ZÄÖÜ][a-zäöüß-]{1,40})?)/;
+// Straßenname als EIN Wort mit Straßen-Endung („Hauptstraße“, „Karl-Marx-Straße“) oder
+// Adjektiv + Straßenwort („Berliner Straße“), höchstens mit festem Vorsatz („Alte …“).
+// Früher bis zu vier beliebige Wörter davor: Dann wurde „Bäckerei Muster GmbH
+// Hauptstraße 5“ oder „Anschrift Musterweg 3“ komplett zur Adresse.
+// Ort: ein Wort, ein zweites nur mit Bindewort („Frankfurt am Main“) — nie „Köln Tel“.
+const STREET_SUFFIX = '(?:[sS]traße|[sS]trasse|[sS]tr\\.|[wW]eg|[gG]asse|[pP]latz|[aA]llee|[rR]ing|[dD]amm|[uU]fer|[cC]haussee)';
+const STREET_WORD = '(?:Straße|Strasse|Str\\.|Weg|Gasse|Platz|Allee|Ring|Damm)';
+const STREET_PREFIX = '(?:(?:Alte|Neue|Große|Kleine|Obere|Untere|Lange|Hohe|Breite|Am|An der|Im|Auf dem)\\s)?';
+const ADDRESS_RE = new RegExp(
+  `(${STREET_PREFIX}(?:[A-ZÄÖÜ][A-Za-zÄÖÜäöüß.-]{0,40}${STREET_SUFFIX}|[A-ZÄÖÜ][a-zäöüß-]{1,40}\\s${STREET_WORD})\\s?\\d{1,4}[a-z]?)`
+  + `\\s{0,3},?\\s{0,3}((?:A-|D-)?\\d{4,5})\\s{1,3}([A-ZÄÖÜ][a-zäöüß-]{1,40}(?:\\s(?:am|an der|im|bei|ob der)\\s[A-ZÄÖÜ][a-zäöüß-]{1,40})?)`,
+);
 
 function deriveAddress(d: WebsiteDiscovery, src: (m: DraftMethod, e: string) => FieldSource): DraftField<string> {
   const text = d.visible_text ?? '';
@@ -526,21 +548,30 @@ export function linesToList(text: string): string[] {
   return text.split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
-/** „Frage? Antwort“ je Zeile; Zeilen ohne Fragezeichen oder ohne Antwort entfallen. */
+/** Trenner zwischen Frage und Antwort im Formular (eine Zeile je Eintrag). */
+export const FAQ_SEPARATOR = ' | ';
+
+/**
+ * „Frage | Antwort“ je Zeile. Der senkrechte Strich trennt eindeutig, auch wenn
+ * die Frage mehrere Fragezeichen enthält („Was kostet das? Und wann?“).
+ * Zeilen ohne Strich: Rückfall auf das erste Fragezeichen (ältere Eingaben).
+ * Zeilen ohne Frage oder ohne Antwort entfallen.
+ */
 export function linesToFaq(text: string): FaqEntry[] {
   const out: FaqEntry[] = [];
   for (const line of linesToList(text)) {
-    const q = line.indexOf('?');
-    if (q < 1) continue;
-    const question = line.slice(0, q + 1).trim();
-    const answer = line.slice(q + 1).trim();
-    if (answer) out.push({ question, answer });
+    const bar = line.indexOf('|');
+    const cut = bar >= 0 ? bar : line.indexOf('?') + 1;
+    if (cut < 1) continue;
+    const question = line.slice(0, cut).trim();
+    const answer = line.slice(bar >= 0 ? bar + 1 : cut).trim();
+    if (question && answer) out.push({ question, answer });
   }
   return out;
 }
 
 export function faqToLines(faq: FaqEntry[] | null): string {
-  return (faq ?? []).map((e) => `${e.question} ${e.answer}`).join('\n');
+  return (faq ?? []).map((e) => `${e.question}${FAQ_SEPARATOR}${e.answer}`).join('\n');
 }
 
 /** Felder, die für die Freigabe fehlen. Leere Liste = freigabefähig. */

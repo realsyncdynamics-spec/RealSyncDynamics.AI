@@ -146,7 +146,15 @@ describe('Formular-Hilfen', () => {
   it('FAQ-Zeilen hin und zurück', () => {
     const faq = linesToFaq('Kommen Sie am Wochenende? Nur im Notdienst.\nohne Fragezeichen\nLeer?\n');
     expect(faq).toEqual([{ question: 'Kommen Sie am Wochenende?', answer: 'Nur im Notdienst.' }]);
-    expect(faqToLines(faq)).toBe('Kommen Sie am Wochenende? Nur im Notdienst.');
+    expect(faqToLines(faq)).toBe('Kommen Sie am Wochenende? | Nur im Notdienst.');
+    // Rundreise über das Formular verändert nichts
+    expect(linesToFaq(faqToLines(faq))).toEqual(faq);
+  });
+  it('FAQ: senkrechter Strich trennt auch Fragen mit mehreren Fragezeichen', () => {
+    expect(linesToFaq('Was kostet das? Und wann? | Ab 50 Euro.')).toEqual([
+      { question: 'Was kostet das? Und wann?', answer: 'Ab 50 Euro.' },
+    ]);
+    expect(linesToFaq('| ohne Frage\nFrage? |')).toEqual([]);
     expect(faqToLines(null)).toBe('');
   });
   it('Listenzeilen ohne Leerzeilen', () => {
@@ -388,5 +396,41 @@ describe('cleanValue: unsichtbare und sicherheitsrelevante Unicode-Zeichen (Port
     expect(draft.fields.phone.status === 'known' && /[\u200b\u202e\u2066]/.test(draft.fields.phone.source.excerpt)).toBe(false);
     const edited = applyOwnerEdit(draft, 'businessName', 'Muster\u2066 GmbH\u{e0041}', AT);
     expect(edited.fields.businessName.value).toBe('Muster GmbH');
+  });
+});
+
+describe('Extraktion: Befunde der unabhängigen Prüfung (DEPUTY)', () => {
+  const only = (visible_text: string) => deriveSecretariatDraft(discovery({ visible_text, headings: [], services: [] })).fields;
+
+  it('Adresse ohne vorangestellten Firmennamen oder „Anschrift“', () => {
+    expect(only('Bäckerei Muster GmbH Hauptstraße 5, 12345 Köln Telefon').address.value).toBe('Hauptstraße 5, 12345 Köln');
+    expect(only('Anschrift Musterweg 3 50667 Köln Tel.').address.value).toBe('Musterweg 3, 50667 Köln');
+  });
+
+  it('Adresse: Bindestrich-Straße, Adjektiv-Straße und Ort mit Bindewort', () => {
+    expect(only('Karl-Marx-Straße 12a, 10243 Berlin').address.value).toBe('Karl-Marx-Straße 12a, 10243 Berlin');
+    expect(only('Berliner Straße 7 60311 Frankfurt am Main').address.value).toBe('Berliner Straße 7, 60311 Frankfurt am Main');
+    expect(only('Alte Landstraße 4, 99084 Erfurt').address.value).toBe('Alte Landstraße 4, 99084 Erfurt');
+  });
+
+  it('Telefon: Steuernummer und IBAN-Teil sind keine Rufnummern', () => {
+    expect(only('Steuernummer: 027/123/45678').phone.status).toBe('unknown');
+    expect(only('IBAN: DE89 3704 0044 0532 0130 00').phone.status).toBe('unknown');
+    expect(only('USt-IdNr. 0221 123456').phone.status).toBe('unknown');
+  });
+
+  it('Telefon: „Telefon/Fax“ und „Mobil“ gelten als Beschriftung', () => {
+    expect(only('Telefon/Fax: 0221 555666').phone).toMatchObject({ value: '0221 555666', confidence: 'high' });
+    expect(only('Mobil: 0171 2345678').phone).toMatchObject({ value: '0171 2345678', confidence: 'high' });
+    expect(only('Fax: 0221 555666').phone.status).toBe('unknown');
+  });
+
+  it('Telefon ohne Beschriftung nur mit geringer Sicherheit', () => {
+    expect(only('Rufen Sie uns gern an. 0221 1234567').phone).toMatchObject({ value: '0221 1234567', confidence: 'low' });
+  });
+
+  it('Öffnungszeiten: Wochentag nur als eigenes Wort', () => {
+    expect(only('Die Lieferung erfolgt also 2-3 Tage nach Bestellung.').openingHours.status).toBe('unknown');
+    expect(only('Öffnungszeiten: So 10-12 Uhr').openingHours.value).toBe('So 10-12 Uhr');
   });
 });

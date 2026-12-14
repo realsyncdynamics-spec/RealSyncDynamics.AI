@@ -103,10 +103,32 @@ describe('Freigabe-Gate', () => {
     // Aktiv geschaltet (z. B. über den Bot-Editor), danach geändert:
     const active = { ...approved, enabled: true } as Bot;
     const edited = applyOwnerEdit(draft, 'phone', '0221 7777777', AT);
-    const changed = { ...active, ...updateDraftPatch(active, edited.fields) } as Bot;
-    // updateDraftPatch fasst `enabled` nicht an — aktiv mit ungültiger Freigabe ist ein Warnzustand
-    expect(await secretariatStatus(changed)).toBe('active-unapproved');
-    expect(await secretariatStatus({ ...changed, enabled: false })).toBe('changed');
+    const patchAfterEdit = updateDraftPatch(active, edited.fields);
+    // Fail-closed: Speichern geänderter Angaben pausiert den Assistenten.
+    expect(patchAfterEdit.enabled).toBe(false);
+    const changed = { ...active, ...patchAfterEdit } as Bot;
+    expect(await secretariatStatus(changed)).toBe('changed');
+    // Wird er danach (z. B. im Bot-Editor) wieder eingeschaltet, ist das ein Warnzustand.
+    expect(await secretariatStatus({ ...changed, enabled: true })).toBe('active-unapproved');
+  });
+
+  it('Prompt im Bot-Editor geändert → Freigabe ungültig, obwohl die Felder stimmen', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch, enabled: true } as Bot;
+    expect(readSecretariatConfig(approved)?.approval?.promptSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(await secretariatStatus(approved)).toBe('approved');
+    expect(await secretariatStatus({ ...approved, persona: 'Beliebiger anderer Prompt' })).toBe('active-unapproved');
+    expect(await secretariatStatus({ ...approved, greeting: 'Hallo!' })).toBe('active-unapproved');
+    expect(await secretariatStatus({ ...approved, persona: 'x', enabled: false })).toBe('changed');
+  });
+
+  it('ältere Freigabe ohne Prompt-Hash prüft gegen den aus den Feldern erzeugten Prompt', async () => {
+    const patch = await approvalPatch(bot, { userId: 'u1', at: AT, confirmed: true });
+    const approved = { ...bot, ...patch, enabled: true } as Bot;
+    const cfg = readSecretariatConfig(approved)!;
+    const legacy = { ...approved, config: { ...approved.config, secretariat: { ...cfg, approval: { ...cfg.approval!, promptSha256: undefined } } } } as Bot;
+    expect(await secretariatStatus(legacy)).toBe('approved');
+    expect(await secretariatStatus({ ...legacy, persona: 'anders' })).toBe('active-unapproved');
   });
 
   it('per Bot-Editor aktivierter Entwurf ohne Freigabe wird als Warnung erkannt', async () => {
@@ -120,10 +142,11 @@ describe('Freigabe-Gate', () => {
     const resaved = { ...approved, ...updateDraftPatch(approved, sameValue.fields) } as Bot;
     // Freigabe bleibt gültig (gesperrt, nicht „geändert“).
     expect(await secretariatStatus(resaved)).toBe('locked');
+    expect(resaved.persona).not.toContain('vom Inhaber geprüft');
   });
 
   it('kein Sekretariats-Bot → kein Status', async () => {
-    expect(await secretariatStatus({ config: {}, enabled: true })).toBeNull();
+    expect(await secretariatStatus({ config: {}, enabled: true, persona: null, greeting: null })).toBeNull();
     expect(() => updateDraftPatch({ config: {} }, draft.fields)).toThrow();
   });
 });

@@ -127,7 +127,7 @@ export function SecretariatCard({ tenantId, bots, onChanged }: {
     <CardHeader
       eyebrow="KI-Sekretariat"
       title="Assistent aus Ihrer Website"
-      subtitle="Wir lesen Ihre öffentliche Website und schlagen die Angaben vor. Aktiv wird erst, was Sie freigeben."
+      subtitle="Wir lesen Ihre öffentliche Website und schlagen die Angaben vor. Sie prüfen und geben frei."
     />
   );
 
@@ -268,14 +268,25 @@ function DraftEditor({ draft, onChange, onCancel, onSave, saveLabel }: {
         {FIELD_LABELS.services} <span className="text-titanium-500">(eine je Zeile)</span>
         <textarea className={`${inputCls} min-h-24`} value={servicesText}
           onChange={(e) => setServicesText(e.target.value)}
-          onBlur={() => onChange(applyOwnerEdit(draft, 'services', linesToList(servicesText), now()))} />
+          onBlur={() => {
+            // Nur bei echter Änderung: sonst würde bloßes Verlassen des Felds
+            // den Herkunftsnachweis auf „vom Inhaber geändert“ setzen.
+            const next = linesToList(servicesText);
+            const before = f.services.status === 'known' ? f.services.value : [];
+            if (next.join('\n') !== before.join('\n')) onChange(applyOwnerEdit(draft, 'services', next, now()));
+          }} />
         <Herkunftsnachweis field={f.services} />
       </label>
       <label className="block text-xs text-titanium-400">
-        {FIELD_LABELS.faq} <span className="text-titanium-500">(„Frage? Antwort“ je Zeile)</span>
+        {FIELD_LABELS.faq} <span className="text-titanium-500">(„Frage | Antwort“ je Zeile)</span>
         <textarea className={`${inputCls} min-h-20`} value={faqText}
           onChange={(e) => setFaqText(e.target.value)}
-          onBlur={() => onChange(applyOwnerEdit(draft, 'faq', linesToFaq(faqText), now()))} />
+          onBlur={() => {
+            const next = linesToFaq(faqText);
+            if (faqToLines(next) !== faqToLines(f.faq.status === 'known' ? f.faq.value : null)) {
+              onChange(applyOwnerEdit(draft, 'faq', next, now()));
+            }
+          }} />
         <Herkunftsnachweis field={f.faq} />
       </label>
       {(hints.length > 0 || blockers.length > 0) && (
@@ -284,7 +295,7 @@ function DraftEditor({ draft, onChange, onCancel, onSave, saveLabel }: {
           {hints.map((h) => <li key={h} className="text-titanium-400">{h}</li>)}
         </ul>
       )}
-      <p className="text-xs text-titanium-500">Gespeichert wird ein Entwurf. Der Assistent bleibt pausiert, bis Sie ihn freigeben.</p>
+      <p className="text-xs text-titanium-500">Gespeichert wird ein Entwurf. Beim Speichern wird der Assistent pausiert; danach ist eine neue Freigabe nötig.</p>
       <div className="flex flex-wrap gap-3">
         <Button size="sm" onClick={onSave}>{saveLabel}</Button>
         <Button variant="secondary" size="sm" onClick={onCancel}>Abbrechen</Button>

@@ -1,16 +1,17 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Inbox, CalendarClock, ShoppingCart, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Inbox, PhoneIncoming, CalendarClock, ShoppingCart, MessageSquare } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
 import { Button } from '../../enterprise-os/components/Button';
 import {
+  listCallbacks, CALLBACK_PAGE_SIZE, type CallbackRequest,
   listConversations, listMessages, listAppointments, listOrders,
   setAppointmentStatus, setOrderStatus,
 } from './api';
 import type { BotConversation, BotMessage, BotAppointment, BotOrder } from './types';
 
-type Tab = 'conversations' | 'appointments' | 'orders';
+type Tab = 'callbacks' | 'conversations' | 'appointments' | 'orders';
 
 /** /app/bots/inbox — Posteingang: Konversationen, Termine, Bestellungen. */
 export function BotInboxView() {
@@ -40,7 +41,7 @@ function BotInboxInner() {
   const { activeTenantId } = useTenant();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
-  const tab: Tab = rawTab === 'appointments' || rawTab === 'orders' ? rawTab : 'conversations';
+  const tab: Tab = rawTab === 'callbacks' || rawTab === 'appointments' || rawTab === 'orders' ? rawTab : 'conversations';
   const setTab = (next: Tab) => setParams((previous) => { const updated = new URLSearchParams(previous); updated.set('tab', next); return updated; });
 
   return (
@@ -60,16 +61,19 @@ function BotInboxInner() {
       </header>
 
       <div className="border-b border-titanium-900 bg-obsidian-900 px-4">
-        <nav className="flex gap-1">
+        <nav className="flex flex-wrap gap-1">
           <TabButton active={tab === 'conversations'} onClick={() => setTab('conversations')} icon={<MessageSquare className="h-3.5 w-3.5" />} label="Konversationen" />
+          <TabButton active={tab === 'callbacks'} onClick={() => setTab('callbacks')} icon={<PhoneIncoming className="h-3.5 w-3.5" />} label="Rückrufe" />
           <TabButton active={tab === 'appointments'} onClick={() => setTab('appointments')} icon={<CalendarClock className="h-3.5 w-3.5" />} label="Termine" />
           <TabButton active={tab === 'orders'} onClick={() => setTab('orders')} icon={<ShoppingCart className="h-3.5 w-3.5" />} label="Bestellungen" />
         </nav>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+      <div key={activeTenantId} className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {!activeTenantId ? (
           <p className="font-mono text-xs text-titanium-500">Kein Tenant ausgewählt.</p>
+        ) : tab === 'callbacks' ? (
+          <CallbacksPane tenantId={activeTenantId} />
         ) : tab === 'conversations' ? (
           <ConversationsPane tenantId={activeTenantId} />
         ) : tab === 'appointments' ? (
@@ -135,7 +139,7 @@ function ConversationsPane({ tenantId }: { tenantId: string }) {
           </button>
         ))}
       </div>
-      <div>{selected ? <MessageThread tenantId={tenantId} conversationId={selected} /> : <EmptyBox msg="Konversation auswählen." />}</div>
+      <div>{selected ? <MessageThread key={selected} tenantId={tenantId} conversationId={selected} /> : <EmptyBox msg="Konversation auswählen." />}</div>
     </div>
   );
 }
@@ -329,4 +333,44 @@ function ErrorBox({ msg }: { msg: string }) {
 }
 function EmptyBox({ msg }: { msg: string }) {
   return <p className="font-mono text-xs text-titanium-500">{msg}</p>;
+}
+
+function CallbacksPane({ tenantId }: { tenantId: string }) {
+  const [page, setPage] = useState(0);
+  return <CallbackPage key={page} tenantId={tenantId} page={page} setPage={setPage} />;
+}
+
+function CallbackPage({ tenantId, page, setPage }: {
+  tenantId: string; page: number; setPage: (page: number) => void;
+}) {
+  const { data, loading, error, reload } = useAsync<CallbackRequest[]>(() => listCallbacks(tenantId, page), [tenantId, page]);
+  if (loading) return <p role="status">Rückrufe werden geladen…</p>;
+  return (
+    <section aria-label="Erfasste Rückrufwünsche" className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2>Rückrufwünsche</h2>
+        <Button size="sm" variant="secondary" onClick={reload}>Aktualisieren</Button>
+      </div>
+      {error ? <ErrorBox msg={error} /> : !data?.length ? <EmptyBox msg="Keine Rückrufwünsche auf dieser Seite." /> :
+        data.slice(0, CALLBACK_PAGE_SIZE).map(row => (
+          <details key={row.id} className="border border-titanium-800 p-3">
+            <summary className="cursor-pointer">
+              {row.contact_label || 'Kontakt nicht hinterlegt'} · {fmt(row.callback_requested_at)}
+              {row.callback_reason === 'budget' ? ' · Budgetgrenze' : row.callback_reason === 'zeitlimit' ? ' · Zeitlimit' : ''}
+            </summary>
+            <CallbackThread tenantId={tenantId} conversationId={row.id} />
+          </details>
+        ))}
+      <div className="flex gap-2">
+        {page > 0 && <Button variant="secondary" onClick={() => setPage(page - 1)}>Zurück</Button>}
+        {!error && data && data.length > CALLBACK_PAGE_SIZE && <Button onClick={() => setPage(page + 1)}>Weiter</Button>}
+      </div>
+    </section>
+  );
+}
+
+function CallbackThread({ tenantId, conversationId }: { tenantId: string; conversationId: string }) {
+  const [show, setShow] = useState(false);
+  return show ? <MessageThread tenantId={tenantId} conversationId={conversationId} /> :
+    <Button size="sm" variant="secondary" onClick={() => setShow(true)}>Gespräch laden</Button>;
 }

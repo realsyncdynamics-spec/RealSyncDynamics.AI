@@ -3503,3 +3503,20 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 }
+
+/* Product access must fit the embedded dashboard and the SiteOS toolbar. */
+.rsu-root .rsu-min-topbar {
+  height: auto;
+  min-height: 52px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.rsu-root .rsu-min-right {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .rsu-root .rsu-min-topbar { padding: 10px; gap: 8px; }
+  .rsu-root .rsu-top-modes { order: 3; width: 100%; justify-content: center; }
+  .rsu-root .rsu-min-btn { min-height: 40px; padding-inline: 8px; }
+  .rsu-root .rsu-min-right { gap: 6px; }
+}

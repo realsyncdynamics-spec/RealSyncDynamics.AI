@@ -1,3 +1,4 @@
+import { useOptionalTenant } from '../../core/access/TenantProvider';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,7 +15,6 @@ import {
   EVERYDAY_AUTOMATION_PRESETS,
   extractProjectName,
   resolveRegistryStatus,
-  STRATEGIC_SYNC_PRODUCTS,
   UNIFIED_CAPABILITIES,
   type UnifiedCapabilityId,
 } from './unifiedCatalog';
@@ -24,6 +24,7 @@ import { UnifiedCentralStage } from './UnifiedCentralStage';
 import { MinimalBrowserSurface } from './MinimalBrowserSurface';
 import { SyncMinimalTerminal } from './SyncMinimalTerminal';
 import { useLiveWorkspaceBridge } from './useLiveWorkspaceBridge';
+import { ProductTools } from './ProductTools';
 import { WorkspaceSidePanel } from '../../components/governance-os/WorkspaceSidePanel';
 import '../../styles/unified-einklang-dashboard.css';
 import '../../styles/workspace-layout.css';
@@ -51,7 +52,13 @@ const QUICK_GROK_PILLS: readonly { id: UnifiedCapabilityId; label: string }[] = 
   { id: 'creatorseal', label: 'CreatorSeal' },
 ];
 
-export function UnifiedEinklangWorkspace({
+export function UnifiedEinklangWorkspace(props: UnifiedEinklangWorkspaceProps) {
+  const tenant = useOptionalTenant();
+  // Clear project lists and drafts synchronously when switching workspaces.
+  return <TenantWorkspace key={tenant?.activeTenantId ?? "guest"} {...props} />;
+}
+
+function TenantWorkspace({
   embedded = false,
   tenantLabel = null,
   initialCapability = 'landingpage',
@@ -187,10 +194,11 @@ export function UnifiedEinklangWorkspace({
             type="button"
             className="rsu-min-btn"
             onClick={() => setToolsOpen(true)}
+            aria-label="Produkte und Werkzeuge"
             aria-haspopup="dialog"
           >
             <SlidersHorizontal size={13} />
-            <span>Module</span>
+            <span>Produkte</span>
           </button>
           {!embedded && (
             <Link
@@ -327,33 +335,13 @@ export function UnifiedEinklangWorkspace({
       <WorkspaceSidePanel
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
-        title="Module & Vorlagen"
+        title="Produkte und Werkzeuge"
       >
-        <p>Direktzugriff auf alle Werkzeuge, Automatisierungen und gebauten Programme.</p>
-
-        <details open>
-          <summary>9 SYNC-Produkte (P1 → P0)</summary>
-          <div className="sync-tool-list">
-            {STRATEGIC_SYNC_PRODUCTS.map((prod) => {
-              const st = resolveRegistryStatus(prod.registryId);
-              return (
-                <div key={prod.id}>
-                  <button
-                    type="button"
-                    style={{ width: '100%' }}
-                    onClick={() =>
-                      launchOnPlane(prod.planeCapability, prod.planeStarterPrompt, prod.name)
-                    }
-                  >
-                    {prod.priority} · {prod.name}
-                    {st ? ` (${st.label})` : ''}
-                  </button>
-                  <Link to={prod.primaryRoute}>{prod.primaryRouteLabel} →</Link>
-                </div>
-              );
-            })}
-          </div>
-        </details>
+        <ProductTools
+          sites={inventory.hasTenant ? inventory.sites : []}
+          onClose={() => setToolsOpen(false)}
+          onPreview={(id) => launchOnPlane(id, UNIFIED_CAPABILITIES.find((cap) => cap.id === id)?.starterPrompts[0])}
+        />
 
         {(['build', 'media', 'automation'] as const).map((category) => (
           <details key={category}>

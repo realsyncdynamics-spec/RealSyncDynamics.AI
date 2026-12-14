@@ -95,17 +95,40 @@ for (const pfad of KUNDENPFAD) {
 // ─────────────────────────────────────────────────────────────────────
 
 test.describe('Scan-Trichter', () => {
-  test('Hero-Formular uebergibt die Domain an /audit', async ({ page }) => {
+  test('Startseite: Scan laeuft inline, /audit bleibt mit Domain erreichbar', async ({ page }) => {
     await page.goto('/');
     await dismissConsent(page);
 
     // Startseite v3: Feld mit Label „Ihre Website“ im Abschnitt #start.
     const feld = page.getByLabel(/Ihre Website/i).or(page.getByPlaceholder(/Ihre Website/i)).first();
     await expect(feld, 'Kein Domain-Feld auf der Startseite — der Haupt-CTA fehlt').toBeVisible();
+    // Seit dem Inline-Scan fragt die Startseite die E-Mail fuer den Bericht
+    // selbst ab (wie /audit), statt nach /audit weiterzuleiten.
+    await expect(page.getByLabel(/E-Mail für den Bericht/i)).toBeVisible();
     await feld.fill('example.com');
-    await page.getByRole('button', { name: /Weiter zum kostenlosen Scan|Kostenlos starten|Governance kostenlos starten|Governance[- ]?Scan starten/i }).first().click();
 
-    // Die getippte Adresse muss mitreisen; sonst tippt der Besucher sie zweimal.
+    // Haupt-CTA vorhanden und bedienbar — ohne Lead: Mit leerer E-Mail greift
+    // die Clientvalidierung vor jedem Netzaufruf. Sicherheitshalber wird ein
+    // trotzdem abgehender Aufruf von gdpr-audit abgefangen und gezaehlt.
+    let scanRequests = 0;
+    await page.route('**/gdpr-audit**', (route) => {
+      scanRequests += 1;
+      return route.abort();
+    });
+    const absenden = page.getByTestId('v3-scan-submit');
+    await expect(absenden, 'Absende-Button des Scans fehlt').toBeVisible();
+    await expect(absenden).toBeEnabled();
+    await absenden.click();
+    await expect(page.getByRole('alert').filter({ hasText: /gültige E-Mail-Adresse/i })).toBeVisible();
+    expect(scanRequests, 'Leere E-Mail darf keinen Scan ausloesen').toBe(0);
+    await page.unroute('**/gdpr-audit**');
+
+    // Bewusst KEIN echtes Absenden: Das wuerde in Produktion einen echten Lead
+    // und einen Scan ausloesen. Geprueft wird zusaetzlich, dass die getippte
+    // Adresse zum ausfuehrlichen Ablauf auf /audit mitreist.
+    const link = page.getByRole('link', { name: /Zum ausführlichen Scan/i });
+    await expect(link).toHaveAttribute('href', /\/audit\?domain=example\.com/);
+    await link.click();
     await expect(page).toHaveURL(/\/audit\?domain=example\.com/);
   });
 

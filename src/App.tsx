@@ -89,6 +89,7 @@ const MatomoDsgvoKonfiguration = lazy(() => import('./pages/seo/MatomoDsgvoKonfi
 const CookieConsentSdk = lazy(() => import('./pages/CookieConsentSdk').then((m) => ({ default: m.CookieConsentSdk })));
 const DsgvoToolVergleich = lazy(() => import('./pages/DsgvoToolVergleich').then((m) => ({ default: m.DsgvoToolVergleich })));
 const ContactSales = lazy(() => import('./pages/ContactSales').then((m) => ({ default: m.ContactSales })));
+const GalleryPage = lazy(() => import('./pages/gallery/GalleryPage'));
 const FrontendBuilderLanding = lazy(() => import('./pages/frontend-builder/FrontendBuilderLanding').then((m) => ({ default: m.FrontendBuilderLanding })));
 const KontaktPage = lazy(() => import('./pages/KontaktPage').then((m) => ({ default: m.KontaktPage })));
 const CompanyLanding = lazy(() => import('./pages/CompanyLanding').then((m) => ({ default: m.CompanyLanding })));
@@ -275,7 +276,7 @@ const BoltCodeBuilderPage = lazy(() => import('./features/app-builder/BoltCodeBu
 // Blueprint-Synthese, Analyse und Renderer in ihr Bündel. Eager importiert
 // läge das im kritischen Pfad jeder Landingpage.
 const BuildStudioPage = lazy(() => import('./unified-entry/pages/BuildStudioPage'));
-const UnifiedEinklangWorkspace = lazy(() => import('./features/unified-dashboard/UnifiedEinklangWorkspace'));
+
 const SiteOsClaimView = lazy(() => import('./features/siteos/SiteOsClaimView').then((m) => ({ default: m.SiteOsClaimView })));
 const FmtModernizeWizard = lazy(() => import('./features/siteos/fmt/FmtModernizeWizard').then((m) => ({ default: m.FmtModernizeWizard })));
 const LegalRagView = lazy(() => import('./features/legal-rag/LegalRagView').then((m) => ({ default: m.LegalRagView })));
@@ -586,9 +587,9 @@ function RoutesWithTracking() {
       <Route path="/voice/checkout/:offerId" element={<VoiceCheckoutPage />} />
       <Route path="/aetheros" element={<AetherOSLandingRoute />} />
       <Route path="/preview" element={<PublicWorkspacePreview />} />
-      <Route path="/dashboard-studio" element={<UnifiedEinklangWorkspace />} />
+      <Route path="/dashboard-studio" element={<Navigate to="/app/dashboard" replace />} />
       <Route path="/landing" element={<Navigate to="/" replace />} />
-      <Route path="/landingpages" element={<Navigate to="/" replace />} />
+      <Route path="/landingpages" element={<GalleryPage />} />
       <Route path="/landing-uebersicht" element={<Navigate to="/" replace />} />
       <Route path="/realsync-landing" element={<Navigate to="/" replace />} />
       <Route path="/enterprise-konfigurator" element={<EnterpriseKonfigurator />} />
@@ -716,7 +717,8 @@ function RoutesWithTracking() {
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
           Jeder Schritt ist eine eigene Route; /cloud-code-optimizer ist ein Alias. */}
-      <Route path="/claude-code-optimizer" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer" element={<ShellIfSignedIn><ProductLanding key="claude-code-optimizer" product="claude-code-optimizer" /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/ueberblick" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />
       <Route path="/claude-code-optimizer/scan" element={<ShellIfSignedIn><OptimizerScan /></ShellIfSignedIn>} />
       <Route path="/claude-code-optimizer/ergebnis" element={<ShellIfSignedIn><OptimizerResult /></ShellIfSignedIn>} />
       <Route path="/claude-code-optimizer/anmelden" element={<ShellIfSignedIn><OptimizerSignup /></ShellIfSignedIn>} />

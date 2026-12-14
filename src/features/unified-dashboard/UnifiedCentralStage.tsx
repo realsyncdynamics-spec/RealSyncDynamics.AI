@@ -553,7 +553,6 @@ export function UnifiedCentralStage({
                       onCreateBot={bridge?.createBotInTenant}
                       onCreateWorkflow={bridge?.createWorkflowInTenant}
                       onHashAndRegister={bridge?.hashAndRegisterAsset}
-                      onGenerateImage={bridge?.generateStudioImage}
                     />
                   </div>
                 )}

@@ -47,12 +47,13 @@ import {
 } from '../publishUpsell';
 import { PublishUpsellNotice } from './PublishUpsellNotice';
 import {
-  bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, errorMessage, evaluatePublish, generateHeroImage, listAgentRuns, listBlueprintChain, listCustodyEvents,
+  bindSiteProject, deployPublishPreview, deployPublishProduction, editSite, draftPriceCalculatorIntro, errorMessage, evaluatePublish, generateHeroImage, listAgentRuns, listBlueprintChain, listCustodyEvents,
   listEvaluations, loadLatestBlueprint, restoreSiteVersion,
   type AgentRunRow, type CustodyEventRow, type EvaluationRow, type PublishPreviewResponse, type PublishProductionResponse, type StoredBlueprintRow,
 } from '../siteOsApi';
 import { toPageEdit, type PuckPageData } from '../editor/blueprintPuckAdapter';
 import type { HeroImageGenerator } from '../editor/HeroImageField';
+import type { AiTextDrafter } from '../editor/AiTextField';
 import {
   AssistantPanel, ConsolePanel, GovernancePanel, GovernanceStatusChip, HistoryPanel, ProblemsPanel, ProjectNav,
   RIGHT_TABS, SECTION_LABEL, governanceStatus,
@@ -182,6 +183,18 @@ export default function AppBuilderWorkspacePage(): ReactElement {
       log(result.kind === 'ok' ? 'ok' : 'error', result.kind === 'ok'
         ? `KI-Bild erzeugt (${result.media.provenance.model}), Prüfpfad ${result.media.provenance.requestId}.`
         : `Bildgenerierung abgelehnt: ${result.message}`);
+      return result;
+    };
+  }, [activeTenantId, log]);
+
+  // KI-Formulierung (MA-01) für Textfelder `ai-text` — an den aktiven Mandanten gebunden.
+  const priceCopyDrafter = useMemo<AiTextDrafter | undefined>(() => {
+    if (!activeTenantId) return undefined;
+    return async ({ keywords }) => {
+      const result = await draftPriceCalculatorIntro({ tenantId: activeTenantId, keywords });
+      log(result.kind === 'ok' ? 'ok' : 'error', result.kind === 'ok'
+        ? 'KI-Vorschlag für die Einleitung erzeugt (gekennzeichnet).'
+        : `KI-Formulierung abgelehnt: ${result.message}`);
       return result;
     };
   }, [activeTenantId, log]);
@@ -836,6 +849,7 @@ export default function AppBuilderWorkspacePage(): ReactElement {
               renderRight={(parts) => rightColumn(parts.fields)}
               mobilePane={editorPane}
               imageGenerator={heroImageGenerator}
+              textDrafter={priceCopyDrafter}
               renderLeft={(parts) => (
                 <ProjectNav tab={navTab} onTab={setNavTab} blueprint={localBlueprint} pagePath={pagePath} onOpenPage={setPagePath} onPageOperations={(ops) => void persist(ops)} busy={saving || busy} puck={parts} />
               )}

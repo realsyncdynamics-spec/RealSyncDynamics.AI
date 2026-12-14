@@ -291,7 +291,7 @@ export function LandingV3() {
             <a href="#top">Nach oben ↑</a>
           </nav>
         </div>
-        <p className="lv3-fine">{COMPANY_LINE} · {TAX_NOTE}</p>
+        <p className="lv3-fine">{COMPANY_LINE} · Entwickelt in Thüringen · {TAX_NOTE}</p>
       </footer>
     </div>
   );

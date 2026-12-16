@@ -12,9 +12,11 @@ import {
   resolveCommandPath,
 } from '../../../../src/components/governance-os/commandCenterCatalog';
 import { computeWorkspaceBootstrapSteps } from '../../../../src/features/governance/dashboard/workspaceBootstrapSteps';
+import { isStudioApp } from '../../../../src/features/app-studio/registry';
 
 const APP = readFileSync('src/App.tsx', 'utf8');
 const TOP_BAR = readFileSync('src/components/governance-os/BrowserTopBar.tsx', 'utf8');
+const SIDE_TOOLS = readFileSync('src/components/governance-os/SiteOsTools.tsx', 'utf8');
 const DASHBOARD = readFileSync(
   'src/features/governance/dashboard/ComplianceStatusDashboard.tsx',
   'utf8',
@@ -27,25 +29,32 @@ const MOBILE_NAV = readFileSync(
 function appRegisters(path: string): boolean {
   // Exact path= registration or Navigate alias target.
   const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const studioMatch = /^\/app\/studio\/([^/]+)$/.exec(path);
   return (
     new RegExp(`path="${escaped}"`).test(APP) ||
     new RegExp(`Navigate to="${escaped}"`).test(APP) ||
-    // Public marketing routes also count (e.g. /audit, /pricing, /build, /kodee).
-    new RegExp(`path="${escaped}"`).test(APP)
+    (studioMatch !== null && APP.includes('path="/app/studio/:appId"') && isStudioApp(studioMatch[1]))
   );
 }
 
 describe('dashboard chrome wiring — no dead TopBar actions', () => {
-  it('Audit starten opens the public scan path', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/audit['"]\)/);
+  it('recognizes only registered studio apps on the parameterized route', () => {
+    expect(appRegisters('/app/studio/landing-builder')).toBe(true);
+    expect(appRegisters('/app/studio/unknown')).toBe(false);
+    expect(appRegisters('/app/studio/landing-builder/extra')).toBe(false);
   });
 
-  it('Evidence opens /app/evidence', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/app\/evidence['"]\)/);
+  it('Audit opens the public scan path from the Seiten-OS', () => {
+    expect(TOP_BAR).toContain('onOpenTools');
+    expect(SIDE_TOOLS).toMatch(/to=["']\/audit["']/);
   });
 
-  it('Bericht opens /app/reports', () => {
-    expect(TOP_BAR).toMatch(/navigate\(['"]\/app\/reports['"]\)/);
+  it('Evidence stays reachable from the Seiten-OS', () => {
+    expect(SIDE_TOOLS).toMatch(/to=["']\/app\/evidence["']/);
+  });
+
+  it('Bericht stays reachable from the Seiten-OS', () => {
+    expect(SIDE_TOOLS).toMatch(/to=["']\/app\/reports["']/);
   });
 
   it('Assistent stays in-shell (sidebar toggle), logo lands on dashboard', () => {
@@ -63,7 +72,9 @@ describe('dashboard chrome wiring — no dead TopBar actions', () => {
 describe('governance module tabs — live/beta routes exist', () => {
   it('Übersicht points at the canonical Command Center', () => {
     const overview = GOVERNANCE_MODULES.find((m) => m.id === 'overview');
-    expect(overview?.route).toBe('/app/dashboard');
+    expect(overview?.route).toBe('/governance/dashboard');
+    expect(APP.split('\n').find((line) => line.includes('path="/governance/dashboard"'))).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
+    expect(APP.split('\n').find((line) => line.includes('path="/app/dashboard"'))).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>');
     expect(overview?.status).toBe('live');
   });
 

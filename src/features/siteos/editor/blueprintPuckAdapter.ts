@@ -90,6 +90,15 @@ function toFieldValue(shape: FieldShape, value: unknown): unknown {
         return Object.fromEntries(Object.entries(shape.item).map(([k, s]) => [k, toFieldValue(s, source[k])]));
       });
     }
+    case 'hero-media':
+      // Das Bildfeld arbeitet mit dem Medienobjekt selbst (Platzhalter oder
+      // generiertes Bild); `null`, wenn der Block keins führt.
+      return typeof value === 'object' && value !== null ? value : null;
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    case 'ai-text':
+      // `{ text, aiDrafted }` oder `null` (kein Text).
+      return typeof value === 'object' && value !== null ? value : null;
     case 'form-fields':
       // Puck kennt keine Liste aus Strings — jedes Feld wird zum Objekt.
       return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map((name) => ({ name })) : [];

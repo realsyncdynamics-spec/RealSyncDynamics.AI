@@ -15,10 +15,24 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { requireAuthAndTenant } from '../_shared/auth.ts';
+import {
+  AI_GATEWAY_NOT_CONFIGURED_MESSAGE,
+  bearerToken,
+  callGateway,
+  GatewayCallFailed,
+  TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+  TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+  tenantGatewayClient,
+  type TenantGatewayAccess,
+} from '../_shared/aiGateway/tenantGateway.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')!;
+
+// Kennung im Service-Pfad des ai-gateway (Cron-Lauf ohne Nutzer). Muss in
+// KNOWN_INTERNAL_CALLERS (_shared/aiGateway/access.ts) stehen, sonst lehnt
+// der Gateway die Tenant-Bestätigung ab.
+const GATEWAY_CALLER = 'website-maintenance-agent';
 
 const admin = createClient(SUPABASE_URL, SRK, { auth: { persistSession: false } });
 
@@ -159,7 +173,11 @@ Deno.serve(async (req) => {
         if (!body.project_id) {
           return jsonError(400, 'INVALID_INPUT', 'project_id required');
         }
-        result = await generateAISuggestions(body.project_id);
+        // Nutzerkontext: JWT an den ai-gateway durchreichen (M1 CP-03).
+        result = await generateAISuggestions(body.project_id, {
+          kind: 'user',
+          authToken: bearerToken(req.headers),
+        });
         break;
 
       default:
@@ -167,7 +185,10 @@ Deno.serve(async (req) => {
     }
 
     if (!result.success) {
-      return jsonError(500, result.code || 'MAINTENANCE_FAILED', result.error);
+      // Gateway-Fehler behalten ihren Status (z. B. 503
+      // LOCAL_PROVIDER_UNREACHABLE, 402 QUOTA_EXCEEDED); sonst wie bisher 500.
+      const status = 'status' in result && typeof result.status === 'number' ? result.status : 500;
+      return jsonError(status, result.code || 'MAINTENANCE_FAILED', result.error);
     }
 
     return jsonResponse({ success: true, data: result.data }, 200);
@@ -408,9 +429,21 @@ async function scanSecurity(
   };
 }
 
+type SuggestionResult = { success: boolean; data?: unknown; error?: string; code?: string; status?: number };
+
+/** Gateway-Zugang für diesen Agenten. Der Cron (Service-Pfad) ist immer
+ *  mandantengebunden und braucht deshalb auch den Signing-Key. */
+function maintenanceGateway(access: TenantGatewayAccess) {
+  return tenantGatewayClient(access, (name) => Deno.env.get(name), {
+    timeoutMs: TENANT_GATEWAY_CLIENT_TIMEOUT_MS,
+    requireTenantAssertion: access.kind === 'service',
+  });
+}
+
 async function generateAISuggestions(
-  projectId: string
-): Promise<{ success: boolean; data?: unknown; error?: string; code?: string }> {
+  projectId: string,
+  access: TenantGatewayAccess,
+): Promise<SuggestionResult> {
   try {
     // Get recent scan results
     const { data: project } = await admin
@@ -440,30 +473,37 @@ Based on typical issues for ${project.industry} businesses, suggest:
 
 Format as JSON array with: { title, description, effort (low|medium|high), estimated_impact }`;
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 1024,
-        messages: [{ role: 'user', content: prompt }],
-      }),
-    });
-
-    if (!response.ok) {
-      return {
-        success: false,
-        error: 'Claude API error',
-        code: 'CLAUDE_ERROR',
-      };
+    // Über den ai-gateway (M1 CP-03) statt direkt bei Anthropic: PDP,
+    // Evidence, Vorab-Kontingentprüfung und Buchung auf project.tenant_id.
+    const gw = maintenanceGateway(access);
+    if (!gw.ok) {
+      // Fail-closed: kein KI-Aufruf, kein Rückfall. Secret-Namen nur ins Log.
+      console.error('[website-maintenance-agent] ai-gateway not configured', gw.code, gw.missing);
+      return { success: false, error: AI_GATEWAY_NOT_CONFIGURED_MESSAGE, code: gw.code, status: 503 };
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    const content = (data.content as Array<Record<string, unknown>>)?.[0]?.text as string;
+    let content = '';
+    try {
+      // Kein Rückfall auf einen anderen Provider (MP-0): LM Studio nicht
+      // erreichbar → 503 LOCAL_PROVIDER_UNREACHABLE mit Nutzertext.
+      const resp = await callGateway(() => gw.client.generate({
+        tenant_id: project.tenant_id,
+        feature: 'website_maintenance_suggestions',
+        task_type: 'draft',
+        model_profile: 'quality-local',
+        max_tokens: 1024,
+        // Ohne Angabe greift der 8-s-Default des Adapters (Begründung am Wert).
+        timeout_ms: TENANT_GATEWAY_PROVIDER_TIMEOUT_MS,
+        input: prompt,
+        metadata: { project_id: projectId },
+      }));
+      content = typeof resp.output === 'string' ? resp.output : '';
+    } catch (err) {
+      if (err instanceof GatewayCallFailed) {
+        return { success: false, error: err.failure.message, code: err.failure.code, status: err.failure.status };
+      }
+      throw err;
+    }
 
     // Parse JSON from response
     const jsonMatch = content.match(/\[[\s\S]*\]/);
@@ -515,6 +555,21 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
 
     const results = [];
 
+    // KI-Vorschläge im Cron laufen über den Service-Pfad. Fehlen
+    // AI_GATEWAY_INTERNAL_KEY oder AI_GATEWAY_TENANT_SIGNING_KEY, wird der
+    // KI-Schritt für ALLE Projekte übersprungen (fail-closed, kein
+    // Direktaufruf) und das hier einmal klar gemeldet — statt je Projekt
+    // still zu scheitern. Die Scans laufen unabhängig davon weiter.
+    const aiPreflight = maintenanceGateway({ kind: 'service', caller: GATEWAY_CALLER });
+    if (!aiPreflight.ok) {
+      console.error(
+        '[website-maintenance-agent] KI-Vorschläge übersprungen: ai-gateway nicht konfiguriert, fehlende Secrets:',
+        aiPreflight.missing.join(', '),
+      );
+    }
+    const aiFailures: Array<{ project_id: string; code?: string }> = [];
+    let aiGenerated = 0;
+
     for (const project of projects) {
       // Get deployment URL
       const deploymentUrl = project.deployment_url || `https://${project.id}.realsyncdynamics.pages.dev`;
@@ -547,7 +602,12 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
       });
 
       // Generate suggestions
-      await generateAISuggestions(project.id);
+      // Cron ohne Nutzer: Service-Pfad mit signierter Tenant-Bestätigung.
+      if (aiPreflight.ok) {
+        const ai = await generateAISuggestions(project.id, { kind: 'service', caller: GATEWAY_CALLER });
+        if (ai.success) aiGenerated += 1;
+        else aiFailures.push({ project_id: project.id, code: ai.code });
+      }
     }
 
     return {
@@ -555,6 +615,9 @@ async function runDailyMaintenance(): Promise<{ success: boolean; data?: unknown
       data: {
         scanned: projects.length,
         results,
+        ai_suggestions: aiPreflight.ok
+          ? { status: aiFailures.length === 0 ? 'ok' : 'partial', generated: aiGenerated, failed: aiFailures }
+          : { status: 'skipped', code: aiPreflight.code, message: AI_GATEWAY_NOT_CONFIGURED_MESSAGE, missing: aiPreflight.missing },
         completedAt: new Date().toISOString(),
       },
     };

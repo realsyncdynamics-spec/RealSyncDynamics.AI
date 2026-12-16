@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   /** Beta-Testphase: `off` beendet Beta-Banner und Checkout-Umleitung (src/config/beta.ts). */
   readonly VITE_BETA_PHASE?: string;
+  readonly VITE_SITEOS_AI_IMAGE?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
   readonly VITE_SUPABASE_ANON_JWT?: string;
   readonly VITE_TURNSTILE_SITE_KEY?: string;
@@ -13,6 +14,12 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_GITHUB_ENABLED?: string;
   /** 'true' schaltet Governance AI (/app/assistant) ein. Standard: aus. */
   readonly VITE_GOVERNANCE_AI_ENABLED?: string;
+  /**
+   * 'on' schaltet die serverseitige Freigabebindung des SYNC Agent ein
+   * (Migration 20261207150000_sync_action_approvals). Erst setzen, wenn die
+   * Migration angewendet ist. Standard: aus (Prüfung nur im Browser).
+   */
+  readonly VITE_SYNC_ACTION_SERVER_BINDING?: string;
   /**
    * Reserviert für einen späteren ElevenLabs-Browser-Adapter.
    * Dieser Stand lädt kein SDK und keinen Key. Standard: nicht gesetzt.

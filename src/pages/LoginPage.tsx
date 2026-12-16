@@ -17,6 +17,7 @@ import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { rememberPostAuthTarget } from '../lib/post-auth-target';
 import { safeInternalPath } from '../lib/safeInternalPath';
+import { prepareDashboardPreviewCallback } from '../lib/dashboardPreviewAuth';
 import { useLang } from '../i18n/useLang';
 
 function authErrorMessage(err: unknown, fallback: string): string {
@@ -87,7 +88,7 @@ export default function LoginPage() {
       rememberPostAuthTarget(welcomePath);
       const { error: otpErr } = await getSupabase().auth.signInWithOtp({
         email: address,
-        options: { emailRedirectTo: `${window.location.origin}${welcomePath}` },
+        options: { emailRedirectTo: `${window.location.origin}${prepareDashboardPreviewCallback(welcomePath)}` },
       });
       if (otpErr) throw otpErr;
       setSent(true);

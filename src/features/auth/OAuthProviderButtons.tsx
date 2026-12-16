@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 import { rememberPostAuthTarget } from '../../lib/post-auth-target';
+import { prepareDashboardPreviewCallback } from '../../lib/dashboardPreviewAuth';
 
 /**
  * OAuthProviderButtons — wiederverwendbare Auth-Provider-Buttons fuer
@@ -180,7 +181,7 @@ export function OAuthProviderButtons({
       // — wenn redirectAfterAuthTo gesetzt, hat es Vorrang, sonst aktuelle URL.
       const target =
         redirectAfterAuthTo && redirectAfterAuthTo.startsWith('/')
-          ? `${window.location.origin}${redirectAfterAuthTo}`
+          ? `${window.location.origin}${prepareDashboardPreviewCallback(redirectAfterAuthTo)}`
           : window.location.href;
 
       // Fällt Supabase auf die Site-URL zurück, führt AuthCallbackRecovery

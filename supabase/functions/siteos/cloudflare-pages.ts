@@ -55,6 +55,8 @@ interface PagesProjectApi {
   name: string;
   subdomain?: string | null;
   production_branch?: string | null;
+  /** Deployment, das Production aktuell ausliefert. */
+  canonical_deployment?: { id?: string | null } | null;
 }
 
 interface PagesDeploymentApi {
@@ -148,6 +150,67 @@ export async function getPagesDeployment(args: {
     true,
   );
   if (!deployment) return null;
+  return {
+    id: deployment.id,
+    url: deployment.url,
+    environment: deployment.environment ?? null,
+    branch: deployment.deployment_trigger?.metadata?.branch ?? null,
+  };
+}
+
+/**
+ * Read which deployment the Pages production environment currently serves
+ * (`canonical_deployment`). Read-only; used by the SiteOS rollback flow as an
+ * optimistic check directly before the rollback and to reconcile a retry
+ * without calling the rollback API twice. `null` = project or production
+ * deployment unknown (callers fail closed).
+ */
+export async function getPagesProductionDeploymentId(args: {
+  accountId: string;
+  apiToken: string;
+  projectName: string;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  const fetchImpl = args.fetchImpl ?? fetch;
+  requireCredentials(args.accountId, args.apiToken);
+  const project = await fetchPagesProject(
+    fetchImpl,
+    args.accountId,
+    args.apiToken,
+    args.projectName,
+  );
+  const id = project?.canonical_deployment?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+/**
+ * Point the Pages production environment back to an earlier, successful
+ * production deployment (Cloudflare Pages rollback API). No upload, no new
+ * artifact: Cloudflare re-serves bytes it already holds. The governance
+ * decision (which deployment, who may) stays in the SiteOS rollback flow.
+ */
+export async function rollbackPagesProduction(args: {
+  accountId: string;
+  apiToken: string;
+  projectName: string;
+  deploymentId: string;
+  fetchImpl?: typeof fetch;
+}): Promise<PagesDeploymentRef> {
+  const fetchImpl = args.fetchImpl ?? fetch;
+  requireCredentials(args.accountId, args.apiToken);
+  const deployment = await cfRequest<PagesDeploymentApi>(
+    fetchImpl,
+    `/accounts/${encodeURIComponent(args.accountId)}/pages/projects/${encodeURIComponent(args.projectName)}/deployments/${encodeURIComponent(args.deploymentId)}/rollback`,
+    args.apiToken,
+    { method: 'POST' },
+  );
+  if (!deployment?.id) {
+    throw new CloudflarePagesError(
+      502,
+      'CLOUDFLARE_BAD_RESPONSE',
+      'Cloudflare rollback response lacked a deployment',
+    );
+  }
   return {
     id: deployment.id,
     url: deployment.url,

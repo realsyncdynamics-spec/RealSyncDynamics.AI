@@ -1,10 +1,10 @@
 // Eigenständiges Voice-Agent-Abo — gemeinsame Regeln für
-// checkout-voice-agent (Kauf) und stripe-webhook (Freischaltung).
+// stripe-checkout/voice-agent (Kauf) und stripe-webhook (Freischaltung).
 //
 // Ohne Supabase-/Deno-/npm-Import, damit Vitest die Regeln prüfen kann.
 //
 // Ablauf:
-//   1. checkout-voice-agent: Schalter VOICE_CHECKOUT_ENABLED, Login,
+//   1. stripe-checkout/voice-agent: Schalter VOICE_CHECKOUT_ENABLED, Login,
 //      Owner/Admin des Mandanten, Angebot freigegeben, Stripe-Price aus
 //      STRIPE_PRICE_VOICE_<ID> passt zum SSoT-Betrag → Abo-Checkout mit
 //      metadata.product_type = 'voice_agent'.
@@ -134,4 +134,9 @@ const RETURN_ORIGIN_RE =
 export function voiceCheckoutReturnBase(origin: string | null | undefined, site: string): string {
   const o = origin?.trim() ?? '';
   return RETURN_ORIGIN_RE.test(o) ? o : site;
+}
+
+/** Unterpfad `stripe-checkout/voice-agent` (mit oder ohne abschließenden Slash). */
+export function isVoiceAgentCheckoutPath(pathname: string): boolean {
+  return /(^|\/)stripe-checkout\/voice-agent$/.test(pathname.replace(/\/+$/, ''));
 }

@@ -12,6 +12,7 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { claimPendingAudit } from '../core/onboarding/claimAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
+import { prepareDashboardPreviewCallback, consumeDashboardPreviewTarget } from '../lib/dashboardPreviewAuth';
 import { markTimeToFirstEvidenceStart } from '../lib/marketingAnalytics';
 
 /**
@@ -81,6 +82,7 @@ export function Welcome() {
     const sb = getSupabase();
     let cancelled = false;
 
+    let rememberedPreviewTarget: ReturnType<typeof consumeDashboardPreviewTarget> | undefined;
     const resumeAfterAuth = (userEmail: string | undefined) => {
       // Angemeldet gilt die Konto-Adresse, nicht die Vorbelegung aus dem Scan.
       setEmail((prev) => userEmail || prev || '');
@@ -92,10 +94,16 @@ export function Welcome() {
       const nextParam = safeInternalPath(
         new URLSearchParams(window.location.search).get('next'),
       );
+      if (!sessionId && rememberedPreviewTarget === undefined) {
+        rememberedPreviewTarget = consumeDashboardPreviewTarget();
+      }
       // Echter Rücksprung gewinnt sofort. `next` auf /app/dashboard (Beta-CTA)
-      // läuft durch die Onboarding-Prüfung unten (postLoginDestination.ts).
-      if (nextParam && !isDefaultDashboardNext(nextParam)) {
-        navigate(nextParam, { replace: true });
+      // läuft durch die Onboarding-Prüfung unten (postLoginDestination.ts);
+      // dasselbe gilt für ein gemerktes Vorschau-Ziel /app/dashboard.
+      const previewTarget = !sessionId ? rememberedPreviewTarget : null;
+      const target = nextParam ?? previewTarget;
+      if (target && !isDefaultDashboardNext(target)) {
+        navigate(target, { replace: true });
         return;
       }
 
@@ -166,7 +174,7 @@ export function Welcome() {
     setBusy(true);
     try {
       const sb = getSupabase();
-      const redirectTo = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+      const redirectTo = `${window.location.origin}${prepareDashboardPreviewCallback(`${window.location.pathname}${window.location.search}`)}`;
       const { error: otpErr } = await sb.auth.signInWithOtp({
         email,
         options: {

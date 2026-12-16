@@ -1,0 +1,92 @@
+name: Release-Nachweis
+
+# Produkthaftung ab 09.12.2026: Für jeden Stand auf `main` entsteht ein
+# Nachweis (Commit, PR, geänderte Bereiche, SBOM, Audit-Bericht mit SHA-256).
+# Hintergrund und offene Entscheidungen: docs/release/produkthaftung-release-prozess.md
+#
+# Zwei Stufen:
+# - `record` läuft immer auf main, nur lesend, und legt ein Workflow-Artefakt
+#   ab (90 Tage). Keine Wirkung außerhalb von Actions.
+# - `publish` legt den Nachweis dauerhaft als GitHub-Release `prod-…` ab.
+#   Läuft NUR mit der Repo-Variable RELEASE_RECORDS_ENABLED=true
+#   (Einzel-Freigabe, Abschnitt 2 der Doku). Tags lösen keinen Workflow aus.
+#
+# Der Nachweis belegt den Stand auf main, nicht die Live-Auslieferung
+# (`deployment_confirmed: false`). Die Lücke beim Frontend-Deploy steht in
+# Abschnitt 4 der Doku.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-record-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: SBOM und Audit (Lockfile, ohne Install)
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          npm sbom --package-lock-only --omit=optional --sbom-format cyclonedx > evidence/sbom.cdx.json
+          npm audit --package-lock-only --omit=dev --json > evidence/npm-audit-prod.json 2>/dev/null || true
+
+      - name: Nachweis erzeugen
+        run: |
+          node scripts/release/release-record.mjs --out evidence \
+            --attach evidence/sbom.cdx.json \
+            --attach evidence/npm-audit-prod.json
+          cat evidence/release-record.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-record-${{ github.sha }}
+          path: evidence/
+          retention-days: 90
+
+  publish:
+    needs: record
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_RECORDS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-record-${{ github.sha }}
+          path: evidence
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="prod-$(date -u +%Y%m%d-%H%M)-${SHA:0:7}"
+          # Nicht als „latest" markieren und keine generierten Notes: der
+          # Nachweis ist die Anlage, nicht der Text.
+          gh release create "$tag" \
+            --repo "$REPO" \
+            --target "$SHA" \
+            --title "Produktionsstand ${SHA:0:7}" \
+            --notes-file evidence/release-record.md \
+            --latest=false \
+            evidence/release-record.json evidence/sbom.cdx.json evidence/npm-audit-prod.json

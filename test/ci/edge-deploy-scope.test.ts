@@ -80,7 +80,11 @@ describe('P0: bounded Edge Function deployments', () => {
   it('keeps DB migrations off for workflow-only or Edge-only pushes', () => {
     const workflow = requireWorkflow();
     expect(workflow).toContain('id: migrate');
-    expect(workflow).toContain('PUSH_BEFORE: ${{ github.event.before }}');
+    // Basis ist der letzte erfolgreiche Deploy-Lauf auf main, nicht github.event.before:
+    // sonst fallen Migrationen aus nie freigegebenen Läufen durchs Raster (#2613).
+    expect(workflow).toContain('PUSH_BEFORE: ${{ steps.base.outputs.push_base }}');
+    expect(workflow).toContain('PUSH_BEFORE: ${{ needs.db-push.outputs.push_base }}');
+    expect(workflow).not.toContain('PUSH_BEFORE: ${{ github.event.before }}');
     expect(workflow).toContain('MANUAL_MIGRATIONS: ${{ inputs.push_migrations }}');
     expect(workflow).toContain('git diff --name-status --no-renames "$PUSH_BEFORE" HEAD -- supabase/migrations/');
     expect(workflow).toContain('echo "apply=false" >> "$GITHUB_OUTPUT"');
@@ -113,6 +117,38 @@ describe('P0: bounded Edge Function deployments', () => {
     expect(() => requireExistingActiveFunctions(['workspace-approvals'], [
       { slug: 'foo', status: 'ACTIVE' },
     ])).toThrow(/workspace-approvals is NOT_DEPLOYED/);
+  });
+
+  it('allows an explicitly approved new slot only within capacity', () => {
+    const live = [{ slug: 'foo', status: 'ACTIVE' }, { slug: 'bar', status: 'ACTIVE' }];
+    expect(requireExistingActiveFunctions(['foo', 'audit-share-get'], live,
+      { allowNew: ['audit-share-get'], maxTotal: 3 })).toBe(2);
+    expect(() => requireExistingActiveFunctions(['audit-share-get', 'public-platform-stats'], live,
+      { allowNew: ['audit-share-get', 'public-platform-stats'], maxTotal: 3 }))
+      .toThrow(/Capacity: 2 live .* \+ 2 new > limit 3/);
+  });
+
+  it('rejects new-slot approvals that are not targets, too many, or lack a limit', () => {
+    const live = [{ slug: 'foo', status: 'ACTIVE' }];
+    expect(() => requireExistingActiveFunctions(['foo'], live, { allowNew: ['other'], maxTotal: 200 }))
+      .toThrow(/not among the deploy targets/);
+    expect(() => requireExistingActiveFunctions(['a', 'b', 'c'], live, { allowNew: ['a', 'b', 'c'], maxTotal: 200 }))
+      .toThrow(/At most 2 new slots/);
+    expect(() => requireExistingActiveFunctions(['a'], live, { allowNew: ['a'] }))
+      .toThrow(/positive integer capacity limit/);
+    // An approval does not unlock a slot that exists but is not ACTIVE.
+    expect(() => requireExistingActiveFunctions(['foo'], [{ slug: 'foo', status: 'FAILED' }],
+      { allowNew: ['foo'], maxTotal: 200 })).toThrow(/foo is FAILED/);
+  });
+
+  it('new slots are a manual-dispatch input only, never inferred on push', () => {
+    const workflow = requireWorkflow();
+    expect(workflow).toContain('new_function_slots:');
+    expect(workflow).toContain('NEW_SLOTS: ${{ inputs.new_function_slots }}');
+    const dispatchBranch = workflow.slice(workflow.indexOf('if [ "${{ github.event_name }}" = "workflow_dispatch" ]'),
+      workflow.indexOf('plan-edge-deploy.mjs "$PUSH_BEFORE" HEAD'));
+    expect(dispatchBranch).toContain('new_slots="${NEW_SLOTS//[[:space:]]/}"');
+    expect(workflow).toContain('EDGE_FUNCTIONS_OBSERVED_MAX');
   });
 
   it('blocks inactive functions and incomplete live inventory', () => {

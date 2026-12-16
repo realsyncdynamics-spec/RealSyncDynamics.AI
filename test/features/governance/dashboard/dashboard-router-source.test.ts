@@ -5,7 +5,7 @@ const router = readFileSync('src/features/governance/dashboard/DashboardRouter.t
 const app = readFileSync('src/App.tsx', 'utf8');
 const command = readFileSync('src/features/governance/dashboard/CommandCenterDashboard.tsx', 'utf8');
 
-describe('DashboardRouter — Compliance-Status ist Default', () => {
+describe('DashboardRouter — gemeinsames App Studio mit Compliance-Details', () => {
   it('mountet CommandCenterDashboard auf der bestehenden View, nicht den Chat', () => {
     expect(router).toContain('CommandCenterDashboard');
     expect(command).toContain('ComplianceStatusView');
@@ -15,10 +15,15 @@ describe('DashboardRouter — Compliance-Status ist Default', () => {
     expect(router).not.toMatch(/return\s+<GovernanceAiWorkspace/);
   });
 
-  it('hält /app/dashboard hinter AppGate und DashboardRouter', () => {
-    const line = app.split('\n').find((text) => text.includes('path="/app/dashboard"'));
-    expect(line).toContain('<AppGate>');
-    expect(line).toContain('DashboardRouter');
+  it('rendert dasselbe geschützte App Studio unter beiden Adressen', () => {
+    const route = (path: string) => app.split('\n').find((line) => line.includes('path="' + path + '"'));
+    const dashboard = route('/app/dashboard');
+    const studio = route('/app/studio');
+    expect(dashboard).toContain('<AppGate><GovernanceBrowserShell><DashboardRouter');
+    expect(studio?.replace('/app/studio', '/app/dashboard')).toBe(dashboard);
+    expect(command.match(/<UnifiedEinklangWorkspace\b/g)).toHaveLength(1);
+    expect(command.indexOf('<UnifiedEinklangWorkspace')).toBeLessThan(command.indexOf('data-testid="dashboard-setup-details"'));
+    expect(command).toContain('data-testid="dashboard-details"');
   });
 
   it('legt den Chat unter /app/assistant, nicht als Dashboard-Default', () => {

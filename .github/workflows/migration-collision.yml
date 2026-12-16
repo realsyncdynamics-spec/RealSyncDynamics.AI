@@ -20,7 +20,10 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/**'
+      - 'supabase/rollback/**'
       - 'scripts/check-migration-collisions.mjs'
+      - 'scripts/check-migration-rollbacks.mjs'
+      - 'scripts/generate-migration-rollback.mjs'
       - '.github/workflows/migration-collision.yml'
 
 permissions:
@@ -61,3 +64,9 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: npm run check:migration-collisions
+
+      # DB-ROLLBACK-01: Jede Migration nach 20261207150000 braucht ein
+      # gleichnamiges Rollback unter supabase/rollback/ (oder den Vermerk
+      # `-- rollback: none — <Grund>`). Liest nur Dateien, keine Datenbank.
+      - name: Rollbacks pruefen
+        run: npm run check:migration-rollbacks

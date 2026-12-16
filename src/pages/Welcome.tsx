@@ -5,12 +5,14 @@ import {
   CheckCircle2, ArrowRight, Copy, Check, AlertTriangle, ArrowLeft, Loader2, Mail,
 } from 'lucide-react';
 import { OAuthProviderButtons } from '../features/auth/OAuthProviderButtons';
+import { isDefaultDashboardNext, resolvePostLoginDestination } from '../features/auth/postLoginDestination';
 import { Logo } from '../components/Logo';
 import { PhotorealEarthGlobe } from '../components/visual/PhotorealEarthGlobe';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { claimPendingAudit } from '../core/onboarding/claimAudit';
 import { clearLeadContext, readLeadContext } from '../features/audit/leadContext';
 import { safeInternalPath } from '../lib/safeInternalPath';
+import { prepareDashboardPreviewCallback, consumeDashboardPreviewTarget } from '../lib/dashboardPreviewAuth';
 import { markTimeToFirstEvidenceStart } from '../lib/marketingAnalytics';
 
 /**
@@ -80,6 +82,7 @@ export function Welcome() {
     const sb = getSupabase();
     let cancelled = false;
 
+    let rememberedPreviewTarget: ReturnType<typeof consumeDashboardPreviewTarget> | undefined;
     const resumeAfterAuth = (userEmail: string | undefined) => {
       // Angemeldet gilt die Konto-Adresse, nicht die Vorbelegung aus dem Scan.
       setEmail((prev) => userEmail || prev || '');
@@ -91,8 +94,16 @@ export function Welcome() {
       const nextParam = safeInternalPath(
         new URLSearchParams(window.location.search).get('next'),
       );
-      if (nextParam) {
-        navigate(nextParam, { replace: true });
+      if (!sessionId && rememberedPreviewTarget === undefined) {
+        rememberedPreviewTarget = consumeDashboardPreviewTarget();
+      }
+      // Echter Rücksprung gewinnt sofort. `next` auf /app/dashboard (Beta-CTA)
+      // läuft durch die Onboarding-Prüfung unten (postLoginDestination.ts);
+      // dasselbe gilt für ein gemerktes Vorschau-Ziel /app/dashboard.
+      const previewTarget = !sessionId ? rememberedPreviewTarget : null;
+      const target = nextParam ?? previewTarget;
+      if (target && !isDefaultDashboardNext(target)) {
+        navigate(target, { replace: true });
         return;
       }
 
@@ -163,7 +174,7 @@ export function Welcome() {
     setBusy(true);
     try {
       const sb = getSupabase();
-      const redirectTo = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+      const redirectTo = `${window.location.origin}${prepareDashboardPreviewCallback(`${window.location.pathname}${window.location.search}`)}`;
       const { error: otpErr } = await sb.auth.signInWithOtp({
         email,
         options: {
@@ -282,7 +293,7 @@ export function Welcome() {
         const nextParam = safeInternalPath(
           new URLSearchParams(window.location.search).get('next'),
         );
-        if (nextParam) {
+        if (nextParam && !isDefaultDashboardNext(nextParam)) {
           navigate(nextParam, { replace: true });
           return;
         }
@@ -300,14 +311,14 @@ export function Welcome() {
           return;
         }
 
-        if (tenant && !tenant.onboarded_at) {
-          navigate('/app/activation', { replace: true });
-          return;
-        }
-        navigate('/app/dashboard', { replace: true });
+        const onboarded = tenant ? Boolean(tenant.onboarded_at) : null;
+        navigate(resolvePostLoginDestination(nextParam, onboarded), { replace: true });
       } catch {
         if (!cancelled && !sessionId) {
-          navigate('/app/dashboard', { replace: true });
+          const nextParam = safeInternalPath(
+            new URLSearchParams(window.location.search).get('next'),
+          );
+          navigate(resolvePostLoginDestination(nextParam, null), { replace: true });
         }
       }
     })();

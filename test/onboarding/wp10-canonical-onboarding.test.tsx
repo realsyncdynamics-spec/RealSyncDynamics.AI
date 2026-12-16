@@ -116,6 +116,7 @@ vi.mock('../../src/core/onboarding/claimAudit', () => ({
 }));
 
 import { canonicalOnboardingRedirectTarget } from '../../src/App';
+import { resolvePostLoginDestination } from '../../src/features/auth/postLoginDestination';
 import {
   ACTIVATION_CORE_STEPS,
   GovernanceActivationView,
@@ -134,7 +135,9 @@ const WELCOME_SRC = readFileSync(resolve(ROOT, 'src/pages/Welcome.tsx'), 'utf8')
 
 describe('WP10 — Welcome.tsx Ziel nach Registrierung', () => {
   it('leitet ohne next und ohne onboarded_at auf /app/activation statt /setup-assistant', () => {
-    expect(WELCOME_SRC).toContain("navigate('/app/activation', { replace: true })");
+    // Ziel nach Mandanten-Auflösung kommt seit 07.12.2026 aus postLoginDestination.ts.
+    expect(WELCOME_SRC).toContain('navigate(resolvePostLoginDestination(nextParam, onboarded), { replace: true })');
+    expect(resolvePostLoginDestination(null, false)).toBe('/app/activation');
     expect(WELCOME_SRC).not.toContain("navigate('/setup-assistant'");
   });
 });

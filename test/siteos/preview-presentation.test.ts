@@ -43,8 +43,11 @@ const PREVIEW_SURFACES = [
   'src/unified-entry/pages/PreviewSelectionPage.tsx',
   'src/unified-entry/pages/DashboardPreviewPage.tsx',
   'src/unified-entry/pages/BuildStudioPage.tsx',
+  'src/features/unified-dashboard/UnifiedCentralStage.tsx',
   // App Builder Workspace (Phase 2, Schritt A): Vorschau der lokalen Fassung.
   'src/features/siteos/workspace/AppBuilderWorkspacePage.tsx',
+  // App Studio (ADR 0012): Landingpage Builder im gemeinsamen Studio.
+  'src/features/app-studio/apps/LandingBuilderStudio.tsx',
   'supabase/functions/siteos/preview.ts',
 ] as const;
 

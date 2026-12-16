@@ -33,6 +33,9 @@ import type { SiteBrief } from './brief.ts';
 import { recompileCompliance } from './pages.ts';
 import { briefFromBlueprint } from './refine.ts';
 import { buildBlock, slugify } from './synthesize.ts';
+import { sanitizeHeroMedia } from './media.ts';
+import { PRICE_CALCULATOR_LIMITS } from './price-calculator.ts';
+import { MINI_APP_TEMPLATES } from '../mini-apps/templates.ts';
 
 // ─────────────────────────────────────────────────────────────────────
 // Vokabular: was je Block redaktionell ist
@@ -46,7 +49,17 @@ export type FieldShape =
   | { type: 'enum'; values: readonly string[]; optional?: boolean }
   | { type: 'list'; item: Readonly<Record<string, FieldShape>>; max?: number }
   | { type: 'object'; fields: Readonly<Record<string, FieldShape>> }
-  | { type: 'form-fields' };
+  | { type: 'form-fields' }
+  /** Hero-Bild: Platzhalter oder KI-generiertes Bild (`media.ts`). */
+  | { type: 'hero-media' }
+  /** Zahl mit Grenzen, zwei Nachkommastellen (Preisspannen im Preisrechner). */
+  | { type: 'number'; min: number; max: number }
+  /**
+   * Text, der optional über `ai-gateway` vorformuliert wurde:
+   * `{ text, aiDrafted }`. `aiDrafted` hält die Kennzeichnung nach Art. 50
+   * EU AI Act fest — auch nach redaktioneller Änderung (siehe `applyToPage`).
+   */
+  | { type: 'ai-text'; maxLength: number };
 
 const TEXT: FieldShape = { type: 'text', maxLength: 160 };
 const LONG: FieldShape = { type: 'textarea', maxLength: 2000 };
@@ -57,8 +70,13 @@ const URL: FieldShape = { type: 'url' };
  * Welche Inhaltsfelder ein Redakteur je Block-Typ ändern darf.
  *
  * Bewusst **nicht** enthalten: `legalBasis`, `privacyHref`, `consentCategory`,
- * `requiresConsent`, `documentRef`, `media`, der Text des KI-Hinweises und
- * die Rechtslinks im Fuß. Das sind Compliance-Merkmale, keine Redaktion.
+ * `requiresConsent`, `documentRef`, der Text des KI-Hinweises und die
+ * Rechtslinks im Fuß. Das sind Compliance-Merkmale, keine Redaktion.
+ *
+ * `hero.media` ist seit M6 redaktionell, aber nur in zwei Formen: Platzhalter
+ * oder KI-generiertes Bild mit Herkunftsangaben (`media.ts`). Ob ein
+ * generiertes Bild wirklich aus dem eigenen Prüfpfad stammt, belegt der
+ * Server vor dem Anwenden (`siteos/handlers/edit.ts`).
  */
 export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string, FieldShape>>>> = Object.freeze({
   navigation: { brand: TEXT, links: { type: 'list', max: 12, item: { label: TEXT, href: URL } } },
@@ -67,6 +85,7 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
     subline: LONG,
     primaryCta: { type: 'object', fields: { label: TEXT, href: URL } },
     emphasis: { type: 'enum', values: ['compact', 'tall'], optional: true },
+    media: { type: 'hero-media' },
   },
   features: { heading: TEXT, items: { type: 'list', max: 12, item: { label: TEXT, description: LONG_NULLABLE } } },
   services: { heading: TEXT, items: { type: 'list', max: 24, item: { label: TEXT, description: LONG_NULLABLE } } },
@@ -76,6 +95,31 @@ export const EDITABLE_CONTENT: Readonly<Record<BlockKind, Readonly<Record<string
   faq: { heading: TEXT, items: { type: 'list', max: 24, item: { question: TEXT, answer: LONG_NULLABLE } } },
   'contact-form': { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
   booking: { heading: TEXT, fields: { type: 'form-fields' }, consentText: LONG_NULLABLE },
+  // MA-01: Leistungen mit Einheit und Preisspanne je Einheit (Euro). Der Hinweis
+  // „Unverbindliche Schätzung" ist fest im Renderer und nicht redaktionell.
+  'price-calculator': {
+    heading: TEXT,
+    intro: { type: 'ai-text', maxLength: 600 },
+    items: {
+      type: 'list',
+      max: PRICE_CALCULATOR_LIMITS.items,
+      item: {
+        label: TEXT,
+        unit: { type: 'text', maxLength: PRICE_CALCULATOR_LIMITS.unitMax },
+        priceMin: { type: 'number', min: 0, max: PRICE_CALCULATOR_LIMITS.priceMaxEuro },
+        priceMax: { type: 'number', min: 0, max: PRICE_CALCULATOR_LIMITS.priceMaxEuro },
+      },
+    },
+    fields: { type: 'form-fields' },
+    consentText: LONG_NULLABLE,
+  },
+  // MA-04: Rechner aus einer geprüften Vorlage. Redaktionell sind nur
+  // Überschrift und Wahl der Vorlage; Felder, Rechenschritte und Hinweis
+  // kommen unverändert aus `mini-apps/templates.ts`.
+  'mini-app': {
+    heading: TEXT,
+    template: { type: 'enum', values: MINI_APP_TEMPLATES.map((t) => t.id) },
+  },
   map: { heading: TEXT },
   cta: { headline: TEXT, href: URL },
   'legal-text': {},
@@ -89,7 +133,7 @@ export const FORM_FIELD_NAMES = Object.freeze(['name', 'email', 'phone', 'messag
 /** Blocktypen, die ein Redakteur einer Seite hinzufügen darf. */
 export const ADDABLE_KINDS: readonly BlockKind[] = Object.freeze([
   'hero', 'features', 'services', 'about', 'team', 'testimonials', 'faq',
-  'contact-form', 'booking', 'map', 'cta',
+  'contact-form', 'booking', 'price-calculator', 'mini-app', 'map', 'cta',
 ]);
 
 /**
@@ -271,7 +315,10 @@ function applyToPage(page: SitePage, edit: PageEdit, brief: SiteBrief, changes: 
       content,
       // Ein Mensch hat den Inhalt geändert ⇒ er ist nicht mehr generiert.
       // Umgekehrt bleibt ein unveränderter generierter Block gekennzeichnet.
-      aiGenerated: added || edited ? false : base.aiGenerated,
+      // Ein über `ai-gateway` vorformulierter Text (`ai-text`, `aiDrafted`)
+      // hält die Kennzeichnung, bis der Text verworfen wird — eine
+      // Kennzeichnung zu viel ist unschädlich, eine fehlende nicht.
+      aiGenerated: hasAiDraftedText(base.kind, content) || (added || edited ? false : base.aiGenerated),
     };
     usedIds.add(block.id);
     next.push(block);
@@ -375,7 +422,11 @@ function mergeContent(base: SiteBlock, incoming: Record<string, unknown> | undef
 
   for (const [key, shape] of Object.entries(shapes)) {
     if (!(key in incoming)) continue;
-    const value = sanitizeValue(shape, incoming[key]);
+    // Das Hero-Bild braucht den gespeicherten Stand: Eine ungültige Angabe
+    // lässt ihn stehen, statt das Bild still zu entfernen.
+    const value = shape.type === 'hero-media'
+      ? sanitizeHeroMedia(incoming[key], base.content[key])
+      : sanitizeValue(shape, incoming[key]);
     if (value === undefined) delete out[key];
     else out[key] = value;
   }
@@ -420,6 +471,22 @@ export function sanitizeValue(shape: FieldShape, value: unknown): unknown {
         }
         return out;
       });
+    }
+    case 'hero-media':
+      return sanitizeHeroMedia(value, undefined);
+    case 'number': {
+      const n = typeof value === 'number' ? value
+        : typeof value === 'string' && value.trim() !== '' ? Number(value.trim().replace(',', '.'))
+        : NaN;
+      if (!Number.isFinite(n)) return shape.min;
+      return Math.round(Math.min(Math.max(n, shape.min), shape.max) * 100) / 100;
+    }
+    case 'ai-text': {
+      // Leer ⇒ `null` (Feld verworfen, Kennzeichnung entfällt mit dem Text).
+      const source = typeof value === 'object' && value !== null ? (value as { text?: unknown; aiDrafted?: unknown }) : null;
+      const text = cleanText(source ? source.text : value, shape.maxLength, true);
+      if (text === '') return null;
+      return { text, aiDrafted: source?.aiDrafted === true };
     }
     case 'form-fields': {
       if (!Array.isArray(value)) return [];
@@ -477,6 +544,8 @@ export function labelFor(kind: BlockKind): string {
     case 'faq': return 'Häufige Fragen';
     case 'contact-form': return 'Kontaktformular';
     case 'booking': return 'Terminbuchung';
+    case 'price-calculator': return 'Preisrechner';
+    case 'mini-app': return 'Rechner';
     case 'map': return 'Anfahrtskarte';
     case 'cta': return 'Handlungsaufforderung';
     case 'legal-text': return 'Rechtstext';
@@ -486,13 +555,26 @@ export function labelFor(kind: BlockKind): string {
 }
 
 function complianceNoteFor(block: SiteBlock): string | null {
-  if (block.kind === 'contact-form' || block.kind === 'booking') {
+  if (block.kind === 'contact-form' || block.kind === 'booking' || block.kind === 'price-calculator') {
     return 'Das Formular verarbeitet personenbezogene Daten — Rechtsgrundlage und Datenschutz-Link sind gesetzt.';
   }
   if (block.kind === 'map') {
     return 'Die Karte bindet einen Drittanbieter ein und lädt erst nach Einwilligung (§ 25 TDDDG).';
   }
   return null;
+}
+
+/**
+ * Trägt ein Block einen über `ai-gateway` vorformulierten Text? Liest nur
+ * Felder der Form `ai-text` — der Wert kommt bereinigt aus `sanitizeValue`.
+ */
+export function hasAiDraftedText(kind: BlockKind, content: Record<string, unknown>): boolean {
+  for (const [key, shape] of Object.entries(EDITABLE_CONTENT[kind])) {
+    if (shape.type !== 'ai-text') continue;
+    const value = content[key];
+    if (typeof value === 'object' && value !== null && (value as { aiDrafted?: unknown }).aiDrafted === true) return true;
+  }
+  return false;
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {

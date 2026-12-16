@@ -5,6 +5,12 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
+import { requireAuthAndTenant, requireServiceRole } from '../_shared/auth.ts';
+
+// Sicherheitsbefund M1 (29.11.2026): tenant_id kam ungeprüft aus dem Body,
+// geschrieben wurde per Service-Role. Jetzt nur noch Service-Role (interne
+// Aufrufer) oder ein Mitglied des Zielmandanten mit einer dieser Rollen.
+const NIS2_ROLES = ['owner', 'admin', 'dpo'];
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -24,6 +30,12 @@ Deno.serve(async (req) => {
 
   if (!body.incident_id || !body.tenant_id) {
     return jsonError(400, 'BAD_REQUEST', 'incident_id and tenant_id required');
+  }
+
+  const isServiceCaller = requireServiceRole(req) === null;
+  if (!isServiceCaller) {
+    const ctx = await requireAuthAndTenant(req, body.tenant_id, NIS2_ROLES);
+    if (ctx instanceof Response) return ctx;
   }
 
   const severity = body.severity || 'medium';

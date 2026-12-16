@@ -36,73 +36,198 @@ export function registryStatus(id: string): ImplementationStatus | null {
 
 export interface V3Product {
   key: string;
-  section: 'BUILD' | 'AUTOMATE' | 'GOVERN';
+  section: 'BUILD' | 'AUTOMATE' | 'GROW' | 'GOVERN';
   name: string;
   short: string;
   body: string;
   flow: string;
+  /**
+   * Öffentliche Produktseite, Warteliste oder Doku.
+   * Produkte ohne eigene Seite führen zur Warteliste; die Detailansicht zeigt dann NO_PAGE_NOTE.
+   */
   href: string;
   /** Registry-Eintrag; null = kein Eintrag → kein Badge (keine erfundene Angabe). */
   registryId: string | null;
   /** Zusatzhinweis aus einem zweiten Registry-Eintrag, z. B. Telefonie. */
   note?: { registryId: string; text: (label: string) => string };
   stageCaption: string;
+  /** Was Kundinnen und Kunden damit tun können (Zielbild, kein Verfügbarkeitsversprechen). */
+  canDo: string;
+  /** Vorgesehener Funktionsumfang laut Zielarchitektur 2027; Verfügbarkeit zeigt allein der Status. */
+  tools: readonly string[];
+  /** Akzentfarbe der 3D-Kachel im Produktrad (kein Blau, Farbregel 07.12.2026). */
+  accent: string;
+  /**
+   * Im Hero-Karussell unter SYNC (Bühnen-Auto-Advance) gezeigt.
+   * AP-03: Sync Pages, Voice, App Builder, Compliance — Layout der Bühne bleibt stabil.
+   */
+  featured: boolean;
 }
 
 /**
- * Produktkatalog nach der Owner-Entscheidung vom 21.11.2026 (Definition A):
- * KI-Bots & Voice-Agenten · App Builder · Governance OS · Claude Code Optimizer.
- * Der Landingpage-Builder bleibt als Website-Modus des App Builders unter
- * `/landingpage-builder` erreichbar, ist aber kein eigenes Kernprodukt.
- * Status nur aus der Registry; Telefonie bleibt als Zusatzhinweis sichtbar.
+ * Produktkatalog nach Owner-Entscheidung 07.12.2026 (Zielarchitektur 2027):
+ * neun SYNC-Produkte statt der vier Produkte von Definition A (21.11.2026).
+ * Status nur aus der Registry. Wo kein Registry-Eintrag das Produkt trägt,
+ * steht kein Badge (keine erfundene Angabe). Produkte ohne eigene Produktseite
+ * führen zur Warteliste und tragen NO_PAGE_NOTE in der Detailansicht.
+ * Keine Preise (PUBLIC_PRICING_VISIBLE, shared/pricing.ts).
+ * `/claude-code-optimizer` bleibt erreichbar und dient als Einstieg für SYNC Insights.
+ * FEATURED_PRODUCTS (AP-03) steuert den Auto-Advance der SYNC-Bühne.
  */
 export const PRODUCTS: readonly V3Product[] = [
   {
+    key: 'pages',
+    section: 'BUILD',
+    name: 'SYNC Pages',
+    short: 'Websites und Landingpages erstellen',
+    body: 'Website oder Landingpage aus einer Beschreibung entwerfen und in der Vorschau prüfen.',
+    flow: 'Beschreibung → Entwurf → Vorschau → Freigabe',
+    href: `/landingpage-builder?source=${SOURCE}`,
+    registryId: 'web-builder',
+    stageCaption: 'Beschreibung → Website → Vorschau',
+    canDo: 'Unternehmenswebsite oder Landingpage entwerfen, Inhalte bearbeiten, Formulare einbinden und nach Freigabe veröffentlichen.',
+    tools: ['KI-Website-Generator', 'Landingpage-Builder', 'Visueller Editor', 'Branchenvorlagen', 'Formulare', 'Domain und Veröffentlichung'],
+    accent: '#0f766e',
+    featured: true,
+  },
+  {
+    key: 'app-builder',
+    section: 'BUILD',
+    name: 'SYNC App Builder',
+    short: 'Ideen in Web-Anwendungen verwandeln',
+    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Anwendungsentwurf in der Vorschau prüfen.',
+    flow: 'Idee → Entwurf → Vorschau → Freigabe',
+    href: `/app-builder?source=${SOURCE}`,
+    registryId: 'web-builder',
+    stageCaption: 'Idee → Entwurf → Anwendung',
+    canDo: 'Individuelle Web-Anwendungen erstellen, bestehende Projekte bearbeiten und in einer abgeschotteten Umgebung testen.',
+    tools: ['KI-Code-Generator', 'Visueller App-Builder', 'Code-Editor', 'Datenbank-Designer', 'Vorschau-Umgebung', 'GitHub-Anbindung'],
+    accent: '#6d28d9',
+    featured: true,
+  },
+  {
     key: 'bots',
     section: 'AUTOMATE',
-    name: 'KI-Bots & Voice-Agenten',
+    name: 'SYNC Voice',
     short: 'Erreichbar bleiben und Kundenanfragen bearbeiten',
-    body: 'Ein Chat-Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
+    body: 'Ein Assistent beantwortet Kundenanfragen nach Ihren Vorgaben und übergibt an Ihr Team.',
     flow: 'Anfrage → Antwort → Übergabe an das Team',
     href: `/ki-bots?source=${SOURCE}`,
     registryId: 'channel-bots',
     note: { registryId: 'voice-telephony', text: (label) => `Telefonie: ${label}` },
     stageCaption: 'Anfrage → Antwort → Übergabe',
+    canDo: 'Anfragen entgegennehmen, häufige Fragen beantworten, Terminwünsche und Rückrufe erfassen und an Ihr Team übergeben.',
+    tools: ['Telefonassistent', 'Chat-Assistent', 'Wissensbasis', 'Rückrufliste', 'Übergabe an Mitarbeitende', 'Gesprächsauswertung'],
+    accent: '#b45309',
+    featured: true,
   },
   {
-    key: 'app-builder',
-    section: 'BUILD',
-    name: 'App Builder',
-    short: 'Ideen in Websites und Anwendungen verwandeln',
-    body: 'Geschäftsidee oder Ablauf beschreiben und einen ersten Website- oder Anwendungsentwurf in der Vorschau prüfen.',
-    flow: 'Idee → Entwurf → Vorschau → Freigabe',
-    href: `/app-builder?source=${SOURCE}`,
-    registryId: 'web-builder',
-    stageCaption: 'Idee → Entwurf → Website oder App',
+    key: 'ads',
+    section: 'GROW',
+    name: 'SYNC Ads',
+    short: 'Werbemittel und Kampagnen vorbereiten',
+    body: 'Werbebilder, Videos und Beiträge entwerfen und planen. Veröffentlicht wird nur nach Ihrer Freigabe.',
+    flow: 'Idee → Entwurf → Freigabe → Kampagne',
+    href: `/warteliste?interest=ads&source=${SOURCE}`,
+    registryId: 'creative-studio',
+    stageCaption: 'Idee → Werbemittel → Freigabe',
+    canDo: 'Werbebilder, Videos, Beiträge und Werbetexte erstellen, Kampagnen planen und nach Freigabe veröffentlichen. Werbebudgets bleiben getrennt.',
+    tools: ['KI-Bildgenerator', 'KI-Videogenerator', 'Werbetexter', 'Markenkit', 'Kampagnenplaner', 'Inhaltskalender'],
+    accent: '#be185d',
+    featured: false,
+  },
+  {
+    key: 'insights',
+    section: 'GROW',
+    name: 'SYNC Insights',
+    short: 'Website und Sichtbarkeit analysieren',
+    body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
+    flow: 'Adresse eingeben → Befunde prüfen → abhaken',
+    href: `/claude-code-optimizer?source=${SOURCE}`,
+    registryId: 'cloud-code-optimizer',
+    stageCaption: 'Website → Befunde → Verbesserungen',
+    canDo: 'Websites analysieren, SEO-Probleme erkennen, Wettbewerber vergleichen und Verbesserungsvorschläge erhalten.',
+    tools: ['Website-Analyse', 'SEO-Werkzeuge', 'Keyword-Recherche', 'Wettbewerbsvergleich', 'Website-Überwachung', 'Berichte'],
+    accent: '#15803d',
+    featured: false,
+  },
+  {
+    key: 'creatorseal',
+    section: 'GOVERN',
+    name: 'SYNC CreatorSeal',
+    short: 'Herkunft digitaler Inhalte dokumentieren',
+    body: 'Dateien registrieren, Integrität prüfen und technische Herkunftsnachweise erstellen. Keine rechtliche Garantie der Urheberschaft.',
+    flow: 'Datei → Prüfsumme → Nachweis',
+    href: `/warteliste?interest=creatorseal&source=${SOURCE}`,
+    registryId: null,
+    stageCaption: 'Datei → Prüfsumme → Nachweis',
+    canDo: 'Digitale Dateien registrieren, ihre Integrität prüfen, Herkunftsangaben dokumentieren und technische Nachweisberichte erstellen.',
+    tools: ['Asset-Register', 'Prüfsummen', 'Zeitstempel', 'C2PA-Prüfung', 'Digitale Signatur', 'Nachweis-Export'],
+    accent: '#a16207',
+    featured: false,
   },
   {
     key: 'governance',
     section: 'GOVERN',
-    name: 'Governance OS',
+    name: 'SYNC Compliance',
     short: 'Befunde, Zuständigkeiten und Nachweise steuern',
     body: 'KI-Register, Risiken, Vorfälle, Betroffenenanfragen, Dienstleister und Freigaben an einem Ort.',
     flow: 'Befund → Zuständigkeit → Freigabe → Nachweis',
     href: `/governance-os?source=${SOURCE}`,
     registryId: 'governance-runtime-core',
     stageCaption: 'Berechtigungen · Regeln · Nachweise',
+    canDo: 'Websites prüfen, KI-Systeme erfassen, Risiken dokumentieren, Datenschutzprozesse organisieren und Nachweise sammeln. Keine automatische Rechtskonformität.',
+    tools: ['DSGVO-Website-Scan', 'AI-Act-Einstufung', 'KI-Register', 'Risiken und Vorfälle', 'Betroffenenanfragen', 'Nachweis-Ablage'],
+    accent: '#334155',
+    featured: true,
   },
   {
-    key: 'optimizer',
-    section: 'BUILD',
-    name: 'Claude Code Optimizer',
-    short: 'Websites und Code gezielt verbessern',
-    body: 'Website-Adresse eingeben und Befunde zu Sicherheit, Datenschutz und Sichtbarkeit erhalten.',
-    flow: 'Adresse eingeben → Befunde prüfen → abhaken',
-    href: `/claude-code-optimizer?source=${SOURCE}`,
-    registryId: 'cloud-code-optimizer',
-    stageCaption: 'Website & Code → gezielt verbessert',
+    key: 'workflow',
+    section: 'AUTOMATE',
+    name: 'SYNC Workflow',
+    short: 'Wiederkehrende Abläufe automatisieren',
+    body: 'Anwendungen verbinden und Abläufe mit Freigabeschritten kontrolliert ausführen lassen.',
+    flow: 'Auslöser → Ablauf → Freigabe → Ergebnis',
+    href: `/warteliste?interest=workflow&source=${SOURCE}`,
+    registryId: 'automation-n8n',
+    stageCaption: 'Auslöser → Ablauf → Ergebnis',
+    canDo: 'Anwendungen verbinden, Anfragen weiterleiten, Berichte erzeugen und wiederkehrende Aufgaben kontrolliert ausführen lassen.',
+    tools: ['Visueller Workflow-Builder', 'Auslöser und Zeitpläne', 'Webhooks', 'Connector-Bibliothek', 'Freigabeschritte', 'Ausführungsverlauf'],
+    accent: '#c2410c',
+    featured: false,
+  },
+  {
+    key: 'agent-api',
+    section: 'AUTOMATE',
+    name: 'SYNC Agent OS API',
+    short: 'Entwicklerzugang zur Agenten-Infrastruktur',
+    body: 'Eigene Anwendungen über eine kontrollierte Schnittstelle mit KI-Agenten verbinden. Zugang auf Anfrage.',
+    flow: 'Schlüssel → Aufruf → Freigabe → Ergebnis',
+    href: `/api-docs?source=${SOURCE}`,
+    registryId: null,
+    stageCaption: 'Schnittstelle · Agenten · Kontrolle',
+    canDo: 'Eigene Software mit KI-Agenten verbinden, freigegebene Werkzeuge nutzen und den API-Verbrauch im Blick behalten.',
+    tools: ['Entwicklerkonsole', 'API-Schlüssel', 'Agent Execution API', 'MCP-Registry', 'SDK', 'Verbrauchsübersicht'],
+    accent: '#57534e',
+    featured: false,
   },
 ];
+
+/** Hero-Karussell unter SYNC: nur Produkte mit Bühne, Reihenfolge wie PRODUCTS. */
+export const FEATURED_PRODUCTS: readonly V3Product[] = PRODUCTS.filter((p) => p.featured);
+
+/** Indizes der Featured-Produkte in PRODUCTS — für den Auto-Advance der SYNC-Bühne. */
+export const FEATURED_INDICES: readonly number[] = PRODUCTS
+  .map((p, i) => (p.featured ? i : -1))
+  .filter((i) => i >= 0);
+
+/** Hinweis in der Detailansicht, wenn noch keine eigene Produktseite existiert. */
+export const NO_PAGE_NOTE = 'Noch keine eigene Produktseite – Planungsstand.';
+
+/** Eigene Produktseite = kein Wartelisten-Link (AP-03 Planungsstand vs. #2604 Warteliste). */
+export function hasOwnProductPage(p: V3Product): boolean {
+  return !p.href.startsWith('/warteliste');
+}
 
 /**
  * AI Receptionist: führendes Produkt (AGENTS.md K4, Owner-Entscheidung 18.11.2026),
@@ -208,7 +333,7 @@ export function faqs(): Array<{ q: string; a: string }> {
   return [
     {
       q: 'Brauche ich für den Website-Scan ein Konto?',
-      a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und erhalten das Ergebnis direkt.',
+      a: 'Nein. Sie geben Ihre Website-Adresse und Ihre E-Mail-Adresse ein und sehen das Ergebnis direkt danach auf der Seite.',
     },
     // Preisfrage nur, solange Preispakete öffentlich gezeigt werden (Owner 03.12.2026).
     ...(PUBLIC_PRICING_VISIBLE
@@ -231,12 +356,22 @@ export function faqs(): Array<{ q: string; a: string }> {
 export const COMPANY_LINE = `© ${new Date().getFullYear()} ${COMPANY.companyName} · ${COMPANY.headquartersAddress.city}`;
 
 export const LEGAL_LINKS: ReadonlyArray<{ to: string; label: string }> = [
-  { to: '/impressum', label: 'Impressum' },
-  { to: '/datenschutz', label: 'Datenschutz' },
-  { to: '/agb', label: 'AGB' },
-  { to: '/avv', label: 'AVV' },
-  { to: '/widerruf', label: 'Widerruf' },
+  { to: '/legal/impressum', label: 'Impressum' },
+  { to: '/legal/privacy', label: 'Datenschutz' },
+  { to: '/legal/terms', label: 'AGB' },
+  { to: '/legal/avv', label: 'AVV' },
+  { to: '/legal/widerruf', label: 'Widerruf' },
   { to: '/legal/sub-processors', label: 'Unterauftragsverarbeiter' },
-  { to: '/sicherheit', label: 'Sicherheit' },
-  { to: '/kontakt', label: 'Kontakt' },
+  { to: '/security', label: 'Sicherheit' },
+  { to: '/contact-sales', label: 'Kontakt' },
 ];
+
+/** Einstieg ohne Website: Anmeldung, danach direkt ins Dashboard. */
+export const LOGIN_TO_DASHBOARD_HREF = `/welcome?next=${encodeURIComponent('/app/dashboard')}&source=${SOURCE}-login`;
+
+/** Beschriftung des Produkt-Links je nach Ziel (Produktseite, Warteliste, Doku). */
+export function productCtaLabel(p: V3Product): string {
+  if (p.href.startsWith('/warteliste')) return 'Auf die Warteliste';
+  if (p.href.startsWith('/api-docs')) return 'Zur Entwicklerdoku';
+  return 'Produktseite ansehen';
+}

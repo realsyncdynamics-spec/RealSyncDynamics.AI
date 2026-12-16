@@ -1,6 +1,11 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { jwtDecode } from 'https://esm.sh/jwt-decode@4.0.0'
+import { requireAuthAndTenant } from '../_shared/auth.ts'
+
+// Sicherheitsbefund H1 (29.11.2026): Die Function las das JWT nur mit
+// jwtDecode aus und übernahm tenant_id ungeprüft aus dem Body. Jetzt prüft
+// requireAuthAndTenant den Login und die Mitgliedschaft im Zielmandanten,
+// bevor der Service-Role-Client irgendetwas liest oder schreibt.
+const TRAINING_ROLES = ['owner', 'admin', 'editor']
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,28 +25,18 @@ serve(async (req: Request) => {
   }
 
   try {
-    const auth = req.headers.get('Authorization')
-    if (!auth) throw new Error('Missing authorization header')
-
-    const token = auth.replace('Bearer ', '')
-    const decoded = jwtDecode(token) as { sub: string; user_metadata?: { tenant_id?: string } }
-    const userId = decoded.sub
-    const tenantId = decoded.user_metadata?.tenant_id
-
-    if (!tenantId) throw new Error('Tenant ID not found in token')
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') || '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '',
-    )
-
     const body = await req.json() as TrainingRequest
+
+    const ctx = await requireAuthAndTenant(req, body.tenant_id, TRAINING_ROLES)
+    if (ctx instanceof Response) return ctx
+    const tenantId = ctx.tenantId
+    const supabase = ctx.admin
 
     // Get training data
     const { data: metrics, error: metricsError } = await supabase
       .from('marketing_metrics')
       .select('*')
-      .eq('tenant_id', body.tenant_id)
+      .eq('tenant_id', tenantId)
       .gte('period_start', new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString())
       .order('period_start', { ascending: true })
 
@@ -75,7 +70,7 @@ serve(async (req: Request) => {
     const existingModel = await supabase
       .from('seo_forecast_models')
       .select('*')
-      .eq('tenant_id', body.tenant_id)
+      .eq('tenant_id', tenantId)
       .eq('model_type', body.model_type)
       .single()
 
@@ -110,7 +105,7 @@ serve(async (req: Request) => {
       const { error: insertError } = await supabase
         .from('seo_forecast_models')
         .insert({
-          tenant_id: body.tenant_id,
+          tenant_id: tenantId,
           model_type: body.model_type,
           model_name: `${body.model_type}_v1_${new Date().toISOString().split('T')[0]}`,
           algorithm: 'exponential_smoothing',
@@ -132,7 +127,7 @@ serve(async (req: Request) => {
       .from('seo_forecast_predictions')
       .insert(
         predictions.map(p => ({
-          tenant_id: body.tenant_id,
+          tenant_id: tenantId,
           forecast_model_id: existingModel.data?.id || null,
           prediction_type: body.model_type === 'churn_prediction' ? 'churn_risk' : body.model_type,
           prediction_date: p.date,

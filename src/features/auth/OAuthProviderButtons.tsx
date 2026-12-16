@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
+import { prepareDashboardPreviewCallback } from '../../lib/dashboardPreviewAuth';
 
 /**
  * OAuthProviderButtons — wiederverwendbare Auth-Provider-Buttons fuer
@@ -179,7 +180,7 @@ export function OAuthProviderButtons({
       // — wenn redirectAfterAuthTo gesetzt, hat es Vorrang, sonst aktuelle URL.
       const target =
         redirectAfterAuthTo && redirectAfterAuthTo.startsWith('/')
-          ? `${window.location.origin}${redirectAfterAuthTo}`
+          ? `${window.location.origin}${prepareDashboardPreviewCallback(redirectAfterAuthTo)}`
           : window.location.href;
 
       const { error: oauthErr } = await sb.auth.signInWithOAuth({

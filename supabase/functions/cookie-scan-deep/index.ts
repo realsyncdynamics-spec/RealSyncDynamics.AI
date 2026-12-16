@@ -15,8 +15,15 @@
  * Response: DeepScanResult
  */
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse } from '../_shared/gateway.ts';
+import { requireAuthAndTenant } from '../_shared/auth.ts';
+
+// Sicherheitsbefund N1 (29.11.2026): Der Scan ist bewusst öffentlich
+// (verify_jwt = false). Mit tenant_id im Body wurde das Ergebnis aber ohne
+// jede Prüfung per Service-Role in gdpr_audits des genannten Mandanten
+// geschrieben. Speichern gibt es jetzt nur noch für angemeldete Mitglieder
+// des Zielmandanten mit Schreibrolle; die Prüfung läuft VOR dem Scan.
+const PERSIST_ROLES = ['owner', 'admin', 'editor', 'dpo'];
 
 // ---------------------------------------------------------------------------
 // Types
@@ -347,6 +354,12 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = (await req.json()) as DeepScanRequest;
+
+    let persistClient: Awaited<ReturnType<typeof requireAuthAndTenant>> | null = null;
+    if (body.tenant_id) {
+      persistClient = await requireAuthAndTenant(req, body.tenant_id, PERSIST_ROLES);
+      if (persistClient instanceof Response) return persistClient;
+    }
     const rawUrl = body.url?.trim();
     const scanDepth = body.scan_depth ?? 1;
 
@@ -425,14 +438,10 @@ Deno.serve(async (req: Request) => {
       timestamp: new Date().toISOString(),
     };
 
-    // Persist to gdpr_audits if tenant_id provided
-    if (body.tenant_id) {
-      const supabase = createClient(
-        Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-      );
-      await supabase.from('gdpr_audits').insert({
-        tenant_id: body.tenant_id,
+    // Persist to gdpr_audits only for verified members (see N1 above)
+    if (persistClient && !(persistClient instanceof Response)) {
+      await persistClient.admin.from('gdpr_audits').insert({
+        tenant_id: persistClient.tenantId,
         url: targetUrl,
         scan_type: 'deep',
         risk_score: riskScore,

@@ -9,6 +9,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { requireCronKey } from '../_shared/cronKey.ts';
+import { isUnassessableAudit } from '../_shared/scan-coverage.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse } from '../_shared/gateway.ts';
 
 const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
@@ -28,7 +29,8 @@ interface RecheckResult {
   audit_id?: string;
   score?: number;
   severity?: string;
-  issues?: { severity: string }[];
+  issues?: { id?: string; severity: string }[];
+  fetched_status?: number | null;
   error?: { code: string; message: string };
 }
 
@@ -100,6 +102,22 @@ Deno.serve(async (req) => {
       if (!result.ok || result.score === undefined || !result.audit_id) {
         await markRetry(admin, sub.id, `audit returned not-ok: ${result.error?.code}`);
         processed.push({ id: sub.id, status: 'audit-not-ok' });
+        continue;
+      }
+
+      // Nicht auswertbar (Seite nicht geladen, Fehlerseite, nur JS-Geruest):
+      // Der Score ist dann kein Ergebnis und darf weder den Basiswert
+      // ueberschreiben noch einen Drift-Alarm ausloesen. Normaler Rhythmus
+      // statt Tages-Retry — ein SPA-Geruest bleibt sonst dauerhaft im Retry.
+      if (isUnassessableAudit(result)) {
+        await admin
+          .from('audit_recheck_subscriptions')
+          .update({
+            last_run_at: new Date().toISOString(),
+            next_run_at: new Date(Date.now() + RECHECK_INTERVAL_DAYS * 86400_000).toISOString(),
+          })
+          .eq('id', sub.id);
+        processed.push({ id: sub.id, status: 'not-assessable' });
         continue;
       }
 

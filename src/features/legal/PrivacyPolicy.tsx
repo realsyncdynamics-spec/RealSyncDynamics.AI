@@ -76,6 +76,7 @@ export function PrivacyPolicy() {
             <li><strong>Zahlungsdaten:</strong> über Stripe; wir speichern Customer-ID und Subscription-Status — keine Karten-/IBAN-Daten.</li>
             <li><strong>Technische Daten:</strong> IP-Adresse (kurzzeitig in Server-Logs), User-Agent, Login-Zeitpunkt.</li>
             <li id="governance-scan"><strong>Kostenloser Governance-Scan (ohne Konto):</strong> Website-Domain, geschäftliche E-Mail-Adresse, optional Unternehmensname, das Scan-Ergebnis zur Domain sowie ein Hash der IP-Adresse (Missbrauchs- und Mengenbegrenzung). Wir speichern diese Angaben, sobald Sie den Scan starten, um den Scan durchzuführen, Ihnen Ergebnis und Bericht zuzuordnen und ein späteres Konto damit zu verknüpfen. Den Bericht versenden wir über Resend (siehe Sub-Prozessoren).</li>
+            <li id="anfrage-3d-vorlagen"><strong>Anfrageformular der 3D-Landingpage-Vorlagen (landingpages.realsyncdynamicsai.de):</strong> Name, E-Mail-Adresse, gewählte Vorlage und Ihre Nachricht. Wir nutzen diese Angaben nur, um Ihre Anfrage zu bearbeiten und Ihnen zu antworten. Die Seite und das Formular betreibt Netlify für uns (siehe Empfänger). Wir löschen die Angaben, sobald die Anfrage erledigt ist und keine gesetzliche Aufbewahrungspflicht besteht.</li>
             <li><strong>Follow-up-E-Mails nach dem Scan:</strong> nur, wenn Sie die optionale Checkbox setzen <em>und</em> die Einwilligung über den Link in unserer Bestätigungs-E-Mail bestätigen (Double-Opt-in). Wir speichern Zeitpunkt und Textfassung der Einwilligung als Nachweis.</li>
           </ul>
         </Section>
@@ -99,7 +100,8 @@ export function PrivacyPolicy() {
             Wesentliche Empfänger: Cloudflare (Auslieferung der Website, globales
             Edge-Netz, mit EU-DPA + SCCs), Supabase (Frankfurt), Anthropic / Google /
             OpenAI (USA, mit EU-DPA + SCCs nach Art. 46 DSGVO), Stripe (Irland),
-            Hostinger (Deutschland).
+            Hostinger (Deutschland), Netlify (USA, Hosting der Vorlagen-Seite
+            landingpages.realsyncdynamicsai.de und ihres Anfrageformulars).
           </p>
         </Section>
 

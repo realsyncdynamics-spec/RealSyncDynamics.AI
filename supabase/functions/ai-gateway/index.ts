@@ -33,7 +33,8 @@
 // functions in `_shared/aiGateway/openaiCompat.ts`.
 // 2026-09-18: gezieltes Production-Redeploy (siteos + ai-gateway), nicht die Flotte.
 
-import { createServerGatewayFromEnv, resolveLocalProvider } from '../_shared/aiGateway/serverFromEnv.ts';
+import { createImageProviderFromEnv, createServerGatewayFromEnv, parsePrimaryProvider, resolveLocalProvider } from '../_shared/aiGateway/serverFromEnv.ts';
+import { IMAGE_MODEL_PROFILE, type ImageProviderLike } from '../_shared/aiGateway/imageGeneration.ts';
 import { guardedDecide, parseEnforcementMode, parsePdpTimeoutMs } from '../_shared/aiGateway/pdpGuard.ts';
 import type { WindowState } from '../_shared/aiGateway/rateLimit.ts';
 import { jsonError } from '../_shared/gateway.ts';
@@ -55,6 +56,8 @@ import {
   type ProviderTarget,
   type UsageBooking,
 } from './handler.ts';
+import { createGatewayQuotaReservation } from './quota.ts';
+import { readAgentKillSwitch, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 // Per-instance rate-limit windows (pro Edge-Isolate, verfallen beim
 // Cold-Start). Schlüssel seit der P0-Härtung: Nutzer/Tenant/interner
@@ -140,9 +143,18 @@ async function pdpCheck(ctx: PdpContext): Promise<Response | DecisionResult | nu
 // lokalen Slot (allowCloudFallback=false), also antwortet lm_studio oder
 // ollama. Die Region ist nur belegt, wenn der Betreiber sie setzt
 // (AI_GATEWAY_LOCAL_REGION=eu) — sonst `unverified`, kein EU-Default.
-function providerTarget(): ProviderTarget {
+//
+// Gateway v2: AI_GATEWAY_PROVIDER=nebius belegt den Slot mit Nebius Token
+// Factory. Nebius ist extern → Evidence führt es als `cloud` (CLOUD_PROVIDERS),
+// unabhängig von AI_GATEWAY_LOCAL_REGION. Ohne den Schalter: unverändert.
+const PRIMARY_PROVIDER = parsePrimaryProvider(Deno.env.get('AI_GATEWAY_PROVIDER'));
+
+function providerTarget(modelProfile?: string): ProviderTarget {
+  // Bildgenerierung (M6) läuft immer über Nebius (externer Anbieter, cloud) —
+  // PDP und Prüfpfad sehen das vor dem Aufruf.
+  if (modelProfile === IMAGE_MODEL_PROFILE) return { provider: 'nebius', localRegion: null };
   return {
-    provider: resolveLocalProvider(),
+    provider: PRIMARY_PROVIDER ?? resolveLocalProvider(),
     localRegion: Deno.env.get('AI_GATEWAY_LOCAL_REGION') ?? null,
   };
 }
@@ -164,12 +176,19 @@ async function gateBuilder(admin: any, tenantId: string): Promise<Response | nul
   }
 }
 
+async function buildImageProvider(): Promise<ImageProviderLike | Response> {
+  const built = await createImageProviderFromEnv();
+  if (!built.ok) return jsonError(built.status, built.code, built.message);
+  return built.provider;
+}
+
 async function buildGateway(): Promise<GatewayLike | Response> {
   const built = await createServerGatewayFromEnv({
     // Fest false für ALLE Pfade: kein automatischer Wechsel zu Anthropic/
     // OpenAI. Cloud-Keys werden gar nicht erst gelesen.
     allowCloudFallback: false,
     requireLmStudio: true,
+    primaryProvider: PRIMARY_PROVIDER,
   });
   if (!built.ok) return jsonError(built.status, built.code, built.message);
   return built.gateway as unknown as GatewayLike;
@@ -187,7 +206,10 @@ async function anonAuditLog(): Promise<AnonAuditLog | null> {
 }
 
 // Verbrauch je Mandant (#1646): dieselben Schlüssel wie _shared/ai.ts.
-// Nur Buchung, keine Kontingentsperre — die bleibt ein eigener Schritt.
+// Seit D2 bucht für Aufrufe MIT Reservierung ai_quota_settle (siehe unten);
+// der Handler ruft recordUsage dann nicht. Diese Buchung bleibt nur als
+// Rückfall für Aufrufe ohne Reservierung (heute keine: jeder Aufruf mit
+// Mandant reserviert).
 async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   const admin = await getPdpAdmin();
   if (!admin) throw new Error('usage admin client not configured');
@@ -201,6 +223,26 @@ async function recordGatewayUsage(b: UsageBooking): Promise<void> {
   };
   await recordUsage(admin, b.tenantId, 'limit.ai_calls_monthly', 1, meta);
   if (b.tokens > 0) await recordUsage(admin, b.tenantId, 'limit.ai_tokens_monthly', b.tokens, meta);
+}
+
+// Kontingent-Reservierung je Mandant (M1 CP-01, Entscheidung D2), Logik in
+// ./quota.ts (vitest-geprüft), atomar in der DB
+// (20261205120000_ai_quota_reservations.sql): reserve VOR dem Provider,
+// settle nach Erfolg, release bei Fehler. Regel wie _shared/quotaRule.ts
+// (fehlender Plan-Schlüssel = keine Planprüfung, globale hard_limit greift;
+// -1 unbegrenzt; 0 kein Kontingent). Überschritten → 402 QUOTA_EXCEEDED,
+// Request-ID belegt → 409, DB-/Konfigurationsfehler oder fehlender Admin-
+// Client → 503 QUOTA_CHECK_UNAVAILABLE (fail-closed).
+// VORAUSSETZUNG: Die Migration muss VOR dieser Function bereitgestellt sein —
+// ohne die RPCs lehnt der Gateway jeden Aufruf mit Mandant mit 503 ab.
+// Die Token-Reservierung ist eine Schätzung; siehe quota.ts „Grenzen".
+const gatewayQuota = createGatewayQuotaReservation({ getAdmin: getPdpAdmin });
+
+// Not-Aus je Mandant (M1 CP-02): agent_configuration.enabled = false sperrt
+// alle KI-Aufrufe des Mandanten. Frisch pro Aufruf gelesen (kein Cache);
+// fehlender Admin-Client oder Lesefehler → wirft → 503 (fail-closed).
+async function checkGatewayKillSwitch(tenantId: string): Promise<KillSwitchState> {
+  return await readAgentKillSwitch(await getPdpAdmin(), tenantId);
 }
 
 // Evidence pro KI-Call (WP9 / M3, MP-0 fail-closed): append-only Einträge in
@@ -217,10 +259,15 @@ Deno.serve(createAiGatewayHandler({
   requireAuthAndTenant,
   gateBuilder,
   buildGateway,
+  buildImageProvider,
   pdpCheck,
   providerTarget,
   anonAuditLog,
   recordUsage: recordGatewayUsage,
+  checkKillSwitch: checkGatewayKillSwitch,
+  checkQuota: gatewayQuota.checkQuota,
+  settleQuota: gatewayQuota.settleQuota,
+  releaseQuota: gatewayQuota.releaseQuota,
   recordEvidence: recordGatewayEvidence,
   minuteWindows: MINUTE_WINDOWS,
   hourWindows: HOUR_WINDOWS,

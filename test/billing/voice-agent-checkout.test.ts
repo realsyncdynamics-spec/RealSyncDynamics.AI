@@ -1,12 +1,12 @@
 /**
- * Eigenständiges Voice-Agent-Abo: Kauf (checkout-voice-agent) und
+ * Eigenständiges Voice-Agent-Abo: Kauf (stripe-checkout/voice-agent) und
  * Freischaltung (stripe-webhook → entitlement_grants, source voice_subscription).
  *
  * Geprüft wird vor allem, was schiefgehen darf, ohne dass es jemand merkt:
  * ein Voice-Abo im Plan-Sync (ersetzt das Haupt-Abo, widerruft Add-ons),
  * ein Kauf ohne bestätigtes Minutenkontingent, ein abweichender Stripe-Betrag.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,6 +19,7 @@ import {
   voiceOfferIdForPrice,
   voicePriceEnvName,
   voiceProductSentinel,
+  isVoiceAgentCheckoutPath,
 } from '../../supabase/functions/_shared/voice-agent-checkout';
 import {
   isStandaloneVoiceOfferReleased,
@@ -38,16 +39,29 @@ const released: StandaloneVoiceOffer = {
 const monthly = { active: true, currency: 'eur', unit_amount: 8900, recurring: { interval: 'month', interval_count: 1 } };
 
 describe('Voice-Angebote in der Pricing-SSoT', () => {
-  it('Beträge unverändert (89 / 199 / 349 €), K5-Zielwerte eingetragen, nichts freigegeben', () => {
+  it('Beträge unverändert (89 / 199 / 349 €), Founder-Werte 13.12.2026 (300 / 1.000 / 1.200 Min., keine Zusatzminuten), Leistungsumfang gesetzt', () => {
     expect(VOICE_STANDALONE_OFFERS.map((o) => [o.id, o.monthlyEur])).toEqual([
       ['starter', 89], ['professional', 199], ['kanzlei_praxis', 349],
     ]);
     expect(VOICE_STANDALONE_OFFERS.map((o) => [o.id, o.monthlyMinutes, o.extraMinuteEur])).toEqual([
-      ['starter', 500, 0.19], ['professional', 1200, 0.17], ['kanzlei_praxis', 2500, 0.16],
+      ['starter', 300, null], ['professional', 1000, null], ['kanzlei_praxis', 1200, null],
     ]);
     for (const o of VOICE_STANDALONE_OFFERS) {
-      expect(o.bullets).toEqual([]);
-      expect(isStandaloneVoiceOfferReleased(o)).toBe(false);
+      expect(o.bullets.length).toBeGreaterThan(0);
+      expect(isStandaloneVoiceOfferReleased(o)).toBe(true);
+      // erste Zeile nennt das Kontingent, keine Zusatzminuten
+      expect(o.bullets[0]).toContain(`${o.monthlyMinutes!.toLocaleString('de-DE')} Gesprächsminuten`);
+      expect(o.bullets[0]).toContain('ohne Zusatzminuten');
+      // keine verbindliche Buchung versprechen (Kalender nicht angebunden)
+      expect(o.bullets.join(' ')).toContain('keine verbindliche Terminbuchung');
+      expect(o.bullets.join(' ')).not.toMatch(/Google|Outlook|Kalender|SLA|garantiert|DSGVO-konform/i);
+    }
+    // Kanäle laut tarife.json: Starter nur Web, die anderen mit Telefonie-Option
+    expect(standaloneVoiceOfferById('starter')!.bullets.join(' ')).toContain('ohne Telefonie');
+    for (const id of ['professional', 'kanzlei_praxis']) {
+      const b = standaloneVoiceOfferById(id)!.bullets.join(' ');
+      expect(b).toContain('Telefonie-Option');
+      expect(b).toContain('Verbindungsentgelte des Telefonie-Anbieters sind nicht enthalten');
     }
   });
 
@@ -59,7 +73,7 @@ describe('Voice-Angebote in der Pricing-SSoT', () => {
   });
 });
 
-describe('checkout-voice-agent — Regeln', () => {
+describe('stripe-checkout/voice-agent — Regeln', () => {
   it('Server-Schalter nur bei exakt "true"', () => {
     expect(isVoiceCheckoutEnabled('true')).toBe(true);
     for (const v of [undefined, null, '', 'TRUE', '1', 'yes', ' true']) expect(isVoiceCheckoutEnabled(v as string)).toBe(false);
@@ -68,7 +82,9 @@ describe('checkout-voice-agent — Regeln', () => {
   it('lehnt unbekannte und nicht freigegebene Angebote ab', () => {
     expect(resolveVoiceOfferForCheckout('enterprise')).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
     expect(resolveVoiceOfferForCheckout(42)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
-    expect(resolveVoiceOfferForCheckout('starter')).toEqual({ ok: false, code: 'OFFER_NOT_RELEASED' });
+    // Mit Leistungsumfang ist kein Voice-Paket mehr unfreigegeben; die Regel
+    // selbst prüft der Test „freigegeben erst mit Minuten > 0 …“.
+    expect(resolveVoiceOfferForCheckout('starter')).toMatchObject({ ok: true });
   });
 
   it('Stripe-Price muss aktiv, EUR, monatlich und betragsgleich sein', () => {
@@ -104,7 +120,7 @@ describe('checkout-voice-agent — Regeln', () => {
   });
 
   it('Edge Function: Schalter zuerst, Rolle owner/admin, kein Price aus dem Body', () => {
-    const src = read('supabase/functions/checkout-voice-agent/index.ts');
+    const src = read('supabase/functions/stripe-checkout/voice-agent.ts');
     expect(src.indexOf("isVoiceCheckoutEnabled(Deno.env.get('VOICE_CHECKOUT_ENABLED'))"))
       .toBeLessThan(src.indexOf("req.headers.get('Authorization')"));
     expect(src).toMatch(/membership\.role !== 'owner' && membership\.role !== 'admin'/);
@@ -167,8 +183,31 @@ describe('Migration 20261118120000', () => {
     for (const o of VOICE_STANDALONE_OFFERS) expect(sql).toContain(`'${voiceProductSentinel(o.id)}'`);
   });
 
-  it('setzt kein Minutenkontingent (kommt mit der Freigabe)', () => {
+  it('setzt kein Minutenkontingent (kommt mit 20261213160000)', () => {
     expect(sql).not.toContain("'limit.bot_voice_minutes_monthly'");
+  });
+});
+
+describe('Migration 20261213160000 (Minutenkontingent)', () => {
+  const sql = read('supabase/migrations/20261213160000_voice_standalone_minutes.sql');
+  const rb = read('supabase/rollback/20261213160000_voice_standalone_minutes.sql');
+
+  it('setzt je Paket genau die Minuten aus VOICE_STANDALONE_OFFERS', () => {
+    expect(sql).toContain("'limit.bot_voice_minutes_monthly'");
+    for (const o of VOICE_STANDALONE_OFFERS) {
+      expect(sql).toMatch(new RegExp(`'${voiceProductSentinel(o.id)}',\\s+${o.monthlyMinutes}\\)`));
+    }
+  });
+
+  it('additiv und idempotent', () => {
+    expect(sql).toContain('ON CONFLICT (product_id, entitlement_id) DO NOTHING');
+    expect(sql).not.toMatch(/\b(DROP|DELETE|TRUNCATE|UPDATE|ALTER)\b/i);
+  });
+
+  it('Rollback entfernt nur den Minutenwert der drei Voice-Produkte', () => {
+    expect(rb).toContain('NICHT OHNE FREIGABE');
+    expect(rb).toContain("e.key = 'limit.bot_voice_minutes_monthly'");
+    for (const o of VOICE_STANDALONE_OFFERS) expect(rb).toContain(`'${voiceProductSentinel(o.id)}'`);
   });
 });
 
@@ -179,11 +218,28 @@ describe('Oberfläche', () => {
     expect(canOfferVoiceCheckout(released, true, true)).toBe(true);
     expect(canOfferVoiceCheckout(released, false, true)).toBe(false);
     expect(canOfferVoiceCheckout(released, true, false)).toBe(false);
-    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('starter')!, true, true)).toBe(false);
+    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('starter')!, true, true)).toBe(true);
+    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('starter')!, false, true)).toBe(false);
+    expect(canOfferVoiceCheckout({ ...released, bullets: [] }, true, true)).toBe(false);
   });
 
-  it('checkout-voice-agent ist als noch nicht deployt eingetragen', () => {
-    expect(UNBACKED_CALLERS.map((c) => c.slug)).toContain('checkout-voice-agent');
+  it('Voice-Checkout läuft als Unterpfad von stripe-checkout (kein eigener Slot)', () => {
+    expect(UNBACKED_CALLERS.map((c) => c.slug)).not.toContain('checkout-voice-agent');
+    expect(existsSync(resolve(root, 'supabase/functions/checkout-voice-agent'))).toBe(false);
+    expect(read('src/features/billing/checkout.ts')).toContain("functions.invoke('stripe-checkout/voice-agent'");
+    const index = read('supabase/functions/stripe-checkout/index.ts');
+    // Weiche vor jeder Logik des Haupt-Checkouts (Body, Plan-Key, Stripe)
+    const route = index.indexOf('isVoiceAgentCheckoutPath(new URL(req.url).pathname)');
+    expect(route).toBeGreaterThan(-1);
+    expect(route).toBeLessThan(index.indexOf("getSecret('STRIPE_SECRET_KEY'"));
+  });
+
+  it('Pfad-Erkennung nur für genau stripe-checkout/voice-agent', () => {
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout/voice-agent')).toBe(true);
+    expect(isVoiceAgentCheckoutPath('/stripe-checkout/voice-agent/')).toBe(true);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout')).toBe(false);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout/voice-agent-x')).toBe(false);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/other/voice-agent')).toBe(false);
   });
 
   it('Route, noindex und Zustimmung zum Widerrufsrecht', () => {

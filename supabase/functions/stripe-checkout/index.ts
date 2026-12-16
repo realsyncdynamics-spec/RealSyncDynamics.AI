@@ -36,6 +36,8 @@ import {
   isValidTenantId,
 } from './customer.ts';
 import { checkStripePrice, stripeEnvironmentFromKey } from './price-match.ts';
+import { handleVoiceAgentCheckout } from './voice-agent.ts';
+import { isVoiceAgentCheckoutPath } from '../_shared/voice-agent-checkout.ts';
 
 // COMMERCIAL-SSOT: temporary production hotfix.
 // Canonical source migration tracked in Phase 2.
@@ -69,6 +71,16 @@ async function getSecret(envVar: string, vaultName: string): Promise<string | nu
 }
 
 Deno.serve(async (req) => {
+  // Voice-Agent-Abo als Unterpfad, weil kein neuer Function-Slot möglich ist
+  // (Free-Plan). Eigene Regeln und eigener Schalter in ./voice-agent.ts.
+  if (isVoiceAgentCheckoutPath(new URL(req.url).pathname)) {
+    try {
+      return await handleVoiceAgentCheckout(req);
+    } catch (e) {
+      console.error('[stripe-checkout/voice-agent] unhandled error', (e as Error)?.message ?? 'unknown');
+      return jsonError(500, 'INTERNAL', 'request failed');
+    }
+  }
   const preflight = handleOptions(req); if (preflight) return preflight;
   if (req.method !== 'POST')   return jsonError(405, 'BAD_REQUEST', 'POST only');
 

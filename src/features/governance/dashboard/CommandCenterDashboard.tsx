@@ -38,6 +38,7 @@ import { RuntimeEventsFeed } from './RuntimeEventsFeed';
 import { CustomerStartPanel } from './CustomerStartPanel';
 import { AgentComposer } from './AgentComposer';
 import { computeStartPanel } from './startPanelModel';
+import { VoiceAgentOnboarding } from '../../dashboard/voice-onboarding/VoiceAgentOnboarding';
 import { UnifiedEinklangWorkspace } from '../../unified-dashboard/UnifiedEinklangWorkspace';
 import './sample-workspace.css';
 
@@ -179,6 +180,7 @@ export function CommandCenterDashboard() {
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
+      <VoiceAgentOnboarding />
       <AgentComposer />
       {activeTenantId && (
         <div className="mx-4 sm:mx-6 my-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

@@ -1,0 +1,96 @@
+name: Supply Chain (Audit + SBOM)
+
+# Produkthaftung ab 09.12.2026: Sicherheitslücken in Abhängigkeiten müssen
+# sichtbar sein, und je Stand muss belegbar sein, welche Pakete drin waren.
+#
+# - `npm audit` gegen das Lockfile (kein Install, keine Skripte)
+# - CycloneDX-SBOM per `npm sbom` (npm >= 10.1, keine Fremd-Action)
+#
+# Bewusst NICHT blockierend: Am 07.12.2026 meldet `npm audit --omit=dev`
+# 2 kritische und 10 hohe Befunde (alle mit Fix). Ein harter Gate würde jeden
+# PR rot machen. Ob und ab wann der Lauf bei `critical` fehlschlägt, ist eine
+# Einzel-Freigabe (docs/release/produkthaftung-release-prozess.md, Abschnitt 3).
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'apps/*/package.json'
+      - 'apps/*/package-lock.json'
+      - '.github/workflows/supply-chain.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'apps/*/package.json'
+      - 'apps/*/package-lock.json'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit-sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: npm audit (Lockfile, ohne Install)
+        run: |
+          set -uo pipefail
+          mkdir -p supply-chain
+          summary() { echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
+          summary "## npm audit"
+          summary ""
+          summary "| Lockfile | Umfang | critical | high | moderate | low |"
+          summary "|---|---|---|---|---|---|"
+          critical_total=0
+          for dir in . apps/agent-runtime apps/mcp-server; do
+            [ -f "$dir/package-lock.json" ] || continue
+            for scope in prod all; do
+              name="$(echo "$dir" | tr '/.' '__')-$scope"
+              flag=""; [ "$scope" = prod ] && flag="--omit=dev"
+              (cd "$dir" && npm audit --package-lock-only $flag --json) > "supply-chain/audit-$name.json" 2>/dev/null || true
+              read -r c h m l < <(node -e '
+                const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+                const v = (j.metadata && j.metadata.vulnerabilities) || {};
+                console.log([v.critical|0, v.high|0, v.moderate|0, v.low|0].join(" "));
+              ' "supply-chain/audit-$name.json" 2>/dev/null || echo "? ? ? ?")
+              summary "| \`$dir\` | $scope | $c | $h | $m | $l |"
+              if [ "$scope" = prod ] && [ "$c" != "?" ] && [ "$c" -gt 0 ]; then
+                critical_total=$((critical_total + c))
+              fi
+            done
+          done
+          if [ "$critical_total" -gt 0 ]; then
+            echo "::warning::npm audit: $critical_total kritische Befunde in Produktionsabhängigkeiten (nicht blockierend, siehe Summary)."
+          fi
+
+      - name: SBOM (CycloneDX)
+        run: |
+          set -euo pipefail
+          # --omit=optional: plattformspezifische optionale Pakete (z. B.
+          # @tailwindcss/oxide-wasm32-wasi) fehlen im Lockfile-Baum und lassen
+          # `npm sbom` sonst mit ESBOMPROBLEMS abbrechen.
+          npm sbom --package-lock-only --omit=optional --sbom-format cyclonedx > supply-chain/sbom.cdx.json
+          components="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("supply-chain/sbom.cdx.json","utf8")).components.length)')"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "SBOM: $components Komponenten, sha256 \`$(sha256sum supply-chain/sbom.cdx.json | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: supply-chain-${{ github.sha }}
+          path: supply-chain/
+          retention-days: 90

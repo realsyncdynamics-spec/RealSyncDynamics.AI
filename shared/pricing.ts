@@ -3203,3 +3203,13 @@ export function standaloneVoiceOfferById(id: string | null | undefined): Standal
 export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
   return offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
 }
+
+// Individuelle Dienstleistungen auf der Startseite. Keine Stripe-Plan-IDs.
+// Für Hosting und Betreuung ist noch keine Laufzeit festgelegt.
+export const SERVICE_STARTING_PRICES = {
+  websiteEur: 749,
+  careEur: 79,
+  voiceSetupEur: 249,
+  voiceMonthlyEur: 49,
+  voiceIncludedMinutes: 100,
+} as const;

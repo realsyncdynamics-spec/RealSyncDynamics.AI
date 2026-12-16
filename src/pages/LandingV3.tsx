@@ -5,235 +5,95 @@ import { ProductWheel } from '../components/landing/v3/ProductWheel';
 import { LandingInlineScan } from '../components/landing/v3/LandingInlineScan';
 import { AskAiPill } from '../components/AskAiPill';
 import {
-  BETA_OFFER, COMPANY_LINE, FEATURED_INDICES, LEGAL_LINKS, LOGIN_TO_DASHBOARD_HREF, PRODUCTS, SOURCE, TAX_NOTE,
-  faqs, planCards, pricingIntro, productNote, productStatus,
+  COMPANY_LINE, LEGAL_LINKS, LOGIN_TO_DASHBOARD_HREF, PRODUCTS, TAX_NOTE,
+  faqs, planCards, pricingIntro, productNote,
 } from '../components/landing/v3/landingV3Data';
-import { BETA, betaSignupHref } from '../config/beta';
+import { formatPriceEur, SERVICE_STARTING_PRICES as price } from '@/shared/pricing';
 import { PUBLIC_PRICING_VISIBLE } from '../config/public-pricing';
 import '../styles/landing-v3.css';
 
-/**
- * Startseite v3 — öffentliche Startseite unter `/` (seit 17.11.2026).
- * Die frühere Vorschau-Route /design/startseite-v3 leitet auf `/`;
- * Landing v6 bleibt als Rückfall unter /design/landing-v6.
- *
- * Gestaltung und Texte aus dem Claude-Design-Export „RealSync Startseite v3“.
- * Nicht übernommen, weil nicht belegt oder nicht freigegeben:
- *   - Bot „Nora“ mit fest eingetragener Mandanten-/Bot-ID im Browser
- *   - WhatsApp-Link mit privater Nummer
- *   - Browser-Agent (nicht auf main, kein Registry-Eintrag)
- *   - Badges zur Backend-Anbindung (keine Registry-Quelle)
- *   - fest eingetragene Preise und Checkout-Links
- * Preispakete (Abschnitt #preise, Nav-Link, Preisfrage) hängen seit 03.12.2026
- * an `PUBLIC_PRICING_VISIBLE` und sind derzeit ausgeblendet.
- * Status, Preise, Beta, Steuerhinweis und Firma kommen aus den Quellen in
- * landingV3Data.ts.
- *
- * Hero-Bühne seit 19.11.2026: SYNC, das 3D-Maskottchen (SyncHeroStage, Weg 1).
- * Ein Klick im Produktrad (ProductWheel, seit 07.12.2026) lässt SYNC winken. `data-hero-cta` am Hauptbutton
- * blendet den schwebenden Assistent-Button aus, solange der Hero sichtbar ist.
- * Seit 22.11.2026 stellt der Hero SYNC namentlich als KI-Assistenten vor
- * (Kennzeichnung als KI). Kein Hilfe-Versprechen, solange kein Chat angebunden ist.
- *
- * Abschnitt #start: Der Governance Scan läuft inline auf der Startseite
- * (LandingInlineScan, gleicher gdpr-audit-Aufruf wie /audit). /audit bleibt als
- * ausführlicher Ablauf und Rückfall erreichbar.
- */
-
-const AUTO_ADVANCE_MS = 6000;
-
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  } catch {
-    return false;
-  }
-}
-
+// Individuelle Angebote bleiben unabhängig von den buchbaren Plattformpaketen.
 function StatusPill({ label }: { label: string }) {
   return <span className="lv3-pill">{label}</span>;
 }
 
 export function LandingV3() {
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [waveSignal, setWaveSignal] = useState(0);
-
+  const [catalogOpen, setCatalogOpen] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash === '#katalog');
   useEffect(() => {
-    if (paused || prefersReducedMotion() || FEATURED_INDICES.length === 0) return;
-    const id = window.setInterval(() => {
-      setActive((i) => {
-        const pos = FEATURED_INDICES.indexOf(i);
-        const next = pos === -1 ? 0 : (pos + 1) % FEATURED_INDICES.length;
-        return FEATURED_INDICES[next]!;
-      });
-    }, AUTO_ADVANCE_MS);
-    return () => window.clearInterval(id);
-  }, [paused]);
+    const reveal = () => {
+      if (window.location.hash === '#katalog') setCatalogOpen(true);
+    };
+    window.addEventListener('hashchange', reveal);
+    return () => window.removeEventListener('hashchange', reveal);
+  }, []);
 
   const plans = PUBLIC_PRICING_VISIBLE ? planCards() : [];
-  const current = PRODUCTS[active]!;
   const pages = PRODUCTS.find((p) => p.key === 'pages')!;
   const voice = PRODUCTS.find((p) => p.key === 'bots')!;
-  const pagesStatus = productStatus(pages);
-  const voiceStatus = productStatus(voice);
   const voiceNote = productNote(voice);
 
   return (
     <div className="lv3">
-      <a href="#katalog" className="lv3-skip">Zum Inhalt springen</a>
-
-      {BETA_OFFER ? (
-        <p className="lv3-ribbon">
-          <span>{BETA.headline} – bis {BETA.endsLabel}, keine Kreditkarte.</span>{' '}
-          <Link to={betaSignupHref(BETA.testPlan, `${SOURCE}-ribbon`)}>Jetzt kostenlos testen</Link>
-        </p>
-      ) : null}
-
+      <a href="#angebote" className="lv3-skip">Zum Inhalt springen</a>
       <header className="lv3-hero" id="top">
         <nav className="lv3-nav" aria-label="Hauptnavigation">
-          <Link to="/" className="lv3-brand">Sync &amp; AI</Link>
-          <a href="#katalog">Produkte</a>
+          <Link to="/" className="lv3-brand">RealSync Dynamics &amp; AI</Link>
+          <a href="#angebote">Angebote</a>
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
-          <a href="#fragen">Fragen</a>
-          <Link to="/contact-sales">Kontakt</Link>
-          <Link to={LOGIN_TO_DASHBOARD_HREF}>Anmelden</Link>
+          <Link to="/governance-os">Governance OS</Link>
+          <Link to="/kontakt?intent=webdesign">Kontakt</Link>
           <AskAiPill className="lv3-btn lv3-ask" />
-          <a className="lv3-btn lv3-btn--solid" href="#start">Website prüfen</a>
+          <Link className="lv3-btn lv3-btn--solid" to={LOGIN_TO_DASHBOARD_HREF} data-testid="v3-entry-login">Anmelden</Link>
         </nav>
 
         <div className="lv3-hero-grid">
           <div className="lv3-hero-copy">
-            <p className="lv3-eyebrow lv3-sync-intro" data-testid="v3-sync-intro">
-              KI-Werkzeuge für Selbstständige und kleine Unternehmen
-            </p>
             <h1 className="lv3-h1" data-testid="v3-hero-heading">
               <span>Ihre Website.</span>{' '}
               <span className="lv3-h1-2">Ihr KI-Empfang.</span>
             </h1>
-            <p className="lv3-lead">
-              Entwerfen Sie Ihre Unternehmenswebsite, bereiten Sie einen Chat-Assistenten vor
-              oder prüfen Sie Ihre bestehende Seite. Hier finden Sie den passenden Einstieg.
+            <p className="lv3-lead" data-testid="v3-sync-intro">
+              Individuelles Webdesign und Voice-Bots für Ihren Betrieb.
+              Mit Governance OS behalten Sie Datenschutz und KI-Risiken im Blick.
             </p>
             <div className="lv3-actions">
-              <Link className="lv3-btn lv3-btn--solid lv3-btn--lg" to={pages.href} data-hero-cta="landing-v3">
-                Website-Builder ansehen
-              </Link>
-              <a className="lv3-btn lv3-btn--lg" href="#start">Website kostenlos prüfen</a>
+              <Link className="lv3-btn lv3-btn--solid lv3-btn--lg" to="/kontakt?intent=webdesign" data-hero-cta="landing-v3">Website anfragen</Link>
+              <a className="lv3-btn lv3-btn--lg" data-testid="v3-entry-scan" href="#start">Website kostenlos prüfen</a>
             </div>
-            <p className="lv3-hero-note">Ein Konto für Ihre Projekte. Sie entscheiden, womit Sie starten.</p>
           </div>
           <div className="lv3-hero-visual">
-            <SyncHeroStage caption={current.stageCaption} statusLabel="SYNC · KI-Assistent" waveSignal={waveSignal} />
-            <p className="lv3-visual-note">SYNC ist der KI-Assistent von Sync &amp; AI. Sie wählen den nächsten Schritt.</p>
+            <SyncHeroStage caption="" statusLabel="SYNC · KI-Assistent" />
           </div>
         </div>
 
-        <div className="lv3-hero-offers" role="group" aria-label="Das bekommen Sie bei Sync & AI">
+        <div id="angebote" className="lv3-hero-offers" role="group" aria-label="Angebote von RealSync Dynamics & AI">
           <Link to={pages.href} className="lv3-hero-offer" data-testid="v3-hero-pages">
-            <span className="lv3-offer-top"><span className="lv3-meta">01 · SYNC Pages</span>{pagesStatus ? <StatusPill label={pagesStatus.label} /> : null}</span>
-            <strong>Ihre Website als Entwurf.</strong>
-            <span>Ihre Website erhält passende Schriften, fotografische Bildwelten und dezente Bewegung – abgestimmt auf Ihren Betrieb.</span>
+            <strong>Webdesign</strong>
+            <span className="lv3-rate">ab {formatPriceEur(price.websiteEur)}</span>
+            <span>Inklusive Hosting und Bereitstellung.<br />Dauerhafte Betreuung ab {formatPriceEur(price.careEur)}.</span>
             <span className="lv3-offer-link">Website-Builder ansehen <span aria-hidden="true">→</span></span>
           </Link>
           <Link to={voice.href} className="lv3-hero-offer" data-testid="v3-hero-voice">
-            <span className="lv3-offer-top"><span className="lv3-meta">02 · SYNC Voice</span>{voiceStatus ? <StatusPill label={voiceStatus.label} /> : null}</span>
-            <strong>Ihr digitaler Empfang.</strong>
-            <span>Chat-Assistenten konfigurieren und Antworten für Kunden vorbereiten.</span>
-            <span className="lv3-offer-link">Chat &amp; Telefonie ansehen <span aria-hidden="true">→</span></span>
-            {voiceNote ? <span className="lv3-offer-note">{voiceNote}</span> : null}
+            <strong>Voice-Bots</strong>
+            <span className="lv3-rate">ab {formatPriceEur(price.voiceMonthlyEur)} <small>/ Monat</small></span>
+            <span>{price.voiceIncludedMinutes} Gesprächsminuten inklusive. Weitere Tarife je nach Minutenbedarf.</span>
+            <span>Individuelle Einrichtung einmalig ab {formatPriceEur(price.voiceSetupEur)}.</span>
+            {voiceNote && <span className="lv3-offer-note">{voiceNote}</span>}
+            <span className="lv3-offer-link">Voice-Bots entdecken <span aria-hidden="true">→</span></span>
           </Link>
-          <a href="#start" className="lv3-hero-offer" data-testid="v3-hero-check">
-            <span className="lv3-offer-top"><span className="lv3-meta">03 · Website-Check</span><StatusPill label="Kostenlos" /></span>
-            <strong>Konkrete Befunde zu Ihrer Seite.</strong>
-            <span>Öffentliche Website auf Sicherheit und Datenschutz prüfen lassen.</span>
-            <span className="lv3-offer-link">Website-Adresse eingeben <span aria-hidden="true">→</span></span>
-          </a>
+          <Link to="/governance-os" className="lv3-hero-offer" data-testid="v3-hero-check" id="govern">
+            <strong>Governance OS</strong>
+            <span className="lv3-rate">DSGVO &amp; EU AI Act</span>
+            <span>Prüfen Sie Ihre Website, erfassen Sie KI-Systeme und dokumentieren Sie Risiken und Freigaben.</span>
+            <span className="lv3-offer-link">Governance OS entdecken <span aria-hidden="true">→</span></span>
+          </Link>
         </div>
-        <a href="#katalog" className="lv3-scroll-cue">Alle neun Produkte entdecken <span aria-hidden="true">↓</span></a>
+        <p className="lv3-offer-terms">{TAX_NOTE}</p>
       </header>
 
       <main>
-        <section id="katalog" className="lv3-section lv3-wheel-section" aria-labelledby="lv3-katalog-h">
-          <span className="lv3-eyebrow">Neun SYNC-Produkte · ein Dashboard</span>
-          <h2 id="lv3-katalog-h" className="lv3-h2">Wählen Sie ein Produkt.</h2>
-          <p className="lv3-text">
-            Drehen Sie das Rad oder nutzen Sie die Pfeiltasten. Jedes Produkt ist einzeln nutzbar. Alle laufen über ein Konto und ein Dashboard.
-          </p>
-          <ProductWheel
-            active={active}
-            onSelect={(i) => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}
-          />
-          <p className="lv3-text lv3-gallery-links" data-testid="v3-3d-vorlagen">
-            <Link to="/landingpages">3D-Landingpage-Vorlagen ansehen</Link>
-            <span aria-hidden="true"> · </span>
-            <a href="https://landingpages.realsyncdynamicsai.de">Weitere externe Beispiele</a>
-          </p>
-        </section>
-
-        <section id="einstieg" className="lv3-section" aria-labelledby="lv3-entry-h">
-          <span className="lv3-eyebrow">Zwei Wege ins Dashboard</span>
-          <h2 id="lv3-entry-h" className="lv3-h2">So geht es los.</h2>
-          <div className="lv3-cards lv3-entry-cards">
-            <a href="#start" className="lv3-card lv3-entry" data-testid="v3-entry-scan">
-              <span className="lv3-meta">01 · Mit Ihrer Website</span>
-              <strong className="lv3-card-name">Domain prüfen, dann ins Dashboard.</strong>
-              <span>Adresse eingeben, kostenlosen Check durchlaufen und mit den Befunden im Dashboard weiterarbeiten.</span>
-              <span className="lv3-card-cta">Domain prüfen <span aria-hidden="true">→</span></span>
-            </a>
-            <Link to={LOGIN_TO_DASHBOARD_HREF} className="lv3-card lv3-entry" data-testid="v3-entry-login">
-              <span className="lv3-meta">02 · Noch ohne Website</span>
-              <strong className="lv3-card-name">Anmelden und im Dashboard starten.</strong>
-              <span>Konto anlegen oder anmelden. Im Dashboard wählen Sie die Produkte, die Sie nutzen möchten.</span>
-              <span className="lv3-card-cta">Anmelden <span aria-hidden="true">→</span></span>
-            </Link>
-          </div>
-        </section>
-
-        <section id="kundenweg" className="lv3-section lv3-split" aria-labelledby="lv3-kundenweg-h">
-          <div>
-            <span className="lv3-eyebrow">Vom Domain-Scan zur laufenden Übersicht</span>
-            <h2 id="lv3-kundenweg-h" className="lv3-h2">Der Weg in sechs Schritten.</h2>
-            <p className="lv3-text">
-              Die Schritte vier bis sechs sind freiwillig. SYNC Voice lässt sich auch separat öffnen. Bei einer Website-Anpassung entsteht ein neuer Frontend-Entwurf; das bestehende Backend bleibt unverändert.
-            </p>
-          </div>
-          <ol className="lv3-steps" data-testid="v3-customer-journey">
-            {[
-              'Domain eingeben',
-              'Öffentliche Website prüfen',
-              'Befunde, Fehlercodes und Vorschläge ansehen',
-              'Optional einen Frontend-Entwurf anpassen',
-              'Optional einen KI-Bot oder Voice-Agenten ergänzen',
-              'Governance OS für Zuständigkeiten, Freigaben und Nachweise nutzen',
-            ].map((step, i) => (
-              <li key={step}>
-                <span className="lv3-meta">{String(i + 1).padStart(2, '0')}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="lv3-fine">
-            Nach Schritt 3 folgt die Frage: „Was sollen wir für Sie tun?“ Eine erneute Prüfung führt zurück zu Schritt 2. Automatische Dauerüberwachung ist in Vorbereitung.
-          </p>
-        </section>
-
-        <section id="govern" className="lv3-section lv3-split" aria-labelledby="lv3-govern-h">
-          <div>
-            <span className="lv3-eyebrow">Im Hintergrund</span>
-            <h2 id="lv3-govern-h" className="lv3-h2">Die Kontrollschicht läuft mit.</h2>
-            <p className="lv3-text">
-              Berechtigungen, Regeln und Nachweise begleiten die Abläufe. Wer sie selbst steuern möchte, öffnet das{' '}
-              <Link to={`/governance-os?source=${SOURCE}`}>Governance OS</Link>.
-            </p>
-          </div>
-          <ol className="lv3-steps">
-            {['Scan', 'Report', 'Build', 'Automate', 'Govern'].map((s, i) => (
-              <li key={s}><span className="lv3-meta">{String(i + 1).padStart(2, '0')}</span><span>{s}</span></li>
-            ))}
-          </ol>
-        </section>
-
         {PUBLIC_PRICING_VISIBLE ? (
           <section id="preise" className="lv3-section" aria-labelledby="lv3-preise-h">
             <span className="lv3-eyebrow">Pakete</span>
@@ -268,6 +128,20 @@ export function LandingV3() {
           <LandingInlineScan />
         </section>
 
+        <section className="lv3-more">
+          <div className="lv3-gallery-links" data-testid="v3-3d-vorlagen">
+            <Link to="/landingpages">3D-Landingpage-Vorlagen ansehen</Link>
+            <a href="https://landingpages.realsyncdynamicsai.de">Weitere externe Beispiele</a>
+          </div>
+          <a href="#katalog" aria-expanded={catalogOpen} aria-controls="katalog" onClick={() => setCatalogOpen(true)}>
+            Alle neun Produkte entdecken <span aria-hidden="true">↓</span>
+          </a>
+        </section>
+        <section hidden={!catalogOpen} id="katalog" className="lv3-section lv3-wheel-section" aria-labelledby="lv3-katalog-h">
+          <h2 id="lv3-katalog-h" className="lv3-h2">Wählen Sie ein Produkt.</h2>
+          {catalogOpen && <ProductWheel active={active} onSelect={setActive} />}
+          <a href="#angebote" onClick={() => setCatalogOpen(false)}>Übersicht schließen</a>
+        </section>
         <section id="fragen" className="lv3-section lv3-split" aria-labelledby="lv3-fragen-h">
           <div>
             <span className="lv3-eyebrow">Häufige Fragen</span>
@@ -286,7 +160,7 @@ export function LandingV3() {
 
       <footer className="lv3-footer">
         <div className="lv3-footer-row">
-          <span className="lv3-brand">Sync &amp; AI</span>
+          <span className="lv3-brand">RealSync Dynamics &amp; AI</span>
           <nav aria-label="Rechtliches" className="lv3-legal">
             {LEGAL_LINKS.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
             <a href="#top">Nach oben ↑</a>

@@ -83,6 +83,7 @@ describe('Startseite v3 — `/`', () => {
   it('rendert alle neun SYNC-Produkte, Voice als „In Vorbereitung“, Rechtslinks erreichbar', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     expect(screen.getByTestId('v3-hero-heading')).toHaveTextContent('Ihre Website. Ihr KI-Empfang.');
+    fireEvent.click(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' }));
     for (const p of PRODUCTS) {
       fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
       expect(screen.getByTestId(`v3-product-${p.key}`)).toHaveAttribute('aria-selected', 'true');
@@ -108,17 +109,18 @@ describe('Startseite v3 — `/`', () => {
   it('Hauptnavigation führt Voice Agent und Kontakt, Ziele sind echte Routen', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    expect(within(nav).getByRole('link', { name: 'Produkte' })).toHaveAttribute('href', '#katalog');
-    expect(within(nav).getByRole('link', { name: 'Kontakt' })).toHaveAttribute('href', '/contact-sales');
+    expect(within(nav).getByRole('link', { name: 'Angebote' })).toHaveAttribute('href', '#angebote');
+    expect(within(nav).getByRole('link', { name: 'Kontakt' })).toHaveAttribute('href', '/kontakt?intent=webdesign');
     // „KI fragen“ öffnet den öffentlichen Assistenten; Rückfall ist die KI-Bots-Seite.
     expect(within(nav).getByRole('link', { name: 'KI fragen' })).toHaveAttribute('href', '/ki-bots?source=ki-fragen');
     const app = read('src/App.tsx');
     expect(app).toContain('<Route path="/phonebot/start"');
-    expect(app).toContain('<Route path="/contact-sales"');
+    expect(app).toContain('<Route path="/kontakt"');
   });
 
   it('verlinkt die neun SYNC-Produkte direkt und in der vereinbarten Reihenfolge', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' }));
     const tabs = within(screen.getByRole('tablist', { name: 'Produkte' })).getAllByRole('tab');
     expect(tabs).toHaveLength(9);
     expect(PRODUCTS.map((p) => p.href.split('?')[0])).toEqual([
@@ -143,7 +145,8 @@ describe('Startseite v3 — `/`', () => {
     for (const path of new Set(PRODUCTS.map((p) => p.href.split('?')[0]))) {
       expect(app, path).toContain(`<Route path="${path}"`);
     }
-    expect(screen.getByTestId('v3-customer-journey').children).toHaveLength(6);
+    fireEvent.click(screen.getByRole('link', { name: 'Übersicht schließen' }));
+    expect(screen.queryByRole('tablist', { name: 'Produkte' })).toBeNull();
   });
 
   it('übernimmt keine Platzhalter aus dem Export: keine Bot-IDs, keine WhatsApp-Nummer, kein Projekt-Endpunkt, keine festen Preise', () => {
@@ -187,14 +190,14 @@ describe('Startseite v3 — `/`', () => {
   it('Hero erklärt das Angebot und kennzeichnet SYNC als KI-Assistenten', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
     const intro = screen.getByTestId('v3-sync-intro');
-    expect(intro).toHaveTextContent('KI-Werkzeuge für Selbstständige und kleine Unternehmen');
+    expect(intro).toHaveTextContent('Individuelles Webdesign und Voice-Bots');
     expect(intro.textContent ?? '').not.toMatch(/helfe|begleite|unterstütze|berate/i);
     expect(within(screen.getByTestId('v3-sync-stage')).getByText('SYNC · KI-Assistent')).toBeInTheDocument();
   });
 
   it('Hauptbutton im Hero blendet den Assistent-Button aus (data-hero-cta)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    const primary = screen.getAllByRole('link', { name: /^Website-Builder ansehen$/ })
+    const primary = screen.getAllByRole('link', { name: /^Website anfragen$/ })
       .filter((link) => link.hasAttribute('data-hero-cta'));
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveAttribute('data-hero-cta', 'landing-v3');
@@ -202,18 +205,22 @@ describe('Startseite v3 — `/`', () => {
 
   it('zeigt drei konkrete Einstiege mit echten Zielen und Status aus der Registry', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
-    const offers = screen.getByRole('group', { name: 'Das bekommen Sie bei Sync & AI' });
+    const offers = screen.getByRole('group', { name: 'Angebote von RealSync Dynamics & AI' });
     expect(within(offers).getAllByRole('link')).toHaveLength(3);
-    for (const [testId, key] of [['v3-hero-pages', 'pages'], ['v3-hero-voice', 'bots']]) {
-      const product = PRODUCTS.find((p) => p.key === key)!;
-      const offer = screen.getByTestId(testId!);
-      expect(offer).toHaveAttribute('href', product.href);
-      const status = productStatus(product);
-      if (status) expect(offer).toHaveTextContent(status.label);
-    }
-    expect(screen.getByTestId('v3-hero-voice')).toHaveTextContent('Telefonie: In Vorbereitung');
-    expect(screen.getByTestId('v3-hero-pages')).toHaveTextContent('Ihre Website erhält passende Schriften, fotografische Bildwelten und dezente Bewegung – abgestimmt auf Ihren Betrieb.');
-    expect(screen.getByTestId('v3-hero-check')).toHaveAttribute('href', '#start');
+    const pages = screen.getByTestId('v3-hero-pages');
+    expect(pages).toHaveAttribute('href', PRODUCTS.find(p => p.key === 'pages')!.href);
+    expect(pages).toHaveTextContent('ab 749 €');
+    expect(pages).toHaveTextContent('Inklusive Hosting und Bereitstellung');
+    expect(pages).toHaveTextContent('Betreuung ab 79 €');
+    const voice = screen.getByTestId('v3-hero-voice');
+    expect(voice).toHaveAttribute('href', PRODUCTS.find(p => p.key === 'bots')!.href);
+    expect(voice).toHaveTextContent('ab 49 € / Monat');
+    expect(voice).toHaveTextContent('100 Gesprächsminuten inklusive');
+    expect(voice).toHaveTextContent('einmalig ab 249 €');
+    expect(voice).toHaveTextContent('Telefonie: In Vorbereitung');
+    expect(screen.getByTestId('v3-hero-check')).toHaveAttribute('href', '/governance-os');
+    expect(screen.getByTestId('v3-hero-check')).toHaveTextContent('DSGVO & EU AI Act');
+    expect(screen.queryByRole('tablist', { name: 'Produkte' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' })).toHaveAttribute('href', '#katalog');
   });
 });
@@ -252,6 +259,7 @@ describe('AP-03 FEATURED_PRODUCTS und Planungsstand', () => {
 
   it('zeigt NO_PAGE_NOTE nur bei Produkten ohne eigene Seite (Warteliste)', () => {
     render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('link', { name: 'Alle neun Produkte entdecken' }));
     for (const p of PRODUCTS.filter((x) => !hasOwnProductPage(x))) {
       fireEvent.click(screen.getByTestId(`v3-product-${p.key}`));
       expect(screen.getByTestId(`v3-product-${p.key}-planning`)).toHaveTextContent(NO_PAGE_NOTE);

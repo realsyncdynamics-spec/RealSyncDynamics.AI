@@ -242,10 +242,10 @@ export const GOVERNANCE_OS: ProductLandingContent = {
   key: 'governance-os',
   source: GOVERNANCE_SOURCE,
   name: 'Governance OS',
-  audience: 'Für Betriebe, die KI und Kundendaten nutzen',
-  h1: ['Datenschutz und KI-Pflichten.', 'An einem Ort, mit Nachweis.'],
+  audience: 'Von RealSync Dynamics & AI',
+  h1: ['Datenschutz und KI.', 'Alles im Blick.'],
   lead:
-    'Governance OS bündelt KI-Register, Risiken, Vorfälle, Betroffenenanfragen und Freigaben. Zu jedem Schritt entsteht ein Nachweis, den Sie später vorzeigen können.',
+    'Prüfen Sie Ihre Website und dokumentieren Sie, wo Sie KI einsetzen. Governance OS unterstützt Sie bei der Umsetzung der DSGVO und des EU AI Act.',
   primary: { label: 'Governance Launch buchen', to: GOVERNANCE_LAUNCH_CHECKOUT },
   secondary: { label: 'Kostenlosen Scan starten', to: `/audit?source=${GOVERNANCE_SOURCE}` },
   status: [

@@ -49,7 +49,7 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     status: 'live',
     group: 'surface',
     description:
-      'Startseite v3 auf `/`: H1 „Ihre Website. Ihr KI-Empfang.“, Lead zu Website-Entwurf, Chat-Assistent und bestehender Website. Primär-CTA „Website-Builder ansehen“ (/landingpage-builder?source=landing-v3), Sekundär-CTA „Website kostenlos prüfen“ (#start, Governance Scan inline auf der Startseite, Rückfall /audit?domain=…&source=landing-v3). Drei sichtbare Einstiegskarten für SYNC Pages, SYNC Voice und den kostenlosen Website-Check; Produktstatus und Telefonie-Hinweis aus dieser Registry. Darunter der Katalog mit neun SYNC-Produkten, zwei Dashboard-Einstiege, Kundenweg, Kontrollschicht, Website-Check und FAQ. Preise folgen PUBLIC_PRICING_VISIBLE und shared/pricing.ts, Beta config/beta.ts. 3D-Bühne (three.js) nur lazy auf geeigneten Geräten, sonst Standbild; auf der Startseite scrollt das Mausrad über der Figur die Seite. Landing v6 bleibt als Rückfall unter /design/landing-v6; /design/startseite-v3 leitet auf `/`.',
+      'Startseite v3 auf `/`: H1 „Ihre Website. Ihr KI-Empfang.“, Webdesign und Voice-Bots mit individuellen Einstiegspreisen aus shared/pricing.ts. Website anfragen über /kontakt?intent=webdesign, Website-Builder ansehen über /landingpage-builder, Governance Scan inline auf der Startseite mit Rückfall /audit?domain=…&source=landing-v3. 3D-Bühne (three.js) nur lazy auf geeigneten Geräten, sonst Standbild. Produktübersicht auf Wunsch, Telefonie-Status aus der Registry. Landing v6 bleibt als Rückfall unter /design/landing-v6; /design/startseite-v3 leitet auf `/`.',
     route: '/',
     evidence: [
       'src/pages/LandingV3.tsx',

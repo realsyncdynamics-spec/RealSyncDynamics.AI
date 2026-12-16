@@ -1,5 +1,6 @@
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { dashboardProductHref } from '../../../product/dashboardProductEntry';
 import {
   hasOwnProductPage, NO_PAGE_NOTE, PRODUCTS, productCtaLabel, productNote, productStatus, type V3Product,
 } from './landingV3Data';
@@ -95,11 +96,17 @@ function Tile({ p, i, selected, onSelect, onKey, tileRef }: {
   );
 }
 
-export function ProductWheel({ active, onSelect }: { active: number; onSelect: (i: number) => void }) {
+export function ProductWheel({ active, onSelect, renderDetail }: {
+  active: number;
+  onSelect: (i: number) => void;
+  /** The authenticated workspace supplies tools; the public view keeps its product copy. */
+  renderDetail?: (product: V3Product) => ReactNode;
+}) {
   const tiles = useRef<Array<HTMLButtonElement | null>>([]);
   const current = PRODUCTS[active]!;
   const st = productStatus(current);
   const note = productNote(current);
+  const workspaceHref = dashboardProductHref(current.key);
 
   const select = (i: number, focus = false) => {
     const n = (i + PRODUCTS.length) % PRODUCTS.length;
@@ -146,6 +153,7 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
         data-testid="v3-product-detail"
         style={{ '--acc': current.accent } as CSSProperties}
       >
+        {renderDetail ? renderDetail(current) : <>
         <span className="lv3-meta">
           {current.section}
           {st ? <span className="lv3-pill">{st.label}</span> : null}
@@ -165,6 +173,8 @@ export function ProductWheel({ active, onSelect }: { active: number; onSelect: (
         <Link to={current.href} className="lv3-btn" data-testid="v3-product-cta">
           {productCtaLabel(current)} <span aria-hidden="true">&nbsp;→</span>
         </Link>
+        {workspaceHref && <p className="lv3-fine"><Link to={workspaceHref} data-testid="v3-product-workspace-cta">Produkt im Dashboard ansehen</Link> · Anmeldung erforderlich; die angezeigte Verfügbarkeit bleibt maßgeblich.</p>}
+        </>}
       </article>
     </div>
   );

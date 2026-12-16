@@ -8,10 +8,13 @@ import { Card, CardHeader, CardBody } from '../../enterprise-os/components/Card'
 import { getBot, updateBot, deleteBot } from './api';
 import type { Bot, BotChannel, BotVertical, RestaurantBotConfig, RestaurantMenuItem } from './types';
 import { getSupabaseUrl } from '../../lib/supabaseUrl';
+import { VoiceSetupPanel } from './VoiceSetupPanel';
+import { appendContextSection, BUSINESS_CONTEXT_SECTIONS } from './voiceSetupModel';
+import '../../styles/workspace-layout.css';
 
 /** /app/bots/:botId — Bot-Builder: Persona, Kanal, Fähigkeiten, Integration. */
 export function BotBuilderView() {
-  return <AuthGate>{() => <BotBuilderInner />}</AuthGate>;
+  return <AuthGate>{() => <ScopedBotBuilder />}</AuthGate>;
 }
 
 const FUNCTIONS_BASE = (() => {
@@ -21,10 +24,15 @@ const FUNCTIONS_BASE = (() => {
 
 const CHANNELS: BotChannel[] = ['chat', 'voice', 'telegram', 'whatsapp'];
 
-function BotBuilderInner() {
+function ScopedBotBuilder() {
   const { botId } = useParams<{ botId: string }>();
+  const { activeTenantId, loading } = useTenant();
+  if (loading || !activeTenantId || !botId) return <section className="sync-workspace"><p role="status">{loading ? 'Arbeitsbereich wird geladen …' : 'Arbeitsbereich oder Bot fehlt.'}</p><Link to="/app/bots">Zur Bot-Übersicht</Link></section>;
+  return <BotBuilderInner key={activeTenantId + ':' + botId} activeTenantId={activeTenantId} botId={botId} />;
+}
+
+function BotBuilderInner({ activeTenantId, botId }: { activeTenantId: string; botId: string }) {
   const navigate = useNavigate();
-  const { activeTenantId } = useTenant();
 
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,19 +41,26 @@ function BotBuilderInner() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!activeTenantId || !botId) return;
-    setLoading(true); setError(null);
+    let cancelled = false;
+    setLoading(true); setError(null); setBot(null);
     getBot(activeTenantId, botId)
-      .then((b) => { if (!b) setError('Bot nicht gefunden.'); else setBot(b); })
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
+      .then((b) => {
+        if (cancelled) return;
+        if (!b || b.tenant_id !== activeTenantId || b.id !== botId) setError('Bot nicht gefunden.');
+        else setBot(b);
+      })
+      .catch(() => { if (!cancelled) setError('Bot konnte nicht geladen werden.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [activeTenantId, botId]);
 
   function patch<K extends keyof Bot>(key: K, value: Bot[K]) {
+    setSavedAt(null);
     setBot((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
 
   function setVertical(vertical: BotVertical) {
+    setSavedAt(null);
     setBot((prev) => prev ? {
       ...prev,
       config: {
@@ -57,6 +72,7 @@ function BotBuilderInner() {
   }
 
   function patchRestaurant<K extends keyof RestaurantBotConfig>(key: K, value: RestaurantBotConfig[K]) {
+    setSavedAt(null);
     setBot((prev) => prev ? {
       ...prev,
       config: {
@@ -103,8 +119,9 @@ function BotBuilderInner() {
   }
 
   async function handleSave() {
-    if (!activeTenantId || !bot) return;
-    setSaving(true); setError(null);
+    if (!bot || bot.tenant_id !== activeTenantId || bot.id !== botId || saving) return;
+    if (!bot.name.trim()) { setError('Bitte einen Bot-Namen eintragen.'); return; }
+    setSaving(true); setError(null); setSavedAt(null);
     try {
       const updated = await updateBot(activeTenantId, bot.id, {
         name: bot.name,
@@ -116,6 +133,7 @@ function BotBuilderInner() {
         config: bot.config,
         enabled: bot.enabled,
       });
+      if (updated.tenant_id !== activeTenantId || updated.id !== botId) throw new Error('Speicherung nicht bestätigt.');
       setBot(updated);
       setSavedAt(Date.now());
     } catch (e) {
@@ -126,7 +144,7 @@ function BotBuilderInner() {
   }
 
   async function handleDelete() {
-    if (!activeTenantId || !bot) return;
+    if (!bot || bot.tenant_id !== activeTenantId || bot.id !== botId || saving) return;
     if (!confirm(`Bot „${bot.name}" wirklich löschen? Konversationen bleiben erhalten.`)) return;
     try {
       await deleteBot(activeTenantId, bot.id);
@@ -136,7 +154,7 @@ function BotBuilderInner() {
     }
   }
 
-  const input = 'w-full border border-titanium-700 bg-obsidian-900 px-3 py-2 text-sm text-titanium-100 placeholder:text-titanium-600 focus:border-security-500 focus:outline-none';
+  const input = 'w-full border border-titanium-700 bg-obsidian-900 px-3 py-2 text-sm text-titanium-100 placeholder:text-titanium-600 focus:border-[#edcc91] focus:outline-none';
   const label = 'mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-titanium-500';
 
   return (
@@ -147,7 +165,7 @@ function BotBuilderInner() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center bg-gradient-to-br from-security-500 to-blue-700">
+            <div className="flex h-8 w-8 items-center justify-center bg-[#302a20] border border-[#8e7753]">
               <BotIcon className="h-4 w-4 text-white" />
             </div>
             <h1 className="font-display text-sm font-semibold tracking-tight text-titanium-50">
@@ -161,14 +179,14 @@ function BotBuilderInner() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl px-4 py-6 space-y-5 sm:px-6">
+      <div className="sync-workspace mx-auto max-w-3xl px-4 py-6 space-y-5 sm:px-6">
         {error && (
           <div className="border border-risk-critical/40 bg-risk-critical/5 px-4 py-3 text-xs text-risk-critical">{error}</div>
         )}
         {loading || !bot ? (
-          <p className="font-mono text-xs text-titanium-500">Lade Bot…</p>
+          <p className="font-mono text-xs text-titanium-500">{loading ? 'Lade Bot…' : 'Kein Bot verfügbar.'}</p>
         ) : (
-          <>
+          <fieldset disabled={saving} className="min-w-0 space-y-5 border-0 p-0" aria-label="Bot-Konfiguration">
             <Card>
               <CardHeader title="Grunddaten" eyebrow="Konfiguration" />
               <CardBody className="space-y-4">
@@ -364,17 +382,24 @@ function BotBuilderInner() {
               <CardHeader title="Persona &amp; Begrüßung" eyebrow="Verhalten" subtitle="Persona fließt als zusätzlicher Kontext in jede Antwort ein." />
               <CardBody className="space-y-4">
                 <div>
-                  <label className={label}>Persona / Unternehmens-Kontext</label>
-                  <textarea
+                  <label className={label} htmlFor="bot-business-context">Persona / Unternehmens-Kontext</label>
+                  <div className="sync-actions">
+                    {BUSINESS_CONTEXT_SECTIONS.map(section => <button key={section.title} type="button" className="sync-button" disabled={saving} title={section.text} onClick={() => {
+                      patch('persona', appendContextSection(bot.persona, section.title));
+                      setSavedAt(null);
+                    }}>{section.title} ergänzen</button>)}
+                  </div>
+                  <p className="text-xs">Diese Angaben werden als Gesprächskontext gespeichert. Sie ersetzen keine verbindliche Öffnungszeiten-, Buchungs- oder Eskalationslogik.</p>
+                  <textarea id="bot-business-context"
                     className={`${input} min-h-[120px] resize-y font-sans`}
                     value={bot.persona ?? ''}
-                    onChange={(e) => patch('persona', e.target.value || null)}
+                    onChange={(e) => { patch('persona', e.target.value || null); setSavedAt(null); }}
                     placeholder="z.B. Du bist der Empfangs-Bot der Zahnarztpraxis Dr. Müller. Öffnungszeiten Mo–Fr 8–18 Uhr. Antworte freundlich und siezen."
                   />
                 </div>
                 <div>
-                  <label className={label}>Begrüßung (erste Nachricht / Voice-Greeting)</label>
-                  <input className={input} value={bot.greeting ?? ''} onChange={(e) => patch('greeting', e.target.value || null)} placeholder="Hallo! Wie kann ich Ihnen helfen?" />
+                  <label className={label} htmlFor="bot-greeting">Begrüßung (erste Nachricht / Voice-Greeting)</label>
+                  <input id="bot-greeting" className={input} value={bot.greeting ?? ''} onChange={(e) => patch('greeting', e.target.value || null)} placeholder="Hallo! Wie kann ich Ihnen helfen?" />
                 </div>
               </CardBody>
             </Card>
@@ -401,6 +426,8 @@ function BotBuilderInner() {
               </CardBody>
             </Card>
 
+            {bot.channel === 'voice' && <VoiceSetupPanel key={bot.id} tenantId={activeTenantId} botId={bot.id} />}
+
             <Card>
               <CardHeader title="Integration" eyebrow="Endpoints" subtitle="Identifiziere den Bot über tenant_id + bot_id." />
               <CardBody className="space-y-3">
@@ -426,7 +453,7 @@ function BotBuilderInner() {
             <div className="flex justify-end pt-2">
               <Button variant="danger" onClick={handleDelete}><Trash2 className="h-3.5 w-3.5" /> Bot löschen</Button>
             </div>
-          </>
+          </fieldset>
         )}
       </div>
     </div>

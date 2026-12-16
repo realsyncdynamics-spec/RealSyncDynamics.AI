@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Inbox, CalendarClock, ShoppingCart, MessageSquare } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
@@ -9,6 +9,8 @@ import {
   setAppointmentStatus, setOrderStatus,
 } from './api';
 import type { BotConversation, BotMessage, BotAppointment, BotOrder } from './types';
+import { ORDER_PAGE_SIZE, ORDER_STATUS_LABELS, filterOrders, scopedOrderRows, summarizeOrders, type OrderStatusFilter, type OrderFulfillmentFilter } from './orderWorkspaceModel';
+import '../../styles/workspace-layout.css';
 
 type Tab = 'conversations' | 'appointments' | 'orders';
 
@@ -67,15 +69,15 @@ function BotInboxInner() {
         </nav>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+      <div className="sync-workspace mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {!activeTenantId ? (
           <p className="font-mono text-xs text-titanium-500">Kein Tenant ausgewählt.</p>
         ) : tab === 'conversations' ? (
-          <ConversationsPane tenantId={activeTenantId} />
+          <ConversationsPane key={activeTenantId} tenantId={activeTenantId} />
         ) : tab === 'appointments' ? (
-          <AppointmentsPane tenantId={activeTenantId} />
+          <AppointmentsPane key={activeTenantId} tenantId={activeTenantId} />
         ) : (
-          <OrdersPane tenantId={activeTenantId} />
+          <OrdersPane key={activeTenantId} tenantId={activeTenantId} />
         )}
       </div>
     </div>
@@ -193,17 +195,84 @@ function AppointmentsPane({ tenantId }: { tenantId: string }) {
   );
 }
 
-function OrdersPane({ tenantId }: { tenantId: string }) {
-  const { data, loading, error, reload } = useAsync<BotOrder[]>(() => listOrders(tenantId), [tenantId]);
-  async function setStatus(id: string, status: BotOrder['status']) {
-    await setOrderStatus(tenantId, id, status); reload();
+/** Shared with the dashboard. Callers must mount with key=tenantId and enforce access. */
+export function OrdersPane({ tenantId }: { tenantId: string }) {
+  const [snapshot, setSnapshot] = useState<{ tenantId: string; rows: BotOrder[]; truncated: boolean } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all');
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<OrderFulfillmentFilter>('all');
+  const [query, setQuery] = useState('');
+  const [actionMessage, setActionMessage] = useState<{ text: string; failed: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const writeLock = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    listOrders(tenantId, ORDER_PAGE_SIZE + 1).then(rows => {
+      if (!cancelled) setSnapshot({ tenantId, rows: scopedOrderRows(rows, tenantId).slice(0, ORDER_PAGE_SIZE), truncated: rows.length > ORDER_PAGE_SIZE });
+    }).catch(() => {
+      if (!cancelled) { setSnapshot(null); setError(true); }
+    }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [tenantId, revision]);
+
+  const current = snapshot?.tenantId === tenantId ? snapshot : null;
+  const rows = current?.rows ?? [];
+  const counts = summarizeOrders(rows, tenantId);
+  const filtered = filterOrders(rows, tenantId, statusFilter, fulfillmentFilter, query);
+
+  async function setStatus(order: BotOrder, status: BotOrder['status']) {
+    if (writeLock.current || loading || error || order.tenant_id !== tenantId) return;
+    writeLock.current = true;
+    setBusy(true);
+    setActionMessage(null);
+    try {
+      await setOrderStatus(tenantId, order.id, status, order.status);
+      setActionMessage({ text: 'Statusänderung gespeichert und bestätigt.', failed: false });
+    } catch {
+      setActionMessage({ text: 'Statusänderung nicht bestätigt. Bitte aktualisierte Bestellung prüfen.', failed: true });
+    } finally {
+      setLoading(true);
+      setRevision(value => value + 1);
+      writeLock.current = false;
+      setBusy(false);
+    }
   }
-  if (loading) return <p className="font-mono text-xs text-titanium-500">Lade…</p>;
-  if (error) return <ErrorBox msg={error} />;
-  if (!data || data.length === 0) return <EmptyBox msg="Keine Bestellungen." />;
+
   return (
-    <div className="space-y-2">
-      {data.map((o) => {
+    <div className="space-y-3" data-testid="shared-order-workspace">
+      <div className="sync-panel" aria-label="Bestellübersicht">
+        <h2>Bestellübersicht</h2>
+        <p>Letzte {ORDER_PAGE_SIZE} gespeicherte Bot-Bestellungen, nicht der gesamte Umsatz oder Lieferbestand.</p>
+        <div className="sync-actions">
+          <button type="button" className="sync-button" disabled={loading || busy} onClick={() => { setLoading(true); setRevision(value => value + 1); }}>Aktualisieren</button>
+        </div>
+        {current && !loading && !error && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Status im geladenen Ausschnitt">
+          {(['new', 'confirmed', 'fulfilled', 'cancelled'] as const).map(status => <button key={status} type="button" className="sync-button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(value => value === status ? 'all' : status)}>{ORDER_STATUS_LABELS[status]} · {counts[status]}</button>)}
+        </div>}
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label>Bestellungen suchen<input type="search" className="sync-input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Bestell-ID, Name, Gericht" /></label>
+          <label>Status<select className="sync-input" value={statusFilter} onChange={event => {
+            const value = event.target.value;
+            if (value === 'all' || value === 'new' || value === 'confirmed' || value === 'fulfilled' || value === 'cancelled') setStatusFilter(value);
+          }}><option value="all">Alle</option>{Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Auftragsart<select className="sync-input" value={fulfillmentFilter} onChange={event => {
+            const value = event.target.value;
+            if (value === 'all' || value === 'delivery' || value === 'pickup' || value === 'other') setFulfillmentFilter(value);
+          }}><option value="all">Alle</option><option value="delivery">Lieferung</option><option value="pickup">Abholung</option><option value="other">Andere / ungeklärt</option></select></label>
+        </div>
+        {current?.truncated && <p>Weitere Bestellungen vorhanden; dieser Ausschnitt ist nicht vollständig.</p>}
+      </div>
+      {actionMessage && <p role={actionMessage.failed ? 'alert' : 'status'}>{actionMessage.text}</p>}
+      {loading && <p role="status">Bestellungen werden geladen …</p>}
+      {error && <p role="alert">Bestellungen konnten nicht geladen werden. Bitte aktualisieren.</p>}
+      {!loading && !error && current && <p role="status">{filtered.length} von {rows.length} geladenen Bestellungen</p>}
+      {!loading && !error && current && filtered.length === 0 && <EmptyBox msg="Keine passenden Bestellungen." />}
+      {!loading && !error && filtered.map((o) => {
         const isRestaurant = o.metadata?.vertical === 'restaurant';
         const fulfillment = metadataText(o.metadata, 'fulfillment');
         const deliveryAddress = metadataText(o.metadata, 'delivery_address');
@@ -233,6 +302,7 @@ function OrdersPane({ tenantId }: { tenantId: string }) {
                 <p className="font-mono text-[10px] text-titanium-500">
                   {fmt(o.created_at)}{o.contact ? ` · ${o.contact}` : ''}
                 </p>
+                <p className="break-all text-[10px] text-titanium-500">Bestell-ID: {o.id}</p>
                 {deliveryAddress && (
                   <p className="mt-1 text-xs text-titanium-400">Lieferadresse: {deliveryAddress}</p>
                 )}
@@ -243,17 +313,17 @@ function OrdersPane({ tenantId }: { tenantId: string }) {
                 </span>
                 <StatusChip status={o.status} />
                 {o.status === 'new' && (
-                  <Button size="sm" variant="secondary" onClick={() => setStatus(o.id, 'confirmed')}>
+                  <Button size="sm" variant="secondary" disabled={busy || loading} onClick={() => void setStatus(o, 'confirmed')}>
                     {isRestaurant ? 'Intern bestätigen' : 'Bestätigen'}
                   </Button>
                 )}
                 {(o.status === 'new' || o.status === 'confirmed') && (
-                  <Button size="sm" variant="ghost" onClick={() => setStatus(o.id, 'fulfilled')}>Erfüllt</Button>
+                  <Button size="sm" variant="ghost" disabled={busy || loading} onClick={() => void setStatus(o, 'fulfilled')}>Erfüllt</Button>
                 )}
               </div>
             </div>
 
-            {o.items.length > 0 && (
+            {Array.isArray(o.items) && o.items.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-titanium-900 pt-3 font-mono text-[11px] text-titanium-400">
                 {o.items.map((it, i) => {
                   const unitPrice = typeof it.unit_price === 'number'

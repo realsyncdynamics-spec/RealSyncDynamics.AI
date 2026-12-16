@@ -7,16 +7,18 @@ import './styles/brand-v4-tokens.css';
 import './styles/command-center.css';
 import './styles/enterprise-hero.css';
 import { validateGeminiConfig } from './lib/gemini.ts';
-import { initSentry } from './lib/sentry.ts';
 import { captureAffiliateRef } from './lib/affiliate.ts';
-import { initPerformanceMonitoring } from './lib/performance/index.ts';
 import { ensureCsrfCookie } from './lib/csrf.ts';
 
-// Initialize Sentry (no-op if VITE_SENTRY_DSN missing).
-initSentry();
-
-// Initialize performance monitoring (Web Vitals, resource tracking).
-initPerformanceMonitoring();
+// Fetch monitoring alongside the application instead of making its SDKs a
+// blocking dependency of the first render. Buffered performance observers retain
+// navigation entries; Sentry is configured before the collectors start reporting.
+void Promise.all([import('./lib/sentry.ts'), import('./lib/performance/index.ts')])
+  .then(([{ initSentry }, { initPerformanceMonitoring }]) => {
+    initSentry();
+    initPerformanceMonitoring();
+  })
+  .catch((error: unknown) => console.warn('Monitoring konnte nicht initialisiert werden.', error));
 
 // Capture ?ref=<code> for affiliate tracking (90-day localStorage TTL).
 captureAffiliateRef();

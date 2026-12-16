@@ -1,0 +1,19 @@
+x-lighthouse: &lighthouse
+  build:
+    context: .
+    dockerfile: Dockerfile.lighthouse
+  image: realsync-lhci:local
+  init: true
+  user: "${LHCI_UID:-1000}:${LHCI_GID:-1000}"
+  shm_size: "1gb"
+  volumes:
+    - ./.lighthouseci:/app/.lighthouseci
+
+services:
+  lighthouse:
+    <<: *lighthouse
+    command: ["desktop"]
+  lighthouse-mobile:
+    <<: *lighthouse
+    profiles: ["mobile"]
+    command: ["mobile"]

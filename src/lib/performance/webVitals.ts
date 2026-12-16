@@ -123,7 +123,7 @@ export function initWebVitals(): void {
         });
       }
     });
-    lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
+    lcpObserver.observe({ type: 'largest-contentful-paint', buffered: true });
   } catch (e) {
     // PerformanceObserver not supported in older browsers
   }
@@ -149,7 +149,7 @@ export function initWebVitals(): void {
         });
       }
     });
-    inpObserver.observe({ entryTypes: ['event'], durationThreshold: 0 } as PerformanceObserverInit);
+    inpObserver.observe({ type: 'event', buffered: true, durationThreshold: 0 } as PerformanceObserverInit);
   } catch (e) {
     // PerformanceObserver not supported
   }
@@ -173,7 +173,7 @@ export function initWebVitals(): void {
         }
       }
     });
-    clsObserver.observe({ entryTypes: ['layout-shift'] });
+    clsObserver.observe({ type: 'layout-shift', buffered: true });
   } catch (e) {
     // PerformanceObserver not supported
   }

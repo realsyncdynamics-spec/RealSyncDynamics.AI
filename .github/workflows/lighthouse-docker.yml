@@ -1,0 +1,60 @@
+name: Lighthouse Docker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Dockerfile.lighthouse'
+      - 'Dockerfile.lighthouse.dockerignore'
+      - 'docker-compose.lighthouse.yml'
+      - 'docker-compose.lighthouse-mobile.yml'
+      - 'run-lhci-docker.sh'
+      - 'lighthouserc*.json'
+      - 'scripts/lighthouse/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'shared/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - '.github/workflows/lighthouse-docker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse-docker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Lighthouse Docker (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+      - name: Validate runners and Compose
+        run: |
+          bash -n run-lhci-docker.sh scripts/lighthouse/run-container.sh
+          node --test scripts/lighthouse/*.test.mjs
+          docker compose -f docker-compose.lighthouse.yml --profile mobile config --quiet
+      - name: Build image and measure
+        run: ./run-lhci-docker.sh "${{ matrix.profile }}"
+      - name: Upload HTML, JSON and raw reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lighthouse-docker-${{ matrix.profile }}
+          path: .lighthouseci/${{ matrix.profile }}/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

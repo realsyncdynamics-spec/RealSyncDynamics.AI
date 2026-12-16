@@ -56,6 +56,9 @@
          vor dem ersten Request läuft. Fonts werden self-hosted (public/fonts/),
          daher nur noch Supabase als externer Origin relevant. -->
     <link rel="dns-prefetch" href="https://ebljyceifhnlzhjfyxup.supabase.co" />
+    <!-- Hauptschrift früh entdecken, bevor die jeweilige React-Route geladen ist. -->
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-tight-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <!--
       JSON-LD structured data: SoftwareApplication + Organization + FAQ.
       Enables rich snippets in Google for queries like "DSGVO KI Plattform",
@@ -142,7 +145,7 @@
       /legal/sub-processors, waehrend der Footer "Impressum" auf /impressum
       verlinkt — identischer Anker, divergente Ziele (SEO-Audit 2026-08).
     -->
-    <div style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+    <div style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true" inert>
       <a href="/legal/privacy">Datenschutz</a>
       <a href="/legal/impressum">Impressum</a>
       <a href="/legal/sub-processors">Sub-Prozessoren</a>

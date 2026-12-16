@@ -16,6 +16,8 @@ ai-os-report/
 test-results/
 playwright-report/
 playwright/.cache/
+.lighthouseci/
+.lighthouseci-mobile-reports/
 
 # Agent-Skills (installiert via `npx skills add ...`) — pro-Maschine,
 # nicht Teil des Produktcodes. Ausnahme: die eigenen AI-OS-Skills

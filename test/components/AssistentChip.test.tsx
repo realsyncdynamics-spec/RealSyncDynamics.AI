@@ -85,7 +85,7 @@ function renderChip({
 describe('<AssistentChip>', () => {
   it('mounts on `/` but yields while a hero CTA is in the viewport', () => {
     const { getByLabelText, getByText } = renderChip({ path: '/', withHero: true });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
     expect(btn).toBeInTheDocument();
     expect(btn.className).toMatch(/opacity-100/);
     expect(getByText('SYNC')).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('<AssistentChip>', () => {
 
   it('reveals again on `/` after the hero CTA leaves the viewport', () => {
     const { getByLabelText } = renderChip({ path: '/', withHero: true });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
 
     act(() => {
       observers.forEach((o) => o.trigger(true));
@@ -119,7 +119,7 @@ describe('<AssistentChip>', () => {
 
   it('starts observing a hero CTA inserted after the chip mounts', async () => {
     const { getByLabelText } = renderChip({ path: '/', withHero: false });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
     expect(btn.className).toMatch(/opacity-100/);
 
     const lateHero = document.createElement('div');
@@ -141,7 +141,7 @@ describe('<AssistentChip>', () => {
 
   it('renders visible on non-landing routes when no [data-hero-cta] is present', () => {
     const { getByLabelText } = renderChip({ withHero: false });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
     expect(btn).toBeInTheDocument();
     expect(btn.className).toMatch(/opacity-100/);
     expect(btn.className).not.toMatch(/pointer-events-none/);
@@ -149,7 +149,7 @@ describe('<AssistentChip>', () => {
 
   it('fades when [data-hero-cta] is in the viewport on a non-landing route', () => {
     const { getByLabelText } = renderChip({ withHero: true });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
 
     // Initially the observer hasn't fired — chip is "default visible".
     expect(btn.className).toMatch(/opacity-100/);
@@ -165,7 +165,7 @@ describe('<AssistentChip>', () => {
 
   it('reveals again when [data-hero-cta] leaves the viewport on a non-landing route', () => {
     const { getByLabelText } = renderChip({ withHero: true });
-    const btn = getByLabelText('Assistent öffnen');
+    const btn = getByLabelText('SYNC Assistent öffnen');
 
     act(() => {
       observers.forEach((o) => o.trigger(true));
@@ -182,28 +182,30 @@ describe('<AssistentChip>', () => {
 
   it('hides entirely on auth-gated routes', () => {
     const { queryByLabelText } = renderChip({ path: '/dashboard' });
-    expect(queryByLabelText('Assistent öffnen')).toBeNull();
+    expect(queryByLabelText('SYNC Assistent öffnen')).toBeNull();
   });
 
   it('hides on /governance/* subroutes but shows on /governance', () => {
     const onSub = renderChip({ path: '/governance/admin' });
-    expect(onSub.queryByLabelText('Assistent öffnen')).toBeNull();
+    expect(onSub.queryByLabelText('SYNC Assistent öffnen')).toBeNull();
     onSub.unmount();
 
     const onRoot = renderChip({ path: '/governance' });
-    expect(onRoot.queryByLabelText('Assistent öffnen')).not.toBeNull();
+    expect(onRoot.queryByLabelText('SYNC Assistent öffnen')).not.toBeNull();
   });
 
   it('mounts the public AnonWidget hidden by default; click reveals it', () => {
     const { getByLabelText, getByRole } = renderChip({ withHero: false });
     const dialog = getByRole('dialog', { hidden: true });
     expect(dialog).toHaveAttribute('aria-hidden', 'true');
+    expect(dialog).toHaveAttribute('inert');
 
     act(() => {
-      getByLabelText('Assistent öffnen').click();
+      getByLabelText('SYNC Assistent öffnen').click();
     });
 
     expect(dialog).toHaveAttribute('aria-hidden', 'false');
+    expect(dialog).not.toHaveAttribute('inert');
     expect(dialog).toHaveAttribute(
       'aria-label',
       expect.stringMatching(/SYNC.*KI-Mitarbeiter/) as unknown as string,
@@ -213,7 +215,7 @@ describe('<AssistentChip>', () => {
   it('closes the widget via the WidgetHeader close button', () => {
     const { getByLabelText, getByRole } = renderChip({ withHero: false });
     act(() => {
-      getByLabelText('Assistent öffnen').click();
+      getByLabelText('SYNC Assistent öffnen').click();
     });
 
     const dialog = getByRole('dialog', { hidden: true });
@@ -227,13 +229,13 @@ describe('<AssistentChip>', () => {
 
   it('unmounts the Assistent chip while the panel is open (kein Doppel-FAB)', () => {
     const { getByLabelText, queryByLabelText, getByRole } = renderChip({ withHero: false });
-    expect(getByLabelText('Assistent öffnen')).toBeInTheDocument();
+    expect(getByLabelText('SYNC Assistent öffnen')).toBeInTheDocument();
 
     act(() => {
-      getByLabelText('Assistent öffnen').click();
+      getByLabelText('SYNC Assistent öffnen').click();
     });
 
     expect(getByRole('dialog', { hidden: true })).toHaveAttribute('aria-hidden', 'false');
-    expect(queryByLabelText('Assistent öffnen')).toBeNull();
+    expect(queryByLabelText('SYNC Assistent öffnen')).toBeNull();
   });
 });

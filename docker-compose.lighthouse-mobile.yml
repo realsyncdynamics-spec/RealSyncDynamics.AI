@@ -1,0 +1,4 @@
+# Compatibility override for the desktop service; run with both -f files.
+services:
+  lighthouse:
+    command: ["mobile"]

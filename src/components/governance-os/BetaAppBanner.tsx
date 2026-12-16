@@ -19,10 +19,10 @@ const KEY = 'rsd-beta-banner-dismissed';
  * sonst stünden Beta-, Trial- und Zahlungshinweis gleichrangig übereinander.
  * Anmelde-Meldungen mit Neuigkeitswert erscheinen weiterhin.
  */
-export function BetaAppBanner() {
+export function BetaAppBanner({ light = false }: { light?: boolean } = {}) {
   const enrollment = useBetaEnrollment();
   const { pathname } = useLocation();
-  const onDashboard = pathname === '/app/dashboard';
+  const onDashboard = !light && (pathname === '/app/dashboard' || pathname === '/governance/dashboard');
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(KEY) === '1';
@@ -45,16 +45,16 @@ export function BetaAppBanner() {
     <div
       role="note"
       className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs border-b"
-      style={{ background: 'rgba(214,174,82,0.12)', borderColor: 'rgba(214,174,82,0.35)', color: '#f4f4f2' }}
+      style={{ background: 'rgba(214,174,82,0.12)', borderColor: 'rgba(214,174,82,0.35)', color: light ? '#713f12' : '#f4f4f2' }}
     >
-      <span className="font-semibold tracking-widest" style={{ color: '#d6ae52' }}>
+      <span className="font-semibold tracking-widest" style={{ color: light ? '#854d0e' : '#d6ae52' }}>
         {BETA.badge}
       </span>
       <span>
         {notice ??
           `Kostenlose Testphase bis ${BETA.endsLabel}. Einige Module sind als BETA markiert und können sich noch ändern.`}
       </span>
-      <BetaFeedback toggleClassName="cursor-pointer border-0 bg-transparent p-0 underline text-[#d6ae52]" />
+      <BetaFeedback toggleClassName={`cursor-pointer border-0 bg-transparent p-0 underline ${light ? 'text-amber-900' : 'text-[#d6ae52]'}`} />
       <button type="button" onClick={dismiss} className="ml-auto opacity-70 hover:opacity-100" aria-label="Beta-Hinweis ausblenden">
         ✕
       </button>

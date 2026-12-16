@@ -53,7 +53,8 @@ export function RouteEntitlementGate({ children }: { children: React.ReactNode }
   return <LockedFeature requirement={requirement} missing={decision.missing} />;
 }
 
-function LockedFeature({ requirement, missing }: { requirement: FeatureRequirement; missing: string[] }) {
+/** Auch vom App Studio genutzt (Sperre je App im Split), daher exportiert. */
+export function LockedFeature({ requirement, missing }: { requirement: FeatureRequirement; missing: string[] }) {
   const plan = cheapestPlanForKeys(missing as FeatureRequirement['allOf']);
   const addons = addonsCovering(missing as FeatureRequirement['allOf']);
 

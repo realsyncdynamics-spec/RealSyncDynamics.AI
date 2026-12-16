@@ -96,7 +96,12 @@ export interface ScanResponse {
 }
 
 export type SiteOsError =
-  | { kind: 'forbidden' }
+  /**
+   * 403. `message` trägt — nur bei den Pfaden über `mapErrorDetailed` — die
+   * Server-Meldung, damit z. B. „siteos.publish fehlt" (Upsell) von „fremder
+   * Mandant" unterschieden werden kann. Angezeigt wird sie nicht.
+   */
+  | { kind: 'forbidden'; code?: string; message?: string }
   | { kind: 'payment_required'; message: string }
   | { kind: 'bad_request'; message: string }
   | { kind: 'unreachable'; message: string }
@@ -162,6 +167,19 @@ export function errorMessage(e: SiteOsError): string {
  */
 async function mapErrorDetailed(error: unknown): Promise<SiteOsError> {
   const context = (error as { context?: Response }).context;
+  if (context?.status === 403) {
+    // Code und Meldung aus dem Body mitnehmen — die Entscheidung bleibt beim
+    // Server, der Builder unterscheidet damit nur Upsell von Zugriffsfehler.
+    try {
+      const body = await context.clone().json() as { error?: { code?: string; message?: string } };
+      const code = typeof body?.error?.code === 'string' ? body.error.code : undefined;
+      const message = typeof body?.error?.message === 'string' ? body.error.message : undefined;
+      if (code || message) return { kind: 'forbidden', code, message };
+    } catch {
+      // Kein lesbarer Body — dann bleibt es beim unspezifischen 403.
+    }
+    return { kind: 'forbidden' };
+  }
   if (context?.status !== 404) return mapError(error);
 
   let code: string | null = null;
@@ -304,6 +322,73 @@ export async function generateHeroImage(args: {
       provenance: d.provenance,
     },
   };
+}
+
+/**
+ * KI-Formulierung der Preisrechner-Einleitung (MA-01). Läuft ausschließlich
+ * über `ai-gateway` (`op: 'generate'`): Der Mandant wird dort aus dem
+ * Nutzer-JWT bestätigt (`tenant_id` ist nur der Anspruch, ein fremder
+ * Mandant → 403), Kontingent, Ratenlimit, Not-Aus und Prüfpfad prüft der
+ * Server. Den Systemprompt setzt der Server (`siteos_price_copy`).
+ */
+export const PRICE_COPY_FEATURE = 'siteos_price_copy';
+
+export type PriceCopyResult =
+  | { kind: 'ok'; text: string }
+  | { kind: 'error'; code: string; message: string };
+
+const PRICE_COPY_ERROR_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  RATE_LIMITED: 'Zu viele KI-Anfragen in kurzer Zeit. Bitte kurz warten.',
+  QUOTA_EXCEEDED: 'Das KI-Kontingent Ihres Mandanten ist ausgeschöpft.',
+  AGENT_DISABLED: 'KI-Funktionen sind für Ihren Mandanten abgeschaltet.',
+  POLICY_BLOCKED: 'Eine Richtlinie Ihres Mandanten verhindert diese Anfrage.',
+  EVIDENCE_UNAVAILABLE: 'Der Prüfpfad ist gerade nicht verfügbar. Es wurde kein Text erzeugt.',
+});
+
+/** Eingabe an das Modell: nur Stichworte des Betriebs, keine Preise. */
+export function buildPriceCopyInput(keywords: string): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = keywords.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 300);
+  return `Stichworte des Betriebs: ${clean}`;
+}
+
+/** Modellausgabe → Einleitungstext (ohne Steuerzeichen, höchstens 600 Zeichen). */
+export function cleanPriceCopyOutput(output: unknown): string {
+  if (typeof output !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return output.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 600);
+}
+
+export async function draftPriceCalculatorIntro(args: { tenantId: string; keywords: string }): Promise<PriceCopyResult> {
+  const sb = getSupabase();
+  const { data, error } = await sb.functions.invoke('ai-gateway', {
+    body: {
+      op: 'generate',
+      feature: PRICE_COPY_FEATURE,
+      tenant_id: args.tenantId,
+      task_type: 'draft',
+      model_profile: 'fast-local',
+      input: buildPriceCopyInput(args.keywords),
+      max_tokens: 300,
+    },
+  });
+  if (error) {
+    let code = 'ERROR';
+    let message = (error as { message?: string }).message ?? 'Netzwerkfehler';
+    const context = (error as { context?: Response }).context;
+    try {
+      const body = await context?.clone().json() as { error?: { code?: string; message?: string } } | undefined;
+      code = body?.error?.code ?? code;
+      message = body?.error?.message ?? message;
+    } catch {
+      // kein lesbarer Body
+    }
+    return { kind: 'error', code, message: PRICE_COPY_ERROR_TEXT[code] ?? message };
+  }
+  const d = data as { output?: unknown; raw_text?: unknown } | null;
+  const text = cleanPriceCopyOutput(d?.output) || cleanPriceCopyOutput(d?.raw_text);
+  if (!text) return { kind: 'error', code: 'BAD_RESPONSE', message: 'Unerwartete Antwort der KI-Formulierung.' };
+  return { kind: 'ok', text };
 }
 
 export async function runScan(args: {

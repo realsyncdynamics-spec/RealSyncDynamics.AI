@@ -31,7 +31,18 @@ describe('deploy.yml — nur von main', () => {
     const list = jobs();
     expect(list.map(([n]) => n)).toEqual(expect.arrayContaining(['db-push', 'functions-deploy']));
     for (const [name, text] of list) {
-      expect(text, name).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+      // Der main-Wächter steht am Anfang der Job-Bedingung; weitere Bedingungen
+      // dürfen nur per `&&` folgen (z. B. functions-deploy nach db-push).
+      expect(text, name).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'( && .+)?$/m);
     }
+  });
+
+  it('functions-deploy läuft erst nach db-push und nie nach dessen Fehlschlag', () => {
+    const fd = jobs().find(([n]) => n === 'functions-deploy')?.[1] ?? '';
+    expect(fd).toMatch(/^ {4}needs: \[db-push\]$/m);
+    expect(fd).toContain("needs.db-push.result == 'success' || needs.db-push.result == 'skipped'");
+    expect(fd).toContain('!cancelled()');
+    const code = fd.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+    expect(code).not.toContain('always()');
   });
 });

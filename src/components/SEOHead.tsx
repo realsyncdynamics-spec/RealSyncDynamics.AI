@@ -46,7 +46,7 @@ export interface SEOHeadProps {
   noIndex?: boolean;
 }
 
-const SITE_NAME = 'RealSync Dynamics AI';
+const SITE_NAME = 'Sync & AI';
 const SITE_URL = 'https://realsyncdynamicsai.de';
 const DEFAULT_OG_IMAGE = '/og-image.png';
 const TITLE_SUFFIX = ' — RealSync Dynamics AI';
@@ -60,6 +60,8 @@ const TITLE_SUFFIX = ' — RealSync Dynamics AI';
 function hasBrandMention(s: string): boolean {
   const lower = s.toLowerCase();
   return (
+    // Dachmarke „Sync & AI“ (Zielarchitektur 2027, AP-02): kein Zweit-Suffix anhängen.
+    lower.includes('sync & ai') ||
     lower.includes('realsync dynamics ai') ||
     lower.includes('realsyncdynamics.ai') ||
     lower.includes('realsyncdynamicsai')

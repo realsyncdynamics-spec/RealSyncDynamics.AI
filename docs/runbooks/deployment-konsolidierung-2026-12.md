@@ -70,6 +70,11 @@ nicht löschen, bis entschieden.
 Gegenprobe ohne Workflow: Die jüngste Remote-Migration (Supabase MCP
 `list_migrations`) ist `20261123210000_rsd013_stagger_cron_jobs`, identisch mit der
 jüngsten Datei in `supabase/migrations/`. Vollständiger Mengenabgleich: offen.
+Behebung (05.12., Draft-PR): `scripts/check-migration-drift.mjs` liest die
+Remote-History jetzt über die Management API (`POST …/database/query`, HTTPS,
+kein IPv6 nötig) — derselbe Weg, auf dem `function-acl-drift.yml` täglich grün
+läuft. Die CLI bleibt Rückfall; liefern beide nichts, bleibt der Lauf rot.
+Wirksam belegt erst durch den ersten grünen `schedule`-Lauf nach dem Merge.
 
 **B3 — Kein Smoke-Test nach Produktionsdeploys des Frontends** (Folge von §1).
 

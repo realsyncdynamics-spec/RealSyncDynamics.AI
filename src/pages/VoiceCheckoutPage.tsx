@@ -12,6 +12,8 @@ import {
 } from '@/shared/pricing';
 import { createVoiceAgentCheckoutSession } from '../features/billing/checkout';
 import { canOfferVoiceCheckout } from '../config/voice-checkout';
+import { voiceOnboardingHandoffEnabled } from '../config/voice-onboarding';
+import { loadPendingHandoff } from '../features/voice/onboardingHandoff';
 
 /**
  * /voice/checkout/:offerId — Kauf des eigenständigen Voice-Agent-Abos.
@@ -91,6 +93,11 @@ export function VoiceCheckoutPage() {
   }
 
   const checkoutPath = `/voice/checkout/${offerId ?? ''}`;
+  // Nach dem Kauf: Angaben aus dem Selbst-Onboarding liegen noch im Browser → Rückweg zu /voice/start.
+  const hasPendingHandoff = (() => {
+    if (outcome !== 'success' || !voiceOnboardingHandoffEnabled()) return false;
+    try { return loadPendingHandoff(window.localStorage) !== null; } catch { return false; }
+  })();
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -126,6 +133,12 @@ export function VoiceCheckoutPage() {
                 Vielen Dank. Ihr Abo ist bei Stripe eingegangen. Die Einrichtung Ihres Voice Agents startet,
                 sobald die Zahlung bestätigt ist. Den Stand sehen Sie unter{' '}
                 <Link to="/app/voice" className="font-semibold underline">Voice im Dashboard</Link>.
+                {hasPendingHandoff ? (
+                  <>
+                    {' '}Ihre Angaben aus dem Onboarding übernehmen Sie danach unter{' '}
+                    <Link to="/voice/start" className="font-semibold underline" data-testid="voice-checkout-handoff-link">Assistent übernehmen</Link>.
+                  </>
+                ) : null}
               </div>
             ) : outcome === 'cancelled' ? (
               <div className="mt-8 border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700" role="status" data-testid="voice-checkout-cancelled">

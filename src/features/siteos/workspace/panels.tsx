@@ -8,7 +8,7 @@
 // Nichts wird abgeleitet, nichts erfunden (Zielarchitektur §3.1, §7 G2).
 
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { AlertTriangle, Bot, CheckCircle2, ChevronRight, Copy, Info, Lock, PencilLine, Plus, ShieldAlert, ShieldCheck, ShieldQuestionMark, ShieldX, Trash2, XCircle } from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, ChevronRight, Copy, Info, Lock, PencilLine, Plus, RotateCcw, ShieldAlert, ShieldCheck, ShieldQuestionMark, ShieldX, Trash2, XCircle } from 'lucide-react';
 import {
   allowedPageOperations,
   pageProtection,
@@ -521,22 +521,55 @@ export interface ChainRow {
   status: string; origin_model: string | null; created_at: string;
 }
 
-export function HistoryPanel({ chain, currentId }: { chain: ChainRow[]; currentId: string | null }): ReactElement {
+export function HistoryPanel({ chain, currentId, onRestore, restoringVersion = null, restoreBlockedReason = null }: {
+  chain: ChainRow[];
+  currentId: string | null;
+  /** Ohne Callback bleibt der Verlauf rein lesend. */
+  onRestore?: (row: ChainRow) => void;
+  restoringVersion?: number | null;
+  /** Grund, warum gerade nicht wiederhergestellt werden kann (z. B. ungespeicherte Änderungen). */
+  restoreBlockedReason?: string | null;
+}): ReactElement {
   if (chain.length === 0) return <p className="text-[11px] text-black/45">Keine Versionen geladen.</p>;
+  const currentVersion = chain.find((row) => row.id === currentId)?.version ?? null;
   return (
-    <ol className="space-y-1.5">
-      {chain.slice().reverse().map((row) => (
-        <li key={row.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${row.id === currentId ? 'font-semibold' : ''}`}>
-          <span>v{row.version}</span>
-          <span className={MONO}>{row.content_sha256.slice(0, 12)}…</span>
-          <span className={MONO}>← {row.prev_hash ? `${row.prev_hash.slice(0, 12)}…` : 'Anfang'}</span>
-          <span className="text-black/50">{row.created_at.slice(0, 16).replace('T', ' ')}</span>
-          <span className="text-black/50">{row.status}</span>
-          {row.origin_model && <span className={MONO}>{row.origin_model}</span>}
-          {row.id === currentId && <span className="rounded bg-black/[.06] px-1.5 text-[10px]">aktuell</span>}
-        </li>
-      ))}
-    </ol>
+    <div className="space-y-2">
+      {onRestore && (
+        <p className="text-[11px] text-black/50">
+          Wiederherstellen legt eine neue Entwurfsversion mit dem älteren Inhalt an. Nichts wird gelöscht; die Live-Veröffentlichung bleibt unverändert.
+          {restoreBlockedReason && <span className="ml-1 text-amber-700">{restoreBlockedReason}</span>}
+        </p>
+      )}
+      <ol className="space-y-1.5">
+        {chain.slice().reverse().map((row) => {
+          const restorable = Boolean(onRestore) && currentVersion !== null && row.version < currentVersion;
+          return (
+            <li key={row.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${row.id === currentId ? 'font-semibold' : ''}`}>
+              <span>v{row.version}</span>
+              <span className={MONO}>{row.content_sha256.slice(0, 12)}…</span>
+              <span className={MONO}>← {row.prev_hash ? `${row.prev_hash.slice(0, 12)}…` : 'Anfang'}</span>
+              <span className="text-black/50">{row.created_at.slice(0, 16).replace('T', ' ')}</span>
+              <span className="text-black/50">{row.status}</span>
+              {row.origin_model && <span className={MONO}>{row.origin_model}</span>}
+              {row.id === currentId && <span className="rounded bg-black/[.06] px-1.5 text-[10px]">aktuell</span>}
+              {restorable && (
+                <button
+                  type="button"
+                  onClick={() => onRestore?.(row)}
+                  disabled={restoringVersion !== null || Boolean(restoreBlockedReason)}
+                  title={restoreBlockedReason ?? `Inhalt von v${row.version} als neue Version anlegen`}
+                  aria-label={`Version ${row.version} wiederherstellen`}
+                  className="inline-flex items-center gap-1 rounded-md border border-black/10 px-2 py-0.5 text-[10px] font-normal hover:bg-black/[.03] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RotateCcw size={11} aria-hidden="true" />
+                  {restoringVersion === row.version ? 'Wird wiederhergestellt …' : 'Wiederherstellen'}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

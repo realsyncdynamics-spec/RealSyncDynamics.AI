@@ -27,7 +27,7 @@ import { resolveEndpoint, ROUTER_SLUG } from '../../supabase/functions/siteos/re
 
 /** Muss mit der Route-Map in supabase/functions/siteos/index.ts übereinstimmen. */
 const ENDPOINTS = [
-  'agents', 'builder', 'discover', 'edit', 'runtime-scan', 'project-bind',
+  'agents', 'builder', 'discover', 'edit', 'restore', 'runtime-scan', 'project-bind',
   'publish-approve', 'publish-export', 'publish-gate', 'publish-preview', 'publish-production',
   'build-anon', 'refine-anon', 'session', 'claim',
   'code-persist',
@@ -54,6 +54,8 @@ const HANDLER_FILES: Readonly<Record<string, string>> = Object.freeze({
   // Block-Editor: Redaktion → neue Version. Teilt mit `builder` die
   // Persistenz (`siteos/persist.ts`, neben dem Router — keine Handler-Datei).
   'edit': 'edit',
+  // Versionsverlauf: Entscheidungen in `siteos/restore-flow.ts` (neben dem Router).
+  'restore': 'restore',
   'runtime-scan': 'runtime-scan',
   'project-bind': 'project-bind',
   'publish-gate': 'publish-gate',

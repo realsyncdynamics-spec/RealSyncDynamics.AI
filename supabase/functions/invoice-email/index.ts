@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
   const html = renderInvoiceEmail(tenant.name, inv);
   const subject = `Invoice ${inv.stripe_invoice_id.slice(-8).toUpperCase()} — RealSyncDynamics.AI`;
   const fromAddr = Deno.env.get('INVOICE_EMAIL_FROM') ?? 'billing@realsyncdynamicsai.de';
-  const fromName = 'RealSync Dynamics Billing';
+  const fromName = 'RealSync Dynamics & AI Billing';
 
   // Prepare email payload
   const emailPayload = {
@@ -252,7 +252,7 @@ function renderInvoiceEmail(tenantName: string, inv: InvoiceRow): string {
           <a href="https://RealSyncDynamicsAI.de/legal/privacy" style="color:#0284c7;">Datenschutz</a> ·
           <a href="https://RealSyncDynamicsAI.de/legal/terms" style="color:#0284c7;">Bedingungen</a>
         </p>
-        <p style="margin:0;">RealSync Dynamics · Made in Germany · EU-Hosted (Frankfurt)</p>
+        <p style="margin:0;">RealSync Dynamics &amp; AI · Inhaber Dominik Steiner · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted (Frankfurt)</p>
       </td></tr>
     </table>
   </td></tr>

@@ -91,6 +91,7 @@ export function WorkspaceProgramsNav({
             ? lockFor({ route: programRoute(program.id), keys: [program.entitlementKey] })
             : { locked: false as const };
           const locked = status !== 'coming-soon' && lock.locked;
+          const preview = locked && program.id === 'voice' && !tenant?.loading && tenant?.hasFeature('beta.voice_preview');
           const isGov = program.id === 'governance_os';
           return (
             <div key={program.id}>
@@ -100,15 +101,17 @@ export function WorkspaceProgramsNav({
                   onClick={() => onOpen(program, locked)}
                   aria-current={active === program.id ? 'page' : undefined}
                   aria-label={collapsed ? program.label : undefined}
-                  className={`rs-side__item flex-1 min-w-0${locked ? ' rs-side__item--locked' : ''}`}
+                  className={`rs-side__item flex-1 min-w-0${locked && !preview ? ' rs-side__item--locked' : ''}`}
                   data-testid={`side-program-${program.id}`}
                   data-status={status}
-                  data-locked={locked ? 'true' : 'false'}
+                  data-locked={locked && !preview ? 'true' : 'false'}
                   title={collapsed ? program.label : program.summary}
                 >
                   <Icon className="rs-side__icon" aria-hidden="true" />
                   {!collapsed && <span className="rs-side__text">{program.label}</span>}
-                  {!collapsed && (locked ? (
+                  {!collapsed && (preview ? (
+                    <span className="text-xs text-titanium-300">Hörprobe</span>
+                  ) : locked ? (
                     <Lock className="h-3 w-3 shrink-0" aria-label={`${program.label} ist nicht freigeschaltet`} />
                   ) : status !== 'live' ? (
                     <ProgramStatusBadge status={status} compact />

@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Trash2, Bot as BotIcon } from 'lucide-react';
 import { AuthGate } from '../kodee/connections/AuthGate';
 import { useTenant } from '../../core/access/TenantProvider';
+import { VoiceBetaPreview } from '../workspace/VoiceBetaPreview';
 import { Button } from '../../enterprise-os/components/Button';
 import { Card, CardHeader, CardBody } from '../../enterprise-os/components/Card';
 import { getBot, updateBot, deleteBot } from './api';
@@ -24,7 +25,7 @@ const CHANNELS: BotChannel[] = ['chat', 'voice', 'telegram', 'whatsapp'];
 function BotBuilderInner() {
   const { botId } = useParams<{ botId: string }>();
   const navigate = useNavigate();
-  const { activeTenantId } = useTenant();
+  const { activeTenantId, hasFeature } = useTenant();
 
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -375,6 +376,9 @@ function BotBuilderInner() {
                 <div>
                   <label className={label}>Begrüßung (erste Nachricht / Voice-Greeting)</label>
                   <input className={input} value={bot.greeting ?? ''} onChange={(e) => patch('greeting', e.target.value || null)} placeholder="Hallo! Wie kann ich Ihnen helfen?" />
+                  {hasFeature('beta.voice_preview') && (
+                    <VoiceBetaPreview key={bot.id} text={bot.greeting ?? ''} />
+                  )}
                 </div>
               </CardBody>
             </Card>

@@ -43,7 +43,35 @@ describe('decideEnrollment', () => {
     ).toEqual({ kind: 'already' });
   });
 
-  it('fasst kein Stripe-Abo an — auch kein gekündigtes', () => {
+  const canceled = {
+    status: 'canceled', plan_key: 'growth', stripe_subscription_id: 'sub_fixture',
+    canceled_at: PAST, updated_at: PAST, trial_end: PAST, current_period_end: null,
+  };
+
+  it('trennt eine bestätigte Kündigung vom Schreibpfad für Abos', () => {
+    expect(decideEnrollment(canceled, NOW)).toEqual({ kind: 'overlay' });
+    expect(decideEnrollment({ ...canceled, current_period_end: NOW.toISOString() }, NOW))
+      .toEqual({ kind: 'overlay' });
+    const overlay = CODE.slice(CODE.indexOf("if (decision.kind === 'overlay')"), CODE.indexOf("if (decision.kind === 'already')"));
+    expect(overlay).not.toContain("from('subscriptions')");
+    expect(overlay).toContain('ignoreDuplicates: true');
+    expect(overlay).toContain("enabled('beta.voice_preview')");
+    expect(overlay).toContain("rpc('tenant_entitlements'");
+  });
+
+  it('blockiert unklare, laufende und zukünftige Stripe-Verträge', () => {
+    for (const patch of [
+      { canceled_at: null }, { canceled_at: FUTURE }, { canceled_at: 'invalid' },
+      { updated_at: null }, { current_period_end: FUTURE }, { trial_end: FUTURE },
+      { trial_ends_at: FUTURE }, { status: 'active', source: 'beta' },
+      { status: 'past_due' }, { status: 'trialing' }, { status: 'paused' },
+    ]) {
+      expect(decideEnrollment({ ...canceled, ...patch }, NOW))
+        .toEqual({ kind: 'skip', reason: 'STRIPE_SUBSCRIPTION' });
+    }
+  });
+
+  it('fasst kein Stripe-Abo ohne bestätigtes Ende an', () => {
     for (const status of ['active', 'trialing', 'past_due', 'canceled']) {
       expect(
         decideEnrollment({ status, plan_key: 'starter', stripe_subscription_id: 'sub_123' }, NOW),

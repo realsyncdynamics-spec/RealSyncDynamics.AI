@@ -95,6 +95,7 @@ export function inferTier(entitlements: EntitlementValue[]): TierId {
   const on = (key: string) =>
     entitlements.some((e) => e.key === key && (e.value === true || (e.value as number) > 0));
 
+  if (on('beta.voice_preview')) return 'growth';
   if (on('bots.count')) return 'agency';
   if (on('ai_classification.limited')) return 'growth';
   if (on('reports.export')) return 'starter';

@@ -171,3 +171,17 @@ describe('Minimalist Grok · Browser · Terminal Dashboard', () => {
     });
   }, 15000);
 });
+
+describe('Vorlagen im eingebetteten Studio', () => {
+  it('übernimmt eine Videovorlage zur Bearbeitung und verlinkt geschützte Bereiche', () => {
+    const view = render(<MemoryRouter><UnifiedEinklangWorkspace embedded initialCapability="video" /></MemoryRouter>);
+    const video = UNIFIED_CAPABILITIES.find((cap) => cap.id === 'video')!;
+    const select = view.getByLabelText('Vorlage für den Auftrag übernehmen');
+    const input = view.getByLabelText('Was möchten Sie mit RealSync bauen oder automatisieren?') as HTMLInputElement;
+    fireEvent.change(select, { target: { value: '0' } });
+    expect(input.value).toBe(video.starterPrompts[0]);
+    expect(document.activeElement).toBe(input);
+    expect(view.getByRole('link', { name: 'Integrationen' }).getAttribute('href')).toBe('/app/connectors');
+    expect(view.getByRole('link', { name: 'Voice-Sitzungen' }).getAttribute('href')).toBe('/app/voice');
+  });
+});

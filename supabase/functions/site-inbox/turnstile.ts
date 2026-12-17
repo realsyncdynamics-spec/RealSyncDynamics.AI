@@ -12,6 +12,13 @@ export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile
  */
 export const SITE_INBOX_TURNSTILE_ACTION = 'site-inbox';
 
+/**
+ * Siteverify erwartet `idempotency_key` als UUID. Nur ein Schlüssel in diesem
+ * Format wird mitgeschickt; jeder andere bleibt weg (die Idempotenz der
+ * Einreichung sichert die Datenbank über binding_id + nonce unabhängig davon).
+ */
+export const TURNSTILE_IDEMPOTENCY_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export interface TurnstileResult {
   success: boolean;
   /** Fehlercodes von Cloudflare oder lokal (`network-error`, `bad-response`). */
@@ -32,7 +39,7 @@ export function createTurnstileVerifier(secret: string, fetchImpl: FetchLike = f
     form.set('secret', secret);
     form.set('response', token);
     if (remoteIp && remoteIp !== 'unknown') form.set('remoteip', remoteIp);
-    if (idempotencyKey) form.set('idempotency_key', idempotencyKey);
+    if (idempotencyKey && TURNSTILE_IDEMPOTENCY_KEY_RE.test(idempotencyKey)) form.set('idempotency_key', idempotencyKey);
 
     let res: Response;
     try {

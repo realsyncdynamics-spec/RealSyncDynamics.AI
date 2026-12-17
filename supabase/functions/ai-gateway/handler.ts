@@ -111,13 +111,27 @@ import {
   ImageFormatError,
   embedXmpInJpeg,
 } from '../_shared/aiGateway/imageProvenance.ts';
+import {
+  RESEARCH_FEATURE,
+  RESEARCH_MAX_TOKENS,
+  RESEARCH_MODEL_PROFILE,
+  RESEARCH_OP,
+  RESEARCH_SYSTEM_PROMPT,
+  RESEARCH_TASK_TYPE,
+  SearchProviderError,
+  buildResearchInput,
+  parseResearchRequest,
+  toSources,
+  type SearchHit,
+  type SearchProviderLike,
+} from '../_shared/aiGateway/webResearch.ts';
 import { buildCorsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { decideKillSwitch, KILL_SWITCH_REASON, type KillSwitchState } from '../_shared/agentKillSwitch.ts';
 
 export type { AiEvidenceEventInsert };
 export const corsHeaders = buildCorsHeaders('GET, POST, OPTIONS');
 
-const ALLOWED_OPS = new Set(['health', 'generate', 'extract_json', 'embed', 'stream', IMAGE_OP]);
+const ALLOWED_OPS = new Set(['health', 'generate', 'extract_json', 'embed', 'stream', IMAGE_OP, RESEARCH_OP]);
 
 // ── Abhängigkeiten ──────────────────────────────────────────────────
 
@@ -338,6 +352,12 @@ export interface GatewayHandlerDeps {
    * Evidence-Reservierung, mit Abschluss `ai:call_failed`.
    */
   buildImageProvider?: () => Promise<ImageProviderLike | Response>;
+  /**
+   * Suchanbieter für `op: 'research'` (AP-GS-05a, nur EU/selbst betrieben).
+   * Response = nicht konfiguriert. Der op ist zusätzlich nur aktiv, wenn
+   * `AI_RESEARCH_ENABLED=true` gesetzt ist (Standard aus).
+   */
+  buildSearchProvider?: () => Promise<SearchProviderLike | Response>;
   /** Rate-Limit-Speicher; Default: modulweite Maps (pro Isolate). */
   minuteWindows?: Map<string, WindowState>;
   hourWindows?: Map<string, WindowState>;
@@ -1024,6 +1044,7 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
     }
 
     if (op === IMAGE_OP) return await handleImage(req, body, principal, feature);
+    if (op === RESEARCH_OP) return await handleResearch(req, body, principal, feature);
 
     const raw = body as unknown as AiGatewayRequest;
     if (!raw.feature || !raw.task_type || !raw.model_profile || raw.input === undefined || raw.input === null || raw.input === '') {
@@ -1196,6 +1217,108 @@ export function createAiGatewayHandler(deps: GatewayHandlerDeps): (req: Request)
       label: AI_IMAGE_DESCRIPTION,
       ...(g.governance ? { governance: g.governance } : {}),
     }, 200, corsHeaders);
+  }
+
+  // ── Recherche mit Quellen (AP-GS-05a): op 'research' ───────────────
+  //
+  // Schalter AUS per Default (AI_RESEARCH_ENABLED). Kette wie Bild:
+  // Principal → Feature/Nutzerpfad → Eingabe → Ratenlimit → PDP, Kill
+  // Switch, Kontingent, Evidence-Reservierung (govern) → Suche (EU,
+  // selbst betrieben) → Zusammenfassung über den lokalen/EU-Gateway
+  // (keine Cloud-Kette) → Verbrauch → Evidence-Abschluss.
+  // Die Suchanfrage enthält nur die Frage des Nutzers, keinen Kontext.
+
+  async function handleResearch(req: Request, body: Record<string, unknown>, principal: Principal, feature: string): Promise<Response> {
+    if (deps.env('AI_RESEARCH_ENABLED') !== 'true') {
+      return jsonError(503, 'RESEARCH_DISABLED', 'Recherche ist noch nicht freigeschaltet.', corsHeaders);
+    }
+    if (feature !== RESEARCH_FEATURE) {
+      return jsonError(400, 'BAD_REQUEST', `op ${RESEARCH_OP} requires feature ${RESEARCH_FEATURE}`, corsHeaders);
+    }
+    if (principal.kind !== 'user') {
+      return jsonError(403, 'FORBIDDEN', `op ${RESEARCH_OP} is only available to signed-in users`, corsHeaders);
+    }
+    const parsed = parseResearchRequest(body);
+    if (isRejection(parsed)) return reject(parsed);
+
+    const limited = await enforceRateLimit(req, principal, RESEARCH_FEATURE);
+    if (limited) return limited;
+
+    // Pseudo-Anfrage für PDP und Prüfpfad: nur die Frage, gehasht.
+    const governed = {
+      feature: RESEARCH_FEATURE,
+      task_type: RESEARCH_TASK_TYPE,
+      model_profile: RESEARCH_MODEL_PROFILE,
+      input: parsed.query,
+    } as unknown as AiGatewayRequest;
+
+    logAccess(principal, '/', governed);
+
+    const g = await govern(principal, '/', RESEARCH_OP, governed);
+    if (g instanceof Response) return g;
+
+    const fail = async (status: number, code: string, message: string): Promise<Response> => {
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/', RESEARCH_OP, governed, g.target, failedOutcome(g, code));
+      return jsonError(status, code, message, corsHeaders);
+    };
+
+    const search = deps.buildSearchProvider ? await deps.buildSearchProvider() : null;
+    if (!search || search instanceof Response) {
+      const code = search ? (await errorCodeOf(search)) ?? 'SEARCH_UNAVAILABLE' : 'SEARCH_UNAVAILABLE';
+      return await fail(503, code, 'Suche ist nicht konfiguriert.');
+    }
+
+    let hits: SearchHit[];
+    try {
+      hits = await search.search(parsed.query, parsed.maxResults);
+    } catch (error) {
+      if (error instanceof SearchProviderError) return await fail(error.status, error.code, error.message);
+      return await fail(502, 'SEARCH_UNAVAILABLE', 'Suche fehlgeschlagen.');
+    }
+    if (hits.length === 0) {
+      await settleOrBook(principal, g, '/', RESEARCH_FEATURE, null);
+      await finalizeEvidence(principal, '/', RESEARCH_OP, governed, g.target, completedOutcome(g, { provider: search.id }, governed));
+      return jsonResponse({ ok: true, request_id: g.requestId, answer: null, sources: [], no_results: true }, 200, corsHeaders);
+    }
+
+    const gateway = await deps.buildGateway();
+    if (gateway instanceof Response) {
+      const code = (await errorCodeOf(gateway)) ?? 'PROVIDER_UNAVAILABLE';
+      await releaseQuota(principal, g, code);
+      await finalizeEvidence(principal, '/', RESEARCH_OP, governed, g.target, failedOutcome(g, code));
+      return gateway;
+    }
+
+    // Alle Felder serverseitig gesetzt; nichts aus dem Body außer der Frage.
+    const request = {
+      ...governed,
+      input: buildResearchInput(parsed.query, hits),
+      system_prompt: RESEARCH_SYSTEM_PROMPT,
+      max_tokens: RESEARCH_MAX_TOKENS,
+      tenant_id: principal.tenantId,
+      user_id: principal.userId,
+    } as unknown as AiGatewayRequest;
+
+    let result: Record<string, unknown> & { output: unknown };
+    try {
+      result = await gateway.generate(request);
+    } catch (error) {
+      const mapped = mapGatewayError(error);
+      return await fail(mapped.status, mapped.code, mapped.message);
+    }
+    const usage = result.usage as AiGatewayUsage | undefined;
+    await settleOrBook(principal, g, '/', RESEARCH_FEATURE, usage);
+    const ok = await finalizeEvidence(principal, '/', RESEARCH_OP, governed, g.target, completedOutcome(g, result, governed));
+    return markIncomplete(jsonResponse({
+      ok: true,
+      request_id: g.requestId,
+      answer: typeof result.output === 'string' ? result.output : String(result.output ?? ''),
+      sources: toSources(hits),
+      search_provider: search.id,
+      notice: 'Antwort aus öffentlichen Quellen, automatisch zusammengefasst. Bitte Quellen prüfen.',
+      ...(g.governance ? { governance: g.governance } : {}),
+    }, 200, corsHeaders), ok);
   }
 
   // ── OpenAI-kompatibel: POST /v1/chat/completions ───────────────────

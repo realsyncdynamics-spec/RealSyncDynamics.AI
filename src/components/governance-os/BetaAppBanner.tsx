@@ -68,11 +68,12 @@ function enrollmentNotice(state: BetaEnrollState): string | null {
     case 'pending':
       return 'Beta-Zugang wird eingerichtet …';
     case 'enrolled':
+      if (state.overlay) return 'Growth-Beta mit Voice-Hörprobe bis ' + BETA.endsLabel + '. Dein Stripe-Vertrag bleibt unverändert.';
       return state.fresh
         ? `Beta aktiv: Sie testen den vollen Growth-Umfang kostenlos bis ${BETA.endsLabel}.`
         : null;
     case 'skipped':
-      return 'Ihr bestehendes Abo bleibt unverändert — die Beta-Freischaltung ist dafür nicht nötig.';
+      return 'Die Beta wurde nicht aktiviert. Der bestehende Vertrag bleibt unverändert. Bitte prüfe den Tarif im Marktplatz.';
     case 'error':
       return state.retryable
         ? 'Der Beta-Zugang konnte noch nicht eingerichtet werden. Wir versuchen es beim nächsten Öffnen erneut.'

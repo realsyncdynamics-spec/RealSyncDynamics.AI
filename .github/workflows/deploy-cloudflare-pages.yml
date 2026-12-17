@@ -130,7 +130,7 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Deploy-Ziel: \`$target\` · Commit: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ steps.target.outputs.sha }}
       # Dieser Job laeuft ohne Environment (auch auf pull_request) und liest
@@ -269,7 +269,7 @@ jobs:
     outputs:
       url: ${{ steps.pages.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.build.outputs.sha }}
       # Fail-closed: Zugangsdaten erst hier (Environment `production`) pruefen.
@@ -326,7 +326,7 @@ jobs:
     outputs:
       url: ${{ steps.pages.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.build.outputs.sha }}
       # Fail-closed: Zugangsdaten erst hier (Environment `production`) pruefen.

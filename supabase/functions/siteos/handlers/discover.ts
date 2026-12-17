@@ -1,10 +1,17 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { handleOptions, jsonError, jsonResponse, methodNotAllowed } from '../../_shared/gateway.ts';
+import { validateScanTarget } from '../../_shared/public-scan/target.ts';
+import { fetchGuarded, TargetRefusedError } from '../../_shared/public-scan/observe.ts';
 
 const MAX_HTML_BYTES = 1_000_000;
 const MAX_TEXT_CHARS = 12_000;
 const MAX_SERVICES = 12;
-const MAX_REDIRECTS = 3;
+/** Gesamtzeit für Abruf, alle Weiterleitungen und das Lesen der Antwort. */
+const FETCH_TIMEOUT_MS = 10_000;
+const DISCOVERY_HEADERS: Readonly<Record<string, string>> = {
+  accept: 'text/html,application/xhtml+xml;q=0.9,text/plain;q=0.5,*/*;q=0.1',
+  'user-agent': 'RealSyncDynamicsAI-SiteOS-Discovery/1.0',
+};
 
 export async function handle(req: Request): Promise<Response> {
   const preflight = handleOptions(req);
@@ -20,10 +27,11 @@ export async function handle(req: Request): Promise<Response> {
   if (!tenantId) return jsonError(400, 'BAD_REQUEST', 'tenant_id required');
   if (!rawUrl) return jsonError(400, 'BAD_REQUEST', 'url required');
 
-  let sourceUrl: URL;
-  try { sourceUrl = new URL(rawUrl); } catch { return jsonError(400, 'BAD_REQUEST', 'invalid url'); }
-  if (!['http:', 'https:'].includes(sourceUrl.protocol)) return jsonError(400, 'BAD_REQUEST', 'only http and https are supported');
-  if (isBlockedHostname(sourceUrl.hostname)) return jsonError(400, 'BAD_REQUEST', 'private or local addresses are not allowed');
+  // SSRF-Schranke, Eingang: nur http/https, Ports 80/443, keine Zugangsdaten,
+  // keine internen Namen, keine privaten Adressliterale (IPv4 und IPv6).
+  const target = validateScanTarget(rawUrl);
+  if (!target.ok) return jsonError(400, 'BAD_REQUEST', target.reason);
+  const sourceUrl = target.url;
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -39,29 +47,21 @@ export async function handle(req: Request): Promise<Response> {
   if (!member) return jsonError(403, 'FORBIDDEN', 'not a member of this tenant');
 
   try { return jsonResponse({ ok: true, ...(await discover(sourceUrl)) }); }
-  catch (error) { return jsonError(502, 'UNREACHABLE', error instanceof Error ? error.message : 'website discovery failed'); }
+  catch (error) {
+    if (error instanceof TargetRefusedError) {
+      return jsonError(400, 'TARGET_REFUSED', 'Die Adresse oder eine ihrer Weiterleitungen zeigt auf ein Ziel, das nicht gelesen werden darf.');
+    }
+    return jsonError(502, 'UNREACHABLE', error instanceof Error ? error.message : 'website discovery failed');
+  }
 }
 
 async function discover(startUrl: URL) {
-  let current = startUrl;
-  let response: Response | null = null;
-  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
-    if (isBlockedHostname(current.hostname)) throw new Error('redirected to a private or local address');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8_000);
-    try {
-      response = await fetch(current, { method: 'GET', redirect: 'manual', headers: { accept: 'text/html,application/xhtml+xml;q=0.9,text/plain;q=0.5,*/*;q=0.1', 'user-agent': 'RealSyncDynamicsAI-SiteOS-Discovery/1.0' }, signal: controller.signal });
-    } finally { clearTimeout(timer); }
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get('location');
-      if (!location) throw new Error('redirect response without location');
-      if (redirects === MAX_REDIRECTS) throw new Error('too many redirects');
-      current = new URL(location, current);
-      continue;
-    }
-    break;
-  }
-  if (!response) throw new Error('no response');
+  // SSRF-Schranke, Abruf: Vor jedem Abruf und jeder Weiterleitung muss der Host
+  // auflösen und jede A/AAAA-Adresse öffentlich sein (`assertPublicResolution`);
+  // jede Weiterleitung durchläuft erneut `validateScanTarget`. Restrisiko
+  // DNS-Rebinding mit TTL 0 zwischen Prüfung und `fetch`: siehe observe.ts.
+  const response = await fetchGuarded(startUrl.toString(), { timeoutMs: FETCH_TIMEOUT_MS, headers: DISCOVERY_HEADERS });
+  const finalUrl = response.url || startUrl.toString();
   if (!response.ok) throw new Error(`source returned HTTP ${response.status}`);
   const contentType = response.headers.get('content-type') ?? '';
   if (!/text\/html|application\/xhtml\+xml|text\/plain/i.test(contentType)) throw new Error('source is not an HTML document');
@@ -75,7 +75,7 @@ async function discover(startUrl: URL) {
   const headings = extractAll(html, /<h[2-3][^>]*>([\s\S]*?)<\/h[2-3]>/gi, 12);
   const visibleText = cleanText(html.replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[\s\S]*?<\/style>/gi, ' ').replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ').replace(/<[^>]+>/g, ' ')).slice(0, MAX_TEXT_CHARS);
   const services = unique([...headings, ...extractServiceLikeText(visibleText)]).slice(0, MAX_SERVICES);
-  return { source_url: current.toString(), status: response.status, content_type: contentType, title: title || null, description: description || null, h1: h1 || null, headings, services, visible_text: visibleText, fetched_at: new Date().toISOString() };
+  return { source_url: finalUrl, status: response.status, content_type: contentType, title: title || null, description: description || null, h1: h1 || null, headings, services, visible_text: visibleText, fetched_at: new Date().toISOString() };
 }
 
 function firstMatch(input: string, pattern: RegExp): string | null { return input.match(pattern)?.[1] ?? null; }
@@ -84,4 +84,3 @@ function cleanText(value: string | null): string { if (!value) return ''; return
 function decodeEntities(value: string): string { return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>'); }
 function extractServiceLikeText(text: string): string[] { return text.split(/[.!?•|]/).map((part) => part.trim()).filter((part) => part.length >= 8 && part.length <= 100).filter((part) => /angebot|leistung|service|produkt|beratung|termin|reparatur|installation|planung|behandlung/i.test(part)); }
 function unique(values: string[]): string[] { return [...new Map(values.map((value) => [value.toLocaleLowerCase('de-DE'), value])).values()]; }
-function isBlockedHostname(hostname: string): boolean { const host = hostname.toLowerCase().replace(/^\[|\]$/g, ''); if (host === 'localhost' || host.endsWith('.localhost') || host === 'local') return true; if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true; const parts = host.split('.').map(Number); if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false; const [a, b] = parts; return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }

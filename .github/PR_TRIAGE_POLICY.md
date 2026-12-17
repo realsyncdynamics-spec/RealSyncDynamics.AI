@@ -53,7 +53,7 @@ Ein Konflikt allein ist kein Schließgrund.
 
 **Gemischter Fall** (Hotspot plus normale Dateien) → Hotspot-Pfad.
 
-Die statische Liste in `scripts/lib/merge-playbook.mjs` nennt noch `MainLanding.tsx`. Bis sie korrigiert ist, gelten die Datei aus `<Route path="/">` in `src/App.tsx` und `src/components/landing/**` nach der Definition oben als Hotspot.
+Die statische Liste in `scripts/lib/merge-playbook.mjs` nennt die Startseite `src/pages/LandingV3.tsx` (Ziel von `<Route path="/">` in `src/App.tsx`). Wechselt die Route, zieht die Liste mit. Daneben gilt `src/components/landing/**` nach der Definition oben als Hotspot.
 
 ### Gestapelte PRs
 Ein PR darf auf dem Branch eines anderen offenen PRs aufbauen, wenn beide dieselben Dateien ändern müssen. Die Beschreibung nennt Basis-PR und Basis-Commit. Gemergt wird in der Reihenfolge des Stapels.

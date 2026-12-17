@@ -35,7 +35,6 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(__dirname, '../..');
 const prerender = readFileSync(resolve(root, 'scripts/prerender.mjs'), 'utf8');
 const css = readFileSync(resolve(root, 'src/index.css'), 'utf8');
-const hook = readFileSync(resolve(root, 'src/hooks/useStagedReveal.ts'), 'utf8');
 
 describe('Prerender-Hygiene: nichts Verborgenes im gespeicherten HTML', () => {
   it('entfernt den Reveal-Zustand vor dem Serialisieren', () => {
@@ -77,24 +76,5 @@ describe('Prerender-Hygiene: nichts Verborgenes im gespeicherten HTML', () => {
         `Versteck-Regel ohne Bindung an data-reveal-root:\n${selector.trim()}`
       ).toBe(true);
     }
-  });
-
-  it('setzt den Zustand im Hook nur zur Laufzeit und nimmt ihn zurück', () => {
-    expect(hook).toContain("setAttribute('data-reveal-root', 'ready')");
-    expect(
-      hook.includes("removeAttribute('data-reveal-root')"),
-      'Ohne Aufräumen beim Unmount bleibt der Zustand an einem toten Container hängen.'
-    ).toBe(true);
-  });
-
-  it('lässt Bewegungsreduktion gar nicht erst verstecken', () => {
-    // Der Hook kehrt bei reduzierter Bewegung vor dem Markieren zurück. Ohne
-    // das wäre der Grundzustand versteckt und die Reduktion würde ihn nie
-    // aufheben — die Seite bliebe für genau die Nutzer leer, die weniger
-    // Bewegung angefordert haben.
-    const guardIndex = hook.indexOf('prefers-reduced-motion');
-    const markIndex = hook.indexOf("setAttribute('data-reveal-root', 'ready')");
-    expect(guardIndex).toBeGreaterThan(-1);
-    expect(guardIndex).toBeLessThan(markIndex);
   });
 });

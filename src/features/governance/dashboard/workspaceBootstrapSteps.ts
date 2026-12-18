@@ -3,7 +3,7 @@ import { daysSince, formatAgeDe, SCAN_STALE_DAYS, WEBSITE_AUDIT_CTA_LABEL } from
 /**
  * Bootstrap „Nächste Schritte“ from real workspace facts — no fake KPIs.
  *
- * When there is no domain / no scan / no activation, the Command Center
+ * When there is no domain / no scan / no activation / no AI system, the Command Center
  * must show actionable CTAs instead of „Keine dringenden Pflichten.“
  */
 
@@ -26,6 +26,8 @@ export interface WorkspaceBootstrapInput {
    * Scanner-/Seed-Events in governance_events sind kein Audit-Lauf.
    */
   lastScanRunAt?: string | null;
+  /** Number of registered AI systems. `null` = unknown. Critical for Governance-Score. */
+  aiSystemCount?: number | null;
   now?: number;
 }
 
@@ -45,6 +47,17 @@ export function computeWorkspaceBootstrapSteps(
   input: WorkspaceBootstrapInput,
 ): BootstrapStep[] {
   const steps: BootstrapStep[] = [];
+
+  // Highest priority: first AI system — blocks Governance-Score
+  if (input.aiSystemCount === 0) {
+    steps.push({
+      id: 'capture-ai-system',
+      title: 'Erstes KI-System erfassen',
+      detail: 'Grundlage für Risikoklasse nach EU AI Act und Governance-Score. Ohne System bleibt der Score nicht bewertbar.',
+      href: '/app/onboarding',
+      level: 'high',
+    });
+  }
 
   if (input.websiteCount === 0) {
     steps.push({

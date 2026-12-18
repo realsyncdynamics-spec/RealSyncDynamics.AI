@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
+import { rememberPostAuthTarget } from '../../lib/post-auth-target';
 import { prepareDashboardPreviewCallback } from '../../lib/dashboardPreviewAuth';
 
 /**
@@ -182,6 +183,14 @@ export function OAuthProviderButtons({
         redirectAfterAuthTo && redirectAfterAuthTo.startsWith('/')
           ? `${window.location.origin}${prepareDashboardPreviewCallback(redirectAfterAuthTo)}`
           : window.location.href;
+
+      // Fällt Supabase auf die Site-URL zurück, führt AuthCallbackRecovery
+      // von dort zu diesem Ziel weiter.
+      rememberPostAuthTarget(
+        redirectAfterAuthTo && redirectAfterAuthTo.startsWith('/')
+          ? redirectAfterAuthTo
+          : `${window.location.pathname}${window.location.search}`,
+      );
 
       const { error: oauthErr } = await sb.auth.signInWithOAuth({
         provider,

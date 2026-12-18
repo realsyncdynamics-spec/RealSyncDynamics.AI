@@ -14,7 +14,14 @@
 // Die Komponente ist bewusst lazy zu laden: Puck bringt Editor, Rich-Text
 // und Drag-and-drop mit und gehört nicht in den kritischen Pfad.
 
-import '@puckeditor/core/puck.css';
+// `no-external.css` ist Pucks offizieller Export ohne den Kopf-Import
+// `@import "https://rsms.me/inter/inter.css"` (sonst inhaltsgleich mit
+// `puck.css`). Den externen Import blockiert unsere CSP (`style-src 'self'`),
+// Vite meldet daraufhin `vite:preloadError` und `/builder/:slug` fällt in die
+// Fehlerseite. Inter liefern wir selbst aus (`src/index.css`); Puck findet die
+// Schrift über `--puck-font-family: Inter, …`. Absicherung im Build:
+// `tools/vite/no-external-css-imports.ts`.
+import '@puckeditor/core/no-external.css';
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { Puck, type Data, type Overrides } from '@puckeditor/core';
 import {

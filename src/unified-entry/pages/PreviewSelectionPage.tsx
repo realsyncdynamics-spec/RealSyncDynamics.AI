@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { getSupabase } from '../../lib/supabase';
 import { useTenant } from '../../core/access/TenantProvider';
 import { useSupabaseAuth } from '../../features/supabase/SupabaseAuthContext';
+import { resolveAuthGate, welcomeRedirectPath } from '../../features/supabase/authGate';
 import { buildSite, errorMessage } from '../../features/siteos/siteOsApi';
 import type { SiteBlueprint } from '../../../packages/siteos-core/src/index';
 import { renderSite } from '../../../packages/siteos-core/src/render/renderer';
@@ -42,7 +43,8 @@ const SECTIONS = ['Hero', 'Leistungen', 'Über uns', 'Vorteile', 'Referenzen', '
 export default function PreviewSelectionPage() {
   const navigate = useNavigate();
   const { activeTenantId, loading: tenantLoading } = useTenant();
-  const { isAuthenticated } = useSupabaseAuth();
+  const { isAuthenticated, isLoading: authLoading } = useSupabaseAuth();
+  const authGate = resolveAuthGate({ isLoading: authLoading, isAuthenticated });
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   // Die Ausgangs-URL kommt normalerweise als Query-Parameter (WowPreview,
   // Audit-Handoff). Die Landing-CTA verlinkt aber ohne Parameter hierher —
@@ -107,11 +109,14 @@ export default function PreviewSelectionPage() {
   }, [activeTenantId, tenantLoading, sourceUrl]);
 
   useEffect(() => {
-    if (!isAuthenticated) { navigate(`/welcome?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
+    // Erst nach geladener Session entscheiden — sonst landet ein angemeldeter
+    // Nutzer bei Deep-Link/Reload auf `/welcome`. Solange bleibt der Aufbau aus.
+    if (authGate === 'pending') return;
+    if (authGate === 'anonymous') { navigate(welcomeRedirectPath(window.location.pathname, window.location.search)); return; }
     // Der Workspace schickt Anweisungen für einen KI-Neubau als Parameter
     // hierher — derselbe Weg, den „AI anwenden" auf dieser Seite nimmt.
     void build(params.get('instruction') ?? '');
-  }, [build, isAuthenticated, navigate, params]);
+  }, [build, authGate, navigate, params]);
 
   // Nutzereingabe der Ausgangsdomain: nachsichtig normalisieren (Protokoll
   // ergaenzen), aber vor dem Start pruefen — eine unbrauchbare URL wuerde

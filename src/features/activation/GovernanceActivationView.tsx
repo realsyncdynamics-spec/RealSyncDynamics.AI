@@ -481,7 +481,7 @@ export function GovernanceActivationView() {
                 <ModuleStatusBadge status="beta" />
                 <span
                   data-testid="activation-step-progress"
-                  className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 border border-[#00B8D4]/50 bg-obsidian-900 text-[#00B8D4]"
+                  className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 border border-[var(--color-rs-cyan)]/50 bg-obsidian-900 text-[var(--color-rs-cyan)]"
                 >
                   Schritt {currentStepNumber} von 4
                 </span>
@@ -505,7 +505,7 @@ export function GovernanceActivationView() {
           </div>
           <Link
             to={finishTarget}
-            className={`text-[11px] font-mono uppercase tracking-wider text-titanium-500 hover:text-[#00B8D4] transition-colors shrink-0`}
+            className={`text-[11px] font-mono uppercase tracking-wider text-titanium-500 hover:text-[var(--color-rs-cyan)] transition-colors shrink-0`}
           >
             ← Compliance Dashboard
           </Link>
@@ -599,11 +599,11 @@ export function GovernanceActivationView() {
                 onClick={() => setStep(s.id)}
                 className={`px-3 py-2.5 text-left transition-colors ${
                   active
-                    ? 'bg-obsidian-800 text-titanium-50 border-b-2 border-[#00B8D4]'
+                    ? 'bg-obsidian-800 text-titanium-50 border-b-2 border-[var(--color-rs-cyan)]'
                     : 'bg-obsidian-950 text-titanium-500 hover:bg-obsidian-900 hover:text-titanium-200'
                 }`}
               >
-                <div className={`font-mono text-[9px] tracking-widest ${active || done ? 'text-[#00B8D4]/90' : 'text-titanium-600'}`}>
+                <div className={`font-mono text-[9px] tracking-widest ${active || done ? 'text-[var(--color-rs-cyan)]/90' : 'text-titanium-600'}`}>
                   {s.index} · SCHRITT {s.stepNumber}/4
                   {done ? ' · DONE' : active ? ' · ACTIVE' : ''}
                 </div>
@@ -626,7 +626,7 @@ export function GovernanceActivationView() {
                 onClick={() => setStep(cs.id)}
                 className={`px-2.5 py-1 border font-mono text-[10px] uppercase tracking-wider transition-colors ${
                   active
-                    ? 'border-[#00B8D4] bg-obsidian-800 text-titanium-50'
+                    ? 'border-[var(--color-rs-cyan)] bg-obsidian-800 text-titanium-50'
                     : 'border-titanium-900 bg-obsidian-950 text-titanium-500 hover:text-titanium-300'
                 }`}
               >
@@ -811,7 +811,7 @@ export function GovernanceActivationView() {
                       onClick={() => toggleScope(opt.id)}
                       className={`text-left p-3 border transition-colors flex items-start gap-2 ${
                         active
-                          ? 'border-[#00B8D4] bg-obsidian-800'
+                          ? 'border-[var(--color-rs-cyan)] bg-obsidian-800'
                           : 'border-titanium-800 bg-obsidian-950 hover:border-titanium-600'
                       }`}
                     >
@@ -839,7 +839,7 @@ export function GovernanceActivationView() {
             <div className="space-y-4">
               <p className="text-sm text-titanium-400">
                 Auto-Blueprint Engine — Flow:{' '}
-                <span className="font-mono text-[11px] text-[#00B8D4]/90">
+                <span className="font-mono text-[11px] text-[var(--color-rs-cyan)]/90">
                   ORGANIZATION → BLUEPRINT → Policies / Controls / Risks → Systems → Evidence → Owners → Tasks
                 </span>
               </p>
@@ -891,14 +891,14 @@ export function GovernanceActivationView() {
                 onDrop={onDrop}
                 className={`border border-dashed p-8 text-center transition-colors ${
                   dropActive
-                    ? 'border-[#00B8D4] bg-[#00B8D4]/10'
+                    ? 'border-[var(--color-rs-cyan)] bg-[var(--color-rs-cyan)]/10'
                     : 'border-titanium-800 bg-obsidian-950'
                 }`}
               >
                 <FileUp className={`h-8 w-8 ${OS_ACCENT_TEXT} mx-auto mb-3`} />
                 <p className="text-sm font-medium text-titanium-100">Bestehende Dokumente hier ablegen</p>
                 <p className="mt-2 text-[11px] font-mono text-titanium-500 tracking-wide">{ACCEPTED_TYPES}</p>
-                <label className="mt-4 inline-flex cursor-pointer items-center gap-2 px-3 py-2 border border-titanium-700 text-xs text-titanium-200 hover:border-[#00B8D4] hover:text-titanium-50 transition-colors">
+                <label className="mt-4 inline-flex cursor-pointer items-center gap-2 px-3 py-2 border border-titanium-700 text-xs text-titanium-200 hover:border-[var(--color-rs-cyan)] hover:text-titanium-50 transition-colors">
                   Dateien wählen
                   <input type="file" multiple className="hidden" onChange={onBrowse} />
                 </label>
@@ -986,7 +986,7 @@ export function GovernanceActivationView() {
                   <button
                     type="button"
                     onClick={() => setStep('ai-inventory')}
-                    className="text-xs text-[#00B8D4] hover:underline"
+                    className="text-xs text-[var(--color-rs-cyan)] hover:underline"
                   >
                     Zum AI Setup
                   </button>
@@ -1015,7 +1015,7 @@ export function GovernanceActivationView() {
                   <div className="mt-1 text-sm text-titanium-200">Nächster Schritt</div>
                   <Link
                     to="/app/evidence"
-                    className="mt-2 inline-block text-xs text-[#00B8D4] hover:underline"
+                    className="mt-2 inline-block text-xs text-[var(--color-rs-cyan)] hover:underline"
                   >
                     Evidence prüfen
                   </Link>
@@ -1071,7 +1071,7 @@ export function GovernanceActivationView() {
                     !activeTenantId ||
                     (step === 'ai-inventory' && !isAiSetupComplete(aiSetup))
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 border border-titanium-700 text-sm text-titanium-200 hover:border-[#00B8D4] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="inline-flex items-center gap-2 px-4 py-2 border border-titanium-700 text-sm text-titanium-200 hover:border-[var(--color-rs-cyan)] disabled:opacity-40 disabled:cursor-not-allowed transition"
                 >
                   {saveState === 'saving' ? (
                     <>

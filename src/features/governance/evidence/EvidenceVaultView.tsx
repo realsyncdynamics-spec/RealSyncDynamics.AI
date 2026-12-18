@@ -681,7 +681,7 @@ function _EvidenceVaultView() {
           <button
             onClick={() => void runBundleExport('hdr-export')}
             disabled={busy === 'hdr-export'}
-            className="flex items-center gap-2 border border-[#00B8D4]/40 hover:border-[#00B8D4] bg-[#00B8D4]/10 hover:bg-[#00B8D4]/15 px-3 py-1.5 text-[11px] font-mono text-[#00B8D4] transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 border border-[var(--color-rs-cyan)]/40 hover:border-[var(--color-rs-cyan)] bg-[var(--color-rs-cyan)]/10 hover:bg-[var(--color-rs-cyan)]/15 px-3 py-1.5 text-[11px] font-mono text-[var(--color-rs-cyan)] transition-colors disabled:opacity-50"
           >
             {busy === 'hdr-export' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             Evidence exportieren
@@ -709,7 +709,7 @@ function _EvidenceVaultView() {
             className={[
               'px-4 py-2.5 text-[12px] font-mono uppercase tracking-wider border-b-2 transition-colors',
               activeTab === tab.id
-                ? 'border-[#00B8D4] text-titanium-50'
+                ? 'border-[var(--color-rs-cyan)] text-titanium-50'
                 : 'border-transparent text-titanium-500 hover:text-titanium-200',
             ].join(' ')}
           >
@@ -728,7 +728,7 @@ function _EvidenceVaultView() {
 
       {toast && (
         <div className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 border font-mono text-xs shadow-lg ${
-          toast.tone === 'error' ? 'bg-red-950 border-red-800 text-red-200' : 'bg-obsidian-800 border-[#00B8D4]/40 text-[#00B8D4]'
+          toast.tone === 'error' ? 'bg-red-950 border-red-800 text-red-200' : 'bg-obsidian-800 border-[var(--color-rs-cyan)]/40 text-[var(--color-rs-cyan)]'
         }`}>
           {toast.tone === 'error' ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle className="h-3.5 w-3.5" />}
           {toast.msg}

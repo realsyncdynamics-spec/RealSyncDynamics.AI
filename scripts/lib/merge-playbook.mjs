@@ -17,7 +17,8 @@ export const HOT_FILES = [
 
 export const HOT_GLOBS = [
   /^supabase\/migrations\//,
-  /^src\/pages\/MainLanding\.tsx$/,
+  // Startseite = Ziel von <Route path="/"> in src/App.tsx (seit 17.11.2026 LandingV3).
+  /^src\/pages\/LandingV3\.tsx$/,
 ];
 
 export const COMMENT_MARKER = '<!-- merge-hygiene -->';
@@ -35,7 +36,7 @@ export function classifyPath(filePath) {
   if (normalized === 'shared/pricing.ts' || normalized === 'src/config/pricing.ts') {
     return 'pricing';
   }
-  if (normalized === 'src/pages/MainLanding.tsx' || normalized === 'src/index.css') {
+  if (normalized === 'src/pages/LandingV3.tsx' || normalized === 'src/index.css') {
     return 'design-lock';
   }
   if (normalized === 'CLAUDE.md') return 'claude';

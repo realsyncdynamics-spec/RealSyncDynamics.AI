@@ -10,6 +10,8 @@
  * sagt — ein Add-on ohne Stripe-Price bekommt keinen Knopf, sondern den
  * Grund (`CLAUDE.md` §14).
  */
+import { useOptionalTenant } from '../../core/access/TenantProvider';
+import { BETA } from '../../config/beta';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, CreditCard, Info, Loader2, Plus, X } from 'lucide-react';
 import { formatPriceEur, type AddOnId } from '@/shared/pricing';
@@ -24,6 +26,7 @@ import {
 } from './subscriptionAddons';
 
 export function MyPlanSection({ addonsState }: { addonsState: SubscriptionAddonsState }) {
+  const beta = useOptionalTenant()?.hasFeature('beta.voice_preview');
   const { listing, loading, busy, error, canManage, add, remove } = addonsState;
   const [bestaetigen, setBestaetigen] = useState<AddOnId | null>(null);
 
@@ -83,7 +86,8 @@ export function MyPlanSection({ addonsState }: { addonsState: SubscriptionAddons
                 )}
               </p>
             )}
-            {abo && !abo.paid_access && (
+            {beta && <p>Zusätzlich aktiv bis {BETA.endsLabel}: Growth-Beta mit Voice-Hörprobe. Keine Telefonminuten enthalten.</p>}
+            {abo && !abo.paid_access && !beta && (
               <p className="mt-1 text-amber-300">Abo nicht wirksam — es gilt der Umfang von Free Audit.</p>
             )}
           </div>

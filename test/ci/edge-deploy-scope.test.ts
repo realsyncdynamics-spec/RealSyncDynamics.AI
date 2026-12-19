@@ -80,7 +80,11 @@ describe('P0: bounded Edge Function deployments', () => {
   it('keeps DB migrations off for workflow-only or Edge-only pushes', () => {
     const workflow = requireWorkflow();
     expect(workflow).toContain('id: migrate');
-    expect(workflow).toContain('PUSH_BEFORE: ${{ github.event.before }}');
+    // Basis ist der letzte erfolgreiche Deploy-Lauf auf main, nicht github.event.before:
+    // sonst fallen Migrationen aus nie freigegebenen Läufen durchs Raster (#2613).
+    expect(workflow).toContain('PUSH_BEFORE: ${{ steps.base.outputs.push_base }}');
+    expect(workflow).toContain('PUSH_BEFORE: ${{ needs.db-push.outputs.push_base }}');
+    expect(workflow).not.toContain('PUSH_BEFORE: ${{ github.event.before }}');
     expect(workflow).toContain('MANUAL_MIGRATIONS: ${{ inputs.push_migrations }}');
     expect(workflow).toContain('git diff --name-status --no-renames "$PUSH_BEFORE" HEAD -- supabase/migrations/');
     expect(workflow).toContain('echo "apply=false" >> "$GITHUB_OUTPUT"');

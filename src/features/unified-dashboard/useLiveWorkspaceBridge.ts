@@ -9,14 +9,12 @@ import {
   approveAgentRun,
   buildSite,
   errorMessage as siteOsErrorMessage,
-  generateHeroImage,
   listAgentRuns,
   listScans,
   listSites,
   runAgent,
   runScan,
   type AgentRunRow,
-  type HeroImageResult,
   type ScanRow,
   type SiteOverviewRow,
 } from '../siteos/siteOsApi';
@@ -25,8 +23,6 @@ import type { Bot } from '../bots/types';
 import { listWebsitesForTenant } from '../governance/scans/scansApi';
 import { loadGovernanceActivation } from '../activation/activationApi';
 import { fetchTenantDocuments } from '../governance/documents/documentsApi';
-import { SITEOS_AI_IMAGE_ENABLED } from '../../config/siteosAiImage';
-import type { HeroMediaRatio } from '../../../packages/siteos-core/src/index';
 
 export interface SavedWorkflowSummary {
   id: string;
@@ -291,20 +287,6 @@ export function useLiveWorkspaceBridge() {
     [activeTenantId],
   );
 
-  /**
-   * KI-Bild für die Studio-Kachel „Bilder“ (AP-GS-02): derselbe Gateway-Weg wie
-   * das Hero-Bildfeld (`op: 'generate_image'`). Ohne Schalter nicht angeboten.
-   */
-  const generateStudioImage = useCallback(
-    async (args: { prompt: string; ratio: HeroMediaRatio; alt: string }): Promise<HeroImageResult> => {
-      if (!activeTenantId || !isSupabaseConfigured()) {
-        return { kind: 'error', code: 'NO_TENANT', message: 'Bitte anmelden, um Bilder im Workspace zu erzeugen.' };
-      }
-      return generateHeroImage({ tenantId: activeTenantId, ...args });
-    },
-    [activeTenantId],
-  );
-
   /** Führt einen echten Live-Website-Scan (`siteos/scan`) für den aktiven Mandanten aus. */
   const runLiveSiteScan = useCallback(
     async (
@@ -389,6 +371,5 @@ export function useLiveWorkspaceBridge() {
     createBotInTenant,
     createWorkflowInTenant,
     hashAndRegisterAsset,
-    generateStudioImage: SITEOS_AI_IMAGE_ENABLED ? generateStudioImage : undefined,
   };
 }

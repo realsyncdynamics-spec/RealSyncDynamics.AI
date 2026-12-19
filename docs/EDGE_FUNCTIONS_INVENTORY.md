@@ -13,13 +13,13 @@
 |---|---:|---|
 | AKTIV | 155 | Deployt **und** mit mindestens einem Caller/Trigger im Repo (invoke/fetch/cron/function-call/public) |
 | DEPLOYT-OHNE-CALLER | 36 | Deployt, aber kein Code-Caller im Repo gefunden → Pruef-Kandidat fuer #16 (nicht automatisch „tot") |
-| REPO-ONLY (nicht deployt) | 14 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
+| REPO-ONLY (nicht deployt) | 13 | Verzeichnis im Repo, aber nicht in der Prod-Liste |
 | DRIFT: deployt ohne Quelle | 0 | In Prod-Liste, aber kein Verzeichnis (sollte 0 sein — sonst Drift-Guard) |
-| **Summe** | **205** | Vereinigung aus Prod-Liste (191) und Verzeichnissen (205) |
+| **Summe** | **204** | Vereinigung aus Prod-Liste (191) und Verzeichnissen (204) |
 
 ### Einordnung
 
-- ⚠️ Repo und Produktion weichen ab (14 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
+- ⚠️ Repo und Produktion weichen ab (13 nur im Repo, 0 nur deployt) — siehe die jeweiligen Listen unten.
 - **Grenze der Repo-Sicht:** Cron-Jobs, die nur in der Produktions-DB angelegt wurden (nicht in `supabase/migrations/`), externe Webhook-Ziele und manuelle Aufrufe sind hier unsichtbar. Vor #16 deshalb `cron.job`, die Aufruf-Logs und die Webhook-Konfiguration der Anbieter gegenpruefen.
 - Das einzige verbleibende „tot?"-Signal ist **DEPLOYT-OHNE-CALLER** (36): deployt, aber im Repo ruft nichts sie auf. Das ist die Arbeitsliste fuer #16 — **nicht** eine Loeschfreigabe. Vor jeder Deprecation gilt weiterhin: fetch- *und* invoke-bewusst gegenpruefen, Out-of-band-/Admin-Nutzung ausschliessen.
 - Alle oeffentlichen Functions (`verify_jwt=false`, z. B. Webhooks von Stripe/Shopify/Telegram) tragen den Trigger `public/webhook` und zaehlen damit als AKTIV, auch ohne internen Caller.
@@ -69,11 +69,10 @@
 | `cloudflare-deployer` | Website/Betrieb | kein interner Caller/Trigger |
 | `hostinger-agent-brief` | Website/Betrieb | kein interner Caller/Trigger |
 
-## REPO-ONLY — im Repo, nicht in der Prod-Liste (14)
+## REPO-ONLY — im Repo, nicht in der Prod-Liste (13)
 
 | Function | Cluster | Erreichbarkeit |
 |---|---|---|
-| `checkout-voice-agent` | Billing/Stripe | frontend-invoke |
 | `evidence-r2` | Evidence | — |
 | `governance-audit-report-gen` | Governance-OS | — |
 | `governance-evidence-handler` | Governance-OS | — |
@@ -149,12 +148,11 @@
 | `tenant-invite` | AKTIV | frontend-invoke |
 | `tenant-members` | AKTIV | frontend-invoke |
 
-### Billing/Stripe (12)
+### Billing/Stripe (11)
 
 | Function | Status | Erreichbarkeit |
 |---|---|---|
 | `checkout-siteos-project` | DEPLOYT-OHNE-CALLER | — |
-| `checkout-voice-agent` | REPO-ONLY (nicht deployt) | frontend-invoke |
 | `checkout-website-rebuild` | AKTIV | frontend-invoke, public/webhook |
 | `stripe-checkout` | AKTIV | frontend-invoke |
 | `stripe-checkout-verify` | AKTIV | frontend-fetch |
@@ -429,4 +427,4 @@
 
 ---
 
-_Erzeugt am 2026-12-12 · 205 Functions · 155 AKTIV · 36 ohne Caller._
+_Erzeugt am 2026-12-14 · 204 Functions · 155 AKTIV · 36 ohne Caller._

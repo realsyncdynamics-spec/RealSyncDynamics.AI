@@ -7,6 +7,7 @@
 // - Kontextübergabe (SYNC Agent v1): Felder aus einem anderen offenen Task
 //   auswählen, Vorschau sehen, bestätigen. Erst dann ruft die Seite
 //   create_context_handoff (Datenbank prüft alles erneut).
+import { VoiceBetaPreview } from './VoiceBetaPreview';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
@@ -32,7 +33,7 @@ export function ProgramPage() {
 }
 
 function ProgramView({ program }: { program: WorkspaceProgram }) {
-  const { activeTenantId } = useTenant();
+  const { activeTenantId, hasFeature, loading } = useTenant();
   const lockFor = useNavLock();
   const [params] = useSearchParams();
   const status = programStatus(program);
@@ -70,6 +71,8 @@ function ProgramView({ program }: { program: WorkspaceProgram }) {
         <section className="border border-titanium-800 p-4 text-sm text-titanium-300" data-testid="program-planned">
           Dieses Programm ist in Planung und noch nicht nutzbar. Es erscheint hier, sobald es verfügbar ist.
         </section>
+      ) : program.id === 'voice' && activeTenantId && !loading && hasFeature('beta.voice_preview') && !hasFeature('bots.voice') ? (
+        <VoiceBetaPreview key={activeTenantId} />
       ) : lock.locked ? (
         <section className="border border-titanium-800 p-4 space-y-3 text-sm text-titanium-300" data-testid="program-locked">
           <p>{program.label} ist für dein Konto noch nicht freigeschaltet.</p>

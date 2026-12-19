@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   approveOnServer,
   executeOnServer,
   payloadHash,
   revokeOnServer,
+  serverBindingEnabled,
   type RpcClient,
 } from '../../../src/features/sync-agent/syncActionServer';
 import type { SyncActionRequest } from '../../../src/features/sync-agent/syncAction';
@@ -79,5 +80,24 @@ describe('syncActionServer', () => {
   it('Widerruf wirft nie', async () => {
     const broken = { rpc: vi.fn(async () => { throw new Error('offline'); }) } as unknown as RpcClient;
     await expect(revokeOnServer(broken, 'appr-1')).resolves.toBeUndefined();
+  });
+});
+
+describe('serverBindingEnabled', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ist ohne Variable an (Standard seit 14.12.2026)', () => {
+    vi.stubEnv('VITE_SYNC_ACTION_SERVER_BINDING', '');
+    expect(serverBindingEnabled()).toBe(true);
+  });
+
+  it.each(['on', 'true', '1', 'irgendwas'])('bleibt bei %s an', (value) => {
+    vi.stubEnv('VITE_SYNC_ACTION_SERVER_BINDING', value);
+    expect(serverBindingEnabled()).toBe(true);
+  });
+
+  it.each(['off', 'OFF', ' false ', '0'])('ist nur mit Notschalter %s aus', (value) => {
+    vi.stubEnv('VITE_SYNC_ACTION_SERVER_BINDING', value);
+    expect(serverBindingEnabled()).toBe(false);
   });
 });

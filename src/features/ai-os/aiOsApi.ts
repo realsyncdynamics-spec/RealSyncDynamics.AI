@@ -16,7 +16,9 @@ export type AiOsOp =
   | 'knowledge_list'
   | 'knowledge_propose'
   | 'costs'
-  | 'audit';
+  | 'audit'
+  | 'voice_budget'
+  | 'voice_budget_kill';
 
 export type AiOsResult<T> =
   | { ok: true; data: T }

@@ -1,12 +1,12 @@
 /**
- * Eigenständiges Voice-Agent-Abo: Kauf (checkout-voice-agent) und
+ * Eigenständiges Voice-Agent-Abo: Kauf (stripe-checkout/voice-agent) und
  * Freischaltung (stripe-webhook → entitlement_grants, source voice_subscription).
  *
  * Geprüft wird vor allem, was schiefgehen darf, ohne dass es jemand merkt:
  * ein Voice-Abo im Plan-Sync (ersetzt das Haupt-Abo, widerruft Add-ons),
  * ein Kauf ohne bestätigtes Minutenkontingent, ein abweichender Stripe-Betrag.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,6 +19,7 @@ import {
   voiceOfferIdForPrice,
   voicePriceEnvName,
   voiceProductSentinel,
+  isVoiceAgentCheckoutPath,
 } from '../../supabase/functions/_shared/voice-agent-checkout';
 import {
   isStandaloneVoiceOfferReleased,
@@ -72,7 +73,7 @@ describe('Voice-Angebote in der Pricing-SSoT', () => {
   });
 });
 
-describe('checkout-voice-agent — Regeln', () => {
+describe('stripe-checkout/voice-agent — Regeln', () => {
   it('Server-Schalter nur bei exakt "true"', () => {
     expect(isVoiceCheckoutEnabled('true')).toBe(true);
     for (const v of [undefined, null, '', 'TRUE', '1', 'yes', ' true']) expect(isVoiceCheckoutEnabled(v as string)).toBe(false);
@@ -119,7 +120,7 @@ describe('checkout-voice-agent — Regeln', () => {
   });
 
   it('Edge Function: Schalter zuerst, Rolle owner/admin, kein Price aus dem Body', () => {
-    const src = read('supabase/functions/checkout-voice-agent/index.ts');
+    const src = read('supabase/functions/stripe-checkout/voice-agent.ts');
     expect(src.indexOf("isVoiceCheckoutEnabled(Deno.env.get('VOICE_CHECKOUT_ENABLED'))"))
       .toBeLessThan(src.indexOf("req.headers.get('Authorization')"));
     expect(src).toMatch(/membership\.role !== 'owner' && membership\.role !== 'admin'/);
@@ -222,8 +223,23 @@ describe('Oberfläche', () => {
     expect(canOfferVoiceCheckout({ ...released, bullets: [] }, true, true)).toBe(false);
   });
 
-  it('checkout-voice-agent ist als noch nicht deployt eingetragen', () => {
-    expect(UNBACKED_CALLERS.map((c) => c.slug)).toContain('checkout-voice-agent');
+  it('Voice-Checkout läuft als Unterpfad von stripe-checkout (kein eigener Slot)', () => {
+    expect(UNBACKED_CALLERS.map((c) => c.slug)).not.toContain('checkout-voice-agent');
+    expect(existsSync(resolve(root, 'supabase/functions/checkout-voice-agent'))).toBe(false);
+    expect(read('src/features/billing/checkout.ts')).toContain("functions.invoke('stripe-checkout/voice-agent'");
+    const index = read('supabase/functions/stripe-checkout/index.ts');
+    // Weiche vor jeder Logik des Haupt-Checkouts (Body, Plan-Key, Stripe)
+    const route = index.indexOf('isVoiceAgentCheckoutPath(new URL(req.url).pathname)');
+    expect(route).toBeGreaterThan(-1);
+    expect(route).toBeLessThan(index.indexOf("getSecret('STRIPE_SECRET_KEY'"));
+  });
+
+  it('Pfad-Erkennung nur für genau stripe-checkout/voice-agent', () => {
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout/voice-agent')).toBe(true);
+    expect(isVoiceAgentCheckoutPath('/stripe-checkout/voice-agent/')).toBe(true);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout')).toBe(false);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/stripe-checkout/voice-agent-x')).toBe(false);
+    expect(isVoiceAgentCheckoutPath('/functions/v1/other/voice-agent')).toBe(false);
   });
 
   it('Route, noindex und Zustimmung zum Widerrufsrecht', () => {

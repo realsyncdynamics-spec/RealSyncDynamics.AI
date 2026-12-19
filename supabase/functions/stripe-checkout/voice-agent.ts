@@ -1,5 +1,11 @@
-// Checkout für das eigenständige Voice-Agent-Abo (Starter / Professional /
-// Kanzlei-Praxis aus VOICE_STANDALONE_OFFERS in shared/pricing.ts).
+// Voice-Agent-Checkout als Unterpfad von stripe-checkout:
+//   POST /functions/v1/stripe-checkout/voice-agent
+// Eigener Slot `checkout-voice-agent` ist auf dem Supabase-Free-Plan nicht
+// anlegbar (402 function.max_count, Entscheidung Dominik 14.12.2026: in
+// bestehende Function einbauen, Muster wie gdpr-audit/share, #2663).
+//
+// Eigenständiges Voice-Agent-Abo (Starter / Professional / Kanzlei-Praxis aus
+// VOICE_STANDALONE_OFFERS in shared/pricing.ts).
 //
 // Der Browser schickt nur tenant_id und offer_id. Price-ID, Betrag,
 // Freigabe und Berechtigung bestimmt ausschließlich der Server:
@@ -31,7 +37,7 @@ import {
   isRealStripeCustomerId,
   isValidTenantId,
   STRIPE_ERROR_PUBLIC_MESSAGE,
-} from '../stripe-checkout/customer.ts';
+} from './customer.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -48,7 +54,7 @@ async function getStripeSecret(admin: any): Promise<string | null> {
   return Deno.env.get('STRIPE_SECRET_KEY') ?? null;
 }
 
-Deno.serve(async (req) => {
+export async function handleVoiceAgentCheckout(req: Request): Promise<Response> {
   const preflight = handleOptions(req);
   if (preflight) return preflight;
   if (req.method !== 'POST') return jsonError(405, 'BAD_REQUEST', 'POST only');
@@ -122,7 +128,7 @@ Deno.serve(async (req) => {
     const price = await stripe.prices.retrieve(priceId);
     const check = checkVoiceStripePrice(price, offer);
     if (!check.ok) {
-      console.error('[checkout-voice-agent] price mismatch', {
+      console.error('[stripe-checkout/voice-agent] price mismatch', {
         offer_id: offer.id, price_id: priceId, reason: check.reason,
         unit_amount: price.unit_amount, currency: price.currency, active: price.active,
         interval: price.recurring?.interval ?? null, interval_count: price.recurring?.interval_count ?? null,
@@ -175,7 +181,7 @@ Deno.serve(async (req) => {
 
     return jsonResponse({ ok: true, url: session.url, session_id: session.id, offer_id: offer.id });
   } catch (error) {
-    console.error('[checkout-voice-agent] stripe error', (error as Error).message);
+    console.error('[stripe-checkout/voice-agent] stripe error', (error as Error).message);
     return jsonError(502, 'STRIPE_ERROR', STRIPE_ERROR_PUBLIC_MESSAGE);
   }
-});
+}

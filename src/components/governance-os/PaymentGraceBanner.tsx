@@ -18,7 +18,7 @@ import { useEntitlements } from '../../core/billing/useEntitlements';
  * Er schaltet nichts frei und nichts ab. Was der Mandant darf, entscheidet
  * `tenant_entitlements()` auf dem Server; diese Fläche zeigt nur an.
  */
-export function PaymentGraceBanner() {
+export function PaymentGraceBanner({ light = false }: { light?: boolean } = {}) {
   const { paymentState } = useEntitlements();
 
   if (paymentState.status !== 'past_due') return null;
@@ -37,7 +37,7 @@ export function PaymentGraceBanner() {
   return (
     <div
       role="status"
-      className="flex items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-200"
+      className={`flex items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm ${light ? 'text-amber-900' : 'text-amber-200'}`}
     >
       <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
       <span className="flex-1">
@@ -46,7 +46,7 @@ export function PaymentGraceBanner() {
       </span>
       <Link
         to="/app/billing"
-        className="shrink-0 font-mono text-xs uppercase tracking-wider underline underline-offset-4 hover:text-amber-100"
+        className={`shrink-0 font-mono text-xs uppercase tracking-wider underline underline-offset-4 ${light ? 'hover:text-amber-950' : 'hover:text-amber-100'}`}
       >
         Zahlung prüfen
       </Link>

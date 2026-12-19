@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { invalidateEntitlementsCache } from '../../core/billing/useEntitlements';
 import { useLocation } from 'react-router-dom';
 import { BETA } from '../../config/beta';
 import { postEdgeFunction } from '../../lib/edgeFunction';
@@ -21,6 +22,7 @@ export interface BetaEnrollResponse {
   ok: true;
   enrolled: boolean;
   alreadyEnrolled?: boolean;
+  overlay?: boolean;
   reason?: 'STRIPE_SUBSCRIPTION' | 'ACTIVE_SUBSCRIPTION';
   planKey?: string;
   endsAt?: string;
@@ -29,7 +31,7 @@ export interface BetaEnrollResponse {
 export type BetaEnrollState =
   | { status: 'idle' }
   | { status: 'pending' }
-  | { status: 'enrolled'; endsAt: string | null; fresh: boolean }
+  | { status: 'enrolled'; endsAt: string | null; fresh: boolean; overlay?: boolean }
   | { status: 'skipped'; reason: string }
   | { status: 'error'; message: string; retryable: boolean };
 
@@ -62,7 +64,7 @@ export function useBetaEnrollment(): BetaEnrollState {
   const started = useRef(false);
 
   const fromLink = new URLSearchParams(location.search).get('beta') === '1';
-  if (fromLink && BETA.active) writePending(true);
+  useEffect(() => { if (fromLink && BETA.active) writePending(true); }, [fromLink]);
 
   const tenantId = tenant?.activeTenantId ?? null;
   const ready = Boolean(tenant && !tenant.loading && tenantId);
@@ -78,7 +80,8 @@ export function useBetaEnrollment(): BetaEnrollState {
       .then((res) => {
         writePending(false);
         if (res.enrolled) {
-          setState({ status: 'enrolled', endsAt: res.endsAt ?? null, fresh: !res.alreadyEnrolled });
+          setState({ status: 'enrolled', endsAt: res.endsAt ?? null, fresh: !res.alreadyEnrolled, overlay: res.overlay });
+          invalidateEntitlementsCache();
           if (!res.alreadyEnrolled) void tenant?.refresh();
         } else {
           setState({ status: 'skipped', reason: res.reason ?? 'UNKNOWN' });

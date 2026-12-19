@@ -53,7 +53,7 @@ function OptionGrid({
             onClick={() => onToggle(opt.id)}
             className={`text-left p-3 border transition-colors flex items-start gap-2 ${
               active
-                ? 'border-[#00B8D4] bg-obsidian-800'
+                ? 'border-[var(--color-rs-cyan)] bg-obsidian-800'
                 : 'border-titanium-800 bg-obsidian-950 hover:border-titanium-600'
             }`}
           >
@@ -196,7 +196,7 @@ export function AiSetupStep({
                       onClick={() => setApproval(q.key, lvl.id)}
                       className={`px-3 py-1.5 text-xs border transition-colors ${
                         active
-                          ? 'border-[#00B8D4] bg-obsidian-800 text-titanium-50'
+                          ? 'border-[var(--color-rs-cyan)] bg-obsidian-800 text-titanium-50'
                           : 'border-titanium-800 text-titanium-400 hover:border-titanium-600'
                       }`}
                     >
@@ -218,7 +218,7 @@ export function AiSetupStep({
                   approvals: { ...value.approvals, logEveryAgentAction: e.target.checked },
                 })
               }
-              className="mt-0.5 accent-[#00B8D4]"
+              className="mt-0.5 accent-[var(--color-rs-cyan)]"
             />
             <span className="text-xs text-titanium-300">
               Jede Agent-Aktion protokollieren (Grundlage für Evidence und Audit-Log)

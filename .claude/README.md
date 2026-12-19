@@ -27,3 +27,26 @@ auslagern — Budget nicht anheben.
 
 `hooks/session-start.sh` darf **kein** `npm install` ausführen (Cloud-Timeout
 + Kontextmüll). Nur `exit 0`.
+
+## Resource-Statusline (SYNC-RESOURCE-001)
+
+Optional lokal aktivieren: in `.claude/settings.local.json` (bestehende Einstellungen erhalten) `statusLine` ergänzen:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/resource-statusline.mjs\""
+  }
+}
+```
+
+Voraussetzung: Node.js verfügbar. Test aus dem Repository-Root:
+
+```sh
+node .claude/resource-statusline.mjs --self-test
+```
+
+Die Anzeige liest ausschließlich die von Claude Code bereitgestellten JSON-Metriken aus stdin. Sie zeigt Modell, Kontextauslastung und geschätzte Sitzungskosten in USD. Fehlende Werte bleiben unbekannt. Ab 70 % Übergabe vorbereiten, ab 80 % Übergabe durchführen, ab 90 % keine neuen großen Aufgaben beginnen. Die Statusline warnt nur; sie startet keine Handoffs, schreibt keine Daten und erzwingt keine Limits. Die Kostenschätzung ist weder Rechnung noch Abonnementverbrauch. Keine Netzwerkaufrufe oder zusätzlichen Modellaufrufe.
+
+Rückbau: Nur den optionalen `statusLine`-Eintrag entfernen. Bestehende Hooks und Berechtigungen bleiben unverändert.

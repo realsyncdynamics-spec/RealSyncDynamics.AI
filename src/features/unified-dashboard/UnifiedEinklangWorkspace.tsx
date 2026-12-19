@@ -301,6 +301,31 @@ export function UnifiedEinklangWorkspace({
                 ))}
               </div>
 
+              {embedded && (
+                <div className="rsu-quiet-pills" aria-label="Vorlagen und Integrationen">
+                  <select
+                    className="rsu-grok-select"
+                    style={{ maxWidth: 'min(18rem, 75vw)' }}
+                    aria-label="Vorlage für den Auftrag übernehmen"
+                    value=""
+                    onChange={(event) => {
+                      if (!event.target.value) return;
+                      const template = selectedCapability.starterPrompts[Number(event.target.value)];
+                      if (!template) return;
+                      setPromptText(template);
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    <option value="" disabled>Vorlagen für {selectedCapability.shortLabel}</option>
+                    {selectedCapability.starterPrompts.map((prompt, index) => (
+                      <option key={index} value={index}>{prompt}</option>
+                    ))}
+                  </select>
+                  <Link className="rsu-status-pill" to="/app/connectors">Integrationen <ArrowUpRight size={12} /></Link>
+                  <Link className="rsu-status-pill" to="/app/voice">Voice-Sitzungen <ArrowUpRight size={12} /></Link>
+                </div>
+              )}
+
               {inventory.hasTenant && inventory.sites.length > 0 && (
                 <div className="rsu-quiet-pills" aria-label="Gespeicherte Websites">
                   {inventory.sites.slice(0, 4).map((site) => (

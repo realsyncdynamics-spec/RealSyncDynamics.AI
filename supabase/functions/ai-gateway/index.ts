@@ -35,6 +35,7 @@
 
 import { createImageProviderFromEnv, createServerGatewayFromEnv, parsePrimaryProvider, resolveLocalProvider } from '../_shared/aiGateway/serverFromEnv.ts';
 import { IMAGE_MODEL_PROFILE, type ImageProviderLike } from '../_shared/aiGateway/imageGeneration.ts';
+import { SearxngSearchProvider, parseSearchAuth, parseSearchBaseUrl, type SearchProviderLike } from '../_shared/aiGateway/webResearch.ts';
 import { guardedDecide, parseEnforcementMode, parsePdpTimeoutMs } from '../_shared/aiGateway/pdpGuard.ts';
 import type { WindowState } from '../_shared/aiGateway/rateLimit.ts';
 import { jsonError } from '../_shared/gateway.ts';
@@ -182,6 +183,15 @@ async function buildImageProvider(): Promise<ImageProviderLike | Response> {
   return built.provider;
 }
 
+// AP-GS-05a: selbst betriebene SearXNG-Instanz (EU). Adresse nur aus Secret.
+async function buildSearchProvider(): Promise<SearchProviderLike | Response> {
+  const base = parseSearchBaseUrl(Deno.env.get('AI_RESEARCH_SEARCH_URL'));
+  // Zugangsdaten Pflicht: die Instanz ist nur mit BasicAuth erreichbar (realsync-infra).
+  const auth = parseSearchAuth(Deno.env.get('AI_RESEARCH_SEARCH_AUTH'));
+  if (!base || !auth) return jsonError(503, 'SEARCH_NOT_CONFIGURED', 'Suche ist nicht konfiguriert.');
+  return new SearxngSearchProvider(base, fetch, undefined, 'de', auth);
+}
+
 async function buildGateway(): Promise<GatewayLike | Response> {
   const built = await createServerGatewayFromEnv({
     // Fest false für ALLE Pfade: kein automatischer Wechsel zu Anthropic/
@@ -260,6 +270,7 @@ Deno.serve(createAiGatewayHandler({
   gateBuilder,
   buildGateway,
   buildImageProvider,
+  buildSearchProvider,
   pdpCheck,
   providerTarget,
   anonAuditLog,

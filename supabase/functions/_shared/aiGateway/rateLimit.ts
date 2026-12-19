@@ -18,6 +18,8 @@ export const FEATURE_LIMITS: Record<string, RateLimitConfig> = {
   siteos_image:                    { perMinute: 3,  perHour: 20  },
   // MA-01 Preisrechner-Einleitung im Builder: kurzer Text, selten gebraucht.
   siteos_price_copy:               { perMinute: 4,  perHour: 30  },
+  // AP-GS-05a Recherche: Suche + Zusammenfassung je Aufruf.
+  sync_research:                   { perMinute: 4,  perHour: 30  },
 };
 
 export interface WindowState {

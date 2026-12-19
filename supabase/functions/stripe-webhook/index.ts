@@ -8,6 +8,8 @@
 //   cannot map a subscription back to a tenant and the event is rejected.
 
 import Stripe from 'npm:stripe@16.12.0';
+import { handleVoiceTopupTestWebhook } from './voice-topup-test.ts';
+import { isTopupTestPath, TOPUP_TEST_TYPE } from '../_shared/voice-topup-test.ts';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { reportServerConversion } from '../_shared/conversions-api.ts';
 import { normalizePlanKey, planByKey, PRICING_TAX_MODE, isStandaloneVoiceOfferReleased, standaloneVoiceOfferForSubscriptionById } from '../_shared/pricing.generated.ts';
@@ -81,6 +83,7 @@ async function getSecret(envVar: string, vaultName: string): Promise<string | nu
 }
 
 Deno.serve(async (req) => {
+  if (isTopupTestPath(new URL(req.url).pathname, 'stripe-webhook')) return await handleVoiceTopupTestWebhook(req);
   if (req.method !== 'POST') {
     return new Response('POST only', { status: 405 });
   }
@@ -101,6 +104,13 @@ Deno.serve(async (req) => {
     event = await stripe.webhooks.constructEventAsync(raw, sig, WEBHOOK_SECRET);
   } catch (err) {
     return new Response(`signature verify failed: ${(err as Error).message}`, { status: 400 });
+  }
+
+  // Sandbox top-ups must NEVER enter this webhook's live billing paths, even
+  // if the Stripe destination was accidentally configured on the root URL.
+  const source = event.data.object as { metadata?: Record<string, string> | null };
+  if (source.metadata?.product_type === TOPUP_TEST_TYPE) {
+    return new Response('Use the separate voice-topup-test destination', { status: 400 });
   }
 
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {

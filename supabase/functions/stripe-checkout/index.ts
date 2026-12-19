@@ -26,6 +26,8 @@
 // unbekannter oder veralteter Key eine Checkout-Session erzeugen.
 
 import Stripe from 'npm:stripe@16.12.0';
+import { handleVoiceTopupTestCheckout } from './voice-topup-test.ts';
+import { isTopupTestPath } from '../_shared/voice-topup-test.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { corsHeaders, handleOptions, jsonResponse, jsonError } from '../_shared/gateway.ts';
 import { normalizePlanKey, planByKey, PRICING_TAX_MODE, ENTERPRISE_SELF_SERVICE_PAUSED } from '../_shared/pricing.generated.ts';
@@ -71,6 +73,7 @@ async function getSecret(envVar: string, vaultName: string): Promise<string | nu
 }
 
 Deno.serve(async (req) => {
+  if (isTopupTestPath(new URL(req.url).pathname, 'stripe-checkout')) return await handleVoiceTopupTestCheckout(req);
   // Voice-Agent-Abo als Unterpfad, weil kein neuer Function-Slot möglich ist
   // (Free-Plan). Eigene Regeln und eigener Schalter in ./voice-agent.ts.
   if (isVoiceAgentCheckoutPath(new URL(req.url).pathname)) {

@@ -19,6 +19,19 @@ const ROOT = join(__dirname, '..');
 const DIST = join(ROOT, 'dist');
 const SITEMAP = join(DIST, 'sitemap.xml');
 
+// Paket-CLIs direkt mit Node starten statt über `npx`: Unter Windows heißt
+// npx `npx.cmd`, und .cmd-Dateien lassen sich seit Node 18.20/20.12 nicht
+// ohne Shell starten (spawn ENOENT/EINVAL) — der Prerender fiel dort still aus.
+// So läuft derselbe Befehl auf allen Plattformen, ohne Shell.
+const BIN = {
+  vite: join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'),
+  playwright: join(ROOT, 'node_modules', 'playwright', 'cli.js'),
+};
+
+function spawnBin(name, args, options = {}) {
+  return spawn(process.execPath, [BIN[name], ...args], { windowsHide: true, ...options });
+}
+
 const PORT = parseInt(process.env.PRERENDER_PORT ?? '4173', 10);
 const BASE_URL = `http://localhost:${PORT}`;
 const GOTO_MS = parseInt(process.env.PRERENDER_GOTO_MS ?? process.env.PRERENDER_TIMEOUT ?? '10000', 10);
@@ -112,8 +125,10 @@ function killPreview(signal) {
 
 async function startPreviewServer() {
   console.log(`[prerender] starting vite preview on port ${PORT}...`);
-  const proc = spawn('npx', ['vite', 'preview', `--port=${PORT}`, '--host=127.0.0.1'], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+  // detached nur unter POSIX: dort beendet killPreview die ganze Prozessgruppe.
+  // Unter Windows gibt es keine Gruppe; killPreview fällt auf proc.kill zurück.
+  const proc = spawnBin('vite', ['preview', `--port=${PORT}`, '--host=127.0.0.1'], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
   });
   activePreview = proc;
   proc.stdout.on('data', (d) => process.stdout.write(`[vite-preview] ${d}`));
@@ -250,7 +265,7 @@ async function ensurePlaywrightBrowsers() {
     for (const args of variants) {
       const label = args.includes('--with-deps') ? 'mit --with-deps' : 'ohne --with-deps';
       const code = await new Promise((resolve) => {
-        const proc = spawn('npx', args, { stdio: ['ignore', 'inherit', 'inherit'] });
+        const proc = spawnBin('playwright', args.slice(1), { stdio: ['ignore', 'inherit', 'inherit'] });
         proc.on('close', resolve);
         proc.on('error', () => resolve(-1));
       });

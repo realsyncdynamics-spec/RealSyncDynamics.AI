@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   claimState, columnOf, filterTasks, groupByColumn, openDependencies, shortId, wouldCreateDelegationCycle,
   EMPTY_TASK_FILTER,
-} from '../../src/features/command-center/taskBoard';
+} from '../../src/features/command-center/taskBoardModel';
 import { mk } from './taskFixtures';
 
 

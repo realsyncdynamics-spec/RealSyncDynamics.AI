@@ -171,7 +171,7 @@ async function sendPreviewReadyEmail(ctx: RebuildContext, previewUrl: string | n
     <a href="${previewLink}" style="display:inline-block;padding:12px 24px;background:#10b981;color:#fff;text-decoration:none;font-weight:600;border-radius:0">Preview ansehen</a>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0 16px" />
     <p style="font-size:13px;color:#6b7280;margin:0 0 8px"><strong>Bestell-Referenz:</strong> ${ctx.rebuildId}</p>
-    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
+    <p style="font-size:11px;color:#9ca3af;margin:0 0 8px">RealSync Dynamics &amp; AI · Inhaber Dominik Steiner · Schwarzburger Str. 31, 98724 Neuhaus am Rennweg · Made in Germany · EU-Hosted</p>
     <p style="font-size:11px;color:#9ca3af;margin:0">Bei Fragen: <a href="mailto:hello@realsyncdynamicsai.de" style="color:#9ca3af">hello@realsyncdynamicsai.de</a></p>
   </div>
 </body>

@@ -204,6 +204,7 @@ const StripeOAuthCallback = lazy(() => import('./pages/integrations/StripeOAuthC
 const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess').then((m) => ({ default: m.CheckoutSuccess })));
 const Limits = lazy(() => import('./pages/Limits').then((m) => ({ default: m.Limits })));
 const AiGovernancePage = lazy(() => import('./pages/AiGovernancePage').then((m) => ({ default: m.AiGovernancePage })));
+const DigitalTwin2027Page = lazy(() => import('./pages/DigitalTwin2027Page').then((m) => ({ default: m.DigitalTwin2027Page })));
 
 const SetupAssistant = lazy(() => import('./features/onboarding/SetupAssistant').then((m) => ({ default: m.SetupAssistant })));
 const WorkspaceGuide = lazy(() => import('./features/onboarding/WorkspaceGuide').then((m) => ({ default: m.WorkspaceGuide })));
@@ -779,6 +780,9 @@ function RoutesWithTracking() {
       <Route path="/haeufige-fragen" element={<Faq />} />
       <Route path="/changelog" element={<Changelog />} />
       <Route path="/release-notes" element={<Changelog />} />
+      <Route path="/digitaler-zwilling" element={<DigitalTwin2027Page />} />
+      <Route path="/digitaler-zwilling-2027" element={<DigitalTwin2027Page />} />
+      <Route path="/avatar-studio" element={<DigitalTwin2027Page />} />
       <Route path="/saas-anbieter" element={<SaasAnbieterLanding />} />
       <Route path="/saas-providers" element={<SaasAnbieterLanding />} />
       <Route path="/marktanalyse" element={<Marktanalyse />} />

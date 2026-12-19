@@ -83,11 +83,15 @@ describe('Die Ratsche findet ihre eigenen Dateien', () => {
   // `/@fs`-Präfix in `import.meta.url` herein, und die Wurzel zeigte damit auf
   // einen Pfad, den es nicht gibt — ENOENT auf das Inventar selbst.
   it('schneidet das /@fs-Präfix der Vite-Pipeline ab', () => {
+    // POSIX-URLs: unter Windows hat `fileURLToPath` ohne Laufwerk keinen Pfad.
+    // Die Vite-Pipeline mit /@fs-Präfix betrifft nur die CI unter Linux.
+    if (process.platform === 'win32') return;
     expect(projektWurzelAus('file:///@fs/home/runner/work/Repo/Repo/scripts/x.mjs'))
       .toBe('/home/runner/work/Repo/Repo');
   });
 
   it('lässt eine gewöhnliche file:-URL unverändert', () => {
+    if (process.platform === 'win32') return;
     expect(projektWurzelAus('file:///home/runner/work/Repo/Repo/scripts/x.mjs'))
       .toBe('/home/runner/work/Repo/Repo');
   });

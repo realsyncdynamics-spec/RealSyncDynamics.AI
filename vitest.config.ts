@@ -25,5 +25,10 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.{test,spec}.{ts,tsx}'],
     css: false,
+    // Mehrere Ratschen lesen den ganzen Quellbaum synchron (readdirSync/
+    // readFileSync über src/). Unter Windows (NTFS, Virenscanner) dauert das
+    // 10–25 s statt < 1 s und reisst das Standardlimit von 5 s. Linux/CI
+    // bleibt beim Vitest-Standard.
+    testTimeout: process.platform === 'win32' ? 60_000 : 5_000,
   },
 });

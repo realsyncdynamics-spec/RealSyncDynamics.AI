@@ -46,7 +46,12 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+// Projektwurzel plattformunabhängig: `.pathname` funktioniert auch, wenn
+// Vitest das Modul nicht unter `file:` lädt (`/@fs/...`); unter Windows
+// fällt der führende Schrägstrich vor dem Laufwerk weg ("/C:/..." → "C:/...").
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+  .replace(/^\/@fs(?=\/)/, '')
+  .replace(/^\/([A-Za-z]:)/, '$1');
 const BASELINE = join(ROOT, 'scripts/fabricated-results-baseline.json');
 
 /** Verzeichnisse, in denen eine erfundene Zahl eine Oberfläche erreicht. */
@@ -100,7 +105,8 @@ export function findOccurrences() {
   const found = new Map();
   for (const dir of SCAN_DIRS) {
     for (const file of walk(join(ROOT, dir))) {
-      const rel = relative(ROOT, file);
+      // Schlüssel immer mit '/' — die Grundlinie ist plattformunabhängig.
+      const rel = relative(ROOT, file).replaceAll('\\', '/');
       const anzahl = countIn(readFileSync(file, 'utf8'));
       if (anzahl > 0) found.set(rel, anzahl);
     }

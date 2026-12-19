@@ -3140,63 +3140,31 @@ export function formatNetVatGrossEur(
 }
 
 /**
- * Eigenständige Vertical-Voice-Agent-Angebote (nicht das Governance-Add-on
- * "Voice" und nicht `voice_bot` aus dem modularen Checkout).
- *
- * Beträge am 16.11.2026 gegen die aktiven monatlichen Preise im verbundenen
- * Stripe-Livekonto geprüft: Starter 89 EUR, Professional 199 EUR, Kanzlei /
- * Praxis 349 EUR. Produkt- und Price-IDs bleiben absichtlich serverseitig;
- * es gibt noch keinen geprüften Checkout-/Entitlement-/Provisioning-Pfad
- * für diese drei separat abonnierten Produkte.
- *
- * Checkout: `supabase/functions/stripe-checkout/voice-agent.ts` (eigenes Abo,
- * Price-ID aus Edge-Secret `STRIPE_PRICE_VOICE_<ID>`, Betrag gegen
- * `monthlyEur` geprüft). Freischaltung per `entitlement_grants`
- * (source `voice_subscription`) → `bots.voice` → vorhandene Bereitstellung
- * über `tenant_voice_agents`. Zwei Schalter, beide standardmäßig aus:
- * `VOICE_CHECKOUT_ENABLED` (Server) und `VITE_VOICE_CHECKOUT_ENABLED` (Anzeige).
- * Ein aktiver Stripe-Preis ist keine Produktfreigabe.
+ * SYNC Voice — Owner-Entscheidung 19.12.2026 (REA-22).
+ * Sechs versionierte Neukundenangebote, getrennt von Altverträgen und
+ * dem Governance-Voice-Add-on. Keine Umdeutung alter Stripe-Price-IDs.
+ * Neue Angebote bleiben Vorschau bis Migration, Stripe-Test und E2E-Freigabe.
  */
-export type StandaloneVoiceOfferId = 'starter' | 'professional' | 'kanzlei_praxis';
+export type LegacyStandaloneVoiceOfferId = 'starter' | 'professional' | 'kanzlei_praxis';
+export type NewStandaloneVoiceOfferId =
+  | 'minutes_100_v20261219' | 'minutes_250_v20261219' | 'minutes_500_v20261219'
+  | 'minutes_1000_v20261219' | 'minutes_2500_v20261219' | 'minutes_5000_v20261219';
+export type StandaloneVoiceOfferId = LegacyStandaloneVoiceOfferId | NewStandaloneVoiceOfferId;
 
 export interface StandaloneVoiceOffer {
   id: StandaloneVoiceOfferId;
   name: string;
   monthlyEur: number;
   availability: 'preview';
-  /**
-   * Monatliches Minutenkontingent laut Stripe-Produktbeschreibung.
-   * `null` = noch nicht bestätigt. Solange `null`, verweigert
-   * `stripe-checkout/voice-agent` den Kauf (OFFER_NOT_RELEASED): ohne Kontingent
-   * setzte die Bereitstellung beim Provider kein Tageslimit.
-   */
   monthlyMinutes: number | null;
-  /**
-   * Preis je Minute über dem Inklusivkontingent (Endpreis, € je Minute).
-   * `null` = noch nicht bestätigt. Rein informativ: Checkout und Freigabe
-   * hängen nicht daran.
-   */
   extraMinuteEur: number | null;
-  /** Leistungsumfang laut Stripe-Produktbeschreibung. Leer = noch nicht bestätigt. */
   bullets: readonly string[];
+  /** false sperrt den Kauf unabhängig von Frontend- und Server-Schaltern. */
+  checkoutReady?: boolean;
 }
 
-// Founder-Entscheidung 2026-12-13 (ersetzt die K5-Zielwerte vom 2026-11-25
-// mit 500/1.200/2.500 Min. und Zusatzminuten 0,19/0,17/0,16 €):
-// Starter 89 €/300 Min., Professional 199 €/1.000 Min., Kanzlei/Praxis
-// 349 €/1.200 Min., Fixpreis ohne Zusatzminuten (extraMinuteEur = null).
-// Gleiche Werte wie `tarife.json` im Repo vertical-voice-agent.
-// 59 €/150 Min. ist nur ein Kalkulationsentwurf und steht hier bewusst nicht.
-// Leistungsumfang (bullets): ENTWURF zur Claims-Freigabe durch den Owner
-// (AGENTS.md → Preise/Recht/Claims). Nur belegte Funktionen: Kontingent,
-// Kanäle laut `tarife.json`, Anliegen/Terminwunsch aufnehmen (keine
-// verbindliche Buchung, Kalender nicht angebunden), Übergabe an Mitarbeitende.
-// Mit bullets gilt ein Paket als freigegeben; der Kauf bleibt trotzdem hinter
-// VITE_VOICE_CHECKOUT_ENABLED, dem Deploy von stripe-checkout (Unterpfad voice-agent) und den
-// Stripe-Price-Secrets. Vorher muss die Minuten-Migration
-// 20261213160000_voice_standalone_minutes.sql angewendet sein, sonst lehnt der
-// Gateway Anrufe ab (UNLIMITED_MINUTES_NOT_ENFORCEABLE).
-export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
+/** Nur für bestehende Abos, Webhook und Rechnungshistorie; niemals im Neukundenkatalog. */
+export const LEGACY_VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
   {
     id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: 300, extraMinuteEur: null,
     bullets: [
@@ -3228,11 +3196,52 @@ export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
   },
 ];
 
+const selfServiceVoiceBullets = [
+  'KI-Sprachassistent auf Ihrer Website, Telefonie-Option erst nach Freigabe',
+  'Vorhandene Rufnummer nach technischer Prüfung; Anschlussentgelte des Anbieters separat',
+  'Nimmt Anliegen und Terminwünsche auf, keine verbindliche Terminbuchung',
+  'Übergabe an Ihre Mitarbeitenden nach Freigabe',
+  'Keine automatische Zusatzabrechnung; Kontingent im Dashboard geplant',
+] as const;
+
+const newVoicePackages = [
+  { id: 'minutes_100_v20261219', name: '100 Minuten', monthlyEur: 49, monthlyMinutes: 100 },
+  { id: 'minutes_250_v20261219', name: '250 Minuten', monthlyEur: 79, monthlyMinutes: 250 },
+  { id: 'minutes_500_v20261219', name: '500 Minuten', monthlyEur: 129, monthlyMinutes: 500 },
+  { id: 'minutes_1000_v20261219', name: '1.000 Minuten', monthlyEur: 219, monthlyMinutes: 1000 },
+  { id: 'minutes_2500_v20261219', name: '2.500 Minuten', monthlyEur: 499, monthlyMinutes: 2500 },
+  { id: 'minutes_5000_v20261219', name: '5.000 Minuten', monthlyEur: 949, monthlyMinutes: 5000 },
+] as const;
+
+/** Öffentlicher Katalog; kein Checkout bis zur gesonderten Freigabe. */
+export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = newVoicePackages.map((offer) => ({
+  ...offer,
+  availability: 'preview',
+  extraMinuteEur: null,
+  checkoutReady: false,
+  bullets: selfServiceVoiceBullets,
+}));
+
+/** Zusatzguthaben, einmalig. Vorschau ohne Kauf- oder Gutschriftfunktion. */
+export const VOICE_STANDALONE_TOPUP = {
+  id: 'topup_250_v20261219',
+  minutes: 250,
+  priceEur: 59,
+  billing: 'one_time',
+  availability: 'preview',
+} as const;
+
+/** Öffentlicher Lookup: Alt-Tarif-IDs können keinen neuen Kauf starten. */
 export function standaloneVoiceOfferById(id: string | null | undefined): StandaloneVoiceOffer | undefined {
   return VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);
 }
 
-/** Kaufbar erst, wenn Kontingent und Leistungsumfang bestätigt sind. */
+/** Interner Lookup für bestehende Stripe-Abos und Belege. */
+export function standaloneVoiceOfferForSubscriptionById(id: string | null | undefined): StandaloneVoiceOffer | undefined {
+  return standaloneVoiceOfferById(id) ?? LEGACY_VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);
+}
+
+/** Neue Angebote explizit gesperrt; bestehende Abos behalten ihre bisherige Auswertung. */
 export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
-  return offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
+  return offer.checkoutReady !== false && offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
 }

@@ -10,7 +10,7 @@
 import Stripe from 'npm:stripe@16.12.0';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { reportServerConversion } from '../_shared/conversions-api.ts';
-import { normalizePlanKey, planByKey, PRICING_TAX_MODE, isStandaloneVoiceOfferReleased, standaloneVoiceOfferById } from '../_shared/pricing.generated.ts';
+import { normalizePlanKey, planByKey, PRICING_TAX_MODE, isStandaloneVoiceOfferReleased, standaloneVoiceOfferForSubscriptionById } from '../_shared/pricing.generated.ts';
 import { invoiceTaxFacts, reviewCheckoutTax, reviewInvoiceTax, type InvoiceLike } from '../_shared/checkout-tax.ts';
 import {
   pickPlanItem,
@@ -463,7 +463,7 @@ async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Sub
   const pricedOfferId = voiceOfferIdForPrice(priceId, (name) => Deno.env.get(name));
   // Ohne bestätigtes Minutenkontingent kein bots.voice: die Bereitstellung
   // setzte sonst beim Provider kein Tageslimit (fail-closed).
-  const pricedOffer = standaloneVoiceOfferById(pricedOfferId);
+  const pricedOffer = standaloneVoiceOfferForSubscriptionById(pricedOfferId);
   const offerId = pricedOffer && isStandaloneVoiceOfferReleased(pricedOffer) ? pricedOffer.id : null;
   if (pricedOfferId && !offerId) {
     console.error(`[stripe-webhook] voice subscription ${sub.id}: Angebot ${pricedOfferId} nicht freigegeben`);
@@ -1021,7 +1021,7 @@ async function sendOnboardingWelcome(admin: SupabaseAdminClient, session: Stripe
   // Willkommensmail über „RealSync Audit-Pro".
   const purchasedPlan = planByKey(session.metadata?.plan_key ?? null);
   const voiceOffer = isVoiceAgentSubscription(session.metadata)
-    ? standaloneVoiceOfferById(session.metadata?.voice_offer_id)
+    ? standaloneVoiceOfferForSubscriptionById(session.metadata?.voice_offer_id)
     : undefined;
   const productLabel = (voiceOffer ? `RealSync Voice Agent ${voiceOffer.name}` : undefined)
     ?? purchasedPlan?.name

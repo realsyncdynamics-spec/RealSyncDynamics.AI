@@ -180,31 +180,37 @@ Steuerberatung). Handwerk ist eine Vorlage, keine Zielgruppen-Einschränkung.
 danach weitere Branchen“. Positionierung, Produktebenen und Leitplanken von K4
 bleiben gültig.
 
-**Verbindliche Voice-Werte (Founder-Entscheidung 13.12.2026, ersetzen die
-vorläufigen K5-Zielwerte vom 25.11.2026 mit 500/1.200/2.500 Min. und
-Zusatzminuten 0,19/0,17/0,16 €):**
+**Aktuelle Voice-Werte (Owner-Entscheidung 19.12.2026, REA-22; Go zur Entwicklung):**
+Alle früheren Voice-Neukundenangebote sind abgelöst. Altverträge und
+Abrechnungshistorie bleiben unverändert.
 
-| Paket | Monat | Inklusivminuten | Zusatzminute |
-|---|---|---|---|
-| Starter | 89 € | 300 | keine (Fixpreis) |
-| Professional | 199 € | 1.000 | keine (Fixpreis) |
-| Kanzlei / Praxis | 349 € | 1.200 | keine (Fixpreis) |
+| Inklusivminuten / Monat | Monatspreis |
+|---:|---:|
+| 100 | 49 € |
+| 250 | 79 € |
+| 500 | 129 € |
+| 1.000 | 219 € |
+| 2.500 | 499 € |
+| 5.000 | 949 € |
 
-59 € / 150 Min. ist nur ein Kalkulationsentwurf. Gleiche Werte wie
-`tarife.json` im Repo vertical-voice-agent.
+Optional: 250 Zusatzminuten für 59 € einmalig, keine automatische Zusatzabrechnung.
+Self-Service ohne obligatorische persönliche Einrichtung geplant, identische
+Kernfunktionen, Anschlussentgelte des bestehenden Telefonieanbieters gesondert.
+24/7 Anrufbereitschaft nach E2E-Freigabe, nicht unbegrenzte Nutzung.
 
-Quelle im Code: `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS`.
+Quelle: `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS` und `VOICE_STANDALONE_TOPUP`.
+Die alten IDs gelten nur intern für Altverträge. VVA `tarife.json` und alle
+Kundenunterlagen müssen vor einer Veröffentlichung synchronisiert sein.
 
-**Wirtschaftliche Freigabekriterien je Tarif:** mindestens 30 % Marge bei
-50 % Nutzung, mindestens 15 % bei 100 % Nutzung, mindestens 30 % je
-Zusatzminute und kein negativer Deckungsbeitrag im Stressszenario (variable
-Minutenkosten +20 % bei 100 % Nutzung, Fixkosten unverändert). Vollkosten
-umfassen Provider, LLM, Telefonie, Concurrency/Burst, Infrastruktur, Support
-und Zahlungsabwicklung. Die Kalkulation steht in
-`docs/pricing/voice-k5-kalkulation.md`.
+**Wirtschaftliche Freigabe:** direkte Kosten inkl. Support, Zahlungsabwicklung,
+Steuern/FX, Telefonie, Provider, Infra und variablem Stress prüfen. Aktueller
+Planwert 0,10 €/Min, Stress 0,12 €/Min; Ziel 35–45 % DB bei Vollnutzung. Kein
+Gewinnversprechen. Siehe REA-22; frühere Kalkulation ist historisch.
 
-Kein Paket ist kaufbar freigegeben: Der Leistungsumfang (`bullets`) fehlt,
-`VOICE_CHECKOUT_ENABLED` bleibt aus, und Stripe bleibt unverändert.
+Alle neuen Angebote bleiben Vorschau: `checkoutReady: false`, keine
+Stripe-Produkt-/Price-Freigabe, keine Telefonieaktivierung, keine Migration
+ohne Einzel-Freigabe. Zusatzpaket noch nicht buchbar. Erst nach Staging-E2E,
+Prüfung der Anbieter-/Steuerbedingungen und Owner-Freigabe aktivieren.
 
 **Unverändert durch K5:** Telefonie bleibt `voice-telephony` (nicht live),
 Status nur aus `src/product/implementation-status.ts`.
@@ -213,20 +219,18 @@ Status nur aus `src/product/implementation-status.ts`.
 
 ## Produktstrategie — Founder-Entscheid vom 2026-11-25
 
-### K6 — Reihenfolge der Produkte  · ✅ ENTSCHIEDEN am 2026-11-25
-Ersetzt eine frühere Fassung vom selben Tag, in der Landingpage-Builder und
-Voice Agent beide P1 waren.
+### K6 — Reihenfolge der Produkte · historischer Entscheid 2026-11-25, aktualisiert 2026-12-19
+Owner-Entscheidung 19.12.2026 (REA-20): Nach P0 Governance/Sicherheit und gemeinsamer Workspace-Basis zuerst Voice, anschließend Builder. Die vorige Reihenfolge ist abgelöst.
 
 | Priorität | Produkt | Rolle |
 |---|---|---|
 | P0 | Governance OS | Verpflichtende Kontrollschicht für alle Produkte; keine eigene Vermarktungspriorität |
-| P1 | Landingpage-Builder | Erstes Verkaufsprodukt, Teil des App Builders |
-| P2 | Voice Agent / AI Receptionist | Zweites Verkaufsprodukt |
+| P1 | Voice Agent / AI Receptionist | Erstes Verkaufsprodukt |
+| P2 | Landingpage-Builder | Danach, Teil des App Builders |
 | P3 | App Builder, Automation OS, Software Factory | Danach |
 | P4 | Creative Studio | Danach |
 
-**Ändert an K4:** nur die Reihenfolge. Der AI Receptionist ist nicht mehr der
-erste Kundenablauf, sondern P2 nach dem Landingpage-Builder. Positionierung
+**Ändert an K4:** nur die Reihenfolge. Der AI Receptionist ist der erste fachliche Kundenablauf vor dem Landingpage-Builder. Positionierung
 („KI-Mitarbeiter mit eingebauter Governance“), Produktebenen und Leitplanken
 von K4 bleiben gültig.
 

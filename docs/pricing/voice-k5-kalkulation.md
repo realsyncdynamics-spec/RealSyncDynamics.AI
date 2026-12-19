@@ -1,10 +1,9 @@
 # K5 – Voice-Kalkulation (Vollkosten, Deckungsbeitrag, Freigaberegeln)
 
-> **Überholt durch Founder-Entscheidung vom 13.12.2026.** Verbindlich sind jetzt Starter 89 €/300 Min.,
-> Professional 199 €/1.000 Min., Kanzlei / Praxis 349 €/1.200 Min., Fixpreis ohne Zusatzminuten
-> (`VOICE_STANDALONE_OFFERS`, gleiche Werte wie `tarife.json` in vertical-voice-agent). Die Zielwerte und
-> Deckungsbeiträge unten beziehen sich auf die alten K5-Werte und sind bis zur neuen
-> Wirtschaftlichkeitsberechnung (P1) nur als Quellen- und Methodensammlung zu verwenden.
+> **Historische Kalkulation: ersetzt durch den Owner-Entscheid vom 19.12.2026 (REA-22).**
+> Die unten dokumentierten Preise und Minuten sind nicht mehr für Neukunden anzubieten.
+> Der aktuelle Katalog steht in `shared/pricing.ts` und `docs/PRODUCT_PRIORITIZATION.md`.
+> Die folgenden Annahmen bleiben ausschließlich zur Nachvollziehbarkeit der früheren Methodik erhalten.
 
 Stand: 25.11.2026 · Grundlage: K5-Zielwerte in `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS`
 Status: **Prüfgrundlage, keine Verkaufsfreigabe.** Kein Paket ist kaufbar (`bullets` leer,

@@ -3,16 +3,15 @@ import { governanceHandoffHref } from '../../features/siteos/scanHandoff';
 import { ArrowRight, AudioLines, Bot, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { SEOHead } from '../../components/SEOHead';
 import { CapabilityAvailabilityNotice } from '../../components/landing/CapabilityAvailabilityNotice';
-import { formatPriceEur, VOICE_STANDALONE_OFFERS } from '@/shared/pricing';
+import { formatPriceEur, PRICING_TAX_MODE, pricingTaxNote, VOICE_STANDALONE_OFFERS, VOICE_STANDALONE_TOPUP } from '@/shared/pricing';
 import { getImplementation, STATUS_LABEL } from '../../product/implementation-status';
 import { canOfferVoiceCheckout } from '../../config/voice-checkout';
 
 /**
  * Eigenständiger Voice-Agent-Einstieg auf der BESTEHENDEN Route /phonebot/start.
  *
- * Voice-Pakete sind bereits im Stripe-Livekatalog angelegt, aber die
- * Verbindung Preis → eigenständiges Abo → Entitlement → Agent-Provisioning →
- * produktive Telefonnummer ist noch nicht Ende-zu-Ende freigegeben.
+ * Der neue Katalog ist eine Vorschau. Die neuen Price-IDs, Entitlements,
+ * Agent-Provisioning und produktive Telefonie sind noch nicht E2E freigegeben.
  * Deshalb gibt es hier nur dann einen Kauf-Knopf (→ /voice/checkout/:offerId),
  * wenn `canOfferVoiceCheckout` es erlaubt: Anzeige-Schalter
  * VITE_VOICE_CHECKOUT_ENABLED, deployte Function und freigegebenes Angebot.
@@ -21,7 +20,6 @@ import { canOfferVoiceCheckout } from '../../config/voice-checkout';
  * Das Governance-Voice-Add-on (150 EUR) ist NICHT Teil dieses Katalogs.
  * Preise stammen ausschließlich aus shared/pricing.ts.
  */
-const ONBOARDING_URL = 'https://voice.realsyncdynamicsai.de/onboarding.html';
 const WAITLIST_URL = '/warteliste?interest=bots&utm_source=voice-product&utm_medium=product-page&utm_campaign=voice-agent-preview';
 
 const STEPS = [
@@ -78,12 +76,10 @@ export function PhonebotStartPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
-                href={ONBOARDING_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+                href="#voice-packages"
                 className="inline-flex min-h-12 items-center gap-2 rounded-md bg-teal-800 px-6 py-3 font-semibold text-white hover:bg-teal-900"
               >
-                Voice Agent konfigurieren <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                Minutenpakete ansehen <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
               <Link
                 to={WAITLIST_URL}
@@ -116,15 +112,13 @@ export function PhonebotStartPage() {
           <div className="mx-auto max-w-6xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Eigenständige Pakete</p>
             <h2 id="voice-packages" className="mt-3 text-3xl font-semibold tracking-tight">
-              Drei Voice-Agent-Angebote
+              Wählen Sie Ihr Minutenpaket
             </h2>
             <p className="mt-4 max-w-3xl text-slate-600">
-              Diese Angebote sind separat von den Governance-Abonnements geplant.
-              Die monatlichen Katalogpreise sind in Stripe hinterlegt. Leistungsgrenzen und
-              Minutenkontingente werden vor Verkaufsfreigabe verbindlich bestätigt.
+              Sechs Self-Service-Pakete mit gleichem geplantem Funktionsumfang und unterschiedlichen Gesprächsminuten. Die neuen Pakete sind noch nicht buchbar.
             </p>
             <p className="mt-2 max-w-3xl text-sm text-slate-500" data-testid="voice-tax-note">
-              Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
+              {pricingTaxNote(PRICING_TAX_MODE)}
             </p>
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {VOICE_STANDALONE_OFFERS.map((offer) => (
@@ -142,9 +136,7 @@ export function PhonebotStartPage() {
                   {offer.monthlyMinutes !== null && (
                     <p className="mt-2 text-sm text-slate-600" data-testid={`voice-offer-minutes-${offer.id}`}>
                       {offer.monthlyMinutes.toLocaleString('de-DE')} Inklusivminuten / Monat
-                      {offer.extraMinuteEur === null
-                        ? ', Fixpreis ohne Zusatzminuten'
-                        : `, ${offer.extraMinuteEur.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })} je weitere Minute`}
+                      {', keine automatische Zusatzabrechnung'}
                     </p>
                   )}
                   {offer.bullets.length > 0 ? (
@@ -153,7 +145,7 @@ export function PhonebotStartPage() {
                     </ul>
                   ) : (
                     <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
-                      Monatliches Angebot im Stripe-Livekatalog angelegt; kein freigeschalteter Sofortkauf.
+                      Dieses Paket ist noch nicht freigeschaltet.
                     </p>
                   )}
                   {canOfferVoiceCheckout(offer) ? (
@@ -165,18 +157,21 @@ export function PhonebotStartPage() {
                       Paket abonnieren <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   ) : (
-                    <a
-                      href={ONBOARDING_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      to={WAITLIST_URL}
                       className="mt-7 inline-flex items-center justify-center gap-2 rounded-md border border-teal-800 px-4 py-3 text-sm font-semibold text-teal-900 hover:bg-teal-50"
                     >
-                      Paket vorbereiten <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
+                      Verfügbarkeit vormerken <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
                   )}
                 </article>
               ))}
             </div>
+            <article className="mt-6 border border-slate-200 bg-white p-7" data-testid="voice-topup-preview">
+              <h3 className="text-xl font-semibold">{VOICE_STANDALONE_TOPUP.minutes} Zusatzminuten</h3>
+              <p className="mt-3 text-2xl font-bold">{formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)} <span className="text-sm font-normal text-slate-500">einmalig</span></p>
+              <p className="mt-2 text-sm text-slate-600">Freiwillig nachbuchbar, sobald freigeschaltet. Keine automatische Verlängerung oder Zusatzabrechnung. Das Paket ist derzeit eine Vorschau.</p>
+            </article>
           </div>
         </section>
 

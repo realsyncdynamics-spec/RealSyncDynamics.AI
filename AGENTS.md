@@ -34,7 +34,7 @@ Keine erfundenen Kennzahlen, SLAs, Referenzen; Status aus `src/product/implement
 
 ## Design und Landing
 
-Hard-Edge-UI (Obsidian/Titanium/Security-Blue, 90°-Kanten, Monospace für Metadaten); Status-
+Hard-Edge-UI (Obsidian/Titanium, kein Blau – Farbregel 26.11.2026, 90°-Kanten, Monospace für Metadaten); Status-
 farben getrennt von Brand-Akzenten. Landing gezielt verbessern, Funktionen erhalten; alte
 Landing-Dateien sind kein Löschbeleg (`npm run check:dead` liefert nur Kandidaten).
 

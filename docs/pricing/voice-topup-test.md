@@ -1,0 +1,24 @@
+# REA-22 / REA-19 – freiwilliger Voice-Top-up, isolierter Testpfad
+
+**Status: Entwicklungsentwurf, nicht buchbar, nicht bereitgestellt.** Basis: #2701 (Katalog 19.12.2026), parallel abgestimmt mit VVA #28. Der Preis und die Menge stammen aus `VOICE_STANDALONE_TOPUP`. Keine Änderung an bestehenden Plan- oder Grant-Zeilen. Die neue additive Migration legt sechs versionierte interne Angebotsprodukte an, ohne einen aktiven Grant oder Stripe-Preis zu erzeugen.
+
+## Sandbox-Architektur
+- Vorhandene Edge Functions verwenden; keine zusätzliche Function (Projektlimit).
+- `stripe-checkout/voice-topup-test`: Login, Owner/Admin des einzigen freigegebenen synthetischen Testmandanten, Request-UUID für bewusst einzelnen Kauf. 59 EUR / 250 Testminuten, einmaliger Stripe-Checkout, kein Abo und kein Rabatt. Checkout-Session an Auftrags-ID, Tenant und eindeutige Stripe-Referenzen gebunden. Keine echte Kundennummer, keine echte E-Mail aus der Anwendung.
+- `stripe-webhook/voice-topup-test`: eigenes Signatur-Secret, Test-Key, ausschließlich Live-Mode=false. Nach erfolgreicher Signatur werden Session, vollständige Einzelposition, PaymentIntent und aktueller Charge-Zustand von Stripe nachgelesen. Betrag, Währung, Preis-ID, Menge, Mode, Paid-Status, Tenant und Auftrags-ID stimmen überein. `checkout.session.completed` und `checkout.session.async_payment_succeeded` prüfen; unbezahlte/fehlgeschlagene Ereignisse gewähren nichts. Kein Credit auf der Rückkehrseite.
+- `voice_topup_test_orders`: isolierte Testtabelle, RLS ohne Client-Policy, nur Service-RPCs. Auftrags-ID + Tenant, eindeutige Stripe-Session und PaymentIntent, Transaktionszeilensperre. Ein erneut eintreffendes Ereignis erhöht das Guthaben nicht. Teil-/Vollrefund und Dispute sperren die **gesamte** Testbuchung dauerhaft, auch wenn sie vor dem Checkout-Ereignis eintreffen. Ein Testauftrag hat 250 oder 0 Testminuten. Diese konservative Testregel ist keine zugesagte Kunden-Erstattungsregel.
+- Der generische Checkout und dessen Webhook verwenden weiterhin die bestehenden Pfade. Kein Testguthaben gelangt in produktive Entitlements, Provider-Provisionierung, Conversion, Verbrauchsabrechnung oder Telefonie.
+- Alle neuen Kaufangebote bleiben gemäß #2701 Preview. Keine Änderungen an Steuerstatus oder produktiven Stripe-Einstellungen. Preis-/Steuermodus vor Livefreigabe abstimmen; die Repo-Regel von 29.10. und der aktuelle Pricing-Katalog enthalten widersprüchliche Angaben. Der synthetische Testbetrag 5900 Cent ohne Steuerberechnung ist keine steuerliche Entscheidung.
+
+## Abnahme vor gesonderter Freigabe
+1. Additive Migration einzeln in einer Wegwerf-DB und anschließend in separat freigegebenem Staging prüfen; keine Produktion.
+2. Eigenen Stripe-Sandbox-Kontext mit synthetischen Daten und einer einmaligen EUR-Price-ID 5900 Cent nutzen. Restricted Test-Key mit minimalen Rechten (Checkout lesen/anlegen, Price lesen, PaymentIntent/Charge lesen); nicht in Repo oder Chat hinterlegen.
+3. Dedicated Edge-Secrets für Testprojekt setzen (**nicht** im Rahmen dieses PRs): `VOICE_TOPUP_TEST_ENABLED=true`, `VOICE_TOPUP_TEST_TENANT_ID`, `VOICE_TOPUP_TEST_SUPABASE_URL` (muss exakt aktuelle Projekt-URL sein), `STRIPE_VOICE_TOPUP_TEST_KEY`, `STRIPE_VOICE_TOPUP_TEST_PRICE_ID`, `STRIPE_VOICE_TOPUP_TEST_WEBHOOK_SECRET`; optional `VOICE_TOPUP_TEST_RETURN_ORIGIN` (zugelassener Origin). Kein Live-Key, keine Wiederverwendung des produktiven Webhook-Secrets.
+4. Signierten Test-Webhook auf den separaten Subpfad konfigurieren. Test: bezahlt, unpaid/async-Failure, verspätete async-Success, gleicher Event und gleicher PI wiederholt, zwei gleichzeitige Events, falscher Mandant, falsche Preis-ID/Währung/Menge, unerlaubte Rolle, echte Signatur negativ, Rückerstattung vor und nach Checkout, Dispute. Gutschrift genau 250 Testminuten und niemals produktiver Voice-Grant.
+5. Die Testtabellendaten bleiben isoliert; Rücknahme des Testpfads durch `VOICE_TOPUP_TEST_ENABLED=false`. Kein Löschen der Buchungshistorie; Migration nicht rückwirkend bearbeiten.
+6. Danach erst den produktiven periodengebundenen Minutenledger entwerfen/anschließen: inkludierte Minuten zuerst, separate Zusatzguthaben, atomare Reservierung und Settlement, 80/95-%-Warnung, Hard-Cap/Fallback, Erstattungs-/Verfalls-/Steuerregel und tatsächliche Testzahlung. Ohne diese Abnahme keine Aktivierung oder Kundenzusage.
+
+## Nachweise
+- Native Node v24: reine Vertragsfälle in `test/billing/voice-topup-contract.ts` (Vitest-Wrapper); 28/28.
+- Acht geänderte TS-Dateien: Syntax nach TypeScript-Strip geprüft. Kein vollständiger Deno-/Typecheck.
+- Neue echte SQL-Prüfungen `test/runtime/db/voice-topup-test.db.test.ts` vorbereitet; nicht ausgeführt, da lokale PostgreSQL-/Docker-Binärdateien und Projektabhängigkeiten fehlen. Keine Abhängigkeiten installiert. Kein echter Stripe-Testevent ausgelöst. CI gegen main nach Basis-PR-Abnahme erforderlich.

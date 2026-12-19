@@ -1,14 +1,20 @@
-# checkout-voice-agent
+# stripe-checkout/voice-agent
 
 Checkout für das eigenständige Voice-Agent-Abo (Starter / Professional /
 Kanzlei-Praxis, `VOICE_STANDALONE_OFFERS` in `shared/pricing.ts`).
 
+Läuft als Unterpfad der bestehenden Function `stripe-checkout`
+(`POST /functions/v1/stripe-checkout/voice-agent`), weil auf dem
+Supabase-Free-Plan kein neuer Function-Slot anlegbar ist (402
+`function.max_count`; Entscheidung 14.12.2026). Code: `voice-agent.ts`,
+Weiche am Anfang von `index.ts`.
+
 Regeln: `../_shared/voice-agent-checkout.ts` · Freischaltung: `stripe-webhook`
-(`syncVoiceAgentSubscription`) · Migration `20261118120000`.
+(`syncVoiceAgentSubscription`) · Migrationen `20261118120000`, `20261213160000`.
 
 ## Ablauf
 
-1. Kaufseite `/voice/checkout/:offerId` → `POST checkout-voice-agent { tenant_id, offer_id }`.
+1. Kaufseite `/voice/checkout/:offerId` → `POST stripe-checkout/voice-agent { tenant_id, offer_id }`.
 2. Server prüft: Schalter `VOICE_CHECKOUT_ENABLED`, Login, Rolle owner/admin,
    Angebot freigegeben, Stripe-Price passt zum SSoT-Betrag, kein aktives Voice-Abo.
 3. Stripe-Checkout im Modus `subscription`, `metadata.product_type = voice_agent`.
@@ -16,20 +22,13 @@ Regeln: `../_shared/voice-agent-checkout.ts` · Freischaltung: `stripe-webhook`
    schreiben `entitlement_grants` (source `voice_subscription`) → `bots.voice`
    → `tenant_voice_agents` → `provision-voice-agent`.
 
-## Aktivierung (jede Stufe braucht eine Freigabe des Eigentümers)
+## Stand und Aktivierung (jede Stufe braucht eine Freigabe des Eigentümers)
 
-1. Leistungsumfang je Paket aus der Stripe-Produktbeschreibung in
-   `shared/pricing.ts` eintragen (`monthlyMinutes`, `bullets`), `npm run sync:pricing`.
-2. Folge-Migration: `limit.bot_voice_minutes_monthly` je Produkt
-   `internal_voice_agent_<id>` mit denselben Minuten.
+1. Leistungsumfang und Minuten: erledigt (#2677, in Prod seit 14.12.2026).
+2. Stripe-Produktbeschreibungen auf 300 / 1.000 / 1.200 Min. angleichen.
 3. Edge-Secrets setzen: `STRIPE_PRICE_VOICE_STARTER`,
    `STRIPE_PRICE_VOICE_PROFESSIONAL`, `STRIPE_PRICE_VOICE_KANZLEI_PRAXIS`
    (monatliche EUR-Prices, Betrag = `monthlyEur`).
-4. Migration anwenden und Function deployen; `checkout-voice-agent` in
-   `src/config/production-edge-functions.ts` von `UNBACKED_CALLERS` nach
-   `PRODUCTION_EDGE_FUNCTIONS` umtragen.
+4. `stripe-checkout` deployen (Update eines bestehenden Slots, kein neuer).
 5. Testkauf im Stripe-Testmodus, dann `VOICE_CHECKOUT_ENABLED=true` (Server)
    und `VITE_VOICE_CHECKOUT_ENABLED=true` (Pages-Build).
-
-Ohne Schritt 1 und 2 verweigern Checkout (`OFFER_NOT_RELEASED`) und Webhook
-die Freischaltung: ohne Kontingent setzte die Bereitstellung kein Tageslimit.

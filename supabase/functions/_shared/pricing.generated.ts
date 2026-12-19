@@ -3160,7 +3160,7 @@ export function formatNetVatGrossEur(
  * es gibt noch keinen geprüften Checkout-/Entitlement-/Provisioning-Pfad
  * für diese drei separat abonnierten Produkte.
  *
- * Checkout: `supabase/functions/checkout-voice-agent` (eigenes Abo,
+ * Checkout: `supabase/functions/stripe-checkout/voice-agent.ts` (eigenes Abo,
  * Price-ID aus Edge-Secret `STRIPE_PRICE_VOICE_<ID>`, Betrag gegen
  * `monthlyEur` geprüft). Freischaltung per `entitlement_grants`
  * (source `voice_subscription`) → `bots.voice` → vorhandene Bereitstellung
@@ -3178,7 +3178,7 @@ export interface StandaloneVoiceOffer {
   /**
    * Monatliches Minutenkontingent laut Stripe-Produktbeschreibung.
    * `null` = noch nicht bestätigt. Solange `null`, verweigert
-   * `checkout-voice-agent` den Kauf (OFFER_NOT_RELEASED): ohne Kontingent
+   * `stripe-checkout/voice-agent` den Kauf (OFFER_NOT_RELEASED): ohne Kontingent
    * setzte die Bereitstellung beim Provider kein Tageslimit.
    */
   monthlyMinutes: number | null;
@@ -3203,7 +3203,7 @@ export interface StandaloneVoiceOffer {
 // Kanäle laut `tarife.json`, Anliegen/Terminwunsch aufnehmen (keine
 // verbindliche Buchung, Kalender nicht angebunden), Übergabe an Mitarbeitende.
 // Mit bullets gilt ein Paket als freigegeben; der Kauf bleibt trotzdem hinter
-// VITE_VOICE_CHECKOUT_ENABLED, dem Deploy von checkout-voice-agent und den
+// VITE_VOICE_CHECKOUT_ENABLED, dem Deploy von stripe-checkout (Unterpfad voice-agent) und den
 // Stripe-Price-Secrets. Vorher muss die Minuten-Migration
 // 20261213160000_voice_standalone_minutes.sql angewendet sein, sonst lehnt der
 // Gateway Anrufe ab (UNLIMITED_MINUTES_NOT_ENFORCEABLE).

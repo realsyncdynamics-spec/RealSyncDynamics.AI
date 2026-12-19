@@ -15,6 +15,7 @@ const GREETING = 'Hallo und willkommen bei Müller & Söhne! Wie kann ich Ihnen 
 const SQL_HASH = '98e877842ac31e220a716a4844790ad726dcecffa4153f0dd7cf301972b6a224';
 
 const request: SyncActionRequest = {
+  tenantId: 'tenant-1',
   frameId: 'frame-1',
   action: 'bot.update_greeting',
   target: { kind: 'bot', id: BOT, label: 'Empfang' },

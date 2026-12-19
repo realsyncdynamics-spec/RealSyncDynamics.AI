@@ -30,6 +30,8 @@ export interface SyncSourceSelection {
 
 export interface SyncTaskFrame {
   readonly id: string;
+  /** Mandant, in dem der Rahmen angelegt wurde. Freigaben gelten nur dort. */
+  readonly tenantId: string;
   readonly purpose: string;
   readonly targetProgram: ProgramId;
   readonly sources: readonly SyncSourceSelection[];
@@ -44,6 +46,8 @@ export interface SyncActionTarget {
 
 export interface SyncActionRequest {
   frameId: string;
+  /** Mandant, für den freigegeben wird. Teil des Fingerabdrucks. */
+  tenantId: string;
   action: SyncActionKind;
   target: SyncActionTarget;
   /** Inhalt, der gespeichert werden soll. */
@@ -64,6 +68,7 @@ function deepFreeze<T>(value: T): T {
 
 export function createTaskFrame(input: {
   id: string;
+  tenantId: string;
   purpose: string;
   targetProgram: ProgramId;
   sources: SyncSourceSelection[];
@@ -71,6 +76,7 @@ export function createTaskFrame(input: {
 }): SyncTaskFrame {
   return deepFreeze({
     id: input.id,
+    tenantId: input.tenantId,
     purpose: input.purpose,
     targetProgram: input.targetProgram,
     sources: input.sources.map((s) => ({ taskId: s.taskId, taskTitle: s.taskTitle, fields: [...s.fields] })),
@@ -81,6 +87,7 @@ export function createTaskFrame(input: {
 /** Stabile Darstellung von Aktion, Ziel und Inhalt; Grundlage der Freigabe. */
 export function approvalFingerprint(request: SyncActionRequest): string {
   return JSON.stringify([
+    request.tenantId,
     request.frameId,
     request.action,
     request.target.kind,
@@ -89,10 +96,11 @@ export function approvalFingerprint(request: SyncActionRequest): string {
   ]);
 }
 
-export type FrameViolation = 'ACTION_NOT_IN_FRAME' | 'FRAME_MISMATCH';
+export type FrameViolation = 'ACTION_NOT_IN_FRAME' | 'FRAME_MISMATCH' | 'TENANT_MISMATCH';
 
 export function checkAgainstFrame(frame: SyncTaskFrame, request: SyncActionRequest): FrameViolation | null {
   if (request.frameId !== frame.id) return 'FRAME_MISMATCH';
+  if (request.tenantId !== frame.tenantId) return 'TENANT_MISMATCH';
   if (!frame.allowedActions.includes(request.action)) return 'ACTION_NOT_IN_FRAME';
   return null;
 }
@@ -224,12 +232,21 @@ export function syncActionReducer(state: SyncActionState, event: SyncActionEvent
 /**
  * Führt eine freigegebene Aktion genau einmal aus. Liefert die Ereignisse für
  * den Automaten; wirft nie. Ohne gültige Freigabe wird `run` nicht aufgerufen.
+ * `currentTenantId` ist der Mandant zum Zeitpunkt der Ausführung: Weicht er
+ * vom freigegebenen ab (Mandantenwechsel), wird nichts ausgeführt.
  */
 export async function runApproved(
   state: SyncActionState,
   run: (request: SyncActionRequest) => Promise<void>,
+  currentTenantId: string | null,
 ): Promise<SyncActionEvent> {
   if (state.status !== 'executing') return { type: 'failed', message: 'Keine gültige Freigabe. Nichts wurde gespeichert.' };
+  if (!currentTenantId || state.request.tenantId !== currentTenantId) {
+    return {
+      type: 'failed',
+      message: 'Der Workspace wurde gewechselt. Die Freigabe galt für einen anderen Workspace. Nichts wurde gespeichert.',
+    };
+  }
   if (approvalFingerprint(state.request) !== state.approvedFingerprint) {
     return { type: 'failed', message: 'Der Inhalt passt nicht zur Freigabe. Nichts wurde gespeichert.' };
   }

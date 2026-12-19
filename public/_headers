@@ -59,6 +59,21 @@
 /api/*
   Cache-Control: private, max-age=0, no-cache
 
+/live-avatar.js
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=300, s-maxage=3600, must-revalidate
+
+/sdk/live-avatar.js
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=300, s-maxage=3600, must-revalidate
+
+/live-avatar/*
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
 /governance/*
   Cache-Control: public, max-age=300, s-maxage=3600
 

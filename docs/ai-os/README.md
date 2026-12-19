@@ -54,6 +54,7 @@ funktionieren; Änderungen wie jede Repo-Änderung committen und als PR einreich
 | `AI_OS_GITHUB_TOKEN` | Supabase Function Secret (`supabase secrets set`) | fein granularer Token, **nur dieses Repository**: Metadata read, Actions read, Checks read, Pull requests read, Contents read. Für Schreibaktionen zusätzlich Actions write, Contents write, Pull requests write | Command Center: PRs, CI, Routinen, Wissen |
 | `AI_OS_GITHUB_REPO` (optional) | Supabase Function Secret | — | Standard `realsyncdynamics-spec/RealSyncDynamics.AI` |
 | `GITHUB_TOKEN` | automatisch in GitHub Actions | je Workflow `permissions` (nur read) | Routinen |
+| `VVA_ONBOARDING_URL`, `VVA_VOICE_ADMIN_TOKEN` | Supabase Function Secret | https-Adresse des Workers `vva-onboarding-import` ohne Pfad; Token = `VOICE_ADMIN_TOKEN` des Workers | Kosten → Akquisitionskosten Sprach-Onboarding (lesen, Kill-Switch) |
 
 Empfehlung: zuerst nur mit Leserechten starten. Schreibaktionen schlagen dann
 mit 403 fehl und werden als `failed` protokolliert. Vor Schreibrechten

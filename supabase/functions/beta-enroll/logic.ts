@@ -37,6 +37,9 @@ export interface CurrentSubscription {
   plan_key: string | null;
   source?: string | null;
   stripe_subscription_id?: string | null;
+  canceled_at?: string | null;
+  current_period_end?: string | null;
+  updated_at?: string | null;
   trial_end?: string | null;
   trial_ends_at?: string | null;
 }
@@ -44,6 +47,7 @@ export interface CurrentSubscription {
 export type EnrollDecision =
   | { kind: 'enroll' }
   | { kind: 'already' }
+  | { kind: 'overlay' }
   | { kind: 'skip'; reason: 'STRIPE_SUBSCRIPTION' | 'ACTIVE_SUBSCRIPTION' };
 
 /**
@@ -56,11 +60,18 @@ export type EnrollDecision =
  */
 export function decideEnrollment(current: CurrentSubscription | null, now: Date): EnrollDecision {
   if (!current) return { kind: 'enroll' };
+  // Nur eine bestätigte, vollständig abgelaufene Kündigung kommt für
+  // separate Rechte infrage. Fehlende Kündigung oder ungültige Daten sperren.
+  if (current.stripe_subscription_id != null) {
+    const ended = (date: string) => Date.parse(date) <= now.getTime();
+    if (current.stripe_subscription_id.trim() && current.status === 'canceled'
+      && current.canceled_at && ended(current.canceled_at)
+      && current.updated_at && Number.isFinite(Date.parse(current.updated_at))
+      && [current.current_period_end, current.trial_end, current.trial_ends_at]
+        .every(date => date == null || ended(date))) return { kind: 'overlay' };
+    return { kind: 'skip', reason: 'STRIPE_SUBSCRIPTION' };
+  }
   if (current.source === BETA_SOURCE) return { kind: 'already' };
-
-  // Stripe-Abos (auch gekündigte) bleiben unberührt: der Auflöser liest
-  // zuerst `stripe_price_id`, und Stripe-Webhooks schreiben dieselbe Zeile.
-  if (current.stripe_subscription_id) return { kind: 'skip', reason: 'STRIPE_SUBSCRIPTION' };
 
   const planKey = current.plan_key ?? '';
   if (isFreePlanKey(planKey)) return { kind: 'enroll' };

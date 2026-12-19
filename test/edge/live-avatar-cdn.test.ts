@@ -53,5 +53,6 @@ describe('Live-Avatar CDN SDK & Edge Endpoint (/api/live-avatar)', () => {
     for (const asset of ['founder-avatar.jpg', 'greeting.wav', 'founder.wav', 'services.wav', 'contact.wav']) {
       expect(existsSync(join(root, 'public/live-avatar', asset))).toBe(true);
     }
+    expect(existsSync(join(root, 'src/pages/DigitalTwin2027Page.tsx'))).toBe(true);
   });
 });

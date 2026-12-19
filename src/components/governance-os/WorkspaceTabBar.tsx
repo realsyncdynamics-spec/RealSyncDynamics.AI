@@ -55,6 +55,15 @@ export function WorkspaceTabBar({
     if (selected) handledRefocus.current = refocus;
   }, [refocus, selectedForFocus]);
 
+  // Mobil ist die Leiste schmaler als die Tabs: ausgewählten Tab sichtbar halten.
+  useEffect(() => {
+    const selected = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const item = selected?.parentElement ?? selected;
+    if (item && typeof item.scrollIntoView === 'function') {
+      item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [selectedForFocus, workspace.tabs.length]);
+
   const hasPrograms = workspace.tabs.length > 0;
   const hasRemote = remote.remoteTabs.length > 0;
   if (!hasPrograms && !hasRemote) return null;

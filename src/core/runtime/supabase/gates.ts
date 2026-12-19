@@ -12,10 +12,10 @@ import type {
 
 /**
  * Postgres-backed ApprovalGateService. Writes to
- * `public.runtime_approval_gates` (Phase-0 migration). The decide() path
- * uses a conditional UPDATE so concurrent decisions cannot transition a
- * gate twice — if zero rows are returned, the caller raced and the
- * adapter throws.
+ * `public.runtime_approval_gates` (Phase-0 migration). open() inserts a
+ * pending gate (the requester is stamped server-side from `auth.uid()`);
+ * decide() goes through the `decide_approval_gate` RPC (S2), which
+ * transitions a gate exactly once and refuses self-approval.
  */
 export class SupabaseApprovalGateService implements ApprovalGateService {
   constructor(private readonly sb: SupabaseClient) {}
@@ -52,32 +52,71 @@ export class SupabaseApprovalGateService implements ApprovalGateService {
     return data ? mapRow(data) : undefined;
   }
 
+  /**
+   * S2: Entscheidung ausschließlich über `public.decide_approval_gate`
+   * (SECURITY DEFINER). Direktes UPDATE ist für Mitglieder entzogen. Die
+   * Funktion prüft Rolle (owner/admin/dpo), Mandant, „nicht Antragsteller“
+   * und den atomaren Übergang aus `pending`. Entscheider ist immer
+   * `auth.uid()` – `input.decided_by` wird bewusst nicht übertragen.
+   */
   async decide(input: DecideGateInput): Promise<ApprovalGateRecord> {
-    const update: Record<string, unknown> = {
-      status: input.status,
-      decided_at: new Date().toISOString(),
-    };
-    if (input.decided_by !== undefined) update.decided_by = input.decided_by;
-
-    // Conditional update: only transition from `pending`. Anything else
-    // (granted/denied/expired) is a no-op and we throw to surface the race
-    // or replay. Using .select() after update returns the affected rows.
-    const { data, error } = await this.sb
-      .from('runtime_approval_gates')
-      .update(update)
-      .eq('id', input.id)
-      .eq('status', 'pending')
-      .select('*');
+    const { data, error } = await this.sb.rpc('decide_approval_gate', {
+      p_gate_id: input.id,
+      p_decision: input.status,
+      p_reason: input.reason ?? null,
+    });
     if (error) {
-      throw new Error(`runtime_approval_gates.update failed: ${error.message}`);
-    }
-    if (!data || data.length === 0) {
-      throw new Error(
-        `runtime_approval_gates.decide: gate ${input.id} is not pending or does not exist`,
+      throw new ApprovalGateDecisionError(
+        classifyDecisionError(error.message),
+        `decide_approval_gate failed for gate ${input.id}: ${error.message}`,
       );
     }
-    return mapRow(data[0]);
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) {
+      throw new ApprovalGateDecisionError(
+        'not_pending',
+        `decide_approval_gate: gate ${input.id} is not pending or does not exist`,
+      );
+    }
+    return mapRow(row as GateRow);
   }
+}
+
+export type ApprovalGateDecisionErrorCode =
+  | 'unauthenticated'
+  | 'not_found'
+  | 'forbidden_role'
+  | 'self_approval'
+  | 'not_pending'
+  | 'invalid_input'
+  | 'unknown';
+
+/** Fehler des Entscheidungswegs mit stabilem Code für UI und Tests. */
+export class ApprovalGateDecisionError extends Error {
+  constructor(
+    readonly code: ApprovalGateDecisionErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApprovalGateDecisionError';
+  }
+}
+
+const ERROR_MARKERS: ReadonlyArray<[string, ApprovalGateDecisionErrorCode]> = [
+  ['approval_gate_unauthenticated', 'unauthenticated'],
+  ['approval_gate_not_found', 'not_found'],
+  ['approval_gate_forbidden_role', 'forbidden_role'],
+  ['approval_gate_self_approval', 'self_approval'],
+  ['approval_gate_not_pending', 'not_pending'],
+  ['approval_gate_invalid_decision', 'invalid_input'],
+  ['approval_gate_reason_too_long', 'invalid_input'],
+];
+
+export function classifyDecisionError(message: string): ApprovalGateDecisionErrorCode {
+  for (const [marker, code] of ERROR_MARKERS) {
+    if (message.includes(marker)) return code;
+  }
+  return 'unknown';
 }
 
 interface GateRow {
@@ -91,6 +130,7 @@ interface GateRow {
   created_at: string;
   decided_at: string | null;
   decided_by: string | null;
+  requested_by?: string | null;
 }
 
 function mapRow(row: GateRow): ApprovalGateRecord {
@@ -105,5 +145,6 @@ function mapRow(row: GateRow): ApprovalGateRecord {
     created_at: row.created_at,
     decided_at: row.decided_at,
     decided_by: row.decided_by,
+    requested_by: row.requested_by ?? null,
   };
 }

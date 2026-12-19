@@ -106,6 +106,8 @@ export interface ApprovalGateRecord {
   created_at: string;
   decided_at: string | null;
   decided_by: string | null;
+  /** Antragsteller (S2). Fehlt bei Implementierungen ohne Antragsteller-Bezug. */
+  requested_by?: string | null;
 }
 
 export type RuntimeEventName =

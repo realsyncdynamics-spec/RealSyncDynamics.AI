@@ -1,0 +1,29 @@
+FROM node:20-bookworm-slim
+
+# Keep the LHCI/Lighthouse version aligned with the existing desktop workflow.
+ARG LHCI_VERSION=0.14.0
+ENV CHROME_PATH=/usr/bin/chromium \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    PUPPETEER_SKIP_DOWNLOAD=true \
+    SKIP_PRERENDER=1 \
+    VITE_BASE=/
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium ca-certificates curl fonts-liberation \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install --global --no-audit --no-fund "@lhci/cli@${LHCI_VERSION}"
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build \
+    && mkdir -p /app/.lighthouseci \
+    && chown node:node /app/.lighthouseci
+
+# The host runner can override the UID/GID for writable bind-mounted reports.
+ENV HOME=/tmp
+USER node
+EXPOSE 4173
+ENTRYPOINT ["bash", "/app/scripts/lighthouse/run-container.sh"]
+CMD ["desktop"]

@@ -132,7 +132,7 @@ export function CookieConsent() {
                 <p className="text-[11px] sm:text-xs text-titanium-300 leading-snug sm:leading-relaxed mb-2 sm:mb-3">
                   Technisch notwendige Cookies für Login + Session. Optional:
                   Statistik- und Marketing-Cookies mit Deiner Einwilligung. Mehr
-                  in der <Link to="/legal/privacy" className="text-security-400 hover:underline">Datenschutzerklärung</Link>.
+                  in der <Link to="/legal/privacy" className="text-titanium-50 underline underline-offset-2">Datenschutzerklärung</Link>.
                 </p>
                 {/* BfDI-Leitlinie + DSGVO Art. 7 III + TDDDG §25: Accept und Reject
                     in eigenem flex-Container, je flex-1 → garantiert gleiche Breite.

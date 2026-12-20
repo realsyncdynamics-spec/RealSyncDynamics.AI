@@ -59,7 +59,7 @@ export function initResourceMonitoring(): void {
         }
       }
     });
-    resourceObserver.observe({ entryTypes: ['resource'] });
+    resourceObserver.observe({ type: 'resource', buffered: true });
   } catch (e) {
     // PerformanceObserver not supported
   }

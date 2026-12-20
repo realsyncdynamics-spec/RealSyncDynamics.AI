@@ -244,6 +244,7 @@ function harness(
     store: null,
     onEvent: (e) => h.events.push(e),
     verifyConsent: overrides.verifyConsent,
+    approveExternalProvider: () => true,
   });
   return h;
 }

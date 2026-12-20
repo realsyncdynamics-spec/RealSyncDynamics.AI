@@ -246,6 +246,82 @@ export function stripWavHeaderToPcm16(wavOrPcm: ArrayBuffer): ArrayBuffer {
   return wavOrPcm;
 }
 
+/**
+ * Extrahiert Mono-PCM16 aus einem RIFF-WAVE-Container (oder rohem PCM16) und
+ * resampelt linear auf `targetSampleRateHz` (z. B. Piper 44.1 kHz WAV -> 16/24 kHz PCM16).
+ */
+export function decodeWavOrPcm16ToRate(wavOrPcm: ArrayBuffer, targetSampleRateHz: number): ArrayBuffer {
+  const bytes = new Uint8Array(wavOrPcm);
+  const isRiffWave =
+    bytes.byteLength >= 44 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x41 &&
+    bytes[10] === 0x56 &&
+    bytes[11] === 0x45;
+  if (!isRiffWave) {
+    return wavOrPcm;
+  }
+
+  const view = new DataView(wavOrPcm);
+  let channels = 1;
+  let sourceRate = targetSampleRateHz;
+  let offset = 12;
+  while (offset + 8 <= bytes.byteLength) {
+    const isFmt =
+      bytes[offset] === 0x66 &&
+      bytes[offset + 1] === 0x6d &&
+      bytes[offset + 2] === 0x74 &&
+      bytes[offset + 3] === 0x20;
+    const chunkLen = view.getUint32(offset + 4, true);
+    if (isFmt && offset + 8 + 16 <= bytes.byteLength) {
+      channels = Math.max(1, view.getUint16(offset + 10, true));
+      sourceRate = view.getUint32(offset + 12, true) || targetSampleRateHz;
+      break;
+    }
+    offset += 8 + chunkLen + (chunkLen % 2);
+  }
+
+  const rawPcm = stripWavHeaderToPcm16(wavOrPcm);
+  const pcmView = new DataView(rawPcm);
+  const totalFrames = Math.floor(rawPcm.byteLength / (2 * channels));
+  if (totalFrames <= 0) return new ArrayBuffer(0);
+  if (channels === 1 && sourceRate === targetSampleRateHz) {
+    return rawPcm;
+  }
+
+  const mono = new Int16Array(totalFrames);
+  for (let i = 0; i < totalFrames; i += 1) {
+    if (channels === 1) {
+      mono[i] = pcmView.getInt16(i * 2, true);
+    } else {
+      let acc = 0;
+      for (let c = 0; c < channels; c += 1) {
+        acc += pcmView.getInt16((i * channels + c) * 2, true);
+      }
+      mono[i] = Math.round(acc / channels);
+    }
+  }
+  if (sourceRate === targetSampleRateHz || sourceRate <= 0 || targetSampleRateHz <= 0) {
+    return mono.buffer;
+  }
+
+  const outFrames = Math.max(1, Math.round((totalFrames * targetSampleRateHz) / sourceRate));
+  const out = new Int16Array(outFrames);
+  const ratio = sourceRate / targetSampleRateHz;
+  for (let j = 0; j < outFrames; j += 1) {
+    const srcPos = j * ratio;
+    const idx0 = Math.min(totalFrames - 1, Math.floor(srcPos));
+    const idx1 = Math.min(totalFrames - 1, idx0 + 1);
+    const frac = srcPos - idx0;
+    out[j] = Math.round(mono[idx0]! * (1 - frac) + mono[idx1]! * frac);
+  }
+  return out.buffer;
+}
+
 /** Entfernt `<think>...</think>` sowie präfixlose `...reasoning...</think>`-Blöcke (Qwen3). */
 export function stripModelThinking(raw: string): string {
   let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
@@ -697,7 +773,7 @@ export class CompositeVoiceProvider implements VoiceProvider {
       text,
       final: true,
     });
-    const pcmAudio = stripWavHeaderToPcm16(ttsRes.audio);
+    const pcmAudio = decodeWavOrPcm16ToRate(ttsRes.audio, state.outputAudio.sampleRateHz);
     if (pcmAudio.byteLength > 0) {
       state.onEvent({
         type: 'audio.output',

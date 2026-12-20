@@ -7,6 +7,7 @@ import {
   createFasterWhisperHttpSttAdapter,
   createOllamaChatLlmAdapter,
   createPiperHttpTtsAdapter,
+  decodeWavOrPcm16ToRate,
   encodePcm16ToWav,
   isLocalEndpointUrl,
   stripModelThinking,
@@ -138,6 +139,10 @@ describe('CompositeVoiceProvider — Vertrag, WAV/Thinking-Helfer & Art.-50-Disc
     assert.equal(wav.byteLength, 44 + 128);
     const unpacked = stripWavHeaderToPcm16(wav);
     assert.deepEqual(new Uint8Array(unpacked), new Uint8Array(raw));
+
+    const wav44k = encodePcm16ToWav(samplePcm16(441 * 2), 44100);
+    const resampled24k = decodeWavOrPcm16ToRate(wav44k, 24000);
+    assert.equal(new Int16Array(resampled24k).length, 240);
 
     assert.equal(
       stripModelThinking('Hmm, let me check the Knowledge OS...</think>\n\nUnser Einstiegspaket kostet 49 €.'),
@@ -517,5 +522,75 @@ describe('VoiceSessionRuntime — Koexistenz GrokProvider + CompositeVoiceProvid
     const grokSession = await grokPending;
     assert.equal(grokSession.provider, 'grok');
     await runtime.closeSession(grokSession.sessionId);
+  });
+
+  it('Default-Startpfad (new VoiceSessionRuntime ohne approveExternalProvider-Option) sperrt externe Provider fail-closed und erlaubt lokale Composite-Bots', async () => {
+    const store = createMemoryVoiceStore();
+    store.seedBotConfig({
+      tenantId: TENANT_A,
+      botId: BOT_GROK,
+      provider: 'grok',
+      model: 'grok-voice-think-fast-2.0',
+      voice: 'eve',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY_REF,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+    store.seedBotConfig({
+      tenantId: TENANT_A,
+      botId: BOT_LOCAL,
+      provider: 'custom',
+      model: 'qwen3:4b-instruct-2507-q4_K_M',
+      voice: 'dominik-studio-hd',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY_REF,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+
+    const sockets: MockSocket[] = [];
+    const grokProvider = new GrokProvider({
+      socketFactory: (url, init) => {
+        const s = new MockSocket(url, init);
+        sockets.push(s);
+        return s;
+      },
+      getApiKey: () => 'test-xai-key-placeholder',
+    });
+    const compositeProvider = new CompositeVoiceProvider({
+      stt: { providerName: 'faster-whisper', isExternal: false, transcribe: async () => ({ text: 'Hallo' }) },
+      llm: { providerName: 'ollama', isExternal: false, complete: async () => ({ text: 'Willkommen.' }) },
+      tts: { providerName: 'piper-onnx', isExternal: false, synthesize: async () => ({ audio: samplePcm16(32) }) },
+    });
+
+    // Exakt wie gateway.ts -> new VoiceSessionRuntime(): KEIN approveExternalProvider übergeben!
+    const defaultRuntime = new VoiceSessionRuntime({
+      provider: grokProvider,
+      compositeProvider,
+      store,
+      env: {},
+    });
+
+    const baseStart = {
+      instructions: 'Du bist der Empfangs-Bot.',
+      tools: OFFERED_TOOLS,
+      inputAudio: { encoding: 'pcm16' as const, sampleRateHz: 16000 as const },
+      outputAudio: { encoding: 'pcm16' as const, sampleRateHz: 16000 as const },
+      session: { killSwitch: false, turnCount: 0, toolCount: 0, rateLimit: { maxTurns: 10, maxTools: 5 } },
+      consent: null,
+    };
+
+    await assert.rejects(
+      defaultRuntime.startSession({ ...baseStart, botId: BOT_GROK }),
+      /external_provider_not_approved/,
+    );
+    assert.equal(sockets.length, 0);
+
+    const localSess = await defaultRuntime.startSession({ ...baseStart, botId: BOT_LOCAL });
+    assert.equal(localSess.provider, 'custom');
+    await defaultRuntime.closeSession(localSess.sessionId);
   });
 });

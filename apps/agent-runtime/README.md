@@ -61,6 +61,7 @@ Auth-Header: `Authorization: Bearer ${AGENT_RUNTIME_API_TOKEN}`
 | `AGENT_PDP_FAILURE_MODE`  | `block`                  | nein — `allow` \| `block` |
 | `AGENT_PDP_TIMEOUT_MS`    | `3000`                   | nein |
 | `XAI_API_KEY`             | —                        | nur für den Grok-Voice-Adapter (Default-Getter); nie loggen |
+| `VOICE_APPROVED_EXTERNAL_PROVIDERS` | `""` (alle externen gesperrt) | nein — kommagetrennte Allowlist (z. B. `grok`); ohne Freigabe blockiert `/voice-sessions` externe Provider fail-closed mit `403 external_provider_not_approved` |
 | `AGENT_RUNTIME_VOICE_TOOL_BASE_URL` | `http://127.0.0.1:$PORT` | Base-URL für POST `/voice-tool` (Session-Runtime) |
 | `AGENT_RUNTIME_VOICE_TOOL_TIMEOUT_MS` | `5000`               | Timeout der Session-Runtime gegen `/voice-tool` |
 | `SUPABASE_URL` | — | Base-URL für `SupabaseVoiceStore` (Tool-Gateway Persistenz) |
@@ -131,12 +132,15 @@ wiederverwendet aus der lokalen J.A.R.V.I.S.-/Studio-Sprachkette:
   spricht `disclosureText` (Art. 50 EU AI Act) zuerst und übergibt alle
   Tool-Vorschläge an `/voice-tool` (`decidedBy === 'policy-engine'`) und das
   `VoiceToolGateway`.
-- **Externe Modellaufrufe nur nach expliziter Freigabe (fail-closed):** Lokale
+- **Externe Modellaufrufe nur nach expliziter Freigabe (nicht-optional fail-closed):** Lokale
   Loopback-/Container-Endpunkte (`127.0.0.1`, `localhost`, `ollama`, `piper`,
-  `faster-whisper`) laufen ohne Cloud-Kosten. Jede als extern markierte Stufe
-  oder öffentliche Ziel-URL wird ohne `approveExternalModel === true` (bzw.
-  `approveExternalProvider` in `VoiceSessionRuntime`) vor dem ersten
-  Netzwerkaufruf mit `external_model_not_approved.<stage>` abgelehnt.
+  `faster-whisper`) laufen ohne Cloud-Kosten. Sowohl auf dem HTTP-Startpfad
+  (`gateway.ts` -> `new VoiceSessionRuntime()` -> `POST /voice-sessions`,
+  Default-Approver `createEnvExternalProviderApprover` verlangt explizites
+  `VOICE_APPROVED_EXTERNAL_PROVIDERS`, sonst `HTTP 403 external_provider_not_approved`
+  vor jedem WebSocket- oder Session-Write) als auch auf Einzelstufen in
+  `CompositeVoiceProvider` (`defaultDenyExternal` -> `external_model_not_approved.<stage>`)
+  sind unfreigegebene externe Aufrufe standardmäßig gesperrt.
 - **Koexistenz für bestehende Bots:** `VoiceSessionRuntime` unterstützt
   parallel Bots mit `voice_bot_configs.provider = 'grok'` (`GrokProvider`) und
   `provider = 'custom'` (`CompositeVoiceProvider`, automatisch aktivierbar über

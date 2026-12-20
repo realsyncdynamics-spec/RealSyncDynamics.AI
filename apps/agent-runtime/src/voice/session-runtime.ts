@@ -136,6 +136,30 @@ export type ExternalVoiceProviderApprover = (input: {
   model: string;
 }) => boolean | Promise<boolean>;
 
+/**
+ * Default-Freigabe auf dem Produktions-Startpfad (`gateway.ts` -> `new VoiceSessionRuntime()`):
+ * Ohne explizite Server-Freigabe über `VOICE_APPROVED_EXTERNAL_PROVIDERS` (z. B. `"grok"`)
+ * ist JEDER externe Cloud-Provider gesperrt (fail-closed, analog zu `unverifiedConsent`).
+ */
+export function createEnvExternalProviderApprover(
+  env: NodeJS.Dict<string | undefined> = process.env,
+): ExternalVoiceProviderApprover {
+  return ({ provider }) => {
+    const raw =
+      typeof env.VOICE_APPROVED_EXTERNAL_PROVIDERS === 'string'
+        ? env.VOICE_APPROVED_EXTERNAL_PROVIDERS
+        : '';
+    if (!raw.trim()) return false;
+    const approved = new Set(
+      raw
+        .split(',')
+        .map((entry) => entry.trim().toLowerCase())
+        .filter((entry) => entry.length > 0 && entry !== 'none'),
+    );
+    return approved.has(provider);
+  };
+}
+
 export interface SessionRuntimeOptions {
   socketFactory?: RealtimeSocketFactory;
   getApiKey?: ApiKeyGetter;
@@ -150,7 +174,11 @@ export interface SessionRuntimeOptions {
   compositeProvider?: CompositeVoiceProvider | null;
   /** Beliebige registrierte Provider nach VoiceProviderId (z. B. `{ grok, custom }`). */
   providers?: Partial<Record<VoiceProviderId, VoiceProvider>>;
-  /** Optionales Freigabe-Gate für externe Cloud-Provider (fail-closed wenn gesetzt und `false`). */
+  /**
+   * Freigabe-Gate für externe Cloud-Provider.
+   * Default: `createEnvExternalProviderApprover(env)` — ohne explizite Server-Allowlist
+   * (`VOICE_APPROVED_EXTERNAL_PROVIDERS`) werden alle externen Provider fail-closed blockiert.
+   */
   approveExternalProvider?: ExternalVoiceProviderApprover;
   toolGateway?: VoiceToolGateway;
   /**
@@ -196,7 +224,7 @@ interface LiveSession {
 export class VoiceSessionRuntime {
   private readonly defaultProvider: VoiceProvider;
   private readonly providers = new Map<VoiceProviderId, VoiceProvider>();
-  private readonly approveExternalProvider: ExternalVoiceProviderApprover | undefined;
+  private readonly approveExternalProvider: ExternalVoiceProviderApprover;
   private readonly voiceTool: VoiceToolClient;
   private readonly toolGateway: VoiceToolGateway;
   private readonly store: VoiceStore | null;
@@ -233,7 +261,8 @@ export class VoiceSessionRuntime {
       }
     }
 
-    this.approveExternalProvider = options.approveExternalProvider;
+    this.approveExternalProvider =
+      options.approveExternalProvider ?? createEnvExternalProviderApprover(env);
     this.voiceTool =
       options.voiceToolClient ??
       createVoiceToolClient({
@@ -416,7 +445,7 @@ export class VoiceSessionRuntime {
     if (!selectedProvider) {
       throw new Error('voice-runtime: unsupported_provider');
     }
-    if (resolved.provider !== 'custom' && this.approveExternalProvider) {
+    if (resolved.provider !== 'custom') {
       let approved = false;
       try {
         approved = await this.approveExternalProvider({
@@ -566,7 +595,7 @@ export class VoiceSessionRuntime {
     if (!selectedProvider) {
       throw new Error('voice-runtime: unsupported_provider');
     }
-    if (requestedProviderId !== 'custom' && this.approveExternalProvider) {
+    if (requestedProviderId !== 'custom') {
       let approved = false;
       try {
         approved = await this.approveExternalProvider({

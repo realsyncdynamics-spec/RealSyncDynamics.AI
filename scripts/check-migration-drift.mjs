@@ -6,8 +6,8 @@
 // Prod-DB gepusht, aber nie ins Repo committet wurden ("remote migration
 // versions not found in local migrations directory" → blockiert db push).
 //
-// Vergleicht die REMOTE-Migrations-History (`supabase migration list --linked`)
-// mit den Repo-Dateien und FAILT, sobald eine Remote-Version keine Repo-Datei
+// Vergleicht die REMOTE-Migrations-History (Management API, Rueckfall
+// `supabase migration list --linked`) mit den Repo-Dateien und FAILT, sobald eine Remote-Version keine Repo-Datei
 // hat (ausser den bewusst gepflegten Legacy-Bootstrap-Dateien).
 //
 // RICHTUNG 2 (ergaenzt 2026-08-02): der umgekehrte Fall — Repo-Migration, die
@@ -45,21 +45,50 @@ if (!process.env.SUPABASE_ACCESS_TOKEN || !process.env.SUPABASE_PROJECT_ID) {
   process.exit(ADVISORY ? 0 : 1);
 }
 
-let out = '';
-try {
-  out = execSync('supabase migration list --linked', {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 30_000,
-  });
-} catch (e) {
-  // Keine Messung: keine Entwarnung, auch wenn kein Drift bewiesen ist.
-  console.error('⚠️  `supabase migration list` nicht ausfuehrbar:', e.message);
-  process.exit(ADVISORY ? 0 : 1);
-}
-console.log(out);
+// ── Messung der Remote-Migrations-History ──
+// Primaer: Management API (HTTPS, `POST /v1/projects/{ref}/database/query`) —
+// derselbe Weg wie scripts/check-function-acl-drift.mjs, der taeglich gruen
+// laeuft. Grund (SYNC-INFRA-CICD-001, Befund B2): `supabase migration list
+// --linked` braucht eine direkte DB-Verbindung; der Prod-Host ist nur per IPv6
+// erreichbar, GitHub-Runner haben kein IPv6. Ergebnis war ab Ende November ein
+// taeglicher Fehlschlag "IPv6 is not supported on your current network" — ein
+// Verbindungsfehler, kein Drift-Befund, und damit keine Messung.
+// Rueckfall: die CLI wie bisher. Liefern beide nichts, gibt es keine Entwarnung.
+const VERSION_SQL =
+  'SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;';
 
-// Tabellen-Output: "LOCAL | REMOTE | TIME". Remote-only = LOCAL leer, REMOTE gesetzt.
+/** Remote-Versionen ueber die Management API oder null (keine Messung). */
+async function remoteVersionsFromApi() {
+  try {
+    const resp = await fetch(
+      `https://api.supabase.com/v1/projects/${process.env.SUPABASE_PROJECT_ID}/database/query`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: VERSION_SQL }),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (!resp.ok) {
+      throw new Error(`Management API antwortete ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+    }
+    const rows = await resp.json();
+    const versions = Array.isArray(rows)
+      ? rows.map((r) => String(r?.version ?? '').trim()).filter((v) => /^[0-9]+$/.test(v))
+      : [];
+    // Leere oder unlesbare Antwort ist keine leere Prod-DB, sondern keine Messung.
+    if (versions.length === 0) throw new Error('Antwort ohne eine einzige Version');
+    return versions;
+  } catch (e) {
+    console.error('⚠️  Management API nicht nutzbar, Rueckfall auf CLI:', e.message);
+    return null;
+  }
+}
+
+// Tabellen-Output der CLI: "LOCAL | REMOTE | TIME".
 //
 // ACHTUNG Zellen-Format: die CLI umschliesst jeden Wert mit Backticks und
 // fuellt leere Zellen mit einem Leerzeichen — also `` `20260510` `` bzw. `` ` ` ``.
@@ -77,31 +106,48 @@ function parseRow(line) {
   return [cols[0], cols[1]];
 }
 
-const remoteOnly = [];
-for (const line of out.split('\n')) {
-  const row = parseRow(line);
-  if (!row) continue;
-  const [local, remote] = row;
-  if (!local && /^[0-9]+$/.test(remote) && !LEGACY_VERSIONS.has(remote)) {
-    remoteOnly.push(remote);
+/** Remote-Versionen ueber die CLI oder null (nicht ausfuehrbar). */
+function remoteVersionsFromCli() {
+  let out = '';
+  try {
+    out = execSync('supabase migration list --linked', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 30_000,
+    });
+  } catch (e) {
+    console.error('⚠️  `supabase migration list` nicht ausfuehrbar:', e.message);
+    return null;
   }
+  console.log(out);
+  const versions = [];
+  for (const line of out.split('\n')) {
+    const row = parseRow(line);
+    if (row && /^[0-9]+$/.test(row[1])) versions.push(row[1]);
+  }
+  return versions;
 }
 
-// ── Richtung 2: Repo-Migrationen, die die Prod-DB nie erreicht haben ──
-// Die Remote-Spalte des CLI-Outputs ist die Menge der tatsaechlich
-// angewendeten Versionen. Alles im Repo, was dort fehlt, ist offen.
-const remoteApplied = new Set();
-for (const line of out.split('\n')) {
-  const row = parseRow(line);
-  if (!row) continue;
-  if (/^[0-9]+$/.test(row[1])) remoteApplied.add(row[1]);
+let source = 'Management API';
+let remoteVersions = await remoteVersionsFromApi();
+if (remoteVersions === null) {
+  source = 'Supabase CLI';
+  remoteVersions = remoteVersionsFromCli();
 }
+if (remoteVersions === null) {
+  // Keine Messung: keine Entwarnung, auch wenn kein Drift bewiesen ist.
+  console.error('⚠️  Weder Management API noch CLI lieferten die Remote-History.');
+  process.exit(ADVISORY ? 0 : 1);
+}
+console.log(`Quelle der Remote-History: ${source} (${remoteVersions.length} Versionen).`);
 
-// Sicherung gegen ein geaendertes CLI-Ausgabeformat: findet der Parser gar
-// keine angewendete Version, ist das mit an Sicherheit grenzender
-// Wahrscheinlichkeit ein Parser-Problem und NICHT eine leere Prod-DB. In dem
-// Fall lieber schweigen als 243 Phantom-Treffer melden (genau dieser Fehlalarm
-// trat am 2026-08-02 auf, als die Backticks noch nicht gestrippt wurden).
+const remoteApplied = new Set(remoteVersions);
+
+// Sicherung gegen ein geaendertes Ausgabeformat: wurde gar keine angewendete
+// Version erkannt, ist das mit an Sicherheit grenzender Wahrscheinlichkeit ein
+// Parser-Problem und NICHT eine leere Prod-DB. In dem Fall lieber schweigen als
+// 243 Phantom-Treffer melden (genau dieser Fehlalarm trat am 2026-08-02 auf,
+// als die Backticks noch nicht gestrippt wurden).
 const parserLooksSane = remoteApplied.size > 0;
 
 const MIGRATIONS_DIR = path.resolve(
@@ -109,6 +155,18 @@ const MIGRATIONS_DIR = path.resolve(
   '..',
   'supabase',
   'migrations',
+);
+
+// Lokale Versionen wie die CLI sie bildet: Praefix vor dem ersten Unterstrich.
+const localVersions = new Set(
+  readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .map((f) => f.split('_')[0].replace(/\.sql$/, '')),
+);
+
+// ── Richtung 1: Remote-Versionen ohne Repo-Datei ──
+const remoteOnly = remoteVersions.filter(
+  (v) => !localVersions.has(v) && !LEGACY_VERSIONS.has(v),
 );
 
 /** `20260723000000_foo.sql` → Date. Nur 14-stellige Zeitstempel sind datierbar. */

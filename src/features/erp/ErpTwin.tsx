@@ -12,7 +12,7 @@ export function ErpTwin({workspace,onSaveCost,busy}:{workspace:Workspace;onSaveC
  const [scenario,setScenario]=useState<ReturnType<typeof twinScenario>|null>(null);
  const finance=canDraft(workspace.scope.role);
  const snapshot=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?twinSnapshot(workspace,month):null;
- if(!snapshot)return <section className="erp-panel"><h2>Digitaler Zwilling</h2><p>Für die Berechnung ist ein gültiger Monat und eine vollständige Datenansicht erforderlich. Bei begrenzter Ansicht werden keine Hochrechnungen angezeigt.</p></section>;
+ if(!snapshot)return <section className="erp-panel"><h2>Digitaler Zwilling</h2><p>Für die Berechnung ist ein gültiger Monat und eine vollständige Datenansicht erforderlich. Bei begrenzter Ansicht werden keine Hochrechnungen angezeigt.</p><label className="erp-field"><span>Auswertungsmonat</span><input type="month" value={month} onChange={e=>{setMonth(e.target.value);setScenario(null);}}/></label></section>;
  const change=(setter:(v:string)=>void)=>(value:string)=>{setter(value);setScenario(null);setValidation('');};
  return <div className="erp-twin">
  <section className="erp-panel"><h2>Digitaler Zwilling</h2><label className="erp-field"><span>Auswertungsmonat</span><input type="month" value={month} onChange={e=>change(setMonth)(e.target.value)}/></label>

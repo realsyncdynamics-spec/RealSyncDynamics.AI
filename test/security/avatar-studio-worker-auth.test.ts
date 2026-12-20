@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-// @ts-expect-error Worker ist reines ESM-JavaScript unter workers/ (in tsconfig ausgeschlossen)
 import worker from '../../workers/realsync-avatar-studio/src/worker.js';
 
 const ROOT = process.cwd();

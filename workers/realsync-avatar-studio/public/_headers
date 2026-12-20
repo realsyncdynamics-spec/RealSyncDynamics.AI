@@ -1,0 +1,21 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://storage.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com https://realsyncdynamicsai.de; worker-src 'self' blob:; frame-src 'self' blob: data:;
+
+/live-avatar.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/sdk/live-avatar.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/tts-presets/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/assets/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400

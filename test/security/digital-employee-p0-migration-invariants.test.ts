@@ -11,7 +11,6 @@ const ROLLBACK_PATH = join(
   ROOT,
   'supabase/rollback/20261220031500_digital_employee_avatar_persistence.sql',
 );
-const ACL_GUARD_PATH = join(ROOT, 'scripts/check-function-acl-drift.mjs');
 
 const REQUIRED_TABLES = [
   'media_voice_consents',
@@ -25,7 +24,6 @@ const REQUIRED_TABLES = [
 describe('Phase P0 · Migration 20261220031500 Sicherheits- & RLS-Invarianten', () => {
   const sql = readFileSync(MIGRATION_PATH, 'utf8');
   const rollbackSql = readFileSync(ROLLBACK_PATH, 'utf8');
-  const aclGuard = readFileSync(ACL_GUARD_PATH, 'utf8');
 
   it('legt alle sechs P0-Tabellen additiv mit tenant_id-FK auf public.tenants an und enthält keine destruktiven Tabellen-Drops', () => {
     for (const tbl of REQUIRED_TABLES) {
@@ -50,7 +48,7 @@ describe('Phase P0 · Migration 20261220031500 Sicherheits- & RLS-Invarianten', 
     expect(sql).not.toMatch(/GRANT\s+(INSERT|UPDATE|DELETE|ALL)[^;]*webhook_event_dedup\s+TO\s+(anon|authenticated)/i);
   });
 
-  it('sperrt Trigger-Funktionen und claim_webhook_event für Client-Rollen und registriert sie im Function-ACL-Drift-Guard', () => {
+  it('sperrt Trigger-Funktionen und claim_webhook_event explizit für PUBLIC, anon und authenticated', () => {
     const internalFns = [
       'media_voice_consents_guard',
       'digital_employee_enforce_tenant_consistency',
@@ -58,7 +56,6 @@ describe('Phase P0 · Migration 20261220031500 Sicherheits- & RLS-Invarianten', 
     ];
     for (const fn of internalFns) {
       expect(sql).toMatch(new RegExp(`REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\([^)]*\\)\\s+FROM\\s+PUBLIC,\\s*anon,\\s*authenticated`, 'i'));
-      expect(aclGuard).toContain(`'${fn}'`);
     }
     expect(sql).toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.claim_webhook_event\([^)]*\)\s+TO\s+service_role/i);
   });

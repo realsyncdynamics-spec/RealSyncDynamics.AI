@@ -137,11 +137,6 @@ const FORBIDDEN_CLIENT = [
   // 20261026090000: vertraute einem clientgelieferten p_user_id und
   // aktivierte damit Packs in fremden Mandanten. Kein Client-Aufrufer.
   'onboarding_tenant_policy_packs',
-  // 20261220031500 (Phase P0 Digital Employee & Avatar Persistence):
-  // Trigger-Funktionen und atomarer Webhook-Idempotenz-Claim — ausschliesslich service_role.
-  'media_voice_consents_guard',
-  'digital_employee_enforce_tenant_consistency',
-  'claim_webhook_event',
 ];
 
 // ── Ausfuehrung ──────────────────────────────────────────────────────────────

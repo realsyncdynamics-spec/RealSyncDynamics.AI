@@ -260,4 +260,39 @@ d('Phase P0 · Digital Employee & Avatar Studio Persistenz (RLS, Trigger, Idempo
     expect(duplicate).toBe(false);
     expect(otherProvider).toBe(true);
   });
+
+  it('entzieht anon und authenticated auf Katalogebene EXECUTE auf internen Trigger- und Webhook-Funktionen', async () => {
+    const res = await q<{
+      proname: string;
+      anon_exec: boolean;
+      auth_exec: boolean;
+      service_exec: boolean;
+    }>(
+      `SELECT p.proname,
+              has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
+              has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec,
+              has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_exec
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname IN (
+           'media_voice_consents_guard',
+           'digital_employee_enforce_tenant_consistency',
+           'claim_webhook_event'
+         )
+       ORDER BY p.proname`,
+    );
+
+    expect(res.rows.map((r) => r.proname)).toEqual([
+      'claim_webhook_event',
+      'digital_employee_enforce_tenant_consistency',
+      'media_voice_consents_guard',
+    ]);
+    for (const row of res.rows) {
+      expect(row.anon_exec).toBe(false);
+      expect(row.auth_exec).toBe(false);
+    }
+    const claimRow = res.rows.find((r) => r.proname === 'claim_webhook_event')!;
+    expect(claimRow.service_exec).toBe(true);
+  });
 });

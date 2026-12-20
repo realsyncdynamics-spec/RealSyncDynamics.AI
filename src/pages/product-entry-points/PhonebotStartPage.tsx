@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { governanceHandoffHref } from '../../features/siteos/scanHandoff';
 import { ArrowRight, AudioLines, Bot, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { SEOHead } from '../../components/SEOHead';
 import { CapabilityAvailabilityNotice } from '../../components/landing/CapabilityAvailabilityNotice';
-import { formatPriceEur, PRICING_TAX_MODE, pricingTaxNote, VOICE_STANDALONE_OFFERS, VOICE_STANDALONE_TOPUP } from '@/shared/pricing';
+import { formatPriceEur, PRICING_TAX_MODE, pricingTaxNote, VOICE_STANDALONE_OFFERS, VOICE_STANDALONE_TOPUP, VOICE_STANDALONE_AVATAR } from '@/shared/pricing';
 import { getImplementation, STATUS_LABEL } from '../../product/implementation-status';
 import { canOfferVoiceCheckout } from '../../config/voice-checkout';
 
@@ -44,6 +45,10 @@ export function PhonebotStartPage() {
   const implementation = getImplementation('voice-telephony');
   const statusLabel = implementation ? STATUS_LABEL[implementation.status] : 'IN VORBEREITUNG';
   const anyCheckout = VOICE_STANDALONE_OFFERS.some((offer) => canOfferVoiceCheckout(offer));
+  const [selectedOfferId, setSelectedOfferId] = useState(VOICE_STANDALONE_OFFERS[0].id);
+  const [avatarSelected, setAvatarSelected] = useState(false);
+  const [topupSelected, setTopupSelected] = useState(false);
+  const selectedOffer = VOICE_STANDALONE_OFFERS.find((offer) => offer.id === selectedOfferId)!;
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -130,6 +135,16 @@ export function PhonebotStartPage() {
                     </span>
                   </div>
                   <h3 className="mt-6 text-xl font-semibold">{offer.name}</h3>
+                  <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="voice-package"
+                      value={offer.id}
+                      checked={selectedOfferId === offer.id}
+                      onChange={() => setSelectedOfferId(offer.id)}
+                    />
+                    {offer.name} für die Vorschau auswählen
+                  </label>
                   <p className="mt-4 text-3xl font-bold tracking-tight">{formatPriceEur(offer.monthlyEur)}
                     <span className="text-sm font-normal text-slate-500"> / Monat</span>
                   </p>
@@ -171,7 +186,40 @@ export function PhonebotStartPage() {
               <h3 className="text-xl font-semibold">{VOICE_STANDALONE_TOPUP.minutes} Zusatzminuten</h3>
               <p className="mt-3 text-2xl font-bold">{formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)} <span className="text-sm font-normal text-slate-500">einmalig</span></p>
               <p className="mt-2 text-sm text-slate-600">Freiwillig nachbuchbar, sobald freigeschaltet. Keine automatische Verlängerung oder Zusatzabrechnung. Das Paket ist derzeit eine Vorschau.</p>
+              <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm">
+                <input type="checkbox" checked={topupSelected} onChange={(event) => setTopupSelected(event.target.checked)} />
+                {VOICE_STANDALONE_TOPUP.minutes} Zusatzminuten für die Vorschau auswählen
+              </label>
             </article>
+            <article className="mt-6 border border-slate-200 bg-white p-7" data-testid="voice-avatar-preview">
+              <h3 className="text-xl font-semibold">{VOICE_STANDALONE_AVATAR.name} – optional</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Ergänzung zum Minutenpaket. Preis und Freischaltung stehen noch aus.
+              </p>
+              <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm">
+                <input type="checkbox" checked={avatarSelected} onChange={(event) => setAvatarSelected(event.target.checked)} />
+                Avatar für die Vorschau auswählen
+              </label>
+            </article>
+            <div className="mt-6 border border-slate-300 p-7" aria-live="polite" aria-atomic="true" data-testid="voice-selection-summary">
+              <h3 className="text-xl font-semibold">Ihre Vorschau-Auswahl</h3>
+              <p className="mt-2">{selectedOffer.name}: {formatPriceEur(selectedOffer.monthlyEur)} / Monat für das Minutenpaket.</p>
+              {topupSelected && (
+                <p className="mt-2 text-sm text-slate-600">
+                  Zusätzlich {VOICE_STANDALONE_TOPUP.minutes} Minuten: {formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)} einmalig, sobald freigeschaltet.
+                </p>
+              )}
+              <p className="mt-2 text-sm text-slate-600">
+                {avatarSelected
+                  ? 'Avatar zusätzlich ausgewählt. Der Zusatzpreis ist noch offen; ein Gesamtpreis kann noch nicht angegeben werden.'
+                  : 'Avatar nicht ausgewählt und nicht im Minutenpaket enthalten.'}
+              </p>
+              <p className="mt-2 text-sm text-slate-600">
+                Diese Auswahl bleibt nur auf dieser Seite. Sie löst keine Buchung, Zahlung oder Aktivierung aus.
+                Kanäle wie Telefon, Webchat, WhatsApp und E-Mail werden jeweils nach Verfügbarkeit eingerichtet;
+                daraus folgt keine gemeinsame Minutenabrechnung für Textnachrichten.
+              </p>
+            </div>
           </div>
         </section>
 

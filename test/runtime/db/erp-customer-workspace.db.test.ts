@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -25,8 +25,16 @@ describe('ERP customer workspace — real PostgreSQL grants, constraints, RLS an
     const fixtures = resolve(process.cwd(), 'test/runtime/db/fixtures/erp');
     const schema = readFileSync(resolve(fixtures,'schema.sql'), 'utf8');
     const assertions = readFileSync(resolve(fixtures,'acceptance.sql'), 'utf8');
-    const result = execFileSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '--dbname', db], {
-      input: 'BEGIN;\n' + schema + '\n' + assertions + '\nROLLBACK;\n',
+    const args=['-X','-v','ON_ERROR_STOP=1','--dbname',db];
+    // After the additive migration is committed, prove the schema was actually
+    // installed by the migration harness, not silently by this test fixture.
+    const exists = execFileSync('psql',[...args,'-Atc',
+      "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('erp_customers','erp_team_members','erp_team_costs','erp_projects','erp_time_entries','erp_invoice_drafts','erp_invoice_draft_lines')"],{encoding:'utf8',timeout:10000}).trim();
+    const migrationCommitted=existsSync(resolve(process.cwd(),'supabase/migrations/20261220195000_erp_customer_workspace.sql'));
+    if(exists!=='0'&&exists!=='7')throw new Error('Partially installed ERP schema');
+    if(migrationCommitted&&exists!=='7')throw new Error('ERP migration present but not applied in DB harness');
+    const result = execFileSync('psql', args, {
+      input: 'BEGIN;\n' + (exists==='0'?schema:'') + '\n' + assertions + '\nROLLBACK;\n',
       encoding: 'utf8', timeout: 45_000, maxBuffer: 1024 * 1024,
       env: { ...process.env, PGCONNECT_TIMEOUT: '5' },
     });

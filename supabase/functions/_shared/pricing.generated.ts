@@ -3242,6 +3242,16 @@ export const VOICE_STANDALONE_TOPUP = {
   availability: 'preview',
 } as const;
 
+/** Optionale Erweiterung; ohne bestätigten Preis weder inklusive noch kaufbar. */
+export const VOICE_STANDALONE_AVATAR = {
+  id: 'avatar_optional_v20261220',
+  name: 'Website-Live-Avatar',
+  included: false,
+  priceEur: null,
+  availability: 'preview',
+  checkoutReady: false,
+} as const;
+
 /** Öffentlicher Lookup: Alt-Tarif-IDs können keinen neuen Kauf starten. */
 export function standaloneVoiceOfferById(id: string | null | undefined): StandaloneVoiceOffer | undefined {
   return VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);

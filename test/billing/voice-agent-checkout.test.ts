@@ -27,6 +27,7 @@ import {
   VOICE_STANDALONE_OFFERS,
   LEGACY_VOICE_STANDALONE_OFFERS,
   VOICE_STANDALONE_TOPUP,
+  VOICE_STANDALONE_AVATAR,
   standaloneVoiceOfferForSubscriptionById,
   type StandaloneVoiceOffer,
 } from '../../shared/pricing';
@@ -42,6 +43,11 @@ const released: StandaloneVoiceOffer = {
 const monthly = { active: true, currency: 'eur', unit_amount: 8900, recurring: { interval: 'month', interval_count: 1 } };
 
 describe('Voice-Angebote in der Pricing-SSoT', () => {
+  it('optional ausgewählter Avatar hat keinen bestätigten Preis und kann keinen Voice-Kauf starten', () => {
+    expect(VOICE_STANDALONE_AVATAR).toMatchObject({ included: false, priceEur: null, checkoutReady: false });
+    expect(standaloneVoiceOfferById(VOICE_STANDALONE_AVATAR.id)).toBeUndefined();
+    expect(resolveVoiceOfferForCheckout(VOICE_STANDALONE_AVATAR.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
+  });
   it('enthält exakt sechs neue Pakete; alle bleiben bis zur Freigabe gesperrt', () => {
     expect(VOICE_STANDALONE_OFFERS.map((offer) => [offer.monthlyMinutes, offer.monthlyEur])).toEqual([
       [100, 49], [250, 79], [500, 129], [1000, 219], [2500, 499], [5000, 949],

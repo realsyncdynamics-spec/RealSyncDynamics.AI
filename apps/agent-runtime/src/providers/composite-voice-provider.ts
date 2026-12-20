@@ -171,17 +171,100 @@ function isStageExternal(stage: { isExternal: boolean; endpointUrl?: string }): 
 }
 
 function assertSupportedPcmFormat(direction: 'input' | 'output', format: AudioFormat): void {
+  const enc = format?.encoding;
   const rate = format?.sampleRateHz;
-  if (
-    format?.encoding !== 'pcm16' ||
-    (rate !== 8000 && rate !== 16000 && rate !== 24000 && rate !== 48000)
-  ) {
+  const validPcm = enc === 'pcm16' && (rate === 8000 || rate === 16000 || rate === 24000 || rate === 48000);
+  const validG711 = (enc === 'g711_ulaw' || enc === 'g711_alaw') && rate === 8000;
+  if (!validPcm && !validG711) {
     throw new UnsupportedAudioFormatError(
       direction,
       format,
-      'CompositeVoiceProvider unterstützt pcm16 @ 8000/16000/24000/48000 Hz.',
+      'CompositeVoiceProvider unterstützt pcm16 @ 8/16/24/48 kHz sowie g711_ulaw/g711_alaw @ 8 kHz.',
     );
   }
+}
+
+function mulawByteToPcm16(uVal: number): number {
+  const u = (~uVal) & 0xff;
+  const sign = u & 0x80;
+  const exponent = (u >> 4) & 0x07;
+  const mantissa = u & 0x0f;
+  let sample = ((mantissa << 3) + 0x84) << exponent;
+  sample -= 0x84;
+  return sign ? -sample : sample;
+}
+
+function pcm16ToMulawByte(sampleIn: number): number {
+  let sample = Math.max(-32635, Math.min(32635, sampleIn));
+  const sign = sample < 0 ? 0x80 : 0;
+  if (sample < 0) sample = -sample;
+  sample += 0x84;
+  let exponent = 7;
+  for (let expMask = 0x4000; (sample & expMask) === 0 && exponent > 0; exponent -= 1, expMask >>= 1) {
+    // ITU-T G.711 Segment-Suche
+  }
+  const mantissa = (sample >> (exponent + 3)) & 0x0f;
+  return (~(sign | (exponent << 4) | mantissa)) & 0xff;
+}
+
+function alawByteToPcm16(aVal: number): number {
+  const a = aVal ^ 0x55;
+  let t = (a & 0x0f) << 4;
+  const seg = (a & 0x70) >> 4;
+  if (seg === 0) t += 8;
+  else if (seg === 1) t += 0x108;
+  else {
+    t += 0x108;
+    t <<= seg - 1;
+  }
+  return a & 0x80 ? t : -t;
+}
+
+function pcm16ToAlawByte(sampleIn: number): number {
+  let pcm = Math.max(-32768, Math.min(32767, sampleIn));
+  let mask = 0xd5;
+  if (pcm < 0) {
+    pcm = -pcm - 1;
+    mask = 0x55;
+  }
+  let seg = 7;
+  for (let expMask = 0x4000; (pcm & expMask) === 0 && seg > 0; seg -= 1, expMask >>= 1) {
+    // ITU-T G.711 A-Law Segment-Suche
+  }
+  const aval = seg << 4;
+  const mant = seg < 2 ? (pcm >> 4) & 0x0f : (pcm >> (seg + 3)) & 0x0f;
+  return (aval | mant) ^ mask;
+}
+
+function normalizeInputToPcm16(
+  audio: ArrayBuffer,
+  format: AudioFormat,
+): { pcm16: ArrayBuffer; pcmFormat: AudioFormat } {
+  if (format.encoding === 'pcm16') {
+    return { pcm16: audio, pcmFormat: format };
+  }
+  const src = new Uint8Array(audio);
+  const dst = new Int16Array(src.byteLength);
+  const decode = format.encoding === 'g711_ulaw' ? mulawByteToPcm16 : alawByteToPcm16;
+  for (let i = 0; i < src.byteLength; i += 1) {
+    dst[i] = decode(src[i]!);
+  }
+  return {
+    pcm16: dst.buffer,
+    pcmFormat: { encoding: 'pcm16', sampleRateHz: format.sampleRateHz },
+  };
+}
+
+function encodePcm16ToOutputAudio(pcm16: ArrayBuffer, format: AudioFormat): ArrayBuffer {
+  if (format.encoding === 'pcm16') return pcm16;
+  const view = new DataView(pcm16);
+  const frames = Math.floor(pcm16.byteLength / 2);
+  const out = new Uint8Array(frames);
+  const encode = format.encoding === 'g711_ulaw' ? pcm16ToMulawByte : pcm16ToAlawByte;
+  for (let i = 0; i < frames; i += 1) {
+    out[i] = encode(view.getInt16(i * 2, true));
+  }
+  return out.buffer;
 }
 
 /** Verpackt rohes Mono-PCM16 in einen gültigen 44-Byte-RIFF-WAVE-Container (kein Temp-File). */
@@ -525,9 +608,10 @@ export class CompositeVoiceProvider implements VoiceProvider {
 
     try {
       await this.assertStageApprovedForState('stt', this.stt, state);
+      const normalizedIn = normalizeInputToPcm16(merged.buffer, state.inputAudio);
       const sttRes = await this.stt.transcribe({
-        audio: merged.buffer,
-        format: state.inputAudio,
+        audio: normalizedIn.pcm16,
+        format: normalizedIn.pcmFormat,
         language: state.language,
       });
       if (state.status !== 'open') return;
@@ -774,11 +858,12 @@ export class CompositeVoiceProvider implements VoiceProvider {
       final: true,
     });
     const pcmAudio = decodeWavOrPcm16ToRate(ttsRes.audio, state.outputAudio.sampleRateHz);
-    if (pcmAudio.byteLength > 0) {
+    const outAudio = encodePcm16ToOutputAudio(pcmAudio, state.outputAudio);
+    if (outAudio.byteLength > 0) {
       state.onEvent({
         type: 'audio.output',
         sessionId: state.sessionId,
-        audio: pcmAudio,
+        audio: outAudio,
       });
     }
   }

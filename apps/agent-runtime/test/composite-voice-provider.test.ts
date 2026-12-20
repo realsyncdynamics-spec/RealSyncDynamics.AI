@@ -589,7 +589,12 @@ describe('VoiceSessionRuntime — Koexistenz GrokProvider + CompositeVoiceProvid
     );
     assert.equal(sockets.length, 0);
 
-    const localSess = await defaultRuntime.startSession({ ...baseStart, botId: BOT_LOCAL });
+    const localSess = await defaultRuntime.startSession({
+      ...baseStart,
+      botId: BOT_LOCAL,
+      // Identisch zu DEFAULT_OUTPUT_AUDIO in gateway.ts (PSTN G.711 µ-Law @ 8 kHz):
+      outputAudio: { encoding: 'g711_ulaw', sampleRateHz: 8000 },
+    });
     assert.equal(localSess.provider, 'custom');
     await defaultRuntime.closeSession(localSess.sessionId);
   });

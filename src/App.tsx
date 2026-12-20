@@ -373,6 +373,7 @@ const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderV
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
 const SiteInboxView             = lazy(() => import('./features/site-inbox/SiteInboxView').then((m) => ({ default: m.SiteInboxView })));
 const LocalGrowthPage = lazy(() => import('./features/local-growth/LocalGrowthPage').then((m) => ({ default: m.LocalGrowthPage })));
+const ErpWorkspace               = lazy(() => import('./features/erp/ErpWorkspace').then((m) => ({ default: m.ErpWorkspace })));
 const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
 const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
@@ -966,6 +967,7 @@ function RoutesWithTracking() {
       <Route path="/app/siteos/modernize/:projectId" element={<AppGate><GovernanceBrowserShell><FmtModernizeWizard /></GovernanceBrowserShell></AppGate>} />
       {/* Claim: AppGate + View-eigener Resume nach /welcome?next=. */}
       <Route path="/app/siteos/claim" element={<AppGate><GovernanceBrowserShell><SiteOsClaimView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/erp" element={<AppGate><GovernanceBrowserShell><ErpWorkspace /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />

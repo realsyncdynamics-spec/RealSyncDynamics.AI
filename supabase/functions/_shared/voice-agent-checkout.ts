@@ -22,6 +22,7 @@ import {
   isStandaloneVoiceOfferReleased,
   standaloneVoiceOfferById,
   VOICE_STANDALONE_OFFERS,
+  LEGACY_VOICE_STANDALONE_OFFERS,
   type StandaloneVoiceOffer,
   type StandaloneVoiceOfferId,
 } from './pricing.generated.ts';
@@ -102,7 +103,7 @@ export function voiceOfferIdForPrice(
   env: (name: string) => string | undefined,
 ): StandaloneVoiceOfferId | null {
   if (!priceId) return null;
-  for (const offer of VOICE_STANDALONE_OFFERS) {
+  for (const offer of [...VOICE_STANDALONE_OFFERS, ...LEGACY_VOICE_STANDALONE_OFFERS]) {
     const configured = env(voicePriceEnvName(offer.id))?.trim();
     if (configured && configured === priceId) return offer.id;
   }

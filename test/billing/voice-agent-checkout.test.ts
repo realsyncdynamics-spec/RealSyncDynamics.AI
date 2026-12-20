@@ -25,6 +25,10 @@ import {
   isStandaloneVoiceOfferReleased,
   standaloneVoiceOfferById,
   VOICE_STANDALONE_OFFERS,
+  LEGACY_VOICE_STANDALONE_OFFERS,
+  VOICE_STANDALONE_TOPUP,
+  VOICE_STANDALONE_AVATAR,
+  standaloneVoiceOfferForSubscriptionById,
   type StandaloneVoiceOffer,
 } from '../../shared/pricing';
 import { canOfferVoiceCheckout, voiceCheckoutFlagEnabled } from '../../src/config/voice-checkout';
@@ -39,29 +43,44 @@ const released: StandaloneVoiceOffer = {
 const monthly = { active: true, currency: 'eur', unit_amount: 8900, recurring: { interval: 'month', interval_count: 1 } };
 
 describe('Voice-Angebote in der Pricing-SSoT', () => {
-  it('Beträge unverändert (89 / 199 / 349 €), Founder-Werte 13.12.2026 (300 / 1.000 / 1.200 Min., keine Zusatzminuten), Leistungsumfang gesetzt', () => {
-    expect(VOICE_STANDALONE_OFFERS.map((o) => [o.id, o.monthlyEur])).toEqual([
-      ['starter', 89], ['professional', 199], ['kanzlei_praxis', 349],
+  it('enthält exakt sechs neue Pakete; alle bleiben bis zur Freigabe gesperrt', () => {
+    expect(VOICE_STANDALONE_OFFERS.map((offer) => [offer.monthlyMinutes, offer.monthlyEur])).toEqual([
+      [100, 49], [250, 79], [500, 129], [1000, 219], [2500, 499], [5000, 949],
     ]);
-    expect(VOICE_STANDALONE_OFFERS.map((o) => [o.id, o.monthlyMinutes, o.extraMinuteEur])).toEqual([
-      ['starter', 300, null], ['professional', 1000, null], ['kanzlei_praxis', 1200, null],
-    ]);
-    for (const o of VOICE_STANDALONE_OFFERS) {
-      expect(o.bullets.length).toBeGreaterThan(0);
-      expect(isStandaloneVoiceOfferReleased(o)).toBe(true);
-      // erste Zeile nennt das Kontingent, keine Zusatzminuten
-      expect(o.bullets[0]).toContain(`${o.monthlyMinutes!.toLocaleString('de-DE')} Gesprächsminuten`);
-      expect(o.bullets[0]).toContain('ohne Zusatzminuten');
-      // keine verbindliche Buchung versprechen (Kalender nicht angebunden)
-      expect(o.bullets.join(' ')).toContain('keine verbindliche Terminbuchung');
-      expect(o.bullets.join(' ')).not.toMatch(/Google|Outlook|Kalender|SLA|garantiert|DSGVO-konform/i);
+    expect(new Set(VOICE_STANDALONE_OFFERS.map((offer) => offer.id)).size).toBe(6);
+    for (const offer of VOICE_STANDALONE_OFFERS) {
+      expect(offer.id).toMatch(/_v20261219$/);
+      expect(offer.extraMinuteEur).toBeNull();
+      expect(offer.bullets.join(' ')).toContain('keine verbindliche Terminbuchung');
+      expect(isStandaloneVoiceOfferReleased(offer)).toBe(false);
+      expect(resolveVoiceOfferForCheckout(offer.id)).toEqual({ ok: false, code: 'OFFER_NOT_RELEASED' });
+      expect(canOfferVoiceCheckout(offer, true, true)).toBe(false);
     }
-    // Kanäle laut tarife.json: Starter nur Web, die anderen mit Telefonie-Option
-    expect(standaloneVoiceOfferById('starter')!.bullets.join(' ')).toContain('ohne Telefonie');
-    for (const id of ['professional', 'kanzlei_praxis']) {
-      const b = standaloneVoiceOfferById(id)!.bullets.join(' ');
-      expect(b).toContain('Telefonie-Option');
-      expect(b).toContain('Verbindungsentgelte des Telefonie-Anbieters sind nicht enthalten');
+    expect(VOICE_STANDALONE_TOPUP).toMatchObject({ minutes: 250, priceEur: 59, billing: 'one_time', availability: 'preview' });
+    expect(resolveVoiceOfferForCheckout(VOICE_STANDALONE_TOPUP.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
+  });
+
+  it('Altverträge behalten ID, Preis und Kontingent, sind aber kein Neukauf', () => {
+    expect(LEGACY_VOICE_STANDALONE_OFFERS.map(o => [o.id, o.monthlyEur, o.monthlyMinutes])).toEqual([
+      ['starter', 89, 300], ['professional', 199, 1000], ['kanzlei_praxis', 349, 1200],
+    ]);
+    for (const offer of LEGACY_VOICE_STANDALONE_OFFERS) {
+      expect(standaloneVoiceOfferById(offer.id)).toBeUndefined();
+      expect(standaloneVoiceOfferForSubscriptionById(offer.id)).toEqual(offer);
+      expect(isStandaloneVoiceOfferReleased(offer)).toBe(true);
+      expect(resolveVoiceOfferForCheckout(offer.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
+    }
+  });
+
+  it('Avatar bleibt optional und ohne erfundenen Preis; Zusatzoptionen sind keine Abos', () => {
+    expect(VOICE_STANDALONE_AVATAR.optional).toBe(true);
+    expect(VOICE_STANDALONE_AVATAR.priceEur).toBeNull();
+    expect(VOICE_STANDALONE_AVATAR.billing).toBeNull();
+    for (const extra of [VOICE_STANDALONE_TOPUP, VOICE_STANDALONE_AVATAR]) {
+      expect(extra.checkoutReady).toBe(false);
+      expect(standaloneVoiceOfferById(extra.id)).toBeUndefined();
+      expect(standaloneVoiceOfferForSubscriptionById(extra.id)).toBeUndefined();
+      expect(resolveVoiceOfferForCheckout(extra.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
     }
   });
 
@@ -82,9 +101,8 @@ describe('stripe-checkout/voice-agent — Regeln', () => {
   it('lehnt unbekannte und nicht freigegebene Angebote ab', () => {
     expect(resolveVoiceOfferForCheckout('enterprise')).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
     expect(resolveVoiceOfferForCheckout(42)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
-    // Mit Leistungsumfang ist kein Voice-Paket mehr unfreigegeben; die Regel
-    // selbst prüft der Test „freigegeben erst mit Minuten > 0 …“.
-    expect(resolveVoiceOfferForCheckout('starter')).toMatchObject({ ok: true });
+    expect(resolveVoiceOfferForCheckout('starter')).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
+    expect(resolveVoiceOfferForCheckout('minutes_100_v20261219')).toEqual({ ok: false, code: 'OFFER_NOT_RELEASED' });
   });
 
   it('Stripe-Price muss aktiv, EUR, monatlich und betragsgleich sein', () => {
@@ -180,7 +198,7 @@ describe('Migration 20261118120000', () => {
   });
 
   it('ein Produkt je Angebot, Sentinel passt zum Webhook', () => {
-    for (const o of VOICE_STANDALONE_OFFERS) expect(sql).toContain(`'${voiceProductSentinel(o.id)}'`);
+    for (const o of LEGACY_VOICE_STANDALONE_OFFERS) expect(sql).toContain(`'${voiceProductSentinel(o.id)}'`);
   });
 
   it('setzt kein Minutenkontingent (kommt mit 20261213160000)', () => {
@@ -192,9 +210,9 @@ describe('Migration 20261213160000 (Minutenkontingent)', () => {
   const sql = read('supabase/migrations/20261213160000_voice_standalone_minutes.sql');
   const rb = read('supabase/rollback/20261213160000_voice_standalone_minutes.sql');
 
-  it('setzt je Paket genau die Minuten aus VOICE_STANDALONE_OFFERS', () => {
+  it('setzt je Altvertrag genau die historischen Minuten', () => {
     expect(sql).toContain("'limit.bot_voice_minutes_monthly'");
-    for (const o of VOICE_STANDALONE_OFFERS) {
+    for (const o of LEGACY_VOICE_STANDALONE_OFFERS) {
       expect(sql).toMatch(new RegExp(`'${voiceProductSentinel(o.id)}',\\s+${o.monthlyMinutes}\\)`));
     }
   });
@@ -207,7 +225,7 @@ describe('Migration 20261213160000 (Minutenkontingent)', () => {
   it('Rollback entfernt nur den Minutenwert der drei Voice-Produkte', () => {
     expect(rb).toContain('NICHT OHNE FREIGABE');
     expect(rb).toContain("e.key = 'limit.bot_voice_minutes_monthly'");
-    for (const o of VOICE_STANDALONE_OFFERS) expect(rb).toContain(`'${voiceProductSentinel(o.id)}'`);
+    for (const o of LEGACY_VOICE_STANDALONE_OFFERS) expect(rb).toContain(`'${voiceProductSentinel(o.id)}'`);
   });
 });
 
@@ -218,8 +236,8 @@ describe('Oberfläche', () => {
     expect(canOfferVoiceCheckout(released, true, true)).toBe(true);
     expect(canOfferVoiceCheckout(released, false, true)).toBe(false);
     expect(canOfferVoiceCheckout(released, true, false)).toBe(false);
-    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('starter')!, true, true)).toBe(true);
-    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('starter')!, false, true)).toBe(false);
+    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('minutes_100_v20261219')!, true, true)).toBe(false);
+    expect(canOfferVoiceCheckout(standaloneVoiceOfferById('minutes_100_v20261219')!, false, true)).toBe(false);
     expect(canOfferVoiceCheckout({ ...released, bullets: [] }, true, true)).toBe(false);
   });
 
@@ -251,3 +269,4 @@ describe('Oberfläche', () => {
     expect(page).toContain('disabled={!agreedToTerms || !acknowledgedWithdrawal || redirecting}');
   });
 });
+

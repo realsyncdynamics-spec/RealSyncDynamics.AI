@@ -137,7 +137,7 @@ function BotsWorkspace({ tenantId, enabled }: { tenantId: string; enabled: boole
       </section>}
     </>}
     <WorkspaceSidePanel open={panel !== null} onClose={() => setPanel(null)} title={panel === 'create' ? 'Bot anlegen' : panel && typeof panel === 'object' && 'channel' in panel ? panel.name : panel && typeof panel === 'object' ? 'Termin & Nachbesetzung' : 'Bot-Tools & Optionen'}>
-      {panel === 'tools' && <div className="sync-tool-list"><Link to="/app/bots/inbox">Gespräche & Bestellungen</Link><Link to="/app/bots/inbox?tab=appointments">Termine bearbeiten</Link><Link to="/app/bots/whatsapp">WhatsApp-Kanäle</Link><Link to="/app/voice">Voice-Übersicht</Link><Link to="/app/scheduler">Social-Planung</Link><Link to="/app/billing">Plan & Freischaltung</Link></div>}
+      {panel === 'tools' && <div className="sync-tool-list"><Link to="/app/mitarbeiter">Digitale Mitarbeiter (Kanäle, Stimme & Avatar)</Link><Link to="/app/bots/inbox">Gespräche & Bestellungen</Link><Link to="/app/bots/inbox?tab=appointments">Termine bearbeiten</Link><Link to="/app/bots/whatsapp">WhatsApp-Kanäle</Link><Link to="/app/voice">Voice-Übersicht</Link><Link to="/app/scheduler">Social-Planung</Link><Link to="/app/billing">Plan & Freischaltung</Link></div>}
       {panel === 'create' && <form onSubmit={(event) => { event.preventDefault(); void handleCreate(); }}><p>Persona, Begrüßung und Fähigkeiten konfigurieren Sie anschließend im Bot-Editor.</p><label htmlFor="new-bot-name">Name</label><input id="new-bot-name" className="sync-input" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Empfangs-Assistent" />
         {createError && <p role="alert">Der Bot konnte nicht angelegt werden. Bitte erneut versuchen.</p>}
         <button type="submit" className="sync-button sync-button--primary" disabled={creating || !newName.trim()}>{creating ? 'Wird angelegt …' : 'Bot anlegen'}</button></form>}
@@ -159,7 +159,7 @@ function AppointmentList({ items, available, botName, onSelect }: { items: BotAp
 function BotDetails({ bot, data }: { bot: Bot; data: OperationsSnapshot }) {
   const work = botWork(bot, data);
   return <><p>{bot.description || 'Kundenanfragen bearbeiten'}</p><dl className="sync-definition"><dt>Kanal</dt><dd>{CHANNEL_LABEL[bot.channel]}</dd><dt>Zuständig</dt><dd>{bot.name} · Teamzuweisung nicht erfasst</dd><dt>Konfiguration</dt><dd>{bot.enabled ? 'Eingeschaltet' : 'Pausiert'}</dd><dt>Laufzeit</dt><dd>Kein Live-Signal verfügbar</dd><dt>Offene Gespräche</dt><dd>{work.conversations ?? 'Unbekannt'}</dd><dt>Letzte Nachricht in offenen Gesprächen</dt><dd>{work.lastActivity ? formatTime(work.lastActivity) : 'Nicht verfügbar'}</dd></dl>
-    <div className="sync-tool-list"><Link to={`/app/bots/${bot.id}`}>Bot konfigurieren</Link><Link to="/app/bots/inbox">Vorgänge im Posteingang ansehen</Link></div></>;
+    <div className="sync-tool-list"><Link to={`/app/bots/${bot.id}`}>Bot konfigurieren</Link><Link to="/app/mitarbeiter">Als digitalen Mitarbeiter verwalten</Link><Link to="/app/bots/inbox">Vorgänge im Posteingang ansehen</Link></div></>;
 }
 function AppointmentDetails({ appointment, botLabel, eligible }: { appointment: BotAppointment; botLabel: string; eligible: boolean }) {
   const [verified, setVerified] = useState(false);

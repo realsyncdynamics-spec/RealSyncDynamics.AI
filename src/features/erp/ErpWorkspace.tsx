@@ -31,7 +31,7 @@ export function ErpWorkspace(){
     return()=>{live=false;subscription?.unsubscribe();};
   },[]);
   const role=parseRole(tenants.find(t=>t.tenantId===activeTenantId)?.role);
-  if(loading||error||!validErpId(activeTenantId)||!validErpId(userId)||!role){return <section className="erp-workspace"><h1>Agentur-ERP</h1><p role="status">Anmeldung und Mandantenkontext werden geprüft.</p></section>;}
+  if(loading||error||!validErpId(activeTenantId)||!validErpId(userId)||!role){return <section className="erp-workspace"><h1>Agentur-ERP</h1><p role="status">{loading?'Anmeldung und Mandantenkontext werden geprüft.':error?'Mandantenkontext konnte nicht geladen werden.':!validErpId(activeTenantId)?'Bitte wähle einen RealSync-Mandanten aus.':'Anmeldung und gültige Mandantenmitgliedschaft erforderlich.'}</p></section>;}
   // Remount for every auth/tenant/role change. Old workspace data cannot render in the new scope.
   return <ErpTenantWorkspace key={`${activeTenantId}:${userId}:${role}:${authVersion}`} scope={{tenantId:activeTenantId,userId,role}}/>;
 }

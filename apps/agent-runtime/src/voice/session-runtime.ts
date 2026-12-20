@@ -23,6 +23,10 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  CompositeVoiceProvider,
+  createLocalCompositeProviderFromEnv,
+} from '../providers/composite-voice-provider.js';
+import {
   GrokProvider,
   type ApiKeyGetter,
   type RealtimeSocketFactory,
@@ -32,7 +36,9 @@ import {
   isContractToolName,
   type AudioFormat,
   type ProviderToolCall,
+  type VoiceProvider,
   type VoiceProviderEvent,
+  type VoiceProviderId,
   type VoiceProviderSession,
   type VoiceToolDefinition,
   type VoiceToolResult,
@@ -73,6 +79,11 @@ export interface VoiceSessionStartRequest {
   /** Ohne Store: Pflicht. Mit Store: wird durch voice_sessions.id ersetzt. */
   sessionId?: string;
   correlationId?: string;
+  /**
+   * Ohne Store: optionaler Provider-Selektor (Default: 'grok' bzw. `options.provider.id`).
+   * Mit Store: wird durch `voice_bot_configs.provider` überschrieben.
+   */
+  provider?: VoiceProviderId;
   model?: string;
   voice?: string;
   language?: string;
@@ -114,6 +125,17 @@ export interface VoiceToolPolicyContext {
  */
 const unverifiedConsent: VoiceConsentVerifier = () => null;
 
+/**
+ * Freigabe-Prüfung vor dem Start externer Cloud-Provider (z. B. `grok`, `openai`).
+ * Lokale Composite-Bots (`provider === 'custom'` ohne externe Stufen) laufen ohne Cloud-Call.
+ */
+export type ExternalVoiceProviderApprover = (input: {
+  tenantId: string;
+  botId: string;
+  provider: VoiceProviderId;
+  model: string;
+}) => boolean | Promise<boolean>;
+
 export interface SessionRuntimeOptions {
   socketFactory?: RealtimeSocketFactory;
   getApiKey?: ApiKeyGetter;
@@ -122,7 +144,14 @@ export interface SessionRuntimeOptions {
   voiceToolTimeoutMs?: number;
   getApiToken?: () => string | null | undefined;
   onEvent?: (event: VoiceProviderEvent) => void;
-  provider?: GrokProvider;
+  /** Primärer Provider (Abwärtskompatibel für bestehende Grok-Tests). */
+  provider?: VoiceProvider;
+  /** Zusätzlicher modularer Provider (Faster-Whisper + Ollama/Qwen + Piper ONNX) neben GrokProvider. */
+  compositeProvider?: CompositeVoiceProvider | null;
+  /** Beliebige registrierte Provider nach VoiceProviderId (z. B. `{ grok, custom }`). */
+  providers?: Partial<Record<VoiceProviderId, VoiceProvider>>;
+  /** Optionales Freigabe-Gate für externe Cloud-Provider (fail-closed wenn gesetzt und `false`). */
+  approveExternalProvider?: ExternalVoiceProviderApprover;
   toolGateway?: VoiceToolGateway;
   /**
    * Persistenz. Explizit setzen (Tests) oder weglassen → Supabase aus Env.
@@ -148,6 +177,7 @@ interface LiveSession {
   readonly tenantId: string;
   readonly botId: string;
   readonly sessionId: string;
+  readonly provider: VoiceProvider;
   readonly offeredTools: ReadonlySet<string>;
   readonly session: VoiceToolSessionSnapshot;
   readonly consent: VoiceConsent | null;
@@ -164,7 +194,9 @@ interface LiveSession {
 }
 
 export class VoiceSessionRuntime {
-  private readonly provider: GrokProvider;
+  private readonly defaultProvider: VoiceProvider;
+  private readonly providers = new Map<VoiceProviderId, VoiceProvider>();
+  private readonly approveExternalProvider: ExternalVoiceProviderApprover | undefined;
   private readonly voiceTool: VoiceToolClient;
   private readonly toolGateway: VoiceToolGateway;
   private readonly store: VoiceStore | null;
@@ -173,14 +205,35 @@ export class VoiceSessionRuntime {
   private readonly sessions = new Map<string, LiveSession>();
 
   constructor(options: SessionRuntimeOptions = {}) {
+    const env = options.env ?? process.env;
     const socketFactory = options.socketFactory ?? createWsSocketFactory();
-    this.provider =
+    const primaryProvider =
       options.provider ??
       new GrokProvider({
         socketFactory,
         getApiKey: options.getApiKey,
         speakDisclosure: true,
       });
+    this.defaultProvider = primaryProvider;
+    this.providers.set(primaryProvider.id, primaryProvider);
+
+    const composite =
+      options.compositeProvider === undefined
+        ? createLocalCompositeProviderFromEnv(env)
+        : options.compositeProvider;
+    if (composite && !this.providers.has(composite.id)) {
+      this.providers.set(composite.id, composite);
+    }
+
+    if (options.providers) {
+      for (const [id, instance] of Object.entries(options.providers) as Array<[VoiceProviderId, VoiceProvider | undefined]>) {
+        if (instance) {
+          this.providers.set(id, instance);
+        }
+      }
+    }
+
+    this.approveExternalProvider = options.approveExternalProvider;
     this.voiceTool =
       options.voiceToolClient ??
       createVoiceToolClient({
@@ -189,7 +242,6 @@ export class VoiceSessionRuntime {
         timeoutMs: options.voiceToolTimeoutMs ?? defaultVoiceToolTimeoutMs(),
       });
 
-    const env = options.env ?? process.env;
     this.store =
       options.store === undefined
         ? createSupabaseVoiceStoreFromEnv({ env })
@@ -213,15 +265,18 @@ export class VoiceSessionRuntime {
   }
 
   async sendAudio(sessionId: string, audio: ArrayBuffer): Promise<void> {
-    await this.provider.sendAudio(sessionId, audio);
+    const live = this.sessions.get(sessionId);
+    const targetProvider = live ? live.provider : this.defaultProvider;
+    await targetProvider.sendAudio(sessionId, audio);
   }
 
   async closeSession(sessionId: string): Promise<void> {
     const live = this.sessions.get(sessionId);
     // Vor dem ersten Await: laufende Calls dürfen ab hier nichts mehr ausführen.
     if (live) live.closed = true;
+    const targetProvider = live ? live.provider : this.defaultProvider;
     try {
-      await this.provider.closeSession(sessionId);
+      await targetProvider.closeSession(sessionId);
     } finally {
       // Delete first — nur der Pfad, der die Session entfernt, finalisiert
       // (sonst Race mit session.closed → doppelte Evidence/seq-Konflikt).
@@ -357,8 +412,25 @@ export class VoiceSessionRuntime {
     if (!resolved || !resolved.disclosureText.trim()) {
       throw new Error('voice-runtime: config_not_found');
     }
-    if (resolved.provider !== 'grok') {
+    const selectedProvider = this.providers.get(resolved.provider);
+    if (!selectedProvider) {
       throw new Error('voice-runtime: unsupported_provider');
+    }
+    if (resolved.provider !== 'custom' && this.approveExternalProvider) {
+      let approved = false;
+      try {
+        approved = await this.approveExternalProvider({
+          tenantId: resolved.tenantId,
+          botId: resolved.botId,
+          provider: resolved.provider,
+          model: resolved.model,
+        });
+      } catch {
+        approved = false;
+      }
+      if (approved !== true) {
+        throw new Error('voice-runtime: external_provider_not_approved');
+      }
     }
 
     // DB-Snapshot gewinnt — Caller-tenantId/policy/disclosure/model werden ignoriert.
@@ -398,6 +470,7 @@ export class VoiceSessionRuntime {
       tenantId: resolved.tenantId,
       botId: resolved.botId,
       sessionId,
+      provider: selectedProvider,
       offeredTools: new Set(tools.map((t) => t.name)),
       session: { ...request.session, rateLimit: { ...request.session.rateLimit } },
       consent: request.consent,
@@ -428,13 +501,13 @@ export class VoiceSessionRuntime {
 
     let session: VoiceProviderSession;
     try {
-      session = await this.provider.createSession(
+      session = await selectedProvider.createSession(
         {
           tenantId: live.tenantId,
           botId: live.botId,
           sessionId,
           correlationId,
-          provider: 'grok',
+          provider: resolved.provider,
           model: resolved.model,
           voice: request.voice ?? resolved.voice ?? undefined,
           language: resolved.language || request.language || 'de-DE',
@@ -488,11 +561,34 @@ export class VoiceSessionRuntime {
       ? `${request.instructions.trim()}\n\nBegrüßung nach dem Pflicht-Hinweis: ${greeting}`
       : request.instructions;
 
+    const requestedProviderId = request.provider ?? this.defaultProvider.id;
+    const selectedProvider = this.providers.get(requestedProviderId);
+    if (!selectedProvider) {
+      throw new Error('voice-runtime: unsupported_provider');
+    }
+    if (requestedProviderId !== 'custom' && this.approveExternalProvider) {
+      let approved = false;
+      try {
+        approved = await this.approveExternalProvider({
+          tenantId: request.tenantId!.trim(),
+          botId: request.botId!.trim(),
+          provider: requestedProviderId,
+          model: request.model!.trim(),
+        });
+      } catch {
+        approved = false;
+      }
+      if (approved !== true) {
+        throw new Error('voice-runtime: external_provider_not_approved');
+      }
+    }
+
     const tools = request.tools ?? [];
     const live: LiveSession = {
       tenantId: request.tenantId!.trim(),
       botId: request.botId!.trim(),
       sessionId,
+      provider: selectedProvider,
       offeredTools: new Set(tools.map((t) => t.name)),
       session: { ...request.session, rateLimit: { ...request.session.rateLimit } },
       consent: request.consent,
@@ -505,13 +601,13 @@ export class VoiceSessionRuntime {
       toolCount: request.session.toolCount,
     };
 
-    const session = await this.provider.createSession(
+    const session = await selectedProvider.createSession(
       {
         tenantId: live.tenantId,
         botId: live.botId,
         sessionId,
         correlationId: request.correlationId!.trim(),
-        provider: 'grok',
+        provider: requestedProviderId,
         model: request.model!.trim(),
         voice: request.voice,
         language: request.language ?? 'de-DE',
@@ -622,7 +718,7 @@ export class VoiceSessionRuntime {
       result = deniedResult('internal_error', callId);
     }
     try {
-      await this.provider.submitToolResult(live.sessionId, result);
+      await live.provider.submitToolResult(live.sessionId, result);
     } catch {
       // Session evtl. schon geschlossen — nichts nachreichen.
     }

@@ -118,6 +118,30 @@ kopiert) gegen die xAI Realtime Voice API (`wss://api.x.ai/v1/realtime`).
 - Die WebSocket-Implementierung wird über `socketFactory` injiziert, der
   API-Key über `getApiKey` (Default: `XAI_API_KEY`).
 
+### Voice-Provider: Composite Local & Hybrid (`CompositeVoiceProvider`, Phase P1.1)
+
+`src/providers/composite-voice-provider.ts` ergänzt den `GrokProvider` um die
+providerunabhängige 3-Stufen-Pipeline (`Faster-Whisper` STT → `Ollama / Qwen3`
+LLM → `Piper ONNX` TTS, Provider-ID `custom` gemäß `voice_bot_configs.provider`),
+wiederverwendet aus der lokalen J.A.R.V.I.S.-/Studio-Sprachkette:
+
+- **Gleicher `VoiceProvider`-Vertrag & gleiche Governance-Schranken:** Der
+  Adapter führt **nie** ein Tool selbst aus, bereinigt `tenantId`/`botId` sowie
+  Prototype-Pollution-Schlüssel (`__proto__`, `constructor`, `prototype`),
+  spricht `disclosureText` (Art. 50 EU AI Act) zuerst und übergibt alle
+  Tool-Vorschläge an `/voice-tool` (`decidedBy === 'policy-engine'`) und das
+  `VoiceToolGateway`.
+- **Externe Modellaufrufe nur nach expliziter Freigabe (fail-closed):** Lokale
+  Loopback-/Container-Endpunkte (`127.0.0.1`, `localhost`, `ollama`, `piper`,
+  `faster-whisper`) laufen ohne Cloud-Kosten. Jede als extern markierte Stufe
+  oder öffentliche Ziel-URL wird ohne `approveExternalModel === true` (bzw.
+  `approveExternalProvider` in `VoiceSessionRuntime`) vor dem ersten
+  Netzwerkaufruf mit `external_model_not_approved.<stage>` abgelehnt.
+- **Koexistenz für bestehende Bots:** `VoiceSessionRuntime` unterstützt
+  parallel Bots mit `voice_bot_configs.provider = 'grok'` (`GrokProvider`) und
+  `provider = 'custom'` (`CompositeVoiceProvider`, automatisch aktivierbar über
+  `REALSYNC_LOCAL_VOICE_URL` / `JARVIS_LOCAL_VOICE_URL` + `OLLAMA_URL`).
+
 ### Session-Runtime (PR 3)
 
 `src/voice/session-runtime.ts` verdrahtet den Grok-Adapter mit `ws`

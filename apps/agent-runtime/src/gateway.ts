@@ -635,6 +635,10 @@ function mapAudio(
 export function mapVoiceStartError(err: unknown): { status: number; reason: string } {
   const msg = err instanceof Error ? err.message : '';
   if (msg.includes('config_not_found')) return { status: 404, reason: 'config_not_found' };
+  if (msg.includes('external_provider_not_approved') || msg.includes('external_model_not_approved')) {
+    return { status: 403, reason: 'external_provider_not_approved' };
+  }
+  if (msg.includes('unsupported_provider')) return { status: 422, reason: 'unsupported_provider' };
   if (msg.includes('store_error')) return { status: 503, reason: 'store_error' };
   if (msg.includes('not_configured')) return { status: 503, reason: 'not_configured' };
   return { status: 502, reason: 'provider_error' };

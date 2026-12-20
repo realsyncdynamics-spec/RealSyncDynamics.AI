@@ -3,7 +3,7 @@ import { governanceHandoffHref } from '../../features/siteos/scanHandoff';
 import { ArrowRight, AudioLines, Bot, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { SEOHead } from '../../components/SEOHead';
 import { CapabilityAvailabilityNotice } from '../../components/landing/CapabilityAvailabilityNotice';
-import { formatPriceEur, PRICING_TAX_MODE, pricingTaxNote, VOICE_STANDALONE_OFFERS, VOICE_STANDALONE_TOPUP } from '@/shared/pricing';
+import { formatPriceEur, PRICING_TAX_MODE, pricingTaxNote, VOICE_STANDALONE_OFFERS, VOICE_STANDALONE_TOPUP, VOICE_STANDALONE_AVATAR } from '@/shared/pricing';
 import { getImplementation, STATUS_LABEL } from '../../product/implementation-status';
 import { canOfferVoiceCheckout } from '../../config/voice-checkout';
 
@@ -172,6 +172,14 @@ export function PhonebotStartPage() {
               <p className="mt-3 text-2xl font-bold">{formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)} <span className="text-sm font-normal text-slate-500">einmalig</span></p>
               <p className="mt-2 text-sm text-slate-600">Freiwillig nachbuchbar, sobald freigeschaltet. Keine automatische Verlängerung oder Zusatzabrechnung. Das Paket ist derzeit eine Vorschau.</p>
             </article>
+            <article className="mt-6 border border-slate-200 bg-white p-7" data-testid="voice-avatar-preview">
+              <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Optional · Vorschau</p>
+              <h3 className="mt-3 text-xl font-semibold">{VOICE_STANDALONE_AVATAR.name}</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Erweitert Ihren Bot um einen Website-Live-Avatar. Preis und Abrechnung sind noch offen.
+                Die Erweiterung ist noch nicht buchbar und wird nicht automatisch hinzugefügt.
+              </p>
+            </article>
           </div>
         </section>
 
@@ -213,3 +221,4 @@ export function PhonebotStartPage() {
     </div>
   );
 }
+

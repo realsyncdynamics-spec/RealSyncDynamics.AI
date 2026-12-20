@@ -27,6 +27,7 @@ import {
   VOICE_STANDALONE_OFFERS,
   LEGACY_VOICE_STANDALONE_OFFERS,
   VOICE_STANDALONE_TOPUP,
+  VOICE_STANDALONE_AVATAR,
   standaloneVoiceOfferForSubscriptionById,
   type StandaloneVoiceOffer,
 } from '../../shared/pricing';
@@ -68,6 +69,18 @@ describe('Voice-Angebote in der Pricing-SSoT', () => {
       expect(standaloneVoiceOfferForSubscriptionById(offer.id)).toEqual(offer);
       expect(isStandaloneVoiceOfferReleased(offer)).toBe(true);
       expect(resolveVoiceOfferForCheckout(offer.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
+    }
+  });
+
+  it('Avatar bleibt optional und ohne erfundenen Preis; Zusatzoptionen sind keine Abos', () => {
+    expect(VOICE_STANDALONE_AVATAR.optional).toBe(true);
+    expect(VOICE_STANDALONE_AVATAR.priceEur).toBeNull();
+    expect(VOICE_STANDALONE_AVATAR.billing).toBeNull();
+    for (const extra of [VOICE_STANDALONE_TOPUP, VOICE_STANDALONE_AVATAR]) {
+      expect(extra.checkoutReady).toBe(false);
+      expect(standaloneVoiceOfferById(extra.id)).toBeUndefined();
+      expect(standaloneVoiceOfferForSubscriptionById(extra.id)).toBeUndefined();
+      expect(resolveVoiceOfferForCheckout(extra.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
     }
   });
 
@@ -256,3 +269,4 @@ describe('Oberfläche', () => {
     expect(page).toContain('disabled={!agreedToTerms || !acknowledgedWithdrawal || redirecting}');
   });
 });
+

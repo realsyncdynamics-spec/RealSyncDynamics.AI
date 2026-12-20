@@ -3240,6 +3240,18 @@ export const VOICE_STANDALONE_TOPUP = {
   priceEur: 59,
   billing: 'one_time',
   availability: 'preview',
+  checkoutReady: false,
+} as const;
+
+/** Optionale Erweiterung desselben Bots. Preis/Abrechnung noch nicht entschieden. */
+export const VOICE_STANDALONE_AVATAR = {
+  id: 'avatar_v20261220',
+  name: 'Avatar-Erweiterung',
+  optional: true,
+  priceEur: null,
+  billing: null,
+  availability: 'preview',
+  checkoutReady: false,
 } as const;
 
 /** Öffentlicher Lookup: Alt-Tarif-IDs können keinen neuen Kauf starten. */
@@ -3256,3 +3268,4 @@ export function standaloneVoiceOfferForSubscriptionById(id: string | null | unde
 export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
   return offer.checkoutReady !== false && offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
 }
+

@@ -1,5 +1,5 @@
 /** Domain and UI contracts for the native ERP workspace. No external API or mock data. */
-export const ERP_ROLES = ['owner','admin','editor','viewer_auditor'] as const;
+export const ERP_ROLES = ['owner','admin','dpo','editor','viewer_auditor'] as const;
 export type ErpRole = typeof ERP_ROLES[number];
 export type ErpScope = { tenantId: string; userId: string; role: ErpRole };
 export type Customer = {id:string;tenant_id:string;name:string;email:string|null;phone:string|null;billing_address:string|null;status:'lead'|'customer'|'archived'};
@@ -8,12 +8,13 @@ export type TeamMember = {id:string;tenant_id:string;name:string;weekly_minutes:
 export type TimeEntry = {id:string;tenant_id:string;project_id:string;team_member_id:string;work_date:string;minutes:number;description:string;reserved_draft_id:string|null};
 export type InvoiceDraft = {id:string;tenant_id:string;project_id:string;customer_id:string;created_at:string;service_from:string;service_to:string;net_cents:number;state:'draft'};
 export type DraftLine = {id:string;tenant_id:string;draft_id:string;time_entry_id:string;description:string;minutes:number;hourly_rate_cents:number;line_net_cents:number};
-export type Workspace = {scope:ErpScope;customers:Customer[];projects:Project[];team:TeamMember[];times:TimeEntry[];drafts:InvoiceDraft[]|null;limited:boolean};
+export type TeamCost = {tenant_id:string;team_member_id:string;cost_per_hour_cents:number};
+export type Workspace = {scope:ErpScope;customers:Customer[];projects:Project[];team:TeamMember[];times:TimeEntry[];drafts:InvoiceDraft[]|null;costs?:TeamCost[]|null;limited:boolean};
 export const ERP_LIST_LIMIT=200;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validErpId(v:unknown):v is string{return typeof v==='string'&&uuid.test(v);}
 export function parseRole(v:unknown):ErpRole|null{return ERP_ROLES.find(r=>r===v)??null;}
-export function canWrite(role:ErpRole|null):boolean{return role==='owner'||role==='admin'||role==='editor';}
+export function canWrite(role:ErpRole|null):boolean{return role==='owner'||role==='admin'||role==='dpo'||role==='editor';}
 export function canDraft(role:ErpRole|null):boolean{return role==='owner'||role==='admin';}
 export function scopeMatches(a:ErpScope|null|undefined,b:ErpScope|null|undefined):boolean{return !!a&&!!b&&a.tenantId===b.tenantId&&a.userId===b.userId&&a.role===b.role;}
 export function requireId(v:unknown):string{if(!validErpId(v))throw new Error('Ungültige Referenz');return v;}

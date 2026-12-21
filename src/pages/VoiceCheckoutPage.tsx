@@ -111,8 +111,14 @@ export function VoiceCheckoutPage() {
             <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Voice Agent · Monatsabo</p>
             <h1 id="voice-checkout-h" className="mt-3 text-3xl font-semibold tracking-tight">{offer.name}</h1>
             <p className="mt-4 text-3xl font-bold tracking-tight">
-              {formatPriceEur(offer.monthlyEur)}
-              <span className="text-sm font-normal text-slate-500"> / Monat</span>
+              {offer.monthlyEur === null ? (
+                <span data-testid="voice-checkout-price-pending">Preis folgt</span>
+              ) : (
+                <>
+                  {formatPriceEur(offer.monthlyEur)}
+                  <span className="text-sm font-normal text-slate-500"> / Monat</span>
+                </>
+              )}
             </p>
             <p className="mt-2 text-sm text-slate-500" data-testid="voice-checkout-tax-note">{pricingTaxNote(PRICING_TAX_MODE)}</p>
             {offer.bullets.length > 0 ? (

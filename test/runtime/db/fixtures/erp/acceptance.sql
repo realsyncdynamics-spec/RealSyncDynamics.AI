@@ -131,15 +131,15 @@ SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
 INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
  ('ee000000-0000-4000-8000-000000000001','ee000000-0000-4000-8000-000000000031',4200);
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM public.erp_team_costs WHERE cost_per_hour_cents=4200)<>1 THEN RAISE EXCEPTION 'owner cost access failed'; END IF;
-END $;
+END $$;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000016","role":"authenticated"}';
 UPDATE public.erp_team_costs SET cost_per_hour_cents=4300 WHERE team_member_id='ee000000-0000-4000-8000-000000000031';
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM public.erp_team_costs WHERE cost_per_hour_cents=4300)<>1 THEN RAISE EXCEPTION 'admin cost update failed'; END IF;
-END $;
-DO $
+END $$;
+DO $$
 DECLARE v_actor uuid; v_unauthorized_team uuid; v_changed integer;
 BEGIN
  FOREACH v_actor IN ARRAY ARRAY[
@@ -159,9 +159,9 @@ BEGIN
   GET DIAGNOSTICS v_changed=ROW_COUNT;
   IF v_changed<>0 THEN RAISE EXCEPTION 'cost update allowed to non-finance actor %',v_actor; END IF;
  END LOOP;
-END $;
+END $$;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000014","role":"authenticated"}';
-DO $
+DO $$
 DECLARE v_team uuid; v_changed integer;
 BEGIN
  IF EXISTS(SELECT 1 FROM public.erp_team_costs) THEN RAISE EXCEPTION 'foreign owner read A costs'; END IF;
@@ -186,18 +186,18 @@ BEGIN
  IF (SELECT count(*) FROM public.erp_team_costs)<>1 OR NOT EXISTS(
   SELECT 1 FROM public.erp_team_costs WHERE team_member_id=v_team AND cost_per_hour_cents=5100
  ) THEN RAISE EXCEPTION 'B cost access scope wrong'; END IF;
-END $;
+END $$;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM public.erp_team_costs)<>1 OR NOT EXISTS(
   SELECT 1 FROM public.erp_team_costs WHERE team_member_id='ee000000-0000-4000-8000-000000000031' AND cost_per_hour_cents=4300
  ) THEN RAISE EXCEPTION 'A cost isolation or integrity failed'; END IF;
-END $;
+END $$;
 
 -- The cap is fail-closed, not a silently incomplete draft. Use B so the
 -- existing A draft/containment checks retain the same expected row counts.
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000014","role":"authenticated"}';
-DO $
+DO $$
 DECLARE v_customer uuid; v_team uuid; v_ok uuid; v_large uuid; v_draft uuid;
 BEGIN
  SELECT id INTO STRICT v_customer FROM public.erp_customers WHERE name='B customer';
@@ -226,7 +226,7 @@ BEGIN
   OR (SELECT count(*) FROM public.erp_invoice_draft_lines WHERE draft_id=v_draft)<>1000
   OR (SELECT count(*) FROM public.erp_time_entries WHERE project_id=v_ok AND reserved_draft_id=v_draft)<>1000
  THEN RAISE EXCEPTION 'exact batch cap did not create a complete draft'; END IF;
-END $;
+END $$;
 RESET ROLE;
 SET LOCAL ROLE anon;
 SET LOCAL "request.jwt.claims" = '{"role":"anon"}';

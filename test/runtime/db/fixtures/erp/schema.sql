@@ -158,8 +158,10 @@ BEGIN
   INTO v_ids,v_min,v_max,v_total
   FROM (SELECT e.id,e.work_date,e.minutes FROM public.erp_time_entries e
         WHERE e.tenant_id=v_tenant AND e.project_id=p_project_id AND e.reserved_draft_id IS NULL
-        ORDER BY e.id LIMIT 1000 FOR UPDATE) x;
+        ORDER BY e.id LIMIT 1001 FOR UPDATE) x;
   IF v_ids IS NULL THEN RAISE EXCEPTION 'no unreserved time entries' USING ERRCODE='22023'; END IF;
+  -- Fetch one extra row to fail closed, never create a silently partial draft.
+  IF cardinality(v_ids) > 1000 THEN RAISE EXCEPTION 'invoice draft exceeds 1000 unreserved time entries' USING ERRCODE='22023'; END IF;
   IF public.is_tenant_owner_or_admin(v_tenant) IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'access denied' USING ERRCODE='42501'; END IF;
   INSERT INTO public.erp_invoice_drafts(tenant_id,project_id,customer_id,request_id,created_by,service_from,service_to,net_cents)
     VALUES(v_tenant,p_project_id,v_customer,p_request_id,v_user,v_min,v_max,v_total) RETURNING id INTO v_id;

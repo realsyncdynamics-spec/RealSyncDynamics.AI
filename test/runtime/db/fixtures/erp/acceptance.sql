@@ -120,12 +120,129 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.erp_invoice_drafts) OR EXISTS(SELECT 1 FROM public.erp_invoice_draft_lines) THEN RAISE EXCEPTION 'financial data leaked across tenants'; END IF;
 END $$;
 RESET ROLE;
+
+-- Finance-role contract: costs can only be read/written by same-tenant owner/admin.
+-- Separate admin actor proves the admin policy rather than assuming owner equivalence.
+INSERT INTO auth.users(id,email) VALUES
+ ('ee000000-0000-4000-8000-000000000016','erp-ci-admin-a@example.invalid');
+INSERT INTO public.memberships(tenant_id,user_id,role) VALUES
+ ('ee000000-0000-4000-8000-000000000001','ee000000-0000-4000-8000-000000000016','admin');
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
+INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+ ('ee000000-0000-4000-8000-000000000001','ee000000-0000-4000-8000-000000000031',4200);
+DO $ BEGIN
+ IF (SELECT count(*) FROM public.erp_team_costs WHERE cost_per_hour_cents=4200)<>1 THEN RAISE EXCEPTION 'owner cost access failed'; END IF;
+END $;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000016","role":"authenticated"}';
+UPDATE public.erp_team_costs SET cost_per_hour_cents=4300 WHERE team_member_id='ee000000-0000-4000-8000-000000000031';
+DO $ BEGIN
+ IF (SELECT count(*) FROM public.erp_team_costs WHERE cost_per_hour_cents=4300)<>1 THEN RAISE EXCEPTION 'admin cost update failed'; END IF;
+END $;
+DO $
+DECLARE v_actor uuid; v_unauthorized_team uuid; v_changed integer;
+BEGIN
+ FOREACH v_actor IN ARRAY ARRAY[
+  'ee000000-0000-4000-8000-000000000012'::uuid, -- editor
+  'ee000000-0000-4000-8000-000000000015'::uuid, -- dpo
+  'ee000000-0000-4000-8000-000000000013'::uuid  -- viewer_auditor
+ ] LOOP
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_actor,'role','authenticated')::text,true);
+  IF EXISTS(SELECT 1 FROM public.erp_team_costs) THEN RAISE EXCEPTION 'cost visible to non-finance actor %',v_actor; END IF;
+  SELECT id INTO STRICT v_unauthorized_team FROM public.erp_team_members WHERE name='Editor team';
+  BEGIN
+   INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+    ('ee000000-0000-4000-8000-000000000001',v_unauthorized_team,1);
+   RAISE EXCEPTION 'cost insert allowed to non-finance actor %',v_actor;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE public.erp_team_costs SET cost_per_hour_cents=1 WHERE team_member_id='ee000000-0000-4000-8000-000000000031';
+  GET DIAGNOSTICS v_changed=ROW_COUNT;
+  IF v_changed<>0 THEN RAISE EXCEPTION 'cost update allowed to non-finance actor %',v_actor; END IF;
+ END LOOP;
+END $;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000014","role":"authenticated"}';
+DO $
+DECLARE v_team uuid; v_changed integer;
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.erp_team_costs) THEN RAISE EXCEPTION 'foreign owner read A costs'; END IF;
+ UPDATE public.erp_team_costs SET cost_per_hour_cents=1 WHERE team_member_id='ee000000-0000-4000-8000-000000000031';
+ GET DIAGNOSTICS v_changed=ROW_COUNT;
+ IF v_changed<>0 THEN RAISE EXCEPTION 'foreign owner updated A cost'; END IF;
+ BEGIN
+  INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+   ('ee000000-0000-4000-8000-000000000001','ee000000-0000-4000-8000-000000000031',1);
+  RAISE EXCEPTION 'foreign owner inserted A cost';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ -- RLS permits a B owner to write B, but the composite FK must reject an A team.
+ BEGIN
+  INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+   ('ee000000-0000-4000-8000-000000000002','ee000000-0000-4000-8000-000000000031',1);
+  RAISE EXCEPTION 'cross-tenant team cost foreign key allowed';
+ EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+ INSERT INTO public.erp_team_members(tenant_id,name,weekly_minutes) VALUES
+  ('ee000000-0000-4000-8000-000000000002','B batch team',2400) RETURNING id INTO v_team;
+ INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+  ('ee000000-0000-4000-8000-000000000002',v_team,5100);
+ IF (SELECT count(*) FROM public.erp_team_costs)<>1 OR NOT EXISTS(
+  SELECT 1 FROM public.erp_team_costs WHERE team_member_id=v_team AND cost_per_hour_cents=5100
+ ) THEN RAISE EXCEPTION 'B cost access scope wrong'; END IF;
+END $;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
+DO $ BEGIN
+ IF (SELECT count(*) FROM public.erp_team_costs)<>1 OR NOT EXISTS(
+  SELECT 1 FROM public.erp_team_costs WHERE team_member_id='ee000000-0000-4000-8000-000000000031' AND cost_per_hour_cents=4300
+ ) THEN RAISE EXCEPTION 'A cost isolation or integrity failed'; END IF;
+END $;
+
+-- The cap is fail-closed, not a silently incomplete draft. Use B so the
+-- existing A draft/containment checks retain the same expected row counts.
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000014","role":"authenticated"}';
+DO $
+DECLARE v_customer uuid; v_team uuid; v_ok uuid; v_large uuid; v_draft uuid;
+BEGIN
+ SELECT id INTO STRICT v_customer FROM public.erp_customers WHERE name='B customer';
+ SELECT id INTO STRICT v_team FROM public.erp_team_members WHERE name='B batch team';
+ INSERT INTO public.erp_projects(tenant_id,customer_id,name,hourly_rate_cents) VALUES
+  ('ee000000-0000-4000-8000-000000000002',v_customer,'B exact cap',60) RETURNING id INTO v_ok;
+ INSERT INTO public.erp_projects(tenant_id,customer_id,name,hourly_rate_cents) VALUES
+  ('ee000000-0000-4000-8000-000000000002',v_customer,'B exceeds cap',60) RETURNING id INTO v_large;
+ INSERT INTO public.erp_time_entries(tenant_id,project_id,team_member_id,work_date,minutes,description)
+ SELECT 'ee000000-0000-4000-8000-000000000002'::uuid,v_ok,v_team,'2026-12-03'::date,1,'Exact-capped entry '||g FROM generate_series(1,1000) g;
+ INSERT INTO public.erp_time_entries(tenant_id,project_id,team_member_id,work_date,minutes,description)
+ SELECT 'ee000000-0000-4000-8000-000000000002'::uuid,v_large,v_team,'2026-12-03'::date,1,'Over-cap entry '||g FROM generate_series(1,1001) g;
+ -- Confirm rejection before testing valid boundary; the original LIMIT 1000
+ -- silently created a draft here, so this assertion would fail on that code.
+ BEGIN
+  PERFORM public.erp_create_invoice_draft(v_large,'ee000000-0000-4000-8000-000000000061');
+  RAISE EXCEPTION 'over-cap request created a partial invoice draft';
+ EXCEPTION WHEN invalid_parameter_value THEN
+  IF SQLERRM <> 'invoice draft exceeds 1000 unreserved time entries' THEN RAISE; END IF;
+ END;
+ IF EXISTS(SELECT 1 FROM public.erp_invoice_drafts WHERE project_id=v_large)
+  OR (SELECT count(*) FROM public.erp_time_entries WHERE project_id=v_large AND reserved_draft_id IS NULL)<>1001
+ THEN RAISE EXCEPTION 'rejected batch left draft or time reservations'; END IF;
+ v_draft:=public.erp_create_invoice_draft(v_ok,'ee000000-0000-4000-8000-000000000062');
+ IF (SELECT net_cents FROM public.erp_invoice_drafts WHERE id=v_draft) IS DISTINCT FROM 1000::bigint
+  OR (SELECT count(*) FROM public.erp_invoice_draft_lines WHERE draft_id=v_draft)<>1000
+  OR (SELECT count(*) FROM public.erp_time_entries WHERE project_id=v_ok AND reserved_draft_id=v_draft)<>1000
+ THEN RAISE EXCEPTION 'exact batch cap did not create a complete draft'; END IF;
+END $;
+RESET ROLE;
 SET LOCAL ROLE anon;
 SET LOCAL "request.jwt.claims" = '{"role":"anon"}';
 DO $$ BEGIN
  BEGIN
   PERFORM 1 FROM public.erp_customers;
   RAISE EXCEPTION 'anon select allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM 1 FROM public.erp_team_costs;
+  RAISE EXCEPTION 'anon team cost read allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  INSERT INTO public.erp_team_costs(tenant_id,team_member_id,cost_per_hour_cents) VALUES
+   ('ee000000-0000-4000-8000-000000000001','ee000000-0000-4000-8000-000000000031',1);
+  RAISE EXCEPTION 'anon team cost insert allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
   PERFORM public.erp_create_invoice_draft('ee000000-0000-4000-8000-000000000041','ee000000-0000-4000-8000-000000000051');

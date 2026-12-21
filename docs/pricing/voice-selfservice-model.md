@@ -1,18 +1,17 @@
 # Self-Service: Minutenpakete und Avatar
 
-Stand: 20.12.2026, Europe/Berlin. Ergänzung des bestehenden Entwurfs #2701.
+Stand: 21.12.2026, Europe/Berlin. Baut auf #2701 auf; korrigiert durch Owner-
+Freigabe vom 21.12.2026.
 
-Die verbindliche Einstiegsentscheidung und die sechs Minutenstufen stehen in
-`shared/pricing.ts` unter `VOICE_STANDALONE_OFFERS`. Ein monatliches Paket und
-das einmalige `VOICE_STANDALONE_TOPUP` sind getrennte Angebote. Geldbeträge
-werden ausschließlich aus dieser Quelle angezeigt. Der vorliegende Folgecommit
-ändert keine vorhandenen Paketpreise oder Kontingente.
+Verbindlich bepreist ist nur der Einstieg **49 € / 100 Gesprächsminuten**.
+Weitere Minutenstufen (250–5.000) und das Zusatzpaket 250 Minuten sind im
+Katalog mit bestätigtem Kontingent, aber **`monthlyEur` / `priceEur = null`**
+(„Preis folgt“). Frühere Entwurfspreise (79 / 129 / 219 / 499 / 949 / Top-up 59)
+sind **nicht** mehr SSoT.
 
-`VOICE_STANDALONE_AVATAR` beschreibt eine optionale Erweiterung. `priceEur` und
-`billing` bleiben `null`, bis die Entscheidung vorliegt. Null bedeutet unbekannt,
-nicht kostenlos. Der Avatar und das Zusatzguthaben bleiben außerhalb des
-Abo-Lookups und sind nicht buchbar. Die bestehende Route `/phonebot/start`
-zeigt den Avatar als Vorschau ohne Kauf- oder Aktivierungsschaltfläche.
+`VOICE_STANDALONE_AVATAR` bleibt optional ohne Preis. Avatar und Zusatzguthaben
+liegen außerhalb des Abo-Lookups und sind nicht buchbar. `/phonebot/start`
+zeigt Vorschau ohne Kauf.
 
 ## Gemeinsame Bot-Basis
 

@@ -86,6 +86,7 @@ export function checkVoiceStripePrice(price: VoiceStripePriceFacts, offer: Stand
   if (!recurring || recurring.interval !== 'month' || recurring.interval_count !== 1) {
     return { ok: false, reason: 'not_monthly' };
   }
+  if (offer.monthlyEur === null || offer.monthlyEur <= 0) return { ok: false, reason: 'amount' };
   if (price.unit_amount !== Math.round(offer.monthlyEur * 100)) return { ok: false, reason: 'amount' };
   return { ok: true };
 }

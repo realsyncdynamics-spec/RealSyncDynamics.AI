@@ -112,10 +112,11 @@ export function PhonebotStartPage() {
           <div className="mx-auto max-w-6xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Eigenständige Pakete</p>
             <h2 id="voice-packages" className="mt-3 text-3xl font-semibold tracking-tight">
-              Wählen Sie Ihr Minutenpaket
+              SYNC Voice · Self-Service
             </h2>
             <p className="mt-4 max-w-3xl text-slate-600">
-              Sechs Self-Service-Pakete mit gleichem geplantem Funktionsumfang und unterschiedlichen Gesprächsminuten. Die neuen Pakete sind noch nicht buchbar.
+              Einstieg ab 49&nbsp;€ mit 100 Gesprächsminuten. Weitere Minutenstufen sind vorgesehen;
+              deren Preise folgen nach Wirtschaftlichkeitsfreigabe. Kein Paket ist derzeit kaufbar.
             </p>
             <p className="mt-2 max-w-3xl text-sm text-slate-500" data-testid="voice-tax-note">
               {pricingTaxNote(PRICING_TAX_MODE)}
@@ -130,8 +131,15 @@ export function PhonebotStartPage() {
                     </span>
                   </div>
                   <h3 className="mt-6 text-xl font-semibold">{offer.name}</h3>
-                  <p className="mt-4 text-3xl font-bold tracking-tight">{formatPriceEur(offer.monthlyEur)}
-                    <span className="text-sm font-normal text-slate-500"> / Monat</span>
+                  <p className="mt-4 text-3xl font-bold tracking-tight">
+                    {offer.monthlyEur === null ? (
+                      <span data-testid={`voice-offer-price-pending-${offer.id}`}>Preis folgt</span>
+                    ) : (
+                      <>
+                        {formatPriceEur(offer.monthlyEur)}
+                        <span className="text-sm font-normal text-slate-500"> / Monat</span>
+                      </>
+                    )}
                   </p>
                   {offer.monthlyMinutes !== null && (
                     <p className="mt-2 text-sm text-slate-600" data-testid={`voice-offer-minutes-${offer.id}`}>
@@ -169,8 +177,20 @@ export function PhonebotStartPage() {
             </div>
             <article className="mt-6 border border-slate-200 bg-white p-7" data-testid="voice-topup-preview">
               <h3 className="text-xl font-semibold">{VOICE_STANDALONE_TOPUP.minutes} Zusatzminuten</h3>
-              <p className="mt-3 text-2xl font-bold">{formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)} <span className="text-sm font-normal text-slate-500">einmalig</span></p>
-              <p className="mt-2 text-sm text-slate-600">Freiwillig nachbuchbar, sobald freigeschaltet. Keine automatische Verlängerung oder Zusatzabrechnung. Das Paket ist derzeit eine Vorschau.</p>
+              <p className="mt-3 text-2xl font-bold">
+                {VOICE_STANDALONE_TOPUP.priceEur === null ? (
+                  <span data-testid="voice-topup-price-pending">Preis folgt</span>
+                ) : (
+                  <>
+                    {formatPriceEur(VOICE_STANDALONE_TOPUP.priceEur)}{' '}
+                    <span className="text-sm font-normal text-slate-500">einmalig</span>
+                  </>
+                )}
+              </p>
+              <p className="mt-2 text-sm text-slate-600">
+                Separat zubuchbar, sobald Preis und Checkout freigegeben sind. Keine automatische
+                Verlängerung. Derzeit Vorschau ohne Kauf.
+              </p>
             </article>
             <article className="mt-6 border border-slate-200 bg-white p-7" data-testid="voice-avatar-preview">
               <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Optional · Vorschau</p>

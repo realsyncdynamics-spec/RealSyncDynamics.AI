@@ -3151,10 +3151,12 @@ export function formatNetVatGrossEur(
 }
 
 /**
- * SYNC Voice — Owner-Entscheidung 19.12.2026 (REA-22).
- * Sechs versionierte Neukundenangebote, getrennt von Altverträgen und
- * dem Governance-Voice-Add-on. Keine Umdeutung alter Stripe-Price-IDs.
- * Neue Angebote bleiben Vorschau bis Migration, Stripe-Test und E2E-Freigabe.
+ * SYNC Voice — Owner-Entscheidung 21.12.2026 (Bestätigung REA-22 + Korrektur).
+ * Neukundenkatalog: Self-Service-Einstieg 49 € / 100 Min. Weitere Minutenstufen
+ * (250–5.000) und das Zusatzpaket 250 Min. sind strukturell vorgesehen; ihre
+ * Preise sind noch nicht freigegeben (`null` — nicht erfinden). Altverträge
+ * (89/199/349) bleiben nur intern für Webhook/Historie. Keine Umdeutung alter
+ * Stripe-Price-IDs. Checkout bleibt Vorschau bis Migration, Stripe-Test, E2E.
  */
 export type LegacyStandaloneVoiceOfferId = 'starter' | 'professional' | 'kanzlei_praxis';
 export type NewStandaloneVoiceOfferId =
@@ -3165,7 +3167,12 @@ export type StandaloneVoiceOfferId = LegacyStandaloneVoiceOfferId | NewStandalon
 export interface StandaloneVoiceOffer {
   id: StandaloneVoiceOfferId;
   name: string;
-  monthlyEur: number;
+  /**
+   * Monatlicher Listenpreis in Euro.
+   * `null` = Minutenstufe bestätigt, Preis noch nicht freigegeben — UI zeigt
+   * „Preis folgt“, Checkout bleibt gesperrt.
+   */
+  monthlyEur: number | null;
   availability: 'preview';
   monthlyMinutes: number | null;
   extraMinuteEur: number | null;
@@ -3216,12 +3223,12 @@ const selfServiceVoiceBullets = [
 ] as const;
 
 const newVoicePackages = [
-  { id: 'minutes_100_v20261219', name: '100 Minuten', monthlyEur: 49, monthlyMinutes: 100 },
-  { id: 'minutes_250_v20261219', name: '250 Minuten', monthlyEur: 79, monthlyMinutes: 250 },
-  { id: 'minutes_500_v20261219', name: '500 Minuten', monthlyEur: 129, monthlyMinutes: 500 },
-  { id: 'minutes_1000_v20261219', name: '1.000 Minuten', monthlyEur: 219, monthlyMinutes: 1000 },
-  { id: 'minutes_2500_v20261219', name: '2.500 Minuten', monthlyEur: 499, monthlyMinutes: 2500 },
-  { id: 'minutes_5000_v20261219', name: '5.000 Minuten', monthlyEur: 949, monthlyMinutes: 5000 },
+  { id: 'minutes_100_v20261219', name: 'Einstieg · 100 Minuten', monthlyEur: 49 as number | null, monthlyMinutes: 100 },
+  { id: 'minutes_250_v20261219', name: '250 Minuten', monthlyEur: null, monthlyMinutes: 250 },
+  { id: 'minutes_500_v20261219', name: '500 Minuten', monthlyEur: null, monthlyMinutes: 500 },
+  { id: 'minutes_1000_v20261219', name: '1.000 Minuten', monthlyEur: null, monthlyMinutes: 1000 },
+  { id: 'minutes_2500_v20261219', name: '2.500 Minuten', monthlyEur: null, monthlyMinutes: 2500 },
+  { id: 'minutes_5000_v20261219', name: '5.000 Minuten', monthlyEur: null, monthlyMinutes: 5000 },
 ] as const;
 
 /** Öffentlicher Katalog; kein Checkout bis zur gesonderten Freigabe. */
@@ -3233,15 +3240,18 @@ export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = newVoice
   bullets: selfServiceVoiceBullets,
 }));
 
-/** Zusatzguthaben, einmalig. Vorschau ohne Kauf- oder Gutschriftfunktion. */
+/**
+ * Zusatzguthaben, einmalig. Minuten bestätigt; Preis noch nicht freigegeben
+ * (Owner 21.12.2026 — keine erfundenen Paketpreise).
+ */
 export const VOICE_STANDALONE_TOPUP = {
   id: 'topup_250_v20261219',
   minutes: 250,
-  priceEur: 59,
-  billing: 'one_time',
-  availability: 'preview',
+  priceEur: null as number | null,
+  billing: 'one_time' as const,
+  availability: 'preview' as const,
   checkoutReady: false,
-} as const;
+};
 
 /** Optionale Erweiterung desselben Bots. Preis/Abrechnung noch nicht entschieden. */
 export const VOICE_STANDALONE_AVATAR = {
@@ -3264,8 +3274,53 @@ export function standaloneVoiceOfferForSubscriptionById(id: string | null | unde
   return standaloneVoiceOfferById(id) ?? LEGACY_VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);
 }
 
-/** Neue Angebote explizit gesperrt; bestehende Abos behalten ihre bisherige Auswertung. */
+/**
+ * Neue Angebote explizit gesperrt (`checkoutReady: false`); bestehende Abos
+ * behalten ihre bisherige Auswertung. Ohne Listenpreis kein Kauf.
+ */
 export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
-  return offer.checkoutReady !== false && offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
+  return (
+    offer.checkoutReady !== false &&
+    offer.monthlyEur !== null &&
+    offer.monthlyEur > 0 &&
+    offer.monthlyMinutes !== null &&
+    offer.monthlyMinutes > 0 &&
+    offer.bullets.length > 0
+  );
 }
+
+/**
+ * Sync.AI Webseitenangebot — unabhängig vom Voice-Abo.
+ * Owner-Freigabe 21.12.2026. Stripe-Live-Produkte / Checkout-Pfad gesondert.
+ */
+export const WEBSITE_PRODUCT_OFFERS = {
+  build: {
+    id: 'website_build_once_v20261221',
+    name: 'Individuelle Webseite',
+    oneTimeEur: 499,
+    billing: 'one_time' as const,
+    availability: 'preview' as const,
+    checkoutReady: false,
+    bullets: [
+      'Individuelle Gestaltung für kleine Unternehmen',
+      'Responsive Darstellung',
+      'Leistungen, Kontakt, Öffnungszeiten, Standort',
+      'Veröffentlichung auf der eigenen Domain',
+    ] as const,
+  },
+  maintenance: {
+    id: 'website_maintenance_monthly_v20261221',
+    name: 'Webseitenbetreuung',
+    monthlyEur: 49,
+    billing: 'month' as const,
+    availability: 'preview' as const,
+    checkoutReady: false,
+    optional: true,
+    bullets: [
+      'Technische Pflege nach dem Launch',
+      'Änderungen an Texten, Preisen und Bildern nach Rücksprache',
+      'Erweiterungen nach Vereinbarung',
+    ] as const,
+  },
+} as const;
 

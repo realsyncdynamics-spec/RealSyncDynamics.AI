@@ -43,9 +43,9 @@ const released: StandaloneVoiceOffer = {
 const monthly = { active: true, currency: 'eur', unit_amount: 8900, recurring: { interval: 'month', interval_count: 1 } };
 
 describe('Voice-Angebote in der Pricing-SSoT', () => {
-  it('enthält exakt sechs neue Pakete; alle bleiben bis zur Freigabe gesperrt', () => {
+  it('enthält exakt sechs neue Pakete; nur 49 €/100 Min. bepreist; alle Checkout-gesperrt', () => {
     expect(VOICE_STANDALONE_OFFERS.map((offer) => [offer.monthlyMinutes, offer.monthlyEur])).toEqual([
-      [100, 49], [250, 79], [500, 129], [1000, 219], [2500, 499], [5000, 949],
+      [100, 49], [250, null], [500, null], [1000, null], [2500, null], [5000, null],
     ]);
     expect(new Set(VOICE_STANDALONE_OFFERS.map((offer) => offer.id)).size).toBe(6);
     for (const offer of VOICE_STANDALONE_OFFERS) {
@@ -56,7 +56,9 @@ describe('Voice-Angebote in der Pricing-SSoT', () => {
       expect(resolveVoiceOfferForCheckout(offer.id)).toEqual({ ok: false, code: 'OFFER_NOT_RELEASED' });
       expect(canOfferVoiceCheckout(offer, true, true)).toBe(false);
     }
-    expect(VOICE_STANDALONE_TOPUP).toMatchObject({ minutes: 250, priceEur: 59, billing: 'one_time', availability: 'preview' });
+    expect(VOICE_STANDALONE_TOPUP).toMatchObject({
+      minutes: 250, priceEur: null, billing: 'one_time', availability: 'preview', checkoutReady: false,
+    });
     expect(resolveVoiceOfferForCheckout(VOICE_STANDALONE_TOPUP.id)).toEqual({ ok: false, code: 'UNKNOWN_OFFER' });
   });
 
@@ -84,11 +86,20 @@ describe('Voice-Angebote in der Pricing-SSoT', () => {
     }
   });
 
-  it('freigegeben erst mit Minuten > 0 und Leistungsumfang', () => {
+  it('freigegeben erst mit Preis, Minuten > 0 und Leistungsumfang', () => {
     expect(isStandaloneVoiceOfferReleased(released)).toBe(true);
     expect(isStandaloneVoiceOfferReleased({ ...released, bullets: [] })).toBe(false);
     expect(isStandaloneVoiceOfferReleased({ ...released, monthlyMinutes: 0 })).toBe(false);
     expect(isStandaloneVoiceOfferReleased({ ...released, monthlyMinutes: null })).toBe(false);
+    expect(isStandaloneVoiceOfferReleased({ ...released, monthlyEur: null })).toBe(false);
+  });
+
+  it('Webseitenangebot 499 € / 49 € Betreuung ist kanonisch und checkout-gesperrt', async () => {
+    const { WEBSITE_PRODUCT_OFFERS } = await import('../../shared/pricing');
+    expect(WEBSITE_PRODUCT_OFFERS.build.oneTimeEur).toBe(499);
+    expect(WEBSITE_PRODUCT_OFFERS.maintenance.monthlyEur).toBe(49);
+    expect(WEBSITE_PRODUCT_OFFERS.build.checkoutReady).toBe(false);
+    expect(WEBSITE_PRODUCT_OFFERS.maintenance.checkoutReady).toBe(false);
   });
 });
 
@@ -115,6 +126,7 @@ describe('stripe-checkout/voice-agent — Regeln', () => {
     expect(checkVoiceStripePrice({ ...monthly, recurring: { interval: 'month', interval_count: 3 } }, released))
       .toEqual({ ok: false, reason: 'not_monthly' });
     expect(checkVoiceStripePrice({ ...monthly, unit_amount: 7900 }, released)).toEqual({ ok: false, reason: 'amount' });
+    expect(checkVoiceStripePrice(monthly, { ...released, monthlyEur: null })).toEqual({ ok: false, reason: 'amount' });
   });
 
   it('Price-IDs nur über Edge-Secrets, Zuordnung zurück über denselben Namen', () => {

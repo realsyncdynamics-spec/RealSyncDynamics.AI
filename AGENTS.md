@@ -34,9 +34,16 @@ Keine erfundenen Kennzahlen, SLAs, Referenzen; Status aus `src/product/implement
 
 ## Design und Landing
 
-Hard-Edge-UI (Obsidian/Titanium, kein Blau – Farbregel 26.11.2026, 90°-Kanten, Monospace für Metadaten); Status-
-farben getrennt von Brand-Akzenten. Landing gezielt verbessern, Funktionen erhalten; alte
-Landing-Dateien sind kein Löschbeleg (`npm run check:dead` liefert nur Kandidaten).
+**Aktuell (Owner 21.12.2026):** öffentliche Neuimplementierung folgt der Designreferenz
+[syncai.grok.me](https://syncai.grok.me/) — weißer High-Gloss-Hintergrund, Blau als gezielte
+Akzentfarbe, hochwertiges 3D-/Motion-Design, einheitliche Typografie, schlanke UI. Kein
+iFrame/Redirect zu Grok Space. Details: `docs/design/SYNC_AI_DESIGN_GUIDELINES.md`.
+
+**App-/Governance-Shell:** Hard-Edge-UI (Obsidian/Titanium, 90°-Kanten, Monospace für Metadaten);
+Statusfarben getrennt von Brand-Akzenten. Die frühere Regel „kein Blau“ (26.11.2026) gilt
+nicht mehr für den neuen öffentlichen RealSync-Auftritt; Shell-Tokens bleiben bis zur Skin-
+Migration konsistent. Landing gezielt verbessern, Funktionen erhalten; alte Landing-Dateien
+sind kein Löschbeleg (`npm run check:dead` liefert nur Kandidaten).
 
 ## Freigaben
 

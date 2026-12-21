@@ -180,37 +180,35 @@ Steuerberatung). Handwerk ist eine Vorlage, keine Zielgruppen-Einschränkung.
 danach weitere Branchen“. Positionierung, Produktebenen und Leitplanken von K4
 bleiben gültig.
 
-**Aktuelle Voice-Werte (Owner-Entscheidung 19.12.2026, REA-22; Go zur Entwicklung):**
-Alle früheren Voice-Neukundenangebote sind abgelöst. Altverträge und
+**Aktuelle Voice-Werte (Owner 19.12.2026 REA-22, bestätigt/korrigiert 21.12.2026):**
+Alle früheren Voice-Neukundenangebote (89/199/349) sind abgelöst. Altverträge und
 Abrechnungshistorie bleiben unverändert.
 
-| Inklusivminuten / Monat | Monatspreis |
-|---:|---:|
-| 100 | 49 € |
-| 250 | 79 € |
-| 500 | 129 € |
-| 1.000 | 219 € |
-| 2.500 | 499 € |
-| 5.000 | 949 € |
+| Angebot | Minuten | Monatspreis |
+|---|---:|---:|
+| Einstieg (Self-Service) | 100 | **49 €** (verbindlich) |
+| Minutenpaket | 250 | noch nicht freigegeben |
+| Minutenpaket | 500 | noch nicht freigegeben |
+| Minutenpaket | 1.000 | noch nicht freigegeben |
+| Minutenpaket | 2.500 | noch nicht freigegeben |
+| Minutenpaket | 5.000 | noch nicht freigegeben |
+| Zusatzpaket (einmalig) | 250 | noch nicht freigegeben |
 
-Optional: 250 Zusatzminuten für 59 € einmalig, keine automatische Zusatzabrechnung.
+Keine erfundenen Preise für die größeren Pakete. Wirtschaftlichkeitsberechnung:
+`docs/pricing/voice-selfservice-wirtschaftlichkeit-2026-12-21.md` (Freigabe erforderlich).
+
 Self-Service ohne obligatorische persönliche Einrichtung geplant, identische
-Kernfunktionen, Anschlussentgelte des bestehenden Telefonieanbieters gesondert.
+Kernfunktionen, Anschlussentgelte des Telefonieanbieters gesondert.
 24/7 Anrufbereitschaft nach E2E-Freigabe, nicht unbegrenzte Nutzung.
 
 Quelle: `shared/pricing.ts` → `VOICE_STANDALONE_OFFERS` und `VOICE_STANDALONE_TOPUP`.
-Die alten IDs gelten nur intern für Altverträge. VVA `tarife.json` und alle
-Kundenunterlagen müssen vor einer Veröffentlichung synchronisiert sein.
+Alte IDs nur intern für Altverträge. VVA `tarife.json` vor Veröffentlichung syncen.
 
-**Wirtschaftliche Freigabe:** direkte Kosten inkl. Support, Zahlungsabwicklung,
-Steuern/FX, Telefonie, Provider, Infra und variablem Stress prüfen. Aktueller
-Planwert 0,10 €/Min, Stress 0,12 €/Min; Ziel 35–45 % DB bei Vollnutzung. Kein
-Gewinnversprechen. Siehe REA-22; frühere Kalkulation ist historisch.
+**Webseitenangebot (Owner 21.12.2026, unabhängig von Voice):** einmalig 499 € Erstellung,
+optional 49 €/Monat Betreuung — `WEBSITE_PRODUCT_OFFERS` in `shared/pricing.ts`.
 
 Alle neuen Angebote bleiben Vorschau: `checkoutReady: false`, keine
-Stripe-Produkt-/Price-Freigabe, keine Telefonieaktivierung, keine Migration
-ohne Einzel-Freigabe. Zusatzpaket noch nicht buchbar. Erst nach Staging-E2E,
-Prüfung der Anbieter-/Steuerbedingungen und Owner-Freigabe aktivieren.
+Stripe-Live-Freigabe, keine Telefonieaktivierung, keine Migration ohne Einzel-Freigabe.
 
 **Unverändert durch K5:** Telefonie bleibt `voice-telephony` (nicht live),
 Status nur aus `src/product/implementation-status.ts`.

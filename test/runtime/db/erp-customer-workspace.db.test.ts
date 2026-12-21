@@ -33,12 +33,25 @@ describe('ERP customer workspace — real PostgreSQL grants, constraints, RLS an
     const migrationCommitted=existsSync(resolve(process.cwd(),'supabase/migrations/20261220195000_erp_customer_workspace.sql'));
     if(exists!=='0'&&exists!=='7')throw new Error('Partially installed ERP schema');
     if(migrationCommitted&&exists!=='7')throw new Error('ERP migration present but not applied in DB harness');
+    // Exercise the real, data-preserving emergency containment script inside
+    // this same rolled-back synthetic transaction, never committing its DDL.
+    const rollbackPath=resolve(process.cwd(),'supabase/rollback/20261220195000_erp_customer_workspace.sql');
+    let containment='';
+    if(migrationCommitted){
+      const rollback=readFileSync(rollbackPath,'utf8');
+      if(!/^BEGIN;$/m.test(rollback)||!/^COMMIT;$/m.test(rollback) ||
+        (rollback.match(/^BEGIN;$/gm)?.length??0)!==1 || (rollback.match(/^COMMIT;$/gm)?.length??0)!==1){
+        throw new Error('ERP containment transaction wrapper changed');
+      }
+      containment=rollback.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,'')+'\n'+readFileSync(resolve(fixtures,'containment.sql'),'utf8');
+    }
     const result = execFileSync('psql', args, {
-      input: 'BEGIN;\n' + (exists==='0'?schema:'') + '\n' + assertions + '\nROLLBACK;\n',
+      input: 'BEGIN;\n' + (exists==='0'?schema:'') + '\n' + assertions + '\n' + containment + '\nROLLBACK;\n',
       encoding: 'utf8', timeout: 45_000, maxBuffer: 1024 * 1024,
       env: { ...process.env, PGCONNECT_TIMEOUT: '5' },
     });
     expect(result).toContain('ERP_SQL_ACCEPTANCE_OK');
+    if(migrationCommitted)expect(result).toContain('ERP_SQL_CONTAINMENT_OK');
     expect(result).toContain('ROLLBACK');
   }, 50_000);
 });

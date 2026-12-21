@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS public.memberships (
     tenant_id   UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
     user_id     UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     role        TEXT NOT NULL DEFAULT 'member'
-                  CHECK (role IN ('owner','admin','member','viewer')),
+                  CHECK (role IN ('owner','admin','member','viewer','dpo','editor','viewer_auditor')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, user_id)
 );
@@ -97,6 +97,28 @@ AS $$
         WHERE tenant_id = p_tenant_id AND user_id = auth.uid()
     );
 $$;
+
+-- Match the existing production membership helpers for the ERP acceptance
+-- test; legacy member/viewer labels remain valid in this isolated test harness.
+CREATE OR REPLACE FUNCTION public.is_tenant_owner_or_admin(p_tenant_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public
+AS $
+    SELECT EXISTS (SELECT 1 FROM public.memberships m
+      WHERE m.tenant_id = p_tenant_id AND m.user_id = auth.uid()
+        AND m.role IN ('owner', 'admin'));
+$;
+
+CREATE OR REPLACE FUNCTION public.is_tenant_writer(p_tenant_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public
+AS $
+    SELECT EXISTS (SELECT 1 FROM public.memberships m
+      WHERE m.tenant_id = p_tenant_id AND m.user_id = auth.uid()
+        AND m.role IN ('owner', 'admin', 'dpo', 'editor'));
+$;
 
 -- gen_random_uuid in default search_path (some migrations call it unqualified)
 CREATE OR REPLACE FUNCTION public.gen_random_uuid()

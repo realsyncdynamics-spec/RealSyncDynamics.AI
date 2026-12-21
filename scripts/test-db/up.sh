@@ -22,6 +22,7 @@ MIGRATIONS=(
     "$ROOT/supabase/migrations/20260605000000_economic_intelligence_mvs.sql"
     "$ROOT/supabase/migrations/20261028170000_cost_ledger_fail_closed.sql"
     "$ROOT/supabase/migrations/20261030001500_cost_ledger_atomic_reserve.sql"
+    "$ROOT/supabase/migrations/20261220195000_erp_customer_workspace.sql"
 )
 
 DB_NAME="${TEST_DB_NAME:-rsd_test_$(date +%s)}"

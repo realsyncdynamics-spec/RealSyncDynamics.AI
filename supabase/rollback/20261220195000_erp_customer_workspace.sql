@@ -5,6 +5,8 @@
 BEGIN;
 REVOKE EXECUTE ON FUNCTION public.erp_create_invoice_draft(uuid,uuid) FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION erp_internal.create_invoice_draft(uuid,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION public.erp_get_invoice_draft_review(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION erp_internal.get_invoice_draft_review(uuid) FROM PUBLIC,anon,authenticated;
 REVOKE USAGE ON SCHEMA erp_internal FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON TABLE public.erp_customers,public.erp_team_members,public.erp_team_costs,public.erp_projects,public.erp_time_entries,public.erp_invoice_drafts,public.erp_invoice_draft_lines FROM PUBLIC,anon,authenticated;
 -- Table-level REVOKE does not remove independent column grants. Remove every

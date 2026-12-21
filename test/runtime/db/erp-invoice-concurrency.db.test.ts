@@ -131,8 +131,10 @@ describe('ERP invoice drafts — concurrent authenticated transactions', () => {
       await admin.query('CREATE DATABASE "' + name + '" TEMPLATE template0');
       created = true;
       const bootstrap = resolve(process.cwd(), 'scripts/test-db/bootstrap.sql');
+      const governance = resolve(process.cwd(), 'supabase/migrations/20260512000000_governance_events.sql');
+      const approvals = resolve(process.cwd(), 'supabase/migrations/20260513200000_governance_approvals.sql');
       const migration = resolve(process.cwd(), 'supabase/migrations/20261220195000_erp_customer_workspace.sql');
-      execFileSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '--dbname', url, '-f', bootstrap, '-f', migration], {
+      execFileSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '--dbname', url, '-f', bootstrap, '-f', governance, '-f', approvals, '-f', migration], {
         encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
         env: { ...process.env, PGCONNECT_TIMEOUT: '5' },
       });
@@ -165,6 +167,12 @@ describe('ERP invoice drafts — concurrent authenticated transactions', () => {
       const boundId = await compete(url, observer, user, projects[2]!, sharedRequest, projects[3]!, sharedRequest, 'reject');
       await assertProject(observer, tenant, projects[2]!, boundId);
       await assertProject(observer, tenant, projects[3]!);
+      const reviewCounts = await observer.query<{ events: number; approvals: number }>(
+        "SELECT (SELECT count(*)::int FROM public.governance_events WHERE tenant_id=$1 AND event_type='erp.invoice_draft.review') AS events,"
+        + " (SELECT count(*)::int FROM public.governance_approvals WHERE tenant_id=$1 AND requested_action='erp.invoice_draft.review') AS approvals",
+        [tenant],
+      );
+      expect(reviewCounts.rows[0]).toEqual({ events: 3, approvals: 3 });
     } finally {
       if (observer) await observer.end();
       try {

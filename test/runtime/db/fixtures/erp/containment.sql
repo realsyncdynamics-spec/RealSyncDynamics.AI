@@ -19,7 +19,9 @@ BEGIN
       END LOOP;
     END LOOP;
     IF has_function_privilege(r,'public.erp_create_invoice_draft(uuid,uuid)','EXECUTE') OR
-       has_function_privilege(r,'erp_internal.create_invoice_draft(uuid,uuid)','EXECUTE') THEN
+       has_function_privilege(r,'erp_internal.create_invoice_draft(uuid,uuid)','EXECUTE') OR
+       has_function_privilege(r,'public.erp_get_invoice_draft_review(uuid)','EXECUTE') OR
+       has_function_privilege(r,'erp_internal.get_invoice_draft_review(uuid)','EXECUTE') THEN
       RAISE EXCEPTION 'ERP containment left draft RPC access for %',r;
     END IF;
   END LOOP;
@@ -42,6 +44,10 @@ DO $$ BEGIN
   BEGIN
     PERFORM public.erp_create_invoice_draft('ee000000-0000-4000-8000-000000000041','ee000000-0000-4000-8000-000000000051');
     RAISE EXCEPTION 'ERP containment allowed direct draft RPC';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid);
+    RAISE EXCEPTION 'ERP containment allowed review RPC';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;

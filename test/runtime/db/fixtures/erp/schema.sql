@@ -54,6 +54,8 @@ CREATE TABLE public.erp_invoice_drafts (
   project_id uuid NOT NULL,
   customer_id uuid NOT NULL,
   request_id uuid NOT NULL,
+  governance_event_id uuid NOT NULL UNIQUE REFERENCES public.governance_events(id) ON DELETE RESTRICT,
+  governance_approval_id uuid NOT NULL UNIQUE REFERENCES public.governance_approvals(id) ON DELETE RESTRICT,
   created_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   service_from date NOT NULL,
@@ -139,6 +141,7 @@ CREATE FUNCTION erp_internal.create_invoice_draft(p_project_id uuid,p_request_id
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE v_tenant uuid; v_customer uuid; v_rate integer; v_id uuid; v_user uuid; v_existing_project uuid;
   v_ids uuid[]; v_min date; v_max date; v_total bigint;
+  v_event uuid; v_approval uuid;
 BEGIN
   v_user := auth.uid();
   IF v_user IS NULL OR p_project_id IS NULL OR p_request_id IS NULL THEN RAISE EXCEPTION 'access denied' USING ERRCODE='42501'; END IF;
@@ -163,8 +166,19 @@ BEGIN
   -- Fetch one extra row to fail closed, never create a silently partial draft.
   IF cardinality(v_ids) > 1000 THEN RAISE EXCEPTION 'invoice draft exceeds 1000 unreserved time entries' USING ERRCODE='22023'; END IF;
   IF public.is_tenant_owner_or_admin(v_tenant) IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'access denied' USING ERRCODE='42501'; END IF;
-  INSERT INTO public.erp_invoice_drafts(tenant_id,project_id,customer_id,request_id,created_by,service_from,service_to,net_cents)
-    VALUES(v_tenant,p_project_id,v_customer,p_request_id,v_user,v_min,v_max,v_total) RETURNING id INTO v_id;
+  -- Reuse the canonical governance event and approval queue. The audit
+  -- payload contains only identifiers (no amounts, rates or customer PII),
+  -- because existing Governance visibility can include non-finance roles.
+  v_id:=gen_random_uuid();
+  INSERT INTO public.governance_events(tenant_id,event_type,event_source,title,risk_level,policy_action,payload)
+    VALUES(v_tenant,'erp.invoice_draft.review','api','ERP invoice draft review','medium','require_approval',
+      jsonb_build_object('erp_invoice_draft_id',v_id,'request_id',p_request_id,'requested_by_user_id',v_user))
+    RETURNING id INTO v_event;
+  INSERT INTO public.governance_approvals(tenant_id,event_id,status,requested_action)
+    VALUES(v_tenant,v_event,'pending','erp.invoice_draft.review')
+    RETURNING id INTO v_approval;
+  INSERT INTO public.erp_invoice_drafts(id,tenant_id,project_id,customer_id,request_id,governance_event_id,governance_approval_id,created_by,service_from,service_to,net_cents)
+    VALUES(v_id,v_tenant,p_project_id,v_customer,p_request_id,v_event,v_approval,v_user,v_min,v_max,v_total);
   UPDATE public.erp_time_entries SET reserved_draft_id=v_id WHERE tenant_id=v_tenant AND project_id=p_project_id AND id=ANY(v_ids) AND reserved_draft_id IS NULL;
   INSERT INTO public.erp_invoice_draft_lines(tenant_id,draft_id,time_entry_id,description,minutes,hourly_rate_cents)
     SELECT e.tenant_id,v_id,e.id,e.description,e.minutes,v_rate FROM public.erp_time_entries e WHERE e.tenant_id=v_tenant AND e.reserved_draft_id=v_id AND e.id=ANY(v_ids);
@@ -178,5 +192,76 @@ RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path = pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION public.erp_create_invoice_draft(uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.erp_create_invoice_draft(uuid,uuid) TO authenticated;
+-- Read-only bridge to the existing Governance/Evidence process. It never
+-- changes an approval, releases time, issues an invoice or treats mere
+-- status='approved' as an evidence-backed decision.
+CREATE FUNCTION erp_internal.get_invoice_draft_review(p_draft_id uuid)
+RETURNS TABLE (approval_id uuid, approval_status text, evidence_status text, evidence_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE v_row record; v_total bigint; v_evidence uuid; v_status text;
+BEGIN
+  IF auth.uid() IS NULL OR p_draft_id IS NULL THEN RAISE EXCEPTION 'access denied' USING ERRCODE='42501'; END IF;
+  SELECT d.tenant_id,d.governance_event_id,d.governance_approval_id,a.status,a.resolved_by,a.resolved_at,a.expires_at,a.created_at
+    INTO v_row
+    FROM public.erp_invoice_drafts d
+    JOIN public.governance_approvals a ON a.id=d.governance_approval_id
+      AND a.event_id=d.governance_event_id AND a.tenant_id=d.tenant_id
+      AND a.requested_action='erp.invoice_draft.review'
+    JOIN public.governance_events g ON g.id=d.governance_event_id AND g.tenant_id=d.tenant_id
+      AND g.event_type='erp.invoice_draft.review' AND g.policy_action='require_approval'
+      AND g.payload->>'erp_invoice_draft_id'=d.id::text AND g.payload->>'request_id'=d.request_id::text
+    WHERE d.id=p_draft_id AND public.is_tenant_owner_or_admin(d.tenant_id) IS TRUE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'access denied or approval binding invalid' USING ERRCODE='42501'; END IF;
+  v_status:=v_row.status;
+  IF v_status='pending' AND v_row.expires_at<=clock_timestamp() THEN v_status:='expired'; END IF;
+  IF v_status NOT IN ('approved','rejected') THEN
+    RETURN QUERY SELECT v_row.governance_approval_id,v_status,'not_recorded'::text,NULL::uuid;
+    RETURN;
+  END IF;
+  IF v_row.resolved_by IS NULL OR v_row.resolved_at IS NULL
+      OR v_row.resolved_at<v_row.created_at OR v_row.resolved_at>v_row.expires_at THEN
+    RETURN QUERY SELECT v_row.governance_approval_id,v_status,'invalid_decision'::text,NULL::uuid;
+    RETURN;
+  END IF;
+  SELECT count(*) INTO v_total FROM public.governance_evidence e
+    WHERE e.tenant_id=v_row.tenant_id AND e.event_id=v_row.governance_event_id
+      AND e.evidence_type='approval' AND e.metadata->>'approval_id'=v_row.governance_approval_id::text;
+  IF v_total<>1 THEN
+    RETURN QUERY SELECT v_row.governance_approval_id,v_status,
+      CASE WHEN v_total=0 THEN 'missing' ELSE 'ambiguous' END,NULL::uuid;
+    RETURN;
+  END IF;
+  -- The service-only canonical append path performs JCS hashing; this is a
+  -- structural binding/presence check, not an independent hash verification.
+  SELECT e.id INTO v_evidence FROM public.governance_evidence e
+    WHERE e.tenant_id=v_row.tenant_id AND e.event_id=v_row.governance_event_id
+      AND e.evidence_type='approval' AND e.metadata->>'approval_id'=v_row.governance_approval_id::text
+      AND e.content_hash ~ '^[0-9a-f]{64}$'
+      AND e.metadata->>'source'='governance-approvals'
+      AND e.metadata->>'hash_method'='sha256_hex(utf8(RFC8785_JCS(metadata.snapshot)))'
+      AND e.metadata->>'status'=v_status AND e.metadata->>'resolved_by_user_id'=v_row.resolved_by::text
+      AND (e.metadata->>'resolved_at')::timestamptz=v_row.resolved_at
+      AND e.metadata#>>'{snapshot,source}'='governance-approvals'
+      AND e.metadata#>>'{snapshot,evidence_type}'='approval'
+      AND e.metadata#>>'{snapshot,tenant_id}'=v_row.tenant_id::text
+      AND e.metadata#>>'{snapshot,event_id}'=v_row.governance_event_id::text
+      AND e.metadata#>>'{snapshot,approval_id}'=v_row.governance_approval_id::text
+      AND e.metadata#>>'{snapshot,evidence_id}'=e.id::text
+      AND e.metadata#>>'{snapshot,status}'=v_status
+      AND e.metadata#>>'{snapshot,resolved_by_user_id}'=v_row.resolved_by::text
+      AND (e.metadata#>>'{snapshot,resolved_at}')::timestamptz=v_row.resolved_at
+      AND e.metadata#>>'{snapshot,previous_hash}' IS NOT DISTINCT FROM e.previous_hash;
+  RETURN QUERY SELECT v_row.governance_approval_id,v_status,
+    CASE WHEN v_evidence IS NULL THEN 'mismatch' ELSE 'recorded' END,v_evidence;
+END $$;
+REVOKE ALL ON FUNCTION erp_internal.get_invoice_draft_review(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION erp_internal.get_invoice_draft_review(uuid) TO authenticated;
+CREATE FUNCTION public.erp_get_invoice_draft_review(p_draft_id uuid)
+RETURNS TABLE (approval_id uuid, approval_status text, evidence_status text, evidence_id uuid)
+LANGUAGE sql SECURITY INVOKER SET search_path = pg_catalog AS $$
+  SELECT * FROM erp_internal.get_invoice_draft_review(p_draft_id)
+$$;
+REVOKE ALL ON FUNCTION public.erp_get_invoice_draft_review(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.erp_get_invoice_draft_review(uuid) TO authenticated;
 -- Draft release/cancellation, audit/Evidence, access-contract verification and actual invoice issuance intentionally deferred.
 -- No customer deployment until those requirements and isolated RLS/concurrency tests are satisfied.

@@ -93,6 +93,10 @@ DO $$ DECLARE first_id uuid; retry_id uuid; n bigint; changed integer; BEGIN
  first_id:=public.erp_create_invoice_draft('ee000000-0000-4000-8000-000000000041','ee000000-0000-4000-8000-000000000051');
  retry_id:=public.erp_create_invoice_draft('ee000000-0000-4000-8000-000000000041','ee000000-0000-4000-8000-000000000051');
  IF first_id IS NULL OR first_id IS DISTINCT FROM retry_id THEN RAISE EXCEPTION 'request id not idempotent'; END IF;
+ PERFORM set_config('erp_test.draft_id',first_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM public.erp_get_invoice_draft_review(first_id)
+  WHERE approval_status='pending' AND evidence_status='not_recorded' AND approval_id IS NOT NULL AND evidence_id IS NULL)
+ THEN RAISE EXCEPTION 'draft did not enter the canonical pending approval queue'; END IF;
  IF (SELECT count(*) FROM public.erp_invoice_drafts) <> 1 THEN RAISE EXCEPTION 'incorrect draft count'; END IF;
  SELECT net_cents INTO n FROM public.erp_invoice_drafts WHERE id=first_id;
  IF n IS DISTINCT FROM 22500 THEN RAISE EXCEPTION 'wrong net amount %', n; END IF;
@@ -114,10 +118,18 @@ END $$;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000012","role":"authenticated"}';
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.erp_invoice_drafts) OR EXISTS(SELECT 1 FROM public.erp_invoice_draft_lines) THEN RAISE EXCEPTION 'financial data leaked to editor'; END IF;
+ BEGIN
+  PERFORM 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid);
+  RAISE EXCEPTION 'editor read draft approval binding';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000014","role":"authenticated"}';
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.erp_invoice_drafts) OR EXISTS(SELECT 1 FROM public.erp_invoice_draft_lines) THEN RAISE EXCEPTION 'financial data leaked across tenants'; END IF;
+ BEGIN
+  PERFORM 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid);
+  RAISE EXCEPTION 'foreign owner read A draft approval binding';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 
@@ -228,6 +240,94 @@ BEGIN
  THEN RAISE EXCEPTION 'exact batch cap did not create a complete draft'; END IF;
 END $$;
 RESET ROLE;
+
+-- Existing Governance queue correlation and fail-closed read-only evidence
+-- binding. Synthetic privileged status/evidence writes simulate the existing
+-- server handler; they are not an end-to-end cryptographic/Edge Function test.
+DO $$
+DECLARE v_draft uuid:=current_setting('erp_test.draft_id')::uuid; v_row record;
+BEGIN
+ SELECT d.tenant_id,d.governance_event_id,d.governance_approval_id,a.status,g.payload
+  INTO STRICT v_row
+  FROM public.erp_invoice_drafts d
+  JOIN public.governance_approvals a ON a.id=d.governance_approval_id AND a.tenant_id=d.tenant_id AND a.event_id=d.governance_event_id
+  JOIN public.governance_events g ON g.id=d.governance_event_id AND g.tenant_id=d.tenant_id
+  WHERE d.id=v_draft AND a.requested_action='erp.invoice_draft.review' AND g.event_type='erp.invoice_draft.review';
+ IF v_row.status<>'pending' OR v_row.payload->>'erp_invoice_draft_id' IS DISTINCT FROM v_draft::text
+  OR v_row.payload ? 'net_cents' OR v_row.payload ? 'customer_id'
+  OR (SELECT count(*) FROM public.governance_events WHERE tenant_id=v_row.tenant_id AND event_type='erp.invoice_draft.review')<>1
+  OR (SELECT count(*) FROM public.governance_approvals WHERE event_id=v_row.governance_event_id)<>1
+ THEN RAISE EXCEPTION 'incorrect governance binding, duplicate request or exposed financial details'; END IF;
+ UPDATE public.governance_approvals SET status='approved',
+  resolved_by='ee000000-0000-4000-8000-000000000016',resolved_at=clock_timestamp()
+ WHERE id=v_row.governance_approval_id;
+END $$;
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid)
+  WHERE approval_status='approved' AND evidence_status='missing' AND evidence_id IS NULL)
+ THEN RAISE EXCEPTION 'approval without evidence must not appear evidence-backed'; END IF;
+END $$;
+RESET ROLE;
+
+-- Insert a synthetic canonical-shaped vault row via the existing append RPC.
+-- The service's JCS hash calculation is tested by its own suite; this test
+-- checks ID/status/actor/time binding and rejects duplicate decision evidence.
+DO $$
+DECLARE v_draft uuid:=current_setting('erp_test.draft_id')::uuid; v_row record;
+ v_head text; v_id uuid:=gen_random_uuid(); v_snapshot jsonb; v_hash text;
+BEGIN
+ SELECT d.tenant_id,d.governance_event_id,d.governance_approval_id,a.resolved_by,a.resolved_at
+  INTO STRICT v_row FROM public.erp_invoice_drafts d
+  JOIN public.governance_approvals a ON a.id=d.governance_approval_id
+  WHERE d.id=v_draft;
+ SELECT e.content_hash INTO v_head FROM public.governance_evidence e WHERE e.tenant_id=v_row.tenant_id AND e.content_hash IS NOT NULL
+  ORDER BY e.created_at DESC,e.id DESC LIMIT 1;
+ v_snapshot:=jsonb_build_object('source','governance-approvals','evidence_type','approval','tenant_id',v_row.tenant_id,
+  'event_id',v_row.governance_event_id,'approval_id',v_row.governance_approval_id,
+  'evidence_id',v_id,'status','approved','resolved_by_user_id',v_row.resolved_by,'resolved_at',v_row.resolved_at,'previous_hash',v_head);
+ v_hash:=replace(v_id::text,'-','')||replace(v_id::text,'-',''); -- synthetic-only fixture, not a cryptographic proof
+ IF public.append_governance_evidence(jsonb_build_object('id',v_id,'tenant_id',v_row.tenant_id,
+  'event_id',v_row.governance_event_id,'evidence_type','approval','title','Synthetic ERP approval evidence',
+  'content_hash',v_hash,'previous_hash',v_head,'metadata',jsonb_build_object('approval_id',v_row.governance_approval_id,
+    'status','approved','resolved_by_user_id',v_row.resolved_by,'resolved_at',v_row.resolved_at,'source','governance-approvals',
+    'hash_method','sha256_hex(utf8(RFC8785_JCS(metadata.snapshot)))','snapshot',v_snapshot)),v_head) IS DISTINCT FROM v_id
+ THEN RAISE EXCEPTION 'synthetic canonical evidence append failed'; END IF;
+ PERFORM set_config('erp_test.evidence_id',v_id::text,true);
+END $$;
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid)
+  WHERE approval_status='approved' AND evidence_status='recorded' AND evidence_id=current_setting('erp_test.evidence_id')::uuid)
+ THEN RAISE EXCEPTION 'canonical-shaped evidence did not match approval binding'; END IF;
+END $$;
+RESET ROLE;
+
+-- A second decision row for the same approval makes the binding ambiguous,
+-- not approved/released. This covers the decision conflict fail-closed case.
+DO $$
+DECLARE v_row record; v_head text; v_id uuid:=gen_random_uuid();
+BEGIN
+ SELECT tenant_id,event_id,metadata->>'approval_id' AS approval_id INTO STRICT v_row
+  FROM public.governance_evidence WHERE id=current_setting('erp_test.evidence_id')::uuid;
+ SELECT content_hash INTO v_head FROM public.governance_evidence WHERE tenant_id=v_row.tenant_id AND content_hash IS NOT NULL
+  ORDER BY created_at DESC,id DESC LIMIT 1;
+ IF public.append_governance_evidence(jsonb_build_object('id',v_id,'tenant_id',v_row.tenant_id,
+  'event_id',v_row.event_id,'evidence_type','approval','title','Synthetic conflicting decision',
+  'content_hash',replace(v_id::text,'-','')||replace(v_id::text,'-',''),'previous_hash',v_head,
+  'metadata',jsonb_build_object('approval_id',v_row.approval_id,'status','rejected')),v_head) IS DISTINCT FROM v_id
+ THEN RAISE EXCEPTION 'conflict fixture append failed'; END IF;
+END $$;
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"ee000000-0000-4000-8000-000000000011","role":"authenticated"}';
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid)
+  WHERE approval_status='approved' AND evidence_status='ambiguous' AND evidence_id IS NULL)
+ THEN RAISE EXCEPTION 'conflicting decision evidence was not blocked'; END IF;
+END $$;
+RESET ROLE;
 SET LOCAL ROLE anon;
 SET LOCAL "request.jwt.claims" = '{"role":"anon"}';
 DO $$ BEGIN
@@ -247,6 +347,10 @@ DO $$ BEGIN
  BEGIN
   PERFORM public.erp_create_invoice_draft('ee000000-0000-4000-8000-000000000041','ee000000-0000-4000-8000-000000000051');
   RAISE EXCEPTION 'anon RPC allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM 1 FROM public.erp_get_invoice_draft_review(current_setting('erp_test.draft_id')::uuid);
+  RAISE EXCEPTION 'anon review RPC allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;

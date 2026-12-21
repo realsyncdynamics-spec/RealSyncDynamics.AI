@@ -335,6 +335,8 @@ export async function createDigitalEmployee(input: CreateDigitalEmployeeInput): 
     voice_id: input.voiceId,
     avatar_id: null,
     channels,
+    disclosure_text: disclosure,
+    knowledge_summary: input.knowledgeSummary?.trim() || '',
     kill_switch: false,
   });
 

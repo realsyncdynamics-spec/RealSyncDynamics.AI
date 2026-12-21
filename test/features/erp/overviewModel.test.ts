@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { collectAuthorizedOverview, collectOverview, visibleOverview, OVERVIEW_SOURCES, validIdentity, type OverviewReader } from '../../../src/features/erp/overviewModel.ts';
+import { collectAuthorizedOverview, collectOverview, countDistinctAppProjects, visibleOverview, OVERVIEW_SOURCES, validIdentity, type OverviewReader } from '../../../src/features/erp/overviewModel.ts';
 const tenantA='11111111-1111-4111-8111-111111111111', tenantB='22222222-2222-4222-8222-222222222222', userA='33333333-3333-4333-8333-333333333333', userB='44444444-4444-4444-8444-444444444444';
 function reader(overrides:Partial<OverviewReader>={}):OverviewReader {return {getUserId:async()=>userA,isMember:async()=>true,count:async()=>1,...overrides};}
 test('all verified sources scoped to current tenant; no platform billing or global contacts',async()=>{const seen:string[]=[];const result=await collectOverview(tenantA,userA,async (table,id)=>{assert.equal(id,tenantA);seen.push(table);return 3;});assert.deepEqual(seen,OVERVIEW_SOURCES.map(x=>x.table));assert.equal(result.metrics.length,5);assert.ok(result.metrics.every(m=>m.value===3));assert.ok(!seen.some(x=>/stripe|sales_leads|outreach|revenue/.test(x)));});
@@ -13,3 +13,6 @@ test('no count on missing membership or membership lookup failure',async()=>{let
 test('successful count rechecks identical authenticated user and membership',async()=>{let memberships=0,users=0;const result=await collectAuthorizedOverview(tenantA,reader({getUserId:async()=>{users++;return userA;},isMember:async(t,u)=>{assert.equal(t,tenantA);assert.equal(u,userA);memberships++;return true;},count:async(_t,id)=>{assert.equal(id,tenantA);return 0;}}));assert.equal(result.userId,userA);assert.equal(memberships,2);assert.equal(users,2);});
 test('discard result if session changes while counts are loading',async()=>{let i=0;await assert.rejects(collectAuthorizedOverview(tenantA,reader({getUserId:async()=>++i===1?userA:userB})),/Sitzung/);});
 test('discard result if membership was revoked while counts are loading',async()=>{let i=0;await assert.rejects(collectAuthorizedOverview(tenantA,reader({isMember:async()=>++i===1})),/nicht mehr bestätigt/);});
+
+test('app versions count as distinct projects across pages',async()=>{const rows=Array.from({length:205},(_,i)=>({slug:i===204?'neues-projekt':'ein-projekt'}));const count=await countDistinctAppProjects(async(offset,limit)=>({rows:rows.slice(offset,offset+limit),count:rows.length}));assert.equal(count,2);});
+test('incomplete or changing app counts fail closed',async()=>{await assert.rejects(countDistinctAppProjects(async()=>({rows:[{slug:'a'}],count:2})));await assert.rejects(countDistinctAppProjects(async(offset)=>offset===0?{rows:Array.from({length:200},()=>({slug:'a'})),count:201}:{rows:[{slug:'b'}],count:202}));});

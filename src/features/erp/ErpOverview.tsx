@@ -8,7 +8,7 @@ import './erp-overview.css';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-/** Intentionally unmounted: enable only via the approved workspace route and canonical feature access. */
+/** Existing-platform KPIs within the authorized ERP workspace. */
 export function ErpOverview() {
   const { activeTenantId, tenants, loading: tenantLoading, error: tenantError } = useTenant();
   const tenantValid = Boolean(activeTenantId && tenants.some(t => t.tenantId === activeTenantId));
@@ -88,10 +88,6 @@ export function ErpOverview() {
         </div>
         <p className="erp-overview__time">Stand: {new Date(visible.observedAt).toLocaleString('de-DE')}</p>
       </>}
-      <aside className="erp-overview__notice">
-        <h3>ERP-Kern in Vorbereitung</h3>
-        <p>Kundenstamm, Projekte, Teamkapazität, Zeitbuchungen und Rechnungsentwürfe sind noch nicht freigeschaltet.</p>
-      </aside>
     </section>
   );
 }

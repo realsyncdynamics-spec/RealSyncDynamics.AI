@@ -1,5 +1,5 @@
 import { getSupabase } from '../../lib/supabase';
-import { collectAuthorizedOverview, type Overview } from './overviewModel';
+import { collectAuthorizedOverview, countDistinctAppProjects, type Overview } from './overviewModel';
 
 /** Existing Supabase browser session and live RLS. No service-role key and no write access. */
 export async function loadErpOverview(tenantId: string): Promise<Overview> {
@@ -16,7 +16,15 @@ export async function loadErpOverview(tenantId: string): Promise<Overview> {
       return !error && data?.tenant_id === scopedTenantId;
     },
     async count(table, scopedTenantId) {
-      // Only HEAD + exact count of existing source IDs; never retrieve contact data or messages.
+      if(table==='app_builder_projects'){
+        return countDistinctAppProjects(async(offset,limit)=>{
+          const {data,count,error}=await sb.from('app_builder_projects').select('slug',{count:'exact'})
+            .eq('tenant_id',scopedTenantId).neq('status','archived').order('id',{ascending:true}).range(offset,offset+limit-1);
+          if(error||!data)throw new Error('Quelle nicht verfügbar');
+          return {rows:data,count};
+        });
+      }
+      // Only HEAD + exact count elsewhere; no contact data, messages, or source files.
       const { count, error } = await sb.from(table).select('id', { count: 'exact', head: true })
         .eq('tenant_id', scopedTenantId);
       if (error) throw new Error('Quelle nicht verfügbar');

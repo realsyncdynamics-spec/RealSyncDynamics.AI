@@ -20,19 +20,21 @@ export function ErpWorkspace(){
   const {activeTenantId,tenants,loading,error}=useTenant();
   const [userId,setUserId]=useState<string|null>(null);
   const authGeneration=useRef(0);
+  const authUser=useRef<string|null>(null);
   const [authVersion,setAuthVersion]=useState(0);
   useEffect(()=>{
     let live=true;let subscription:{unsubscribe:()=>void}|undefined;
     try{
       const sb=getSupabase();const initial=authGeneration.current;
-      subscription=sb.auth.onAuthStateChange((_event,session)=>{if(live){authGeneration.current++;setUserId(session?.user.id??null);setAuthVersion(v=>v+1);}}).data.subscription;
-      void sb.auth.getUser().then(({data,error:authError})=>{if(live&&initial===authGeneration.current)setUserId(authError?null:data.user?.id??null);}).catch(()=>{if(live&&initial===authGeneration.current)setUserId(null);});
+      const updateIdentity=(next:string|null)=>{if(authUser.current!==next){authUser.current=next;setUserId(next);setAuthVersion(v=>v+1);}};
+      subscription=sb.auth.onAuthStateChange((_event,session)=>{if(live){authGeneration.current++;updateIdentity(session?.user.id??null);}}).data.subscription;
+      void sb.auth.getUser().then(({data,error:authError})=>{if(live&&initial===authGeneration.current)updateIdentity(authError?null:data.user?.id??null);}).catch(()=>{if(live&&initial===authGeneration.current)updateIdentity(null);});
     }catch{setUserId(null);}
     return()=>{live=false;subscription?.unsubscribe();};
   },[]);
   const role=parseRole(tenants.find(t=>t.tenantId===activeTenantId)?.role);
   if(loading||error||!validErpId(activeTenantId)||!validErpId(userId)||!role){return <section className="erp-workspace"><h1>Agentur-ERP</h1><p role="status">{loading?'Anmeldung und Mandantenkontext werden geprüft.':error?'Mandantenkontext konnte nicht geladen werden.':!validErpId(activeTenantId)?'Bitte wähle einen RealSync-Mandanten aus.':'Anmeldung und gültige Mandantenmitgliedschaft erforderlich.'}</p></section>;}
-  // Remount for every auth/tenant/role change. Old workspace data cannot render in the new scope.
+  // Remount only for an actual user/tenant/role transition, not same-user token refresh.
   return <ErpTenantWorkspace key={`${activeTenantId}:${userId}:${role}:${authVersion}`} scope={{tenantId:activeTenantId,userId,role}}/>;
 }
 function ErpTenantWorkspace({scope}:{scope:ErpScope}){

@@ -45,3 +45,22 @@ export async function collectAuthorizedOverview(tenantId: string, reader: Overvi
   if (await reader.isMember(tenantId, userId) !== true) throw new Error('Mandantenzugriff nicht mehr bestätigt');
   return result;
 }
+
+/** App Builder persists one row per version. Count distinct non-archived project slugs.
+ * Do not present an incomplete page or an oversized result as an exact KPI. */
+export async function countDistinctAppProjects(
+  fetchPage: (offset: number, limit: number) => Promise<{rows: readonly {slug: string}[]; count: number | null}>,
+): Promise<number> {
+  const pageSize=200, maxRows=10000, slugs=new Set<string>();
+  let total:number|null=null;
+  for(let offset=0; ; offset+=pageSize){
+    const {rows,count}=await fetchPage(offset,pageSize);
+    if(count===null||!Number.isSafeInteger(count)||count<0||count>maxRows||
+       (total!==null&&total!==count)||rows.length!==Math.min(pageSize,count-offset)){
+      throw new Error('App-Projektzahl nicht vollständig bestätigt');
+    }
+    total=count;
+    for(const row of rows){if(typeof row.slug!=='string'||!row.slug)throw new Error('Ungültiger Projektbezeichner');slugs.add(row.slug);}
+    if(offset+rows.length>=total)return slugs.size;
+  }
+}

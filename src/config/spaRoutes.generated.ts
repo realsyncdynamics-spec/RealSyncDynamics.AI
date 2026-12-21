@@ -157,6 +157,7 @@ export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/app/mappings",
   "/app/marketplace",
   "/app/mein-geschaeft",
+  "/app/mitarbeiter",
   "/app/modules",
   "/app/monitoring",
   "/app/monitoring/dashboard",

@@ -297,6 +297,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Governance-Bots über alle Kanäle',
   },
   {
+    id: 'digital-employees',
+    label: 'Mitarbeiter',
+    icon: 'Users',
+    route: '/app/mitarbeiter',
+    status: 'beta',
+    gate: { kind: 'module', module: 'ai_bots' },
+    description: 'Digitale Mitarbeiter: Kanäle, Stimme, Avatar & Governance',
+  },
+  {
     id: 'automations',
     label: 'Automationen',
     icon: 'Zap',

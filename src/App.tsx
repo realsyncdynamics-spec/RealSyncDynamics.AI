@@ -369,6 +369,7 @@ const RemediationPlanDetailView = lazy(() => import('./features/governance/remed
 const OperationsDashboardView   = lazy(() => import('./features/operations/OperationsDashboardView').then((m) => ({ default: m.OperationsDashboardView })));
 const OperationsItemsView       = lazy(() => import('./features/operations/InventoryItemsView').then((m) => ({ default: m.InventoryItemsView })));
 const BotsView                  = lazy(() => import('./features/bots/BotsView').then((m) => ({ default: m.BotsView })));
+const DigitalEmployeesView      = lazy(() => import('./features/bots/DigitalEmployeesView').then((m) => ({ default: m.DigitalEmployeesView })));
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
 const SiteInboxView             = lazy(() => import('./features/site-inbox/SiteInboxView').then((m) => ({ default: m.SiteInboxView })));
@@ -967,6 +968,7 @@ function RoutesWithTracking() {
       {/* Claim: AppGate + View-eigener Resume nach /welcome?next=. */}
       <Route path="/app/siteos/claim" element={<AppGate><GovernanceBrowserShell><SiteOsClaimView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/mitarbeiter" element={<AppGate><GovernanceBrowserShell><DigitalEmployeesView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
       {/* P1-01: Anfragen-Inbox für SYNC Pages (preview). */}

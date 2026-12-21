@@ -10,7 +10,7 @@ REVOKE ALL ON TABLE public.erp_customers,public.erp_team_members,public.erp_team
 -- Table-level REVOKE does not remove independent column grants. Remove every
 -- existing column privilege on the seven ERP tables, including future columns,
 -- without dropping tables, rows or constraints.
-DO $
+DO $$
 DECLARE t text; cols text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['erp_customers','erp_team_members','erp_team_costs','erp_projects',
@@ -21,5 +21,5 @@ BEGIN
       WHERE attrelid=format('public.%I',t)::regclass AND attnum>0 AND NOT attisdropped;
     EXECUTE format('REVOKE ALL PRIVILEGES (%s) ON TABLE public.%I FROM PUBLIC, anon, authenticated',cols,t);
   END LOOP;
-END $;
+END $$;
 COMMIT;

@@ -104,21 +104,21 @@ CREATE OR REPLACE FUNCTION public.is_tenant_owner_or_admin(p_tenant_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
     SELECT EXISTS (SELECT 1 FROM public.memberships m
       WHERE m.tenant_id = p_tenant_id AND m.user_id = auth.uid()
         AND m.role IN ('owner', 'admin'));
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.is_tenant_writer(p_tenant_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
     SELECT EXISTS (SELECT 1 FROM public.memberships m
       WHERE m.tenant_id = p_tenant_id AND m.user_id = auth.uid()
         AND m.role IN ('owner', 'admin', 'dpo', 'editor'));
-$;
+$$;
 
 -- gen_random_uuid in default search_path (some migrations call it unqualified)
 CREATE OR REPLACE FUNCTION public.gen_random_uuid()

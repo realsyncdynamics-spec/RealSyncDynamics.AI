@@ -8,6 +8,24 @@
 //
 // Herkunft: Muster aus `backup/m9-inbox-pre-split-20261103`
 // (inbox-form-submit/logic.ts), ohne Bot-Kopplung.
+//
+// Preisrechner (MA-01): Ein `price-calculator`-Block ist ein Formular wie
+// `contact-form`. Zusätzlich wählt der Besucher Leistung (Index) und Menge;
+// den Richtpreis berechnet der Server aus den Preisspannen des
+// VERÖFFENTLICHTEN Blueprints neu (`estimatePrice`, siteos-core). Ein
+// Richtpreis aus dem Request wird nie gelesen. Gespeichert wird die Anfrage
+// als `contact-form` (CHECK in `site_inquiries.form_kind`) mit den Angaben
+// `leistung`, `menge`, `richtpreis` in `extra_fields` — gleiche Tabelle,
+// gleiche RLS, gleiche Löschfrist (`delete_after`, Standard 180 Tage).
+
+import {
+  PRICE_ESTIMATE_NOTICE,
+  PRICE_FIELD_QUANTITY,
+  PRICE_FIELD_SERVICE,
+  estimatePrice,
+  formatPriceRange,
+  formatQuantity,
+} from '../../../packages/siteos-core/src/blueprint/price-calculator.ts';
 
 export const BODY_MAX_BYTES = 16 * 1024;
 export const SITE_REF_RE = /^[A-Za-z0-9_-]{24}$/;
@@ -41,6 +59,10 @@ export const RESERVED_FIELD_NAMES: readonly string[] = Object.freeze([
   'website_project_id',
   'project_id',
   'binding_id',
+  // Preisrechner: Auswahl und serverseitig berechneter Richtpreis.
+  PRICE_FIELD_SERVICE,
+  PRICE_FIELD_QUANTITY,
+  'richtpreis',
 ]);
 
 export function isReservedFieldName(name: string): boolean {
@@ -58,7 +80,15 @@ export const LIMITS = {
   extraCount: 10,
 } as const;
 
-export type FormKind = 'contact-form' | 'booking';
+export type FormKind = 'contact-form' | 'booking' | 'price-calculator';
+
+/** Wert von `site_inquiries.form_kind` (CHECK: nur diese beiden). */
+export type StoredFormKind = 'contact-form' | 'booking';
+
+/** Preisrechner-Anfragen werden als `contact-form` gespeichert (keine Migration). */
+export function storedFormKind(kind: FormKind): StoredFormKind {
+  return kind === 'booking' ? 'booking' : 'contact-form';
+}
 
 /** Serverseitige Beschreibung eines veröffentlichten Formulars. */
 export interface FormSpec {
@@ -67,6 +97,8 @@ export interface FormSpec {
   fields: string[];
   /** Nicht-leerer Einwilligungstext im Blueprint ⇒ Einwilligung Pflicht. */
   consentText: string | null;
+  /** Nur `price-calculator`: gepflegte Leistungen aus dem veröffentlichten Blueprint. */
+  priceItems?: unknown[];
 }
 
 // Minimaler Strukturtyp — vermeidet die Kopplung an siteos-core.
@@ -76,7 +108,8 @@ interface BlueprintLike {
 
 /**
  * Sucht das Formular `formRef` im veröffentlichten Blueprint. Nur Blöcke der
- * Art `contact-form`/`booking` zählen. Unbekannt → null (fail-closed).
+ * Art `contact-form`/`booking`/`price-calculator` zählen. Unbekannt → null
+ * (fail-closed).
  */
 export function formSpecFromBlueprint(blueprint: unknown, formRef: string): FormSpec | null {
   if (!FORM_REF_RE.test(formRef)) return null;
@@ -86,14 +119,18 @@ export function formSpecFromBlueprint(blueprint: unknown, formRef: string): Form
     if (!page || !Array.isArray(page.blocks)) continue;
     for (const block of page.blocks) {
       if (!block || block.id !== formRef) continue;
-      if (block.kind !== 'contact-form' && block.kind !== 'booking') return null;
-      const content = (block.content ?? {}) as { fields?: unknown; consentText?: unknown };
+      if (block.kind !== 'contact-form' && block.kind !== 'booking' && block.kind !== 'price-calculator') return null;
+      const content = (block.content ?? {}) as { fields?: unknown; consentText?: unknown; items?: unknown };
       const fields = Array.isArray(content.fields)
         ? content.fields.filter((f): f is string => typeof f === 'string' && FIELD_NAME_RE.test(f) && !isReservedFieldName(f))
         : [];
       const consentText = typeof content.consentText === 'string' && content.consentText.trim()
         ? content.consentText.trim().slice(0, 2000)
         : null;
+      if (block.kind === 'price-calculator') {
+        const priceItems = Array.isArray(content.items) ? content.items : [];
+        return { formRef, kind: block.kind, fields, consentText, priceItems };
+      }
       return { formRef, kind: block.kind, fields, consentText };
     }
   }
@@ -248,6 +285,15 @@ export function validateFields(spec: FormSpec, raw: RawSubmission): FieldsResult
         out.extra_fields[field] = value;
         extraCount += 1;
     }
+  }
+
+  if (spec.kind === 'price-calculator') {
+    // Richtpreis ausschließlich aus dem veröffentlichten Blueprint.
+    const estimate = estimatePrice(spec.priceItems ?? [], raw[PRICE_FIELD_SERVICE], raw[PRICE_FIELD_QUANTITY]);
+    if (!estimate) return { ok: false, code: 'VALIDATION', message: 'invalid price selection' };
+    out.extra_fields[PRICE_FIELD_SERVICE] = estimate.item.label;
+    out.extra_fields[PRICE_FIELD_QUANTITY] = `${formatQuantity(estimate.quantityHundredths)} ${estimate.item.unit}`;
+    out.extra_fields.richtpreis = `${formatPriceRange(estimate.minCents, estimate.maxCents)} (${PRICE_ESTIMATE_NOTICE.toLowerCase()})`;
   }
 
   if (spec.consentText) {

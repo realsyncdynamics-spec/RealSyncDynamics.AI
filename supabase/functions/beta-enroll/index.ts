@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
   try {
     const { data: current, error: readErr } = await supabase
       .from('subscriptions')
-      .select('id, status, plan_key, source, stripe_subscription_id, trial_end, trial_ends_at')
+      .select('id, status, plan_key, source, stripe_subscription_id, trial_end, trial_ends_at, current_period_end, canceled_at, updated_at')
       .eq('tenant_id', tenantId)
       .maybeSingle();
     if (readErr) throw readErr;
@@ -121,6 +121,42 @@ Deno.serve(async (req) => {
     if (decision.kind === 'skip') {
       // Kein Fehler für den Client: ein zahlender Mandant behält sein Abo.
       return jsonResponse({ ok: true, enrolled: false, reason: decision.reason });
+    }
+    // Nie in den Schreibpfad für Abos fallen. Der Auflöser prüft bei jedem
+    // Zugriff erneut, ob derselbe gekündigte Vertrag noch vorliegt.
+    if (decision.kind === 'overlay') {
+      if (!current?.id || !current.updated_at) throw new Error('Missing subscription version');
+      const { data: inserted, error } = await supabase.from('beta_enrollments').upsert({
+        tenant_id: tenantId, enrolled_by: user.id, source,
+        plan_key: BETA_PLAN_KEY, ends_at: BETA_ENDS_AT,
+        previous_plan_key: current.plan_key, previous_status: current.status,
+        overlay_subscription_id: current.id, overlay_version: current.updated_at,
+      }, { onConflict: 'tenant_id', ignoreDuplicates: true }).select('tenant_id');
+      if (error) throw error;
+
+      // Auch bei Wiederholung und konkurrierendem Webhook keine Erfolgsmeldung
+      // ohne wirksame Berechtigung. Der Nachweis bleibt unverändert erhalten.
+      const { data: rights, error: rightsError } = await supabase
+        .rpc('tenant_entitlements', { p_tenant_id: tenantId });
+      if (rightsError) throw rightsError;
+      const enabled = (key: string) => Array.isArray(rights)
+        && rights.some(row => row.key === key && row.value === 1);
+      if (!enabled('beta.voice_preview') || !enabled('siteos.builder') || !enabled('bots.enabled')) {
+        return jsonError(409, 'BETA_CONFLICT', 'Beta-Rechte nicht bestätigt. Bitte Vertragsstatus prüfen.');
+      }
+      if (inserted?.length) {
+        const { error: auditErr } = await supabase.from('trial_audit_logs').insert({
+          tenant_id: tenantId, user_id: user.id, resource_type: 'subscription',
+          action: 'BETA_ENROLL', source: BETA_SOURCE,
+          old_values: { status: current.status, plan_key: current.plan_key },
+          new_values: { overlay: true, plan_key: BETA_PLAN_KEY, ends_at: BETA_ENDS_AT },
+        });
+        if (auditErr) console.warn('Beta audit failed', auditErr.code);
+      }
+      return jsonResponse({
+        ok: true, enrolled: true, alreadyEnrolled: !inserted?.length,
+        planKey: BETA_PLAN_KEY, endsAt: BETA_ENDS_AT, overlay: true,
+      });
     }
     if (decision.kind === 'already') {
       return jsonResponse({
@@ -147,20 +183,26 @@ Deno.serve(async (req) => {
     }, { onConflict: 'tenant_id', ignoreDuplicates: true });
     if (enrollErr) throw enrollErr;
 
-    const { data: sub, error: upsertErr } = await supabase
-      .from('subscriptions')
-      .upsert({
-        tenant_id: tenantId,
-        plan_key: BETA_PLAN_KEY,
-        status: 'trialing',
-        billing_interval: 'month',
-        trial_start: nowIso,
-        trial_end: BETA_ENDS_AT,
-        trial_ends_at: BETA_ENDS_AT,
-        current_period_end: BETA_ENDS_AT,
-        source: BETA_SOURCE,
-        updated_at: nowIso,
-      }, { onConflict: 'tenant_id' })
+    const trial = {
+      tenant_id: tenantId,
+      plan_key: BETA_PLAN_KEY,
+      status: 'trialing',
+      billing_interval: 'month',
+      trial_start: nowIso,
+      trial_end: BETA_ENDS_AT,
+      trial_ends_at: BETA_ENDS_AT,
+      current_period_end: BETA_ENDS_AT,
+      source: BETA_SOURCE,
+      updated_at: nowIso,
+    };
+    // Kein blindes Upsert nach dem Lesen: ein inzwischen angelegtes oder
+    // geändertes Abo darf durch die Anmeldung nicht ersetzt werden.
+    if (current && !current.updated_at) throw new Error('Missing subscription version');
+    const write = current
+      ? supabase.from('subscriptions').update(trial).eq('tenant_id', tenantId)
+        .eq('id', current.id).eq('updated_at', current.updated_at).is('stripe_subscription_id', null)
+      : supabase.from('subscriptions').insert(trial);
+    const { data: sub, error: upsertErr } = await write
       .select('id, plan_key, status, trial_end')
       .single();
     if (upsertErr) throw upsertErr;

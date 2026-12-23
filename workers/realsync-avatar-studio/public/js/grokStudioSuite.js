@@ -97,8 +97,15 @@ export class RealSyncGrokSuite {
 
     // Listen for navigation & avatar greeting clicks inside sandboxed SiteOS website preview
     window.addEventListener('message', (ev) => {
-      if (!this.visible || this.activeModule !== 'website' || !ev.data) return;
-      if (ev.data.type === 'siteos-nav' && ev.data.path) {
+      const iframe = document.getElementById('siteos-sandbox-iframe');
+      if (!iframe || ev.source !== iframe.contentWindow) return;
+      if (ev.origin !== window.location.origin && ev.origin !== 'null') return;
+      if (!this.visible || this.activeModule !== 'website' || !ev.data || typeof ev.data !== 'object') return;
+      if (ev.data.type === 'siteos-nav' && typeof ev.data.path === 'string') {
+        const knownPaths = Array.isArray(this.siteResult?.pages)
+          ? this.siteResult.pages.map((p) => p.path)
+          : [];
+        if (knownPaths.length > 0 && !knownPaths.includes(ev.data.path)) return;
         this.activeSitePagePath = ev.data.path;
         this.siteViewPane = 'preview';
         this.render();

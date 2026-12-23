@@ -314,5 +314,9 @@ describe('Phase P0 · Avatar Studio Edge Worker & Studio-Anmeldepfad', () => {
     for (const bundle of [indexHtml, stateJs, appJs, spaceHubJs]) {
       expect(bundle).not.toMatch(/service_role|sb_secret_|sk-proj-/i);
     }
+
+    const grokSuiteJs = readFileSync(join(WORKER_PUBLIC, 'js/grokStudioSuite.js'), 'utf8');
+    expect(grokSuiteJs).toContain('ev.source !== iframe.contentWindow');
+    expect(grokSuiteJs).toContain("ev.origin !== window.location.origin && ev.origin !== 'null'");
   });
 });

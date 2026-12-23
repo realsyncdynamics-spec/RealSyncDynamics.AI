@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealSync Dynamics AI — Digitaler Avatar Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css?v=3.7" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- =======================================================================
+       OBEN: Logo, Modus-Wahl, Projektname, Speicherstatus & Speichern/Exportieren
+       ======================================================================= -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-logo" title="RealSync Dynamics AI">
+        <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <linearGradient id="rsLogoG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1E5AFF" />
+              <stop offset="1" stop-color="#00B8D4" />
+            </linearGradient>
+          </defs>
+          <path d="M16 2 28 9v14L16 30 4 23V9Z" fill="url(#rsLogoG)" />
+          <path
+            d="M11 21l2.2-10h5.2c2.2 0 3.3 1.2 2.9 3-.3 1.4-1.3 2.3-2.7 2.6L21 21h-2.6l-2.1-4.1h-2.1L13.3 21H11zm3.7-6h2.4c.9 0 1.5-.4 1.6-1.1.2-.7-.3-1.1-1.2-1.1h-2.3L14.7 15z"
+            fill="#fff"
+          />
+        </svg>
+        <span>RealSync <span class="brand-dyn">Dynamics </span><span class="accent">AI</span></span>
+      </div>
+
+      <div class="app-mode-pills" role="tablist" aria-label="Arbeitsbereich">
+        <button class="mode-pill active" data-app-mode="avatar" title="Deinen Foto- oder 3D-Avatar Schritt für Schritt einrichten">Avatar Studio</button>
+        <button class="mode-pill" data-app-mode="video" title="Mehrere Szenen mit Zeitleiste, Musik und Untertiteln schneiden">Video</button>
+        <button class="mode-pill" data-app-mode="live" title="Sprechenden digitalen Mitarbeiter für deine Webseite testen &amp; einbetten">Live-Avatar</button>
+        <button class="mode-pill" data-app-mode="grok" title="Komplette Webseiten, Werbe-Clips, Kampagnenbilder und eigenen Stimmklon erstellen">🌀 Web &amp; Medien</button>
+        <button class="mode-pill" data-app-mode="space" title="Team-Aufgaben, verbundene KI-Assistenten, Code und Freigaben verwalten">⚡ Team &amp; KI</button>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <input
+        id="project-name-input"
+        class="project-name-input"
+        type="text"
+        value="Mein RealSync Avatar-Projekt"
+        aria-label="Projektname bearbeiten"
+        title="Klicken, um Projektnamen zu ändern"
+      />
+      <div id="save-status-badge" class="save-badge" title="Speicherstatus">
+        <span id="save-dot" class="save-dot"></span>
+        <span id="save-status-text" class="save-txt">Bereit</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-undo" class="btn btn-sm btn-icon" disabled title="Rückgängig (Strg+Z)">↩</button>
+      <button id="btn-redo" class="btn btn-sm btn-icon" disabled title="Wiederholen (Strg+Y)">↪</button>
+      <button id="btn-save-project" class="btn btn-sm" title="Projekt dauerhaft speichern">💾 <span class="hide-md">Speichern</span></button>
+      <button id="btn-open-export" class="btn btn-sm btn-export-cta" title="Video, Bild oder Website-Avatar exportieren">⬇ Exportieren</button>
+      <button id="btn-open-dashboard" class="btn btn-sm btn-icon" title="Kunden-Dashboard &amp; gespeicherte Projekte">📊</button>
+      <button id="btn-theme-toggle" class="btn btn-sm btn-icon" title="Darstellung Hell / Dunkel wechseln">🌙</button>
+      <select id="tenant-select" class="tenant-pill" style="display: none" aria-label="Verifizierten Mandanten auswählen" title="Verifizierter RealSync-Mandant"></select>
+      <button id="btn-auth-account" class="btn btn-sm" title="RealSync-Konto &amp; Mandanten-Sitzung verwalten">🔐 Anmelden</button>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       HAUPTBEREICH: Klare 4-Schritte-Navigation + Ruhiges Menü + Große Bühne
+       ======================================================================= -->
+  <div id="app-body" class="app-body">
+    <!-- LINKE HAUPTNAVIGATION: 4 KLARE LOGISCHE SCHRITTE ("Starte hier"-Pfad) -->
+    <nav class="tool-rail" aria-label="4-Schritte-Navigation">
+      <button class="rail-item active" data-step="1" data-tool="avatar" title="Schritt 1: Eigenes Foto hochladen oder Avatar-Vorlage &amp; Kleidung wählen">
+        <span class="step-num">1</span>
+        <span class="lbl">Avatar</span>
+      </button>
+      <button class="rail-item" data-step="2" data-tool="voice" title="Schritt 2: Sprechtext eingeben, menschliche Stimme wählen oder Branchen-Vorlage laden">
+        <span class="step-num">2</span>
+        <span class="lbl">Text &amp; Stimme</span>
+      </button>
+      <button class="rail-item" data-step="3" data-tool="background" title="Schritt 3: Videoformat, Hintergrund, Gesichtsausdruck und Kamerawinkel festlegen">
+        <span class="step-num">3</span>
+        <span class="lbl">Szene &amp; Optik</span>
+      </button>
+      <button class="rail-item" data-step="4" data-tool="export" title="Schritt 4: Fertiges Video/Bild herunterladen oder Live-Avatar auf deiner Webseite einbinden">
+        <span class="step-num">4</span>
+        <span class="lbl">Prüfen &amp; Export</span>
+      </button>
+
+      <div class="rail-spacer"></div>
+
+      <button class="rail-item rail-util" data-step="media" data-tool="media" title="Alle hochgeladenen Fotos, Audiodateien, Videos und Texte verwalten">
+        <span class="ico">📚</span>
+        <span class="lbl">Medien</span>
+      </button>
+      <button class="rail-item rail-util" data-step="settings" data-tool="settings" title="Design-Ansicht, Bild- &amp; Stimmrechte sowie Datenschutz verwalten">
+        <span class="ico">⚙️</span>
+        <span class="lbl">Konto</span>
+      </button>
+    </nav>
+
+    <!-- KONTEXTBEZOGENES SCHRITT-MENÜ NEBEN DER LEISTE -->
+    <aside id="context-drawer" class="context-drawer">
+      <div class="drawer-header">
+        <span id="drawer-title" class="drawer-title">1. Avatar auswählen</span>
+        <button id="btn-collapse-drawer" class="btn btn-sm btn-icon" title="Seitenleiste einklappen">◀</button>
+      </div>
+
+      <!-- Ruhige Untertabs pro Schritt (Hauptfunktionen vorn, Feinabstimmung getrennt) -->
+      <div id="drawer-subtabs" class="drawer-subtabs"></div>
+
+      <div class="drawer-body">
+        <input
+          id="global-file-input"
+          type="file"
+          multiple
+          accept=".jpg,.jpeg,.png,.webp,.avif,.mp4,.mov,.webm,.mp3,.wav,.m4a,.ogg,.glb,.gltf,.vrm,.fbx,.txt,.pdf,.docx"
+          hidden
+        />
+
+        <!-- =================================================================
+             SCHRITT 1 — AVATAR (Untertab A: Foto & Modell | B: Kleidung | C: Bild-Feinabstimmung)
+             ================================================================= -->
+        <div id="pane-avatar" class="drawer-pane active">
+          <!-- EIN EINZIGER KLARER KLICKBARER UPLOAD-BEREICH (ohne doppelte Buttons & ohne Format-Wüste) -->
+          <div id="drawer-dropzone" class="dropzone-box" role="button" tabindex="0" aria-label="Datei auswählen oder hierher ziehen">
+            <div class="dropzone-icon">📤</div>
+            <strong>Eigenes Foto oder Datei hierher ziehen</strong>
+            <div class="dropzone-sub">
+              <span>Foto, Video, Audio oder Textdatei</span>
+              <span
+                class="info-tip"
+                title="Unterstützte Formate: Bilder (JPG, PNG, WEBP, AVIF) • Video (MP4, MOV, WEBM) • Audio (MP3, WAV, M4A, OGG) • 3D-Modelle (GLB, GLTF, VRM) • Texte (TXT, DOCX, PDF)"
+              >ⓘ</span>
+            </div>
+          </div>
+          <p class="paste-subtle-hint">Tipp: Ein kopiertes Bild kannst du auch direkt mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen.</p>
+
+          <!-- Echter Upload-Fortschritt (nur während des Ladens sichtbar) -->
+          <div id="upload-progress-box" class="section-box" style="display: none">
+            <div class="section-title">
+              <span id="upload-progress-label">Wird geladen…</span>
+              <span id="upload-progress-pct" class="field-val">0%</span>
+            </div>
+            <div style="height: 6px; background: var(--bg-surface); border-radius: 999px; overflow: hidden">
+              <div id="upload-progress-bar" style="height: 100%; width: 0%; background: var(--blue)"></div>
+            </div>
+            <div class="grid-2">
+              <button id="btn-cancel-upload" class="btn btn-sm btn-danger">Abbrechen</button>
+              <button id="btn-retry-upload" class="btn btn-sm" style="display: none">Erneut versuchen</button>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>Start-Avatar &amp; Darstellungsart</span>
+              <span
+                class="info-tip"
+                title="Ein einzelnes Foto wird ehrlich als lebendiger Foto-Avatar mit Tiefenbewegung und Sprache animiert – für echte 360°-Drehung steht der 3D-Avatar oder eigener GLB-Import bereit."
+              >ⓘ</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label">Vorlage auswählen</span>
+              <select id="sel-builtin-avatar" class="select-input">
+                <option value="founder-rigged">Dominik · Studio Foto-Avatar (Klar)</option>
+                <option value="founder-hero">Dominik · Executive Büro</option>
+                <option value="founder-photo">Dominik · Original-Porträt</option>
+              </select>
+            </div>
+
+            <div class="grid-2" style="margin-top: 4px">
+              <button class="choice-card active" data-rep-mode="2.5d-relief" title="Empfohlen für Fotos: Natürliche Kopfneigung, Lidschlag und Lippenbewegung beim Sprechen">
+                ✨ <span><strong>Foto-Avatar</strong><br /><small>Lebendig &amp; natürlich</small></span>
+              </button>
+              <button class="choice-card" data-rep-mode="3d-model" title="Vollständige 3D-Figur: Frei drehbar mit anpassbarer Kleidung und Kamerafahrt">
+                🧊 <span><strong>3D-Avatar</strong><br /><small>Rundum drehbar</small></span>
+              </button>
+              <button class="choice-card" data-rep-mode="2d-animated" title="Dezente Lippen- und Augenbewegung ohne seitliche Kopfneigung">
+                🗣️ <span><strong>Sprechendes Foto</strong><br /><small>Ruhig &amp; dezent</small></span>
+              </button>
+              <button class="choice-card" data-rep-mode="static-photo" title="Unbewegtes Porträt – ideal für Visitenkarten, Vorschaubilder oder Grafiken">
+                🖼️ <span><strong>Standbild</strong><br /><small>Unbewegtes Bild</small></span>
+              </button>
+            </div>
+            <button
+              class="btn btn-sm"
+              data-open-pane="face"
+              style="margin-top: 6px; width: 100%; justify-content: center"
+              title="Augengröße verkleinern, Blick schärfen und förmlichen Business-Ausdruck feinabstimmen"
+            >
+              👁️ Gesicht, kleinere Augen &amp; Förmlichkeit anpassen →
+            </button>
+          </div>
+
+          <details class="fine-accordion">
+            <summary title="Direktfoto über deine Webcam aufnehmen oder eine eigene 3D-Figur laden">Mit Kamera aufnehmen, 3D-Figur &amp; letzte Dateien</summary>
+            <div class="fine-body">
+              <div class="grid-2">
+                <button id="btn-capture-webcam-photo" class="btn btn-sm" title="Ein einzelnes Porträtfoto mit deiner Kamera aufnehmen">📸 Kamera-Foto</button>
+                <button id="btn-capture-webcam-video" class="btn btn-sm" title="Einen kurzen Videoclip mit deiner Kamera aufnehmen">🎥 Kamera-Video</button>
+                <button id="btn-capture-mic-quick" class="btn btn-sm" title="Eigene Stimme direkt über dein Mikrofon einsprechen">🎙️ Mikrofon</button>
+                <button id="btn-wiz-import-3d" class="btn btn-sm" title="Eigene 3D-Figur im Format GLB, GLTF oder VRM öffnen">🧊 3D-Figur laden</button>
+              </div>
+              <div class="field-row" style="margin-top: 4px">
+                <span class="field-label">Avatar-Name im Dashboard</span>
+                <div style="display: flex; gap: 6px">
+                  <input id="inp-avatar-name" class="text-input" type="text" value="Founder Avatar (RealSync)" />
+                  <button id="btn-save-avatar-dashboard" class="btn btn-sm" title="Als Vorlage speichern">💾</button>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px">
+                <span class="hint-text">Zuletzt hochgeladen</span>
+                <button id="btn-goto-media" class="btn btn-sm">Alle Medien →</button>
+              </div>
+              <div id="recent-uploads-list" style="display: flex; flex-direction: column; gap: 6px">
+                <p class="hint-text">Noch keine eigenen Dateien hochgeladen.</p>
+              </div>
+            </div>
+          </details>
+
+          <button class="btn btn-primary step-next-btn" data-goto-step="2">
+            Weiter zu 2. Text &amp; Stimme →
+          </button>
+        </div>
+
+        <!-- SCHRITT 1 · UNTERTAB: GESICHT, AUGEN & FÖRMLICHKEIT -->
+        <div id="pane-face" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">
+              <span>Ausdruck &amp; Augen-Stil</span>
+              <span
+                class="info-tip"
+                title="Passt Augengröße, Lidschatten, Brauenhöhe, Kieferform und Ruhehaltung des Mundes verzerrungsfrei in Echtzeit an – beim Sprechen bleibt die Lippenbewegung voll erhalten."
+              >ⓘ</span>
+            </div>
+            <div id="face-presets-grid" class="grid-2"></div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>Augen (Kleiner &amp; fokussierter)</span>
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Augengröße</span>
+                <span id="val-face-eye-size" class="field-val">-26%</span>
+              </div>
+              <input
+                id="sl-face-eye-size"
+                type="range"
+                min="-45"
+                max="20"
+                value="-26"
+                title="Verkleinert zu große, stilisierte Augen auf realistische, natürliche Proportionen"
+              />
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Blick-Fokus &amp; Augenlider</span>
+                <span id="val-face-eye-focus" class="field-val">24%</span>
+              </div>
+              <input
+                id="sl-face-eye-focus"
+                type="range"
+                min="0"
+                max="100"
+                value="24"
+                title="Senkt das Oberlid leicht ab und schattiert den oberen Augenrand für einen ruhigen, wachen Blick ohne aufgerissene Augen"
+              />
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Augenabstand</span>
+                <span id="val-face-eye-spacing" class="field-val">-4%</span>
+              </div>
+              <input
+                id="sl-face-eye-spacing"
+                type="range"
+                min="-25"
+                max="25"
+                value="-4"
+                title="Feinabstimmung des horizontalen Augenabstands"
+              />
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>Förmlichkeit &amp; Gesichtsform</span>
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Förmlicher, ruhiger Ausdruck</span>
+                <span id="val-face-formal" class="field-val">74%</span>
+              </div>
+              <input
+                id="sl-face-formal"
+                type="range"
+                min="0"
+                max="100"
+                value="74"
+                title="Beruhigt ein breites Dauerlächeln im Ruhezustand zu einem souveränen Business-Ausdruck (öffnet sich beim Sprechen natürlich)"
+              />
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Seriöse Brauen-Position</span>
+                <span id="val-face-brow" class="field-val">32%</span>
+              </div>
+              <input
+                id="sl-face-brow"
+                type="range"
+                min="-25"
+                max="60"
+                value="32"
+                title="Senkt hochgezogene Augenbrauen auf eine souveräne, seriöse Ruhelinie ab"
+              />
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Markante Kiefer- &amp; Wangenform</span>
+                <span id="val-face-jaw" class="field-val">22%</span>
+              </div>
+              <input
+                id="sl-face-jaw"
+                type="range"
+                min="-25"
+                max="45"
+                value="22"
+                title="Verschlankt Wangen und Kieferlinie dezent für eine markante Executive-Kontur"
+              />
+            </div>
+            <button
+              id="btn-reset-face-formal"
+              class="btn btn-sm"
+              style="margin-top: 4px"
+              title="Empfohlene Business-Einstellung mit kleineren Augen und souveränem Ausdruck wiederherstellen"
+            >
+              ↺ Empfohlenen Business-Standard laden
+            </button>
+          </div>
+
+          <button class="btn btn-primary step-next-btn" data-goto-step="2">
+            Weiter zu 2. Text &amp; Stimme →
+          </button>
+        </div>
+
+        <!-- SCHRITT 1 · UNTERTAB B: KLEIDUNG & STYLING -->
+        <div id="pane-styling" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Brille &amp; Firmenlogo</div>
+            <div class="grid-2">
+              <button class="btn btn-sm active" data-glasses="dark">🕶️ Sonnenbrille</button>
+              <button class="btn btn-sm" data-glasses="tint">🕶️ Leicht getönt</button>
+              <button class="btn btn-sm" data-glasses="clear-glasses">👓 Business-Brille</button>
+              <button class="btn btn-sm" data-glasses="off">👁️ Ohne Brille</button>
+            </div>
+            <div class="grid-2" style="margin-top: 4px">
+              <button id="btn-toggle-brand-logo" class="btn btn-sm" title="Blendet sofort ein verschiebbares Marken-Logo oben rechts im Bild ein oder aus">🏷️ Logo einblenden</button>
+              <button id="btn-upload-company-logo" class="btn btn-sm" title="Eigene Logo-Grafik (PNG, JPG, WEBP) vom Computer hochladen">📤 Eigenes Logo</button>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>Kleidungsfarbe auf Foto (Foto-Avatar)</span>
+              <span
+                class="info-tip"
+                title="Färbt Sakko oder Kleidung auf deinem Foto lokal um – Reversfalten, weißes Hemd und Hautton bleiben natürlich erhalten."
+              >ⓘ</span>
+            </div>
+            <div id="photo-suit-presets-grid" class="grid-2"></div>
+            <div class="grid-2" style="margin-top: 4px; align-items: end">
+              <label class="field-row">
+                <span class="field-label">Wunschfarbe (Foto)</span>
+                <input id="inp-photo-suit-color" type="color" value="#142d5e" style="width: 100%; height: 32px; cursor: pointer; border-radius: 6px" />
+              </label>
+              <div class="field-row">
+                <div class="field-label"><span>Farbstärke</span><span id="val-photo-suit-strength" class="field-val">0%</span></div>
+                <input id="sl-photo-suit-strength" type="range" min="0" max="100" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Kleidung (für 3D-Avatar)</div>
+            <div id="outfit-catalog-grid" class="grid-2"></div>
+            <div class="grid-2" style="margin-top: 4px">
+              <label class="field-row">
+                <span class="field-label">Jackenfarbe</span>
+                <input id="inp-jacket-color" type="color" value="#121620" style="width: 100%; height: 32px; cursor: pointer" />
+              </label>
+              <label class="field-row">
+                <span class="field-label">Hemdfarbe</span>
+                <input id="inp-shirt-color" type="color" value="#f4f7fc" style="width: 100%; height: 32px; cursor: pointer" />
+              </label>
+            </div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Feinabstimmung (Kopfbedeckung, Bart &amp; Schmuck)</summary>
+            <div class="fine-body">
+              <div class="field-row">
+                <span class="field-label">Kopfbedeckung (3D)</span>
+                <select id="sel-headwear" class="select-input">
+                  <option value="none">Keine (Modellierte Frisur)</option>
+                  <option value="cap">Freizeit- / Team-Cap</option>
+                  <option value="hardhat">Handwerker-Schutzhelm</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>3-Tage-Bart (3D)</span><span id="val-style-stubble" class="field-val">64%</span></div>
+                <input id="sl-style-stubble" type="range" min="0" max="100" value="64" />
+              </div>
+              <label style="display: flex; justify-content: space-between; font-size: 12px">
+                <span>Ohrstecker anzeigen</span>
+                <input id="chk-style-studs" type="checkbox" checked />
+              </label>
+              <label style="display: flex; justify-content: space-between; font-size: 12px">
+                <span>Halskette anzeigen</span>
+                <input id="chk-style-choker" type="checkbox" checked />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <!-- SCHRITT 1 · UNTERTAB C: BILD-FEINABSTIMMUNG & EBENEN -->
+        <div id="pane-image" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Foto freistellen &amp; optimieren</div>
+            <button id="btn-ai-remove-bg" class="btn btn-primary btn-sm">✂️ Hintergrund automatisch entfernen</button>
+            <div class="grid-2">
+              <button id="btn-upscale-2x" class="btn btn-sm">🔍 Schärfe 2× verbessern</button>
+              <button id="btn-reset-image-edits" class="btn btn-sm">↺ Original wiederherstellen</button>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>Objekte entfernen &amp; Bild erweitern</span>
+              <span
+                class="info-tip"
+                title="Mit dem Retusche-Pinsel übermalst du störende Punkte oder Details direkt im Bild. Mit Bild erweitern füllst du schmale Fotos weich auf 16:9 oder 9:16 auf."
+              >ⓘ</span>
+            </div>
+            <div class="grid-2">
+              <button id="btn-toggle-retouch-brush" class="btn btn-sm" title="Aktiviert den Retusche-Pinsel – klicke oder male danach direkt auf das Vorschaubild, um störende Details zu entfernen">🖌️ Objekt entfernen</button>
+              <button id="btn-clear-retouch" class="btn btn-sm" title="Alle Pinsel-Retuschen auf diesem Foto rückgängig machen">↺ Retusche löschen</button>
+            </div>
+            <div class="field-row">
+              <div class="field-label">
+                <span>Retusche-Pinselgröße</span>
+                <span id="val-retouch-size" class="field-val">28px</span>
+              </div>
+              <input id="sl-retouch-size" type="range" min="10" max="64" value="28" />
+            </div>
+
+            <div class="field-label" style="margin-top: 4px">
+              <span>↔ Bildfläche erweitern (Outpainting)</span>
+            </div>
+            <div class="grid-2">
+              <button class="btn btn-sm active" data-outpaint="none" title="Originale Bildgrenzen beibehalten">Original-Rand</button>
+              <button class="btn btn-sm" data-outpaint="expand-18" title="Erweitert das Foto rundum weich um zusätzlichen Studio-Raum">+18 % Rundum</button>
+              <button class="btn btn-sm" data-outpaint="wide-16-9" title="Erweitert ein schmales Porträtfoto seitlich nahtlos auf 16:9 Breitbild">↔ 16:9 Breitbild</button>
+              <button class="btn btn-sm" data-outpaint="tall-9-16" title="Erweitert ein Querformat-Foto oben und unten weich auf 9:16 Hochformat">↕ 9:16 Hochformat</button>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Texte &amp; Logos auf dem Bild</div>
+            <div class="grid-3">
+              <button id="btn-add-text-layer" class="btn btn-sm">+ Text</button>
+              <button id="btn-add-logo-layer" class="btn btn-sm">+ Logo</button>
+              <button id="btn-add-image-layer" class="btn btn-sm">+ Bild</button>
+            </div>
+            <div id="layers-list-container" style="display: flex; flex-direction: column; gap: 6px"></div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Zuschneiden, Filter &amp; Farbkorrektur</summary>
+            <div class="fine-body">
+              <div class="grid-3">
+                <button class="btn btn-sm" data-crop="free">Frei</button>
+                <button class="btn btn-sm" data-crop="1:1">1:1</button>
+                <button class="btn btn-sm" data-crop="4:5">4:5</button>
+                <button class="btn btn-sm" data-crop="16:9">16:9</button>
+                <button class="btn btn-sm" data-crop="9:16">9:16</button>
+                <button id="btn-rot-90" class="btn btn-sm">↻ 90°</button>
+              </div>
+              <div class="grid-2">
+                <button id="btn-flip-h" class="btn btn-sm">↔ Spiegeln H</button>
+                <button id="btn-flip-v" class="btn btn-sm">↕ Spiegeln V</button>
+              </div>
+              <select id="sel-img-filter" class="select-input">
+                <option value="none">Filter: Original</option>
+                <option value="studio">Filter: Studio Klar</option>
+                <option value="warm">Filter: Warm Editorial</option>
+                <option value="cool">Filter: Kühl Business</option>
+                <option value="bw">Filter: Schwarz-Weiß</option>
+                <option value="vivid">Filter: Kontrast Pro</option>
+              </select>
+              <div class="field-row">
+                <div class="field-label"><span>Helligkeit</span><span id="val-img-bright" class="field-val">100%</span></div>
+                <input id="sl-img-bright" type="range" min="30" max="180" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Kontrast</span><span id="val-img-contrast" class="field-val">100%</span></div>
+                <input id="sl-img-contrast" type="range" min="30" max="180" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Sättigung</span><span id="val-img-sat" class="field-val">100%</span></div>
+                <input id="sl-img-sat" type="range" min="0" max="200" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Farbtemperatur</span><span id="val-img-temp" class="field-val">0</span></div>
+                <input id="sl-img-temp" type="range" min="-50" max="50" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Schärfe</span><span id="val-img-sharp" class="field-val">0</span></div>
+                <input id="sl-img-sharp" type="range" min="0" max="100" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Weichzeichnen</span><span id="val-img-blur" class="field-val">0px</span></div>
+                <input id="sl-img-blur" type="range" min="0" max="16" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Drehung</span><span id="val-img-rot" class="field-val">0°</span></div>
+                <input id="sl-img-rot" type="range" min="-180" max="180" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Skalierung</span><span id="val-img-scale" class="field-val">100%</span></div>
+                <input id="sl-img-scale" type="range" min="50" max="180" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Transparenz</span><span id="val-img-opacity" class="field-val">100%</span></div>
+                <input id="sl-img-opacity" type="range" min="10" max="100" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Schatten</span><span id="val-img-shadow" class="field-val">0px</span></div>
+                <input id="sl-img-shadow" type="range" min="0" max="30" value="0" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- =================================================================
+             SCHRITT 2 — TEXT & STIMME (Untertab A: Drehbuch & Natürliche Stimme | B: Branchen-Vorlagen)
+             ================================================================= -->
+        <div id="pane-voice" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">
+              <span>Was soll dein Avatar sagen?</span>
+              <button id="btn-import-script-doc" class="btn btn-sm" title="Text aus TXT oder DOCX laden">📄 Textdatei</button>
+            </div>
+            <textarea
+              id="inp-voice-script"
+              class="textarea-input"
+              rows="4"
+              placeholder="Schreibe hier deinen Sprechtext – oder klicke direkt auf den Untertitel im Bild…"
+            ></textarea>
+
+            <div class="field-row">
+              <div class="field-label">
+                <span title="Echte menschliche Sprachmelodie in 44,1 kHz Studio-Qualität – ohne Zusatzkosten">Natürliche menschliche Stimme</span>
+                <span style="color: var(--success); font-size: 11px; font-weight: 600">● Studio-Qualität</span>
+              </div>
+              <select id="sel-tts-voice" class="select-input" title="Wähle eine natürliche deutsche Männer- oder Frauenstimme"></select>
+            </div>
+
+            <div class="grid-2">
+              <button id="btn-tts-speak" class="btn btn-primary btn-sm" title="Sprechtext jetzt mit natürlicher Stimme und synchroner Lippenbewegung anhören">▶ Stimme anhören</button>
+              <button id="btn-tts-stop" class="btn btn-sm" title="Aktuelle Sprachausgabe beenden">⏹ Stopp</button>
+            </div>
+
+            <label style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 2px" title="Blendet den gesprochenen Text gut lesbar unten im Video ein">
+              <span>Untertitel im Bild anzeigen</span>
+              <input id="chk-subtitles-on" type="checkbox" checked />
+            </label>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Eigene Stimme verwenden</div>
+            <div class="grid-2">
+              <button id="btn-rec-own-voice" class="btn btn-sm" title="Sprich deinen Text selbst ins Mikrofon – die Lippen bewegen sich passend mit">🎙️ Selbst einsprechen</button>
+              <button id="btn-upload-voice-file" class="btn btn-sm" title="Fertige Sprachaufnahme (MP3, WAV, M4A oder OGG) auswählen">📤 Audio-Datei</button>
+            </div>
+            <div id="active-audio-box" style="display: none; flex-direction: column; gap: 6px">
+              <span id="active-audio-name" class="hint-text"></span>
+              <button id="btn-play-uploaded-audio" class="btn btn-primary btn-sm">▶ Eigene Aufnahme mit Lippen-Sync abspielen</button>
+            </div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Feinabstimmung (Tempo, Pausen, Musik &amp; Stimmklon)</summary>
+            <div class="fine-body">
+              <div class="grid-2">
+                <button id="btn-insert-pause" class="btn btn-sm">+ Kurze Pause (0,5 s)</button>
+                <button id="btn-compare-voices" class="btn btn-sm">⚖️ Stimmen vergleichen</button>
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Sprechtempo</span><span id="val-voice-rate" class="field-val">1.0×</span></div>
+                <input id="sl-voice-rate" type="range" min="0.7" max="1.4" step="0.05" value="1.0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Stimmfarbe / Tonhöhe</span><span id="val-voice-pitch" class="field-val">1.0</span></div>
+                <input id="sl-voice-pitch" type="range" min="0.85" max="1.15" step="0.02" value="1.0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Lautstärke</span><span id="val-voice-vol" class="field-val">95%</span></div>
+                <input id="sl-voice-vol" type="range" min="10" max="100" value="95" />
+              </div>
+              <div class="field-row">
+                <span class="field-label">Hintergrundmusik</span>
+                <select id="sel-bg-music" class="select-input">
+                  <option value="none">Keine Hintergrundmusik</option>
+                  <option value="ambient-tech">Dezentes Business-Ambient</option>
+                  <option value="warm-acoustic">Warmer Akustik-Klang</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Musik-Lautstärke</span><span id="val-music-vol" class="field-val">18%</span></div>
+                <input id="sl-music-vol" type="range" min="0" max="60" value="18" />
+              </div>
+              <div class="grid-2">
+                <input id="inp-pron-from" class="text-input" placeholder="Begriff" value="RealSync" />
+                <input id="inp-pron-to" class="text-input" placeholder="Aussprache" value="Riel-Sünk" />
+              </div>
+              <button id="btn-save-pronunciation" class="btn btn-sm">Ausspracheregel merken</button>
+              <div id="pronunciation-rules-list" style="display: flex; flex-wrap: wrap; gap: 5px"></div>
+              <button class="btn btn-sm" data-open-grok-mod="voice" style="width: 100%">🎙️ Eigenen Stimmenklon mit Einwilligung anlegen →</button>
+            </div>
+          </details>
+
+          <button class="btn btn-primary step-next-btn" data-goto-step="3">
+            Weiter zu 3. Szene &amp; Optik →
+          </button>
+        </div>
+
+        <!-- SCHRITT 2 · UNTERTAB B: FERTIGE BRANCHEN-VORLAGEN & TEXTE -->
+        <div id="pane-script" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Fertige Branchen-Vorlagen (1 Klick)</div>
+            <p class="hint-text">Lädt sofort passenden Sprechtext, Hintergrund und Optik für deine Branche:</p>
+            <div id="industry-templates-list" class="grid-2"></div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Szene &amp; Bauchbinde</div>
+            <textarea id="inp-scene-script" class="textarea-input" rows="3"></textarea>
+            <div class="grid-2">
+              <button id="btn-script-to-subtitle" class="btn btn-sm">💬 Untertitel aktualisieren</button>
+              <button id="btn-quick-title-overlay" class="btn btn-sm">🏷️ Titel-Einblendung</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================
+             SCHRITT 3 — SZENE & OPTIK (Untertab A: Hintergrund & Format | B: Mimik & Webcam | C: Kamera & Licht)
+             ================================================================= -->
+        <div id="pane-background" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Video-Format wählen</div>
+            <div class="grid-2">
+              <button class="choice-card active" data-aspect="16:9" title="16:9 Querformat – ideal für Webseiten, YouTube und Präsentationen">📺 16:9 Querformat</button>
+              <button class="choice-card" data-aspect="9:16" title="9:16 Hochformat – ideal für Instagram Reels, TikTok und Smartphone-Videos">📱 9:16 Hochformat</button>
+              <button class="choice-card" data-aspect="1:1" title="1:1 Quadrat – ideal für LinkedIn, Facebook und Online-Shops">🟦 1:1 Quadrat</button>
+              <button class="choice-card" data-aspect="4:5" title="4:5 Hochbild – ideal für Instagram- und Facebook-Beiträge">🖼️ 4:5 Instagram</button>
+              <button class="choice-card" data-aspect="4:3" title="4:3 Klassisch – ideal für Folien und Schulungen">💻 4:3 Präsentation</button>
+              <button class="choice-card" data-aspect="custom" title="Eigene Breite und Höhe in Pixeln eingeben">⚙️ Wunschgröße</button>
+            </div>
+            <div id="custom-res-box" class="grid-2" style="display: none">
+              <input id="inp-custom-w" class="text-input" type="number" min="320" max="3840" value="1280" placeholder="Breite" />
+              <input id="inp-custom-h" class="text-input" type="number" min="320" max="3840" value="720" placeholder="Höhe" />
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Hintergrund wählen</div>
+            <div id="bg-presets-grid" class="grid-2"></div>
+            <div class="grid-2" style="margin-top: 4px">
+              <input id="inp-custom-bg-color" type="color" value="#070b14" title="Eigene Hintergrundfarbe" style="width: 100%; height: 32px; cursor: pointer; border-radius: 6px" />
+              <button id="btn-upload-bg-image" class="btn btn-sm">🖼️ Eigenes Bild</button>
+            </div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Szenen-Abfolge verwalten</summary>
+            <div class="fine-body">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <span class="hint-text">Alle Szenen im Projekt</span>
+                <button id="btn-pane-add-scene" class="btn btn-primary btn-sm">+ Szene</button>
+              </div>
+              <div id="scenes-inspector-list" style="display: flex; flex-direction: column; gap: 8px"></div>
+            </div>
+          </details>
+
+          <button class="btn btn-primary step-next-btn" data-goto-step="4">
+            Weiter zu 4. Prüfen &amp; Export →
+          </button>
+        </div>
+
+        <!-- SCHRITT 3 · UNTERTAB B: MIMIK & LIVE-WEBCAM -->
+        <div id="pane-motion" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Ausdruck &amp; Auftreten</div>
+            <div id="motion-presets-grid" class="grid-2"></div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Eigene Bewegung per Webcam übertragen</div>
+            <p class="hint-text">Optional: Steuere Kopf und Mimik live mit deiner Kamera (bleibt lokal im Browser).</p>
+            <select id="sel-webcam-device" class="select-input">
+              <option value="">Standard-Kamera</option>
+            </select>
+            <div class="grid-2">
+              <button id="btn-mocap-start" class="btn btn-primary btn-sm">🎥 Kamera starten</button>
+              <button id="btn-mocap-stop" class="btn btn-danger btn-sm" disabled>⏹ Kamera aus</button>
+              <button id="btn-mocap-calibrate" class="btn btn-sm" disabled>🎯 Zentrieren</button>
+              <button id="btn-mocap-record" class="btn btn-sm">🎬 Aufnehmen</button>
+            </div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Feinabstimmung (Lächeln, Blinzeln &amp; Kopfbewegung)</summary>
+            <div class="fine-body">
+              <div class="field-row">
+                <div class="field-label"><span>Lächeln</span><span id="val-mot-smile" class="field-val">68%</span></div>
+                <input id="sl-mot-smile" type="range" min="0" max="100" value="68" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Blinzeln</span><span id="val-mot-blink" class="field-val">100%</span></div>
+                <input id="sl-mot-blink" type="range" min="0" max="100" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Kopfbewegung</span><span id="val-mot-head" class="field-val">45%</span></div>
+                <input id="sl-mot-head" type="range" min="0" max="100" value="45" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Nicken</span><span id="val-mot-nod" class="field-val">20%</span></div>
+                <input id="sl-mot-nod" type="range" min="0" max="100" value="20" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Augenbrauen</span><span id="val-mot-brow" class="field-val">22%</span></div>
+                <input id="sl-mot-brow" type="range" min="0" max="100" value="22" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Lippenbewegung</span><span id="val-mot-lip" class="field-val">100%</span></div>
+                <input id="sl-mot-lip" type="range" min="20" max="160" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Blickrichtung</span><span id="val-mot-gaze" class="field-val">0</span></div>
+                <input id="sl-mot-gaze" type="range" min="-50" max="50" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Gesamt-Intensität</span><span id="val-mot-int" class="field-val">100%</span></div>
+                <input id="sl-mot-int" type="range" min="40" max="160" value="100" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- SCHRITT 3 · UNTERTAB C: FEINABSTIMMUNG KAMERA, LICHT & 3D -->
+        <div id="pane-camera" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Kameraposition</div>
+            <div id="camera-presets-grid" class="grid-2"></div>
+            <div class="field-row" style="margin-top: 4px">
+              <div class="field-label"><span>Kamera-Abstand / Zoom</span><span id="val-cam-zoom" class="field-val">100%</span></div>
+              <input id="sl-cam-zoom" type="range" min="65" max="155" value="100" />
+            </div>
+            <div class="field-row">
+              <span class="field-label">Kamerafahrt</span>
+              <select id="sel-cam-motion" class="select-input">
+                <option value="none">Ruhige Kamera</option>
+                <option value="gentle-dolly">Sanftes Heranzoomen</option>
+                <option value="slow-orbit">Leichter Schwenk</option>
+              </select>
+            </div>
+            <div class="field-row" style="display: none">
+              <span id="val-cam-dof">0</span>
+              <input id="sl-cam-dof" type="range" min="0" max="10" value="0" />
+            </div>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Studio-Beleuchtung, Effekte &amp; 3D-Qualität</summary>
+            <div class="fine-body">
+              <div class="grid-2">
+                <button id="btn-activate-3d-mode" class="btn btn-sm">🧊 3D-Avatar</button>
+                <button id="btn-import-glb-studio" class="btn btn-sm">📤 GLB laden</button>
+              </div>
+              <button id="btn-reset-3d-orbit" class="btn btn-sm">↺ Blickwinkel zentrieren</button>
+              <div class="field-row">
+                <div class="field-label"><span>Hauptlicht</span><span id="val-3d-key" class="field-val">175%</span></div>
+                <input id="sl-3d-key" type="range" min="0" max="350" value="175" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Aufhellung</span><span id="val-3d-fill" class="field-val">95%</span></div>
+                <input id="sl-3d-fill" type="range" min="0" max="250" value="95" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Konturlicht</span><span id="val-3d-rim" class="field-val">100%</span></div>
+                <input id="sl-3d-rim" type="range" min="0" max="200" value="100" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Raumlicht</span><span id="val-3d-amb" class="field-val">115%</span></div>
+                <input id="sl-3d-amb" type="range" min="20" max="250" value="115" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Kanten-Glanz</span><span id="val-fx-rim" class="field-val">20%</span></div>
+                <input id="sl-fx-rim" type="range" min="0" max="100" value="20" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Randabdunklung</span><span id="val-fx-vig" class="field-val">0%</span></div>
+                <input id="sl-fx-vig" type="range" min="0" max="100" value="0" />
+              </div>
+              <div class="field-row">
+                <div class="field-label"><span>Farbstimmung</span><span id="val-fx-warm" class="field-val">0</span></div>
+                <input id="sl-fx-warm" type="range" min="-50" max="50" value="0" />
+              </div>
+              <label style="display: flex; justify-content: space-between; font-size: 12px">
+                <span>Weiche Schatten</span>
+                <input id="chk-3d-shadows" type="checkbox" checked />
+              </label>
+              <select id="sel-3d-quality" class="select-input">
+                <option value="high">Qualität: Hoch (HD)</option>
+                <option value="medium">Qualität: Ausgewogen</option>
+                <option value="low">Qualität: Energiesparend</option>
+              </select>
+            </div>
+          </details>
+        </div>
+
+        <!-- =================================================================
+             SCHRITT 4 — PRÜFEN, EXPORT & LIVE WEBSITE-AVATAR EINBETTEN
+             ================================================================= -->
+        <div id="pane-export" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">1. Fertiges Video oder Bild speichern</div>
+            <button id="btn-drawer-open-export" class="btn btn-primary" style="width: 100%; padding: 10px" title="Öffnet die Auswahl für Video-Qualität (HD / Full-HD / 4K) und Dateiformat">
+              🎬 Video mit Stimme herunterladen…
+            </button>
+            <div class="grid-3">
+              <button class="btn btn-sm" data-export-fmt="png" title="Aktuelles Bild in voller Schärfe als PNG speichern">🖼️ Bild (PNG)</button>
+              <button class="btn btn-sm" data-export-fmt="png-alpha" title="Avatar ohne Hintergrund als transparentes PNG speichern">✂️ Freigestellt</button>
+              <button class="btn btn-sm" data-export-fmt="wav" title="Gesprochenen Text als separate Audiodatei (.wav) speichern">🔊 Nur Ton</button>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">
+              <span>2. Auf deiner eigenen Webseite einbinden</span>
+              <span style="color: var(--success); font-size: 11px; font-weight: 600">● Einbaufertig</span>
+            </div>
+            <p class="hint-text">
+              Kopiere diese Zeile auf deine Webseite (vor <code>&lt;/body&gt;</code>) – dein Avatar begrüßt Besucher freundlich und nimmt Rückruf-Wünsche entgegen:
+            </p>
+            <div class="grid-2" style="margin-bottom: 4px">
+              <button id="btn-embed-env-prod" class="btn btn-sm active" title="Öffentliche Live-Adresse über RealSyncDynamics.AI für echte Kundenwebseiten">🌍 Live-Webseite (CDN)</button>
+              <button id="btn-embed-env-local" class="btn btn-sm" title="Lokale Studio-Adresse zum direkten Testen auf diesem Computer">💻 Lokaler Test</button>
+            </div>
+            <textarea
+              id="inp-live-embed-snippet"
+              class="textarea-input"
+              rows="3"
+              readonly
+              title="Einbettungs-Code für deine Webseite – mit einem Klick kopierbar"
+              style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #4fd4e8"
+            ></textarea>
+            <div class="grid-2">
+              <button id="btn-drawer-copy-embed" class="btn btn-sm" title="Einbettungs-Code in die Zwischenablage kopieren">📋 Code kopieren</button>
+              <button id="btn-test-live-webpage" class="btn btn-primary btn-sm" title="Öffnet eine Beispiel-Kundenwebseite mit deinem sprechenden Live-Avatar">🌐 Live testen ↗</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MEDIENBIBLIOTHEK -->
+        <div id="pane-media" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">
+              <span>Meine Dateien</span>
+              <button id="btn-media-upload-more" class="btn btn-primary btn-sm">+ Datei wählen</button>
+            </div>
+            <select id="sel-media-filter" class="select-input">
+              <option value="">Alle Dateien</option>
+              <option value="image">Fotos &amp; Bilder</option>
+              <option value="audio">Audio &amp; Sprache</option>
+              <option value="video">Videos</option>
+              <option value="model3d">3D-Modelle</option>
+              <option value="document">Texte</option>
+            </select>
+            <div id="media-library-list" style="display: flex; flex-direction: column; gap: 7px"></div>
+          </div>
+        </div>
+
+        <!-- KI-HILFE (SYNC ASSISTENT) -->
+        <div id="pane-assistant" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">KI-Hilfe — Sag einfach, was du möchtest</div>
+            <div id="sync-chat-log" class="sync-chat-log"></div>
+            <div style="display: flex; gap: 6px">
+              <input id="inp-sync-prompt" class="text-input" type="text" placeholder="z.B. Ändere auf Hochformat…" />
+              <button id="btn-sync-send" class="btn btn-primary btn-sm">Ausführen</button>
+            </div>
+            <div class="grid-2">
+              <button class="btn btn-sm" data-sync-chip="Entferne den Hintergrund.">✂️ Freistellen</button>
+              <button class="btn btn-sm" data-sync-chip="Erstelle ein 30 Sekunden langes Werbevideo.">🎬 30s Video</button>
+              <button class="btn btn-sm" data-sync-chip="Gib meinem Avatar einen dunkelblauen Anzug.">🤵 Blauer Anzug</button>
+              <button class="btn btn-sm" data-sync-chip="Erstelle einen Avatar für meine Handwerker-Webseite.">🛠️ Handwerk</button>
+            </div>
+            <button id="btn-open-space-from-sync" class="btn btn-sm">⚡ Multi-Agenten KI-Space öffnen</button>
+          </div>
+        </div>
+
+        <!-- KONTO, DATENSCHUTZ & EINSTELLUNGEN -->
+        <div id="pane-settings" class="drawer-pane">
+          <div class="section-box">
+            <div class="section-title">Ansicht</div>
+            <label style="display: flex; justify-content: space-between; font-size: 12px">
+              <span>Helles Design</span>
+              <input id="chk-light-mode" type="checkbox" />
+            </label>
+            <label style="display: flex; justify-content: space-between; font-size: 12px">
+              <span>Hilfslinien einblenden</span>
+              <input id="chk-snap-guides" type="checkbox" />
+            </label>
+            <label style="display: flex; justify-content: space-between; font-size: 12px">
+              <span>Technische Messwerte (FPS)</span>
+              <input id="chk-expert-mode" type="checkbox" />
+            </label>
+          </div>
+
+          <div class="section-box">
+            <div class="section-title">Bild- &amp; Stimmrechte (Datenschutz-Nachweis)</div>
+            <p class="hint-text">Deine Fotos und Stimmen bleiben geschützt in deinem Konto und werden niemals für fremdes KI-Training verwendet.</p>
+            <input id="inp-consent-name" class="text-input" type="text" placeholder="Name der abgebildeten Person" />
+            <label style="display: flex; gap: 8px; font-size: 11.5px; align-items: flex-start">
+              <input id="chk-consent-grant" type="checkbox" />
+              <span>Ich bestätige, dass die Bild- und Stimmrechte für dieses Projekt vorliegen.</span>
+            </label>
+            <button id="btn-save-consent" class="btn btn-sm btn-primary" title="Speichert den Freigabe-Nachweis mit Zeitstempel in deinem Konto">Freigabe bestätigen</button>
+          </div>
+
+          <details class="fine-accordion">
+            <summary>Verbundene Dienste &amp; Konto-Daten löschen</summary>
+            <div class="fine-body">
+              <div id="providers-status-list" class="hint-text">Wird geprüft…</div>
+              <button id="btn-purge-tenant-data" class="btn btn-sm btn-danger" style="margin-top: 6px">
+                🗑️ Alle Daten dieses Kontos löschen
+              </button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MITTE & RECHTS: RUHIGE, AUFGERÄUMTE VORSCHAU-BÜHNE -->
+    <main id="workspace-stage" class="workspace-stage">
+      <div class="stage-toolbar">
+        <div class="stage-pill-group">
+          <button id="btn-expand-drawer" class="btn btn-sm" style="display: none" title="Schritte-Menü öffnen">☰ Schritte</button>
+          <span id="rep-mode-badge" class="rep-badge">Foto-Avatar</span>
+          <span id="aspect-readout" style="color: #94a3b8">· 16:9 (HD)</span>
+          <span id="expert-fps-badge" style="display: none; font-family: 'JetBrains Mono', monospace; color: #14cc8e"></span>
+        </div>
+
+        <div class="stage-pill-group">
+          <button id="btn-zoom-out" class="btn btn-sm btn-icon" title="Verkleinern">−</button>
+          <span id="zoom-readout" style="min-width: 38px; text-align: center">100%</span>
+          <button id="btn-zoom-in" class="btn btn-sm btn-icon" title="Vergrößern">+</button>
+          <button id="btn-zoom-fit" class="btn btn-sm" title="Ansicht einpassen">Einpassen</button>
+          <button id="btn-cinema-expand" class="btn btn-sm" title="Sichtfenster vergrößern (Seitenleiste ein-/ausklappen)">⤢ Größer</button>
+          <button id="btn-toggle-guides" class="btn btn-sm" title="Schnitt- und Ausrichtungs-Hilfslinien ein-/ausblenden">⊞ Hilfslinien</button>
+          <button id="btn-toggle-compare" class="btn btn-sm" title="Vorher-Nachher-Vergleich">🌓 Vergleich</button>
+          <button id="btn-fullscreen" class="btn btn-sm btn-icon" title="Vollbild">⛶</button>
+        </div>
+      </div>
+
+      <!-- Skalierbare Bühne im echten Ausgabe-Seitenverhältnis -->
+      <div id="stage-viewport-outer" class="stage-viewport-outer">
+        <div id="stage-canvas-box" class="stage-canvas-box">
+          <canvas id="avatar-canvas"></canvas>
+          <canvas id="overlay-canvas"></canvas>
+
+          <!-- Direkt anklickbarer & editierbarer Untertitel auf der Vorschau! -->
+          <div
+            id="stage-inline-subtitle"
+            class="stage-inline-subtitle"
+            contenteditable="true"
+            spellcheck="false"
+            role="textbox"
+            aria-label="Sprechtext direkt hier eingeben"
+            title="Klicken, um den Sprechtext dieser Szene direkt zu ändern"
+          >Hallo und herzlich willkommen bei RealSync Dynamics AI!</div>
+
+          <!-- Vorher-Nachher-Vergleichs-Overlay -->
+          <div id="compare-overlay" class="compare-overlay">
+            <canvas id="before-canvas"></canvas>
+            <div id="compare-slider-bar" class="compare-slider-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Webcam Vorschau (nur bei aktivierter Kamera sichtbar) -->
+      <div id="webcam-pip" class="webcam-pip">
+        <div class="webcam-pip-screen">
+          <video id="webcam-video" playsinline muted></video>
+          <canvas id="webcam-overlay"></canvas>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px">
+          <span>Kamera aktiv</span>
+          <button id="btn-pip-stop-cam" class="btn btn-sm btn-danger" style="padding: 2px 7px">Aus</button>
+        </div>
+      </div>
+
+      <!-- Live Website-Avatar Vorschau-Leiste (im Modus „Live-Avatar“) -->
+      <div id="live-widget-banner" class="live-widget-banner">
+        <div style="flex: 1">
+          <strong style="font-size: 12.5px">🌐 Live-Avatar für deine Webseite</strong>
+          <div class="hint-text">Begrüßt Besucher mit natürlicher menschlicher Stimme &amp; nimmt Anfragen an</div>
+        </div>
+        <button id="btn-live-greet" class="btn btn-primary btn-sm">🔊 Begrüßung testen</button>
+        <button id="btn-copy-embed" class="btn btn-sm">📋 Code kopieren</button>
+        <button id="btn-live-open-demo" class="btn btn-sm">🌐 Live-Seite ↗</button>
+      </div>
+    </main>
+
+    <!-- GROK BUILDER SUITE -->
+    <section id="grok-suite-view" class="space-hub-view" aria-label="RealSync Grok Builder Suite"></section>
+
+    <!-- ZENTRALE MULTI-AGENTEN KI-ARBEITSUMGEBUNG -->
+    <section id="space-hub-view" class="space-hub-view" aria-label="RealSync KI-Space"></section>
+  </div>
+
+  <!-- =======================================================================
+       UNTEN: REIN AUF VIDEO- & PLAYER-STEUERUNG FOKUSSIERTE LEISTE
+       ======================================================================= -->
+  <footer class="bottom-bar">
+    <div class="bot-left">
+      <span id="scene-pill-indicator" class="scene-badge" title="Aktuelle Szene und Gesamtdauer deines Videos">Szene 1 · 7 Sek.</span>
+    </div>
+
+    <div class="bot-center">
+      <button id="btn-play-pause" class="btn btn-primary btn-sm" title="Alle Szenen nacheinander mit Stimme und Musik abspielen">▶ Wiedergabe</button>
+      <button id="btn-preview-scene" class="btn btn-sm" title="Aktuellen Text sofort mit natürlicher menschlicher Stimme &amp; Lippenbewegung testen">
+        🗣️ Lippen synchronisieren
+      </button>
+      <span id="timeline-timecode" class="timecode" style="display: none">00:00 / 00:07</span>
+      <button id="btn-add-scene" class="btn btn-sm" title="Eine weitere Szene ans Ende deines Videos anhängen">+ Szene</button>
+      <button id="btn-toggle-timeline" class="btn btn-sm" title="Szenen-Übersicht und Tonspuren ein- oder ausklappen">🎞️ Zeitleiste</button>
+    </div>
+
+    <div class="bot-right">
+      <button id="btn-quick-sync" class="btn btn-sm" title="Schreibe einfach auf Deutsch, was wir für dich einstellen sollen (z. B. Hochformat oder Handwerker-Vorlage)">✨ KI-Hilfe</button>
+    </div>
+  </footer>
+
+  <!-- AUSKLAPPBARE ZEITLEISTE MIT 7 GETRENNTEN SPUREN -->
+  <section id="timeline-drawer" class="timeline-drawer" aria-label="Video-Zeitleiste">
+    <div id="timeline-scenes-row" class="timeline-scenes-row"></div>
+    <div id="timeline-tracks" class="timeline-tracks"></div>
+  </section>
+
+  <!-- =======================================================================
+       MODAL 1: AUSWAHL NACH FOTO-UPLOAD
+       ======================================================================= -->
+  <div id="modal-post-upload" class="modal-backdrop">
+    <div class="modal-card" style="max-width: 520px">
+      <div class="modal-header">
+        <h3>Foto geladen — Wie möchtest du starten?</h3>
+        <button class="btn btn-sm" data-close-modal="modal-post-upload">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; gap: 12px; align-items: center">
+          <img id="post-upload-thumb" class="media-thumb" style="width: 72px; height: 72px" alt="Vorschau" />
+          <div>
+            <strong id="post-upload-filename">Foto.jpg</strong>
+            <p class="hint-text">Dein Bild ist sofort auf der Arbeitsfläche aktiv.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <button class="choice-card" data-post-action="make-speak">1. 🗣️ Foto sprechen lassen</button>
+          <button class="choice-card" data-post-action="create-avatar">2. 👤 Avatar anpassen</button>
+          <button class="choice-card" data-post-action="edit-photo">3. ✂️ Hintergrund entfernen / Bild</button>
+          <button class="choice-card" data-post-action="use-bg">4. 🌄 Als Hintergrund nutzen</button>
+          <button class="choice-card" data-post-action="use-ref">5. 📌 Als Logo / Ebene einfügen</button>
+          <button class="choice-card" data-post-action="keep-library">6. 📁 In meinen Medien behalten</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 2: ZENTRALER EXPORT- & WEBSITE-EINBETTUNGS-DIALOG
+       ======================================================================= -->
+  <div id="modal-export" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Exportieren &amp; auf Webseite einsetzen</h3>
+        <button class="btn btn-sm" data-close-modal="modal-export">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="section-box">
+          <div class="section-title">1. Video mit menschlicher Stimme &amp; Untertiteln exportieren</div>
+          <div class="grid-2">
+            <select id="sel-export-res" class="select-input">
+              <option value="720p">Qualität: 720p HD (Empfohlen)</option>
+              <option value="1080p">Qualität: 1080p Full-HD</option>
+              <option value="4k">Qualität: 4K UHD (2160p)</option>
+            </select>
+            <select id="sel-export-vfmt" class="select-input">
+              <option value="mp4">Format: Video (.mp4 · H.264 Universal mit Ton)</option>
+              <option value="webm">Format: Video (.webm mit Ton)</option>
+              <option value="gif">Format: Animiertes GIF</option>
+            </select>
+          </div>
+          <button id="btn-start-video-export" class="btn btn-primary btn-sm">🎬 Video jetzt erstellen &amp; herunterladen</button>
+          <div id="video-export-status" class="hint-text" style="display: none"></div>
+          <video id="export-verify-player" controls style="display: none; width: 100%; max-height: 220px; border-radius: 8px"></video>
+        </div>
+
+        <div class="section-box">
+          <div class="section-title">2. Einzelbild, Stimme oder 3D-Modell speichern</div>
+          <div class="grid-2" style="grid-template-columns: repeat(4, 1fr)">
+            <button class="btn btn-sm" data-export-fmt="png">🖼️ PNG-Bild</button>
+            <button class="btn btn-sm" data-export-fmt="png-alpha">✂️ PNG Transparent</button>
+            <button class="btn btn-sm" data-export-fmt="jpg">🖼️ JPG-Bild</button>
+            <button class="btn btn-sm" data-export-fmt="webp">🖼️ WEBP-Bild</button>
+          </div>
+          <div class="grid-2" style="grid-template-columns: repeat(4, 1fr); margin-top: 4px">
+            <button class="btn btn-sm" data-export-fmt="wav" title="Gesprochene Stimme unkomprimiert als WAV-Audiodatei herunterladen">🔊 Stimme (.wav)</button>
+            <button class="btn btn-sm" data-export-fmt="mp3" title="Gesprochene Stimme kompakt als MP3-Audiodatei (192 kbit/s) herunterladen">🎵 Stimme (.mp3)</button>
+            <button class="btn btn-sm" data-export-fmt="glb" title="3D-Figur als kompakte GLB-Datei für 3D-Programme &amp; Webseiten speichern">🧊 3D-Figur (.glb)</button>
+            <button class="btn btn-sm" data-export-fmt="gltf" title="3D-Figur im offenen Austauschformat GLTF speichern">🧊 3D-Austausch (.gltf)</button>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-title">3. Weiterverwenden (Webseite, Landingpage &amp; Konto)</div>
+          <div class="grid-3">
+            <button id="btn-exp-website-embed" class="btn btn-sm btn-primary" title="Zeigt deinen Avatar als interaktiven Mitarbeiter für deine Webseite">🌐 Auf Webseite nutzen</button>
+            <button id="btn-exp-save-dash" class="btn btn-sm" title="Projekt dauerhaft in deinem Kunden-Dashboard ablegen">📊 Im Konto sichern</button>
+            <button id="btn-exp-save-media" class="btn btn-sm" title="Vorschaubild in deiner Medienbibliothek ablegen">📚 In meine Medien</button>
+            <button id="btn-exp-landingpage" class="btn btn-sm" title="Passende Kunden-Webseite im Webseiten-Baukasten erstellen">🏗️ Webseite erstellen</button>
+            <button id="btn-exp-voice-agent" class="btn btn-sm" title="Sprachassistent und eigenen Stimmklon einrichten">📞 Sprachassistent</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 3: ZENTRALES REALSYNC KUNDEN-DASHBOARD
+       ======================================================================= -->
+  <div id="modal-dashboard" class="modal-backdrop">
+    <div class="modal-card" style="width: min(880px, 96vw)">
+      <div class="modal-header">
+        <h3>RealSync Dynamics AI — Kunden-Dashboard</h3>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <a href="https://realsyncdynamicsai.de/app/dashboard" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration: none" title="Zentrales RealSync Governance OS &amp; Plattform-Dashboard öffnen">↗ RealSync Plattform</a>
+          <button id="btn-dash-new-project" class="btn btn-primary btn-sm" title="Neues leeres Avatar-Projekt starten">+ Neues Projekt</button>
+          <button class="btn btn-sm" data-close-modal="modal-dashboard">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="dashboard-stats-bar" class="grid-3"></div>
+        <div class="grid-2">
+          <div class="section-box">
+            <div class="section-title">Meine gespeicherten Projekte</div>
+            <div id="dash-projects-list" style="display: flex; flex-direction: column; gap: 6px"></div>
+          </div>
+          <div class="section-box">
+            <div class="section-title">Meine gespeicherten Avatare</div>
+            <div id="dash-avatars-list" style="display: flex; flex-direction: column; gap: 6px"></div>
+          </div>
+        </div>
+        <div class="section-box">
+          <div class="section-title">Eingegangene Website-Anfragen &amp; Rückrufwünsche (Live-Avatar)</div>
+          <div id="dash-leads-list" class="hint-text" style="max-height: 130px; overflow-y: auto"></div>
+        </div>
+        <div class="section-box">
+          <div class="section-title">Protokollierte Aktivitäten</div>
+          <div id="dash-audit-list" class="hint-text" style="max-height: 140px; overflow-y: auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 4: REALSYNC SUPABASE AUTHENTIFIZIERUNG & MANDANTEN-BINDUNG (P0)
+       ======================================================================= -->
+  <div id="modal-auth" class="modal-backdrop">
+    <div class="modal-card" style="width: min(460px, 94vw)">
+      <div class="modal-header">
+        <h3>RealSync Konto &amp; Mandanten-Sitzung</h3>
+        <button class="btn btn-sm" data-close-modal="modal-auth">✕</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px">
+        <div id="auth-status-banner" class="section-box" style="font-size: 12.5px">
+          Sitzungsstatus wird geprüft…
+        </div>
+
+        <div id="auth-login-form-box" class="section-box" style="display: flex; flex-direction: column; gap: 8px">
+          <div class="section-title">Mit RealSync-Konto anmelden (Supabase Auth)</div>
+          <p class="hint-text">
+            Projekte, Avatare, Medien und Einwilligungsnachweise werden mandantengetrennt über Supabase RLS gespeichert.
+          </p>
+          <input id="inp-auth-email" class="text-input" type="email" autocomplete="username" placeholder="E-Mail-Adresse" />
+          <input id="inp-auth-password" class="text-input" type="password" autocomplete="current-password" placeholder="Passwort" />
+          <button id="btn-auth-submit" class="btn btn-primary btn-sm">🔐 Mit RealSync-Konto anmelden</button>
+        </div>
+
+        <div id="auth-logged-in-box" class="section-box" style="display: none; flex-direction: column; gap: 8px">
+          <div class="section-title">Aktive Mandanten-Bindung</div>
+          <div id="auth-memberships-info" class="hint-text"></div>
+          <div style="display: flex; gap: 8px; justify-content: flex-end">
+            <a href="https://realsyncdynamicsai.de/app/dashboard" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration: none">↗ Haupt-Dashboard</a>
+            <button id="btn-auth-logout" class="btn btn-sm btn-danger">Abmelden</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="./js/app.js?v=3.7"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@ import {
   type RealtimeSocketInit,
   type RealtimeSocketLike,
 } from '../src/providers/grok-provider.js';
+import { CompositeVoiceProvider } from '../src/providers/composite-voice-provider.js';
 import {
   VoiceSessionRuntime,
   createMemoryVoiceStore,
@@ -189,6 +190,7 @@ async function startHarness(overrides: {
       },
     },
     verifyConsent: overrides.verifyConsent,
+    approveExternalProvider: () => true,
   });
 
   const app = createGatewayApp({
@@ -660,6 +662,241 @@ describe('POST /voice-tool — Rechte und Zustand nur aus der Session (SEC-01, S
       assert.equal(trace(outcome).find((s) => s.check === 'consent')?.result, 'fail');
     } finally {
       await new Promise<void>((r) => h.server.close(() => r()));
+    }
+  });
+
+  it('Default-Startpfad (createGatewayApp -> new VoiceSessionRuntime ohne approveExternalProvider) blockiert unfreigegebenen externen Provider mit 403 und erlaubt lokalen CompositeVoiceProvider', async () => {
+    resetProcessVoiceRuntimeForTests();
+    const store = createMemoryVoiceStore();
+    const localBotId = '33333333-3333-4333-8333-333333333333';
+    store.seedBotConfig({
+      tenantId: TENANT,
+      botId: BOT,
+      provider: 'grok',
+      model: 'grok-voice-think-fast-2.0',
+      voice: 'eve',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+    store.seedBotConfig({
+      tenantId: TENANT,
+      botId: localBotId,
+      provider: 'custom',
+      model: 'qwen3:4b-instruct-2507-q4_K_M',
+      voice: 'dominik-studio-hd',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+
+    const sockets: MockSocket[] = [];
+    const grokProvider = new GrokProvider({
+      socketFactory: (url, init) => {
+        const s = new MockSocket(url, init);
+        sockets.push(s);
+        return s;
+      },
+      getApiKey: () => 'test-xai-key-not-real',
+    });
+    const compositeProvider = new CompositeVoiceProvider({
+      stt: { providerName: 'faster-whisper', isExternal: false, transcribe: async () => ({ text: 'Hallo' }) },
+      llm: { providerName: 'ollama', isExternal: false, complete: async () => ({ text: 'Guten Tag!' }) },
+      tts: {
+        providerName: 'piper-onnx',
+        isExternal: false,
+        synthesize: async () => ({ audio: new Int16Array(64).buffer }),
+      },
+    });
+
+    let insertedSessions = 0;
+    const origInsert = store.insertSession.bind(store);
+    store.insertSession = async (row) => {
+      insertedSessions += 1;
+      return origInsert(row);
+    };
+
+    // Exakt wie der echte Boot-Pfad in gateway.ts (resolveVoiceRuntime -> new VoiceSessionRuntime):
+    // KEIN approveExternalProvider übergeben und KEIN VOICE_APPROVED_EXTERNAL_PROVIDERS gesetzt!
+    let runtimeRef: VoiceSessionRuntime | null = null;
+    const app = createGatewayApp({
+      env: testEnv({ apiToken: TOKEN }),
+      createVoiceRuntime: () => {
+        runtimeRef = new VoiceSessionRuntime({
+          provider: grokProvider,
+          compositeProvider,
+          store,
+          env: {},
+        });
+        return runtimeRef;
+      },
+    });
+
+    const server = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    try {
+      const deniedGrok = await postJson(
+        baseUrl,
+        '/voice-sessions',
+        { bot_id: BOT },
+        { Authorization: `Bearer ${TOKEN}` },
+      );
+      assert.equal(deniedGrok.status, 403);
+      assert.deepEqual(deniedGrok.json, {
+        ok: false,
+        status: 'denied',
+        reason: 'external_provider_not_approved',
+      });
+      assert.equal(sockets.length, 0, 'kein WebSocket zum externen Provider geöffnet');
+      assert.equal(insertedSessions, 0, 'keine verwaiste voice_sessions-Zeile angelegt');
+
+      const allowedLocal = await postJson(
+        baseUrl,
+        '/voice-sessions',
+        { bot_id: localBotId },
+        { Authorization: `Bearer ${TOKEN}` },
+      );
+      assert.equal(allowedLocal.status, 201);
+      assert.equal(allowedLocal.json.ok, true);
+      assert.equal(typeof allowedLocal.json.session_id, 'string');
+      assert.equal(insertedSessions, 1);
+      await runtimeRef!.closeSession(String(allowedLocal.json.session_id));
+    } finally {
+      resetProcessVoiceRuntimeForTests();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it('VOICE_APPROVED_EXTERNAL_PROVIDERS schaltet auf dem Default-Startpfad nur explizit freigegebene externe Provider frei', async () => {
+    resetProcessVoiceRuntimeForTests();
+    const store = createMemoryVoiceStore();
+    const openaiBotId = '44444444-4444-4444-8444-444444444444';
+    store.seedBotConfig({
+      tenantId: TENANT,
+      botId: BOT,
+      provider: 'grok',
+      model: 'grok-voice-think-fast-2.0',
+      voice: 'eve',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+    store.seedBotConfig({
+      tenantId: TENANT,
+      botId: openaiBotId,
+      provider: 'openai',
+      model: 'gpt-realtime',
+      voice: 'alloy',
+      language: 'de-DE',
+      disclosureText: DISCLOSURE,
+      policyRef: POLICY,
+      offeredTools: ['lookup_kb'],
+      status: 'active',
+    });
+
+    const sockets: MockSocket[] = [];
+    const baseGrok = new GrokProvider({
+      socketFactory: (url, init) => {
+        const s = new MockSocket(url, init);
+        sockets.push(s);
+        return s;
+      },
+      getApiKey: () => 'test-xai-key-not-real',
+      connectTimeoutMs: 200,
+      closeTimeoutMs: 50,
+    });
+    const grokProvider = new Proxy(baseGrok, {
+      get(target, prop, receiver) {
+        if (prop === 'createSession') {
+          return async (
+            config: VoiceSessionConfig,
+            onEvent: Parameters<GrokProvider['createSession']>[1],
+          ): Promise<VoiceProviderSession> => {
+            const pending = target.createSession(config, onEvent);
+            await tick();
+            const socket = sockets.at(-1);
+            if (socket) {
+              socket.open();
+              socket.server({ type: 'session.created', session: { id: 'xai_approved' } });
+              socket.server({ type: 'session.updated', session: {} });
+            }
+            return pending;
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    let openaiCreateCalled = 0;
+    const dummyOpenaiProvider = {
+      id: 'openai' as const,
+      capabilities: {
+        streamingAudioIn: true,
+        streamingAudioOut: true,
+        bargeIn: true,
+        toolCalling: true,
+        interimTranscripts: false,
+      },
+      createSession: async () => {
+        openaiCreateCalled += 1;
+        throw new Error('should_not_be_called');
+      },
+      sendAudio: async () => {},
+      submitToolResult: async () => {},
+      interrupt: async () => {},
+      closeSession: async () => {},
+    };
+
+    let runtimeRef: VoiceSessionRuntime | null = null;
+    const app = createGatewayApp({
+      env: testEnv({ apiToken: TOKEN }),
+      createVoiceRuntime: () => {
+        runtimeRef = new VoiceSessionRuntime({
+          provider: grokProvider,
+          providers: { openai: dummyOpenaiProvider },
+          store,
+          env: { VOICE_APPROVED_EXTERNAL_PROVIDERS: 'grok' },
+        });
+        return runtimeRef;
+      },
+    });
+
+    const server = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    try {
+      const deniedOpenai = await postJson(
+        baseUrl,
+        '/voice-sessions',
+        { bot_id: openaiBotId },
+        { Authorization: `Bearer ${TOKEN}` },
+      );
+      assert.equal(deniedOpenai.status, 403);
+      assert.equal(deniedOpenai.json.reason, 'external_provider_not_approved');
+      assert.equal(openaiCreateCalled, 0);
+
+      const allowedGrok = await postJson(
+        baseUrl,
+        '/voice-sessions',
+        { bot_id: BOT },
+        { Authorization: `Bearer ${TOKEN}` },
+      );
+      assert.equal(allowedGrok.status, 201);
+      assert.equal(allowedGrok.json.ok, true);
+      await runtimeRef!.closeSession(String(allowedGrok.json.session_id));
+    } finally {
+      resetProcessVoiceRuntimeForTests();
+      await new Promise<void>((r) => server.close(() => r()));
     }
   });
 });

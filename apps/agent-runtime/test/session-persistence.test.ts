@@ -228,6 +228,7 @@ function persistHarness(
       ? {}
       : { toolGateway: createVoiceToolGateway({ store, allowWriteTools: overrides.allowWriteTools }) }),
     getApiKey: () => PLACEHOLDER_KEY,
+    approveExternalProvider: () => true,
   });
   return h;
 }

@@ -877,6 +877,24 @@ export interface HttpAdapterCommonOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Verhindert automatische HTTP-Weiterleitungen (301/302/307/308), damit lokale
+ * Voice-Adapter Sprachdaten oder Gesprächsinhalte niemals an ungeprüfte externe
+ * Redirect-Ziele weiterleiten.
+ */
+async function fetchWithoutRedirect(
+  fetchFn: typeof fetch,
+  url: string,
+  init: RequestInit,
+  stageLabel: string,
+): Promise<Response> {
+  const resp = await fetchFn(url, { ...init, redirect: 'manual' });
+  if (resp.redirected || (resp.status >= 300 && resp.status < 400)) {
+    throw new Error(`${stageLabel}: redirect_blocked (${resp.status})`);
+  }
+  return resp;
+}
+
 /** Lokaler Faster-Whisper STT-Adapter (kompatibel mit J.A.R.V.I.S. /api/voice/transcribe). */
 export function createFasterWhisperHttpSttAdapter(options: HttpAdapterCommonOptions): SttStageAdapter {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -889,11 +907,16 @@ export function createFasterWhisperHttpSttAdapter(options: HttpAdapterCommonOpti
     endpointUrl,
     async transcribe({ audio, format }) {
       const wav = encodePcm16ToWav(audio, format.sampleRateHz);
-      const resp = await fetchFn(endpointUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'audio/wav' },
-        body: wav,
-      });
+      const resp = await fetchWithoutRedirect(
+        fetchFn,
+        endpointUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'audio/wav' },
+          body: wav,
+        },
+        'faster-whisper',
+      );
       if (!resp.ok) {
         throw new Error(`faster-whisper: HTTP ${resp.status}`);
       }
@@ -953,17 +976,22 @@ export function createOllamaChatLlmAdapter(
         };
       });
 
-      const resp = await fetchFn(endpointUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: wireMessages,
-          ...(ollamaTools.length > 0 ? { tools: ollamaTools } : {}),
-          stream: false,
-          options: { temperature: 0.25 },
-        }),
-      });
+      const resp = await fetchWithoutRedirect(
+        fetchFn,
+        endpointUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages: wireMessages,
+            ...(ollamaTools.length > 0 ? { tools: ollamaTools } : {}),
+            stream: false,
+            options: { temperature: 0.25 },
+          }),
+        },
+        'ollama',
+      );
       if (!resp.ok) {
         throw new Error(`ollama: HTTP ${resp.status}`);
       }
@@ -1006,14 +1034,19 @@ export function createPiperHttpTtsAdapter(
     isExternal: !isLocalEndpointUrl(endpointUrl),
     endpointUrl,
     async synthesize({ text, voice }) {
-      const resp = await fetchFn(endpointUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          voice_id: voice || 'dominik-studio-hd',
-        }),
-      });
+      const resp = await fetchWithoutRedirect(
+        fetchFn,
+        endpointUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            voice_id: voice || 'dominik-studio-hd',
+          }),
+        },
+        'piper-onnx',
+      );
       if (!resp.ok) {
         throw new Error(`piper-onnx: HTTP ${resp.status}`);
       }
@@ -1035,7 +1068,7 @@ export function createPiperHttpTtsAdapter(
         if (!isLocalEndpointUrl(resolvedUrl) && isLocalEndpointUrl(endpointUrl)) {
           throw new Error('piper-onnx: externe Audio-Weiterleitung im Lokal-Modus verweigert.');
         }
-        const wavResp = await fetchFn(resolvedUrl, { method: 'GET' });
+        const wavResp = await fetchWithoutRedirect(fetchFn, resolvedUrl, { method: 'GET' }, 'piper-onnx');
         if (!wavResp.ok) {
           throw new Error(`piper-onnx: Audio-Abruf HTTP ${wavResp.status}`);
         }
@@ -1046,10 +1079,13 @@ export function createPiperHttpTtsAdapter(
   };
 }
 
+/** Standard-Auto-Commit für Streaming-Puffer (ca. 2 s PCM16 @ 16 kHz), verhindert unbegrenztes Puffern ohne explizites commitAudio(). */
+export const DEFAULT_LOCAL_AUTO_COMMIT_BYTES = 64_000;
+
 /**
  * Erzeugt einen vorkonfigurierten lokalen `CompositeVoiceProvider` aus Umgebungsvariablen
- * (`OLLAMA_URL`, `JARVIS_LOCAL_VOICE_URL`), sofern ein lokaler Voice-Endpunkt für
- * Faster-Whisper & Piper ONNX konfiguriert ist.
+ * (`OLLAMA_URL`, `JARVIS_LOCAL_VOICE_URL`, optional `VOICE_LOCAL_AUTO_COMMIT_BYTES`),
+ * sofern ein lokaler Voice-Endpunkt für Faster-Whisper & Piper ONNX konfiguriert ist.
  */
 export function createLocalCompositeProviderFromEnv(
   env: NodeJS.Dict<string | undefined> = process.env,
@@ -1058,12 +1094,19 @@ export function createLocalCompositeProviderFromEnv(
   const localVoiceUrl = env.JARVIS_LOCAL_VOICE_URL?.trim() || env.REALSYNC_LOCAL_VOICE_URL?.trim();
   if (!localVoiceUrl) return null;
   const ollamaUrl = env.OLLAMA_URL?.trim() || 'http://127.0.0.1:11434';
+  const rawCommitBytes = env.VOICE_LOCAL_AUTO_COMMIT_BYTES?.trim();
+  const parsedCommitBytes = rawCommitBytes ? Number.parseInt(rawCommitBytes, 10) : Number.NaN;
+  const envAutoCommitBytes =
+    Number.isFinite(parsedCommitBytes) && parsedCommitBytes >= 0
+      ? parsedCommitBytes
+      : DEFAULT_LOCAL_AUTO_COMMIT_BYTES;
 
   return new CompositeVoiceProvider({
     id: 'custom',
     stt: createFasterWhisperHttpSttAdapter({ baseUrl: localVoiceUrl }),
     llm: createOllamaChatLlmAdapter({ baseUrl: ollamaUrl }),
     tts: createPiperHttpTtsAdapter({ baseUrl: localVoiceUrl }),
+    autoCommitBytes: envAutoCommitBytes,
     ...overrides,
   });
 }

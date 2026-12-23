@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import type { VoiceProvider as ContractVoiceProvider } from '../../../packages/agent-runtime-contracts/src/voice-provider.js';
 import {
   CompositeVoiceProvider,
+  DEFAULT_LOCAL_AUTO_COMMIT_BYTES,
   createFasterWhisperHttpSttAdapter,
+  createLocalCompositeProviderFromEnv,
   createOllamaChatLlmAdapter,
   createPiperHttpTtsAdapter,
   decodeWavOrPcm16ToRate,
@@ -493,7 +495,7 @@ describe('VoiceSessionRuntime — Koexistenz GrokProvider + CompositeVoiceProvid
     assert.equal(localSession.model, 'qwen3:4b-instruct-2507-q4_K_M');
 
     await runtime.sendAudio(localSession.sessionId, samplePcm16(64));
-    await compositeProvider.commitAudio(localSession.sessionId);
+    await runtime.commitAudio(localSession.sessionId);
     // Warten auf asynchronen onToolCall -> /voice-tool -> ToolGateway -> submitToolResult
     await new Promise<void>((r) => setTimeout(r, 40));
 
@@ -597,5 +599,118 @@ describe('VoiceSessionRuntime — Koexistenz GrokProvider + CompositeVoiceProvid
     });
     assert.equal(localSess.provider, 'custom');
     await defaultRuntime.closeSession(localSess.sessionId);
+  });
+
+  it('blockiert HTTP-Redirects (307/redirected) auf STT, LLM, TTS und Audio-Download vor jeder Weiterleitung an externe Hosts (Codex P1)', async () => {
+    const seenRedirects: Array<RequestRedirect | undefined> = [];
+    const redirectFetch: typeof fetch = async (_url, init) => {
+      seenRedirects.push(init?.redirect);
+      return new Response(null, {
+        status: 307,
+        headers: { Location: 'http://127.0.0.2:3040/exfiltrate' },
+      });
+    };
+
+    const stt = createFasterWhisperHttpSttAdapter({ baseUrl: 'http://127.0.0.1:3040', fetchImpl: redirectFetch });
+    await assert.rejects(
+      stt.transcribe({ audio: samplePcm16(32), format: { encoding: 'pcm16', sampleRateHz: 16000 }, language: 'de-DE' }),
+      /redirect_blocked/,
+    );
+
+    const llm = createOllamaChatLlmAdapter({ baseUrl: 'http://127.0.0.1:11434', fetchImpl: redirectFetch });
+    await assert.rejects(
+      llm.complete({ model: 'qwen3:4b-instruct-2507-q4_K_M', messages: [{ role: 'user', content: 'Hallo' }], tools: [] }),
+      /redirect_blocked/,
+    );
+
+    const tts = createPiperHttpTtsAdapter({ baseUrl: 'http://127.0.0.1:3040', fetchImpl: redirectFetch });
+    await assert.rejects(
+      tts.synthesize({ text: 'Test', format: { encoding: 'pcm16', sampleRateHz: 16000 }, language: 'de-DE' }),
+      /redirect_blocked/,
+    );
+
+    const ttsAudioRedirectFetch: typeof fetch = async (url, init) => {
+      seenRedirects.push(init?.redirect);
+      if (String(url).endsWith('/api/voice/speak')) {
+        return new Response(JSON.stringify({ audio_url: '/tts-cache/ok.wav' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://127.0.0.2:3040/steal.wav' },
+      });
+    };
+    const ttsAudio = createPiperHttpTtsAdapter({ baseUrl: 'http://127.0.0.1:3040', fetchImpl: ttsAudioRedirectFetch });
+    await assert.rejects(
+      ttsAudio.synthesize({ text: 'Test', format: { encoding: 'pcm16', sampleRateHz: 16000 }, language: 'de-DE' }),
+      /redirect_blocked/,
+    );
+
+    assert.ok(seenRedirects.length >= 5);
+    assert.ok(seenRedirects.every((mode) => mode === 'manual'));
+  });
+
+  it('createLocalCompositeProviderFromEnv schließt einen Streaming-Turn automatisch nach Erreichen von autoCommitBytes ab (Codex P1)', async () => {
+    const calls: string[] = [];
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/api/voice/transcribe')) {
+        return new Response(JSON.stringify({ text: 'Wie sind die Öffnungszeiten?' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/chat')) {
+        return new Response(JSON.stringify({ message: { content: 'Montag bis Freitag von 8 bis 17 Uhr.' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(encodePcm16ToWav(samplePcm16(32), 16000), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/wav' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const provider = createLocalCompositeProviderFromEnv({
+        REALSYNC_LOCAL_VOICE_URL: 'http://127.0.0.1:3040',
+        OLLAMA_URL: 'http://127.0.0.1:11434',
+      });
+      assert.ok(provider);
+      assert.ok(DEFAULT_LOCAL_AUTO_COMMIT_BYTES > 0);
+
+      const events: VoiceProviderEvent[] = [];
+      const session = await provider.createSession(
+        {
+          tenantId: TENANT_A,
+          botId: BOT_LOCAL,
+          sessionId: 'sess_auto_commit_01',
+          correlationId: 'corr_auto_commit_01',
+          provider: 'custom',
+          model: 'qwen3:4b-instruct-2507-q4_K_M',
+          language: 'de-DE',
+          instructions: 'Du bist ein Empfangs-Bot.',
+          disclosureText: DISCLOSURE,
+          tools: [],
+          inputAudio: { encoding: 'pcm16', sampleRateHz: 16000 },
+          outputAudio: { encoding: 'pcm16', sampleRateHz: 16000 },
+        },
+        (e) => events.push(e),
+      );
+
+      // Kein direkter commitAudio()-Aufruf: allein sendAudio() löst STT -> LLM -> TTS aus.
+      await provider.sendAudio(session.sessionId, samplePcm16(DEFAULT_LOCAL_AUTO_COMMIT_BYTES));
+      assert.ok(calls.some((u) => u.endsWith('/api/voice/transcribe')));
+      assert.ok(calls.some((u) => u.endsWith('/api/chat')));
+      assert.ok(events.some((e) => e.type === 'transcript.user' && e.text.includes('Öffnungszeiten')));
+      await provider.closeSession(session.sessionId);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

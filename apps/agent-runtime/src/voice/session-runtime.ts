@@ -299,6 +299,19 @@ export class VoiceSessionRuntime {
     await targetProvider.sendAudio(sessionId, audio);
   }
 
+  /**
+   * Explizites Turn-Ende für gepufferte Provider (z. B. `CompositeVoiceProvider`).
+   * Streaming-Provider ohne `commitAudio` sind ein sicherer No-op.
+   */
+  async commitAudio(sessionId: string): Promise<void> {
+    const live = this.sessions.get(sessionId);
+    if (!live) return;
+    const target = live.provider as Partial<Pick<CompositeVoiceProvider, 'commitAudio'>>;
+    if (typeof target.commitAudio === 'function') {
+      await target.commitAudio(sessionId);
+    }
+  }
+
   async closeSession(sessionId: string): Promise<void> {
     const live = this.sessions.get(sessionId);
     // Vor dem ersten Await: laufende Calls dürfen ab hier nichts mehr ausführen.

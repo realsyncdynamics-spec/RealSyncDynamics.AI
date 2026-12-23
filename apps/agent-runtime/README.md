@@ -62,6 +62,7 @@ Auth-Header: `Authorization: Bearer ${AGENT_RUNTIME_API_TOKEN}`
 | `AGENT_PDP_TIMEOUT_MS`    | `3000`                   | nein |
 | `XAI_API_KEY`             | —                        | nur für den Grok-Voice-Adapter (Default-Getter); nie loggen |
 | `VOICE_APPROVED_EXTERNAL_PROVIDERS` | `""` (alle externen gesperrt) | nein — kommagetrennte Allowlist (z. B. `grok`); ohne Freigabe blockiert `/voice-sessions` externe Provider fail-closed mit `403 external_provider_not_approved` |
+| `VOICE_LOCAL_AUTO_COMMIT_BYTES` | `64000` (ca. 2 s PCM16 @ 16 kHz) | nein — automatisches Turn-Ende für `createLocalCompositeProviderFromEnv`; explizites Turn-Ende zusätzlich über `VoiceSessionRuntime.commitAudio(sessionId)` |
 | `AGENT_RUNTIME_VOICE_TOOL_BASE_URL` | `http://127.0.0.1:$PORT` | Base-URL für POST `/voice-tool` (Session-Runtime) |
 | `AGENT_RUNTIME_VOICE_TOOL_TIMEOUT_MS` | `5000`               | Timeout der Session-Runtime gegen `/voice-tool` |
 | `SUPABASE_URL` | — | Base-URL für `SupabaseVoiceStore` (Tool-Gateway Persistenz) |

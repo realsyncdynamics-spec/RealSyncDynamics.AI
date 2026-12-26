@@ -77,13 +77,14 @@ export async function createSiteOsCheckoutSession(args: {
 /**
  * Eigenständiges Voice-Agent-Abo (Starter / Professional / Kanzlei-Praxis).
  * Der Server bestimmt Price, Betrag, Freigabe und Berechtigung; der Browser
- * schickt nur Mandant und Angebot. Siehe supabase/functions/checkout-voice-agent.
+ * schickt nur Mandant und Angebot. Siehe supabase/functions/stripe-checkout/voice-agent.ts
+ * (Unterpfad, weil kein neuer Function-Slot möglich ist).
  */
 export async function createVoiceAgentCheckoutSession(args: {
   tenantId: string;
   offerId: string;
 }): Promise<CheckoutResult> {
-  const { data, error } = await getSupabase().functions.invoke('checkout-voice-agent', {
+  const { data, error } = await getSupabase().functions.invoke('stripe-checkout/voice-agent', {
     body: { tenant_id: args.tenantId, offer_id: args.offerId },
   });
   if (error) return readCheckoutError(error);

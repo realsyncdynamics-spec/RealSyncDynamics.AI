@@ -30,6 +30,22 @@ import { galleryArtwork } from './galleryArtwork.ts';
 import { renderThemeCss } from './theme.ts';
 import { renderPresentationCss, type PresentationLevel } from './presentation.ts';
 import { AI_IMAGE_LABEL, DIGITAL_SOURCE_TYPE_TRAINED, cleanGeneratedMedia } from '../blueprint/media.ts';
+import {
+  AI_TEXT_LABEL,
+  PRICE_CALCULATOR_LIMITS,
+  PRICE_ESTIMATE_DETAIL,
+  PRICE_ESTIMATE_NOTICE,
+  PRICE_FIELD_QUANTITY,
+  PRICE_FIELD_SERVICE,
+  PRICE_FORMAT_JS,
+  formatPriceRange,
+  normalizePriceItems,
+  type PriceItem,
+} from '../blueprint/price-calculator.ts';
+import { MINI_APP_EVAL_JS } from '../mini-apps/browser.ts';
+import { validateMiniAppTemplate } from '../mini-apps/engine.ts';
+import { miniAppTemplateById } from '../mini-apps/templates.ts';
+import type { MiniAppTemplate } from '../mini-apps/types.ts';
 
 /**
  * Hero-Bild. Zwei Fälle:
@@ -73,6 +89,95 @@ export interface RenderOptions {
    * anfordert, darf sie nicht ungefragt in seinem Hash wiederfinden.
    */
   presentation?: PresentationLevel;
+  /**
+   * Anfragen-Eingang (P1-01, Edge Function `site-inbox`). Nur gesetzt, wenn
+   * das Website-Projekt ein `site_inbox_bindings`-Binding hat. Dann bekommt
+   * jedes Formular (`contact-form`, `booking`) `action` auf den Endpoint,
+   * Site-Schlüssel, Formular-Kennung, Honeypot und — falls konfiguriert —
+   * den Turnstile-Container.
+   *
+   * Ohne diese Option ist die Ausgabe byte-identisch zum bisherigen Stand —
+   * bestehende Artefakt-Hashes bleiben gültig. `tenant_id`/Projekt-ID stehen
+   * nie im Markup.
+   */
+  inbox?: InboxFormOptions;
+}
+
+export interface InboxFormOptions {
+  /** Öffentlicher Site-Schlüssel aus `site_inbox_bindings.site_ref` (24 Zeichen base64url). */
+  siteRef: string;
+  /** Absolute https-URL der Edge Function `site-inbox`. */
+  endpoint: string;
+  /**
+   * Öffentlicher Cloudflare-Turnstile-Site-Key. Ohne ihn wird kein Widget
+   * gerendert — der Endpoint lehnt Einreichungen ohne Turnstile-Token ab.
+   */
+  turnstileSiteKey?: string;
+}
+
+/** Honeypot-Feldname — identisch zu `supabase/functions/site-inbox/logic.ts`. */
+export const INBOX_HONEYPOT_FIELD = 'company_website';
+/**
+ * Turnstile-Action der Formulare — identisch zu `SITE_INBOX_TURNSTILE_ACTION`
+ * in `supabase/functions/site-inbox/turnstile.ts`; der Server prüft sie.
+ */
+export const INBOX_TURNSTILE_ACTION = 'site-inbox';
+/**
+ * Hüllfelder angebundener Formulare — identisch zu `RESERVED_FIELD_NAMES` in
+ * `supabase/functions/site-inbox/logic.ts`. Gleichnamige Blueprint-Felder
+ * werden in angebundenen Formularen nicht gerendert (keine Kollision mit
+ * site_ref, form_ref, nonce, Einwilligung, Honeypot, Turnstile-Token).
+ */
+export const INBOX_RESERVED_FIELD_NAMES: readonly string[] = Object.freeze([
+  'site_ref',
+  'form_ref',
+  'nonce',
+  'consent',
+  'company_website',
+  'cf-turnstile-response',
+  'g-recaptcha-response',
+  'tenant_id',
+  'website_project_id',
+  'project_id',
+  'binding_id',
+  // Preisrechner (MA-01): Auswahl und serverseitig berechneter Richtpreis.
+  PRICE_FIELD_SERVICE,
+  PRICE_FIELD_QUANTITY,
+  'richtpreis',
+]);
+/** Herkunft des Turnstile-Skripts (Cloudflare). */
+export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+
+/** Nachladeadresse: explizites Rendern, erst nach Einwilligung (kein Auto-Render). */
+export const TURNSTILE_SCRIPT_SRC_EXPLICIT = `${TURNSTILE_SCRIPT_SRC}?render=explicit`;
+
+/** Hinweis an der Einwilligungsschranke vor dem Laden von Turnstile. */
+export const INBOX_TURNSTILE_NOTICE =
+  'Zum Absenden ist eine Sicherheitsprüfung von Cloudflare (Turnstile) nötig. Erst mit Klick auf „Sicherheitsprüfung laden“ wird sie geladen; dabei werden technische Daten (u. a. IP-Adresse und Browsermerkmale) an Cloudflare übertragen.';
+
+const SITE_REF_PATTERN = /^[A-Za-z0-9_-]{24}$/;
+const TURNSTILE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Prüft die Inbox-Option. Ungültige Werte führen zu „keine Anbindung“ statt
+ * zu einem halb verdrahteten Formular — fail-closed, nichts landet ungeprüft
+ * im Markup.
+ */
+export function normalizeInboxOptions(inbox: InboxFormOptions | undefined): InboxFormOptions | undefined {
+  if (!inbox) return undefined;
+  if (!SITE_REF_PATTERN.test(inbox.siteRef)) return undefined;
+  let endpoint: string;
+  try {
+    const url = new URL(inbox.endpoint);
+    if (url.protocol !== 'https:') return undefined;
+    endpoint = url.toString();
+  } catch {
+    return undefined;
+  }
+  const key = inbox.turnstileSiteKey && TURNSTILE_KEY_PATTERN.test(inbox.turnstileSiteKey)
+    ? inbox.turnstileSiteKey
+    : undefined;
+  return key ? { siteRef: inbox.siteRef, endpoint, turnstileSiteKey: key } : { siteRef: inbox.siteRef, endpoint };
 }
 
 export interface RenderedPage {
@@ -97,7 +202,7 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
   // Genau eine H1 je Seite: der erste Block, der eine Überschrift führen
   // darf, bekommt sie — alle weiteren rendern H2. Ohne diese Buchführung
   // erzeugt eine Seite mit Hero UND Services zwei H1.
-  const state: RenderState = { h1Used: false };
+  const state: RenderState = { h1Used: false, inbox: normalizeInboxOptions(options.inbox), inboxFormRendered: false };
 
   const body = renderBlocksWithState(blueprint, page.blocks, state).map((b) => b.html).join('\n');
 
@@ -127,6 +232,13 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
     // Sprungmarke zum Inhalt (WCAG 2.2 — 2.4.1).
     '<a class="skip-link" href="#inhalt">Zum Inhalt springen</a>',
     body,
+    // Skripte nur auf Seiten, die tatsächlich ein angebundenes Formular
+    // enthalten — sonst bleibt der Rumpf unverändert.
+    state.inboxFormRendered && state.inbox ? renderInboxScripts(state.inbox) : '',
+    // Rechenskript nur auf Seiten mit Preisrechner (MA-01).
+    state.priceCalculatorRendered ? renderPriceCalculatorScript() : '',
+    // Rechenskript nur auf Seiten mit Mini-App (MA-04).
+    state.miniAppRendered ? renderMiniAppScript() : '',
     '</body>',
     '</html>',
   ].filter((line) => line !== '').join('\n');
@@ -134,6 +246,14 @@ export function renderPage(blueprint: SiteBlueprint, page: SitePage, options: Re
 
 interface RenderState {
   h1Used: boolean;
+  /** Anfragen-Eingang; undefined = Formular ohne Ziel (Bestand). */
+  inbox?: InboxFormOptions;
+  /** Wird gesetzt, sobald ein angebundenes Formular gerendert wurde. */
+  inboxFormRendered?: boolean;
+  /** Wird gesetzt, sobald ein Preisrechner gerendert wurde (MA-01). */
+  priceCalculatorRendered?: boolean;
+  /** Wird gesetzt, sobald eine Mini-App gerendert wurde (MA-04). */
+  miniAppRendered?: boolean;
 }
 
 /** Ein gerenderter Block, wie er im Seitenrumpf steht. */
@@ -186,6 +306,7 @@ function usesPageHeading(block: SiteBlock): boolean {
   switch (block.kind) {
     case 'hero': case 'services': case 'features': case 'about': case 'team':
     case 'testimonials': case 'faq': case 'contact-form': case 'booking': case 'legal-text':
+    case 'price-calculator': case 'mini-app':
       return true;
     default:
       return false;
@@ -326,7 +447,27 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
 
     case 'contact-form':
     case 'booking':
-      return renderForm(id, content, headingTag(state));
+      if (state.inbox) state.inboxFormRendered = true;
+      return renderForm(id, content, headingTag(state), state.inbox);
+
+    case 'price-calculator': {
+      // Ohne gültige Leistung kein Block — eine leere Hülle oder ein
+      // Richtpreis ohne Grundlage wäre irreführend (§ 5 UWG).
+      const items = normalizePriceItems(content.items);
+      if (!items.some((item) => item !== null)) return '';
+      if (state.inbox) state.inboxFormRendered = true;
+      state.priceCalculatorRendered = true;
+      return renderPriceCalculator(id, content, items, headingTag(state), state.inbox);
+    }
+
+    case 'mini-app': {
+      // Nur geprüfte Vorlagen aus dem Verzeichnis; unbekannt oder ungültig
+      // ⇒ kein Block (fail-closed).
+      const template = typeof content.template === 'string' ? miniAppTemplateById(content.template) : undefined;
+      if (!template || validateMiniAppTemplate(template).length > 0) return '';
+      state.miniAppRendered = true;
+      return renderMiniApp(id, content, template, headingTag(state));
+    }
 
     case 'map':
       return renderConsentGate(id, block, content);
@@ -383,14 +524,63 @@ function renderBlock(blueprint: SiteBlueprint, block: SiteBlock, state: RenderSt
   }
 }
 
-function renderForm(id: string, content: Record<string, unknown>, heading: string): string {
-  const fields = Array.isArray(content.fields) ? content.fields : [];
+/** Zusätze für Formulare mit eigenem Vorspann (Preisrechner). Ohne Angabe unverändert. */
+interface FormExtras {
+  defaultHeading?: string;
+  /** Markup vor dem Formular (Einleitung, Preisliste). */
+  before?: string;
+  /** Markup im Formular vor den Kontaktfeldern. */
+  fieldsBefore?: string;
+  submitLabel?: string;
+  sectionAttrs?: string;
+}
+
+function renderForm(id: string, content: Record<string, unknown>, heading: string, inbox?: InboxFormOptions, extras: FormExtras = {}): string {
+  const declared = Array.isArray(content.fields) ? content.fields : [];
+  // Ohne Anbindung unverändert (Artefakt-Hashes bleiben gültig).
+  const fields = inbox
+    ? declared.filter((f) => !INBOX_RESERVED_FIELD_NAMES.includes(String(f).toLowerCase()))
+    : declared;
   const privacyHref = safeUrl(content.privacyHref);
+  // Angebundenes Formular: Ziel ist der Endpoint `site-inbox`. Der Server
+  // löst Mandant und Projekt allein aus `site_ref` auf; `form_ref` (Block-ID)
+  // sagt ihm, welches Formular des veröffentlichten Blueprints gemeint ist —
+  // erlaubte Felder und Einwilligungspflicht liest er dort, nicht hier.
+  const formOpen = inbox
+    ? `<form method="post"${attr('action', inbox.endpoint)}${attr('data-legal-basis', content.legalBasis)} data-site-inbox>`
+    : `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`;
+  const inboxHidden = inbox
+    ? [
+        `<input type="hidden" name="site_ref"${attr('value', inbox.siteRef)}>`,
+        `<input type="hidden" name="form_ref" value="${id}">`,
+        '<input type="hidden" name="nonce" value="">',
+        // Honeypot: für Menschen unsichtbar, für Hilfstechnik verborgen.
+        `<div class="inbox-hp" aria-hidden="true"><label for="${id}--hp">Firmenwebsite</label><input id="${id}--hp" name="${INBOX_HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
+      ].join('\n')
+    : '';
+  // Turnstile hinter einer Einwilligungsschranke: Der bloße Seitenaufruf
+  // lädt nichts von Cloudflare (§ 25 Abs. 1 TDDDG). Erst der Klick auf
+  // „Sicherheitsprüfung laden“ lädt das Skript (render=explicit) und rendert
+  // das Widget in `.inbox-ts-widget`. Kein `cf-turnstile`-Container im Markup,
+  // damit nichts automatisch rendert.
+  const turnstile = inbox?.turnstileSiteKey
+    ? [
+        `<div class="inbox-ts" data-inbox-turnstile${attr('data-sitekey', inbox.turnstileSiteKey)} data-action="${INBOX_TURNSTILE_ACTION}">`,
+        `<p>${escapeHtml(INBOX_TURNSTILE_NOTICE)}</p>`,
+        '<button type="button" data-turnstile-consent>Sicherheitsprüfung laden</button>',
+        '<div class="inbox-ts-widget"></div>',
+        '</div>',
+      ].join('\n')
+    : '';
+  const status = inbox ? '<p class="inbox-status" data-inbox-status aria-live="polite"></p>' : '';
 
   return [
-    `<section id="${id}">`,
-    `<${heading}>${escapeHtml(content.heading ?? 'Kontakt')}</${heading}>`,
-    `<form method="post"${attr('data-legal-basis', content.legalBasis)}>`,
+    `<section id="${id}"${extras.sectionAttrs ?? ''}>`,
+    `<${heading}>${escapeHtml(content.heading ?? extras.defaultHeading ?? 'Kontakt')}</${heading}>`,
+    extras.before ?? '',
+    formOpen,
+    inboxHidden,
+    extras.fieldsBefore ?? '',
     ...fields.map((field) => {
       const name = escapeHtml(field);
       const fieldId = `${id}--${name}`;
@@ -408,9 +598,226 @@ function renderForm(id: string, content: Record<string, unknown>, heading: strin
         ].join('\n')
       : '',
     privacyHref ? `<p><a href="${privacyHref}">Datenschutzerklärung</a></p>` : '',
-    '<button type="submit">Absenden</button>',
+    turnstile,
+    status,
+    `<button type="submit">${escapeHtml(extras.submitLabel ?? 'Absenden')}</button>`,
     '</form>',
     '</section>',
+  ].filter((l) => l !== '').join('\n');
+}
+
+/**
+ * Preisrechner (MA-01). Preisliste und Erst-Richtpreis stehen im Markup und
+ * sind ohne Skript lesbar; das Skript rechnet bei Auswahl/Menge nach. Das
+ * Formular ist dasselbe wie beim Kontaktformular (`renderForm`) und geht
+ * bei angebundenem Eingang an `site-inbox`, das den Richtpreis aus dem
+ * veröffentlichten Blueprint selbst berechnet.
+ */
+function renderPriceCalculator(
+  id: string,
+  content: Record<string, unknown>,
+  items: Array<PriceItem | null>,
+  heading: string,
+  inbox?: InboxFormOptions,
+): string {
+  const valid = items
+    .map((item, index) => (item ? { item, index } : null))
+    .filter((entry): entry is { item: PriceItem; index: number } => entry !== null);
+  const first = valid[0].item;
+
+  const intro = content.intro as { text?: unknown; aiDrafted?: unknown } | null | undefined;
+  const introText = intro && typeof intro.text === 'string' ? intro.text.trim() : '';
+  const introHtml = introText
+    ? intro?.aiDrafted === true
+      // Sichtbare Kennzeichnung direkt am Text (Art. 50 EU AI Act).
+      ? `<p data-ai-generated="text"><span class="ai-label">${escapeHtml(AI_TEXT_LABEL)}:</span> ${escapeHtml(introText)}</p>`
+      : `<p>${escapeHtml(introText)}</p>`
+    : '';
+
+  const list = [
+    '<ul class="price-list">',
+    ...valid.map(({ item }) =>
+      `<li><strong>${escapeHtml(item.label)}</strong> <span>${escapeHtml(formatPriceRange(item.minCents, item.maxCents))} je ${escapeHtml(item.unit)}</span></li>`),
+    '</ul>',
+  ].join('\n');
+
+  const fieldsBefore = [
+    `<label for="${id}--${PRICE_FIELD_SERVICE}">Leistung</label>`,
+    `<select id="${id}--${PRICE_FIELD_SERVICE}" name="${PRICE_FIELD_SERVICE}" required data-price-service>`,
+    ...valid.map(({ item, index }) =>
+      `<option value="${index}" data-min="${item.minCents}" data-max="${item.maxCents}"${attr('data-unit', item.unit)}>${escapeHtml(item.label)}</option>`),
+    '</select>',
+    `<label for="${id}--${PRICE_FIELD_QUANTITY}">Menge (<span data-price-unit>${escapeHtml(first.unit)}</span>)</label>`,
+    `<input id="${id}--${PRICE_FIELD_QUANTITY}" name="${PRICE_FIELD_QUANTITY}" type="text" inputmode="decimal" value="1" pattern="[0-9]{1,6}([.,][0-9]{1,2})?" required data-price-quantity>`,
+    `<p class="price-estimate" aria-live="polite">Richtpreis: <output for="${id}--${PRICE_FIELD_SERVICE} ${id}--${PRICE_FIELD_QUANTITY}" data-price-output>${escapeHtml(formatPriceRange(first.minCents, first.maxCents))}</output></p>`,
+    `<p class="price-notice" data-price-notice><strong>${escapeHtml(PRICE_ESTIMATE_NOTICE)}.</strong> ${escapeHtml(PRICE_ESTIMATE_DETAIL)}</p>`,
+  ].join('\n');
+
+  return renderForm(id, content, heading, inbox, {
+    defaultHeading: 'Preisrechner',
+    before: [introHtml, list].filter((l) => l !== '').join('\n'),
+    fieldsBefore,
+    submitLabel: 'Anfrage senden',
+    sectionAttrs: ' data-price-calculator',
+  });
+}
+
+/**
+ * Mini-App (MA-04). Eingabemaske aus der Vorlage, Ergebnis im Browser des
+ * Besuchers. Kein `action`, kein Absenden, keine Übertragung: Die Eingaben
+ * verlassen den Browser nicht. Die Vorlage steht escaped im Attribut
+ * `data-mini-app` und wird vom Skript gelesen. Ohne Skript bleibt die
+ * Eingabemaske sichtbar, das Ergebnis zeigt einen Hinweis.
+ */
+function renderMiniApp(id: string, content: Record<string, unknown>, template: MiniAppTemplate, heading: string): string {
+  const fields = template.fields.map((field) => {
+    const fieldId = `${id}--${field.id}`;
+    const unit = field.unit ? ` (${escapeHtml(field.unit)})` : '';
+    const required = field.required ? ' required' : '';
+    const help = field.help ? `<small>${escapeHtml(field.help)}</small>` : '';
+    if (field.kind === 'select') {
+      const placeholder = field.default === undefined ? '<option value="">Bitte wählen</option>' : '';
+      const options = (field.options ?? []).map((option) =>
+        `<option value="${escapeHtml(option.value)}"${String(field.default) === option.value ? ' selected' : ''}>${escapeHtml(option.label)}</option>`);
+      return [`<label for="${fieldId}">${escapeHtml(field.label)}</label>`, `<select id="${fieldId}" name="${escapeHtml(field.id)}"${required}>`, placeholder, ...options, '</select>', help]
+        .filter((l) => l !== '').join('\n');
+    }
+    const value = field.default === undefined ? '' : String(field.default).replace('.', ',');
+    return [
+      `<label for="${fieldId}">${escapeHtml(field.label)}${unit}</label>`,
+      `<input id="${fieldId}" name="${escapeHtml(field.id)}" type="text" inputmode="decimal" autocomplete="off"${attr('value', value)}${required}>`,
+      help,
+    ].filter((l) => l !== '').join('\n');
+  });
+  return [
+    `<section id="${id}"${attr('data-mini-app', JSON.stringify(template))}>`,
+    `<${heading}>${escapeHtml(content.heading ?? template.name)}</${heading}>`,
+    `<p>${escapeHtml(template.summary)}</p>`,
+    '<form data-mini-app-form novalidate>',
+    ...fields,
+    '</form>',
+    `<p class="mini-app-result" aria-live="polite"><strong data-mini-app-primary-label>${escapeHtml(template.steps.find((s) => s.id === template.result.primary)?.label ?? '')}</strong>: <output data-mini-app-output>Bitte Angaben ausfüllen.</output></p>`,
+    '<dl class="mini-app-lines" data-mini-app-lines></dl>',
+    '<p class="mini-app-errors" data-mini-app-errors role="status"></p>',
+    `<p class="mini-app-notice"><strong>${escapeHtml(template.notice)}</strong> Ihre Eingaben werden nicht übertragen oder gespeichert.</p>`,
+    '<p><button type="button" data-mini-app-transfer hidden>Ergebnis in Anfrage übernehmen</button></p>',
+    '</section>',
+  ].join('\n');
+}
+
+/**
+ * Rechenskript für Mini-Apps: keine Bibliothek, keine Cookies, kein Netz.
+ * Rechnet mit `rsdMiniEval` (Spiegel von `evaluateMiniApp`). Die Schaltfläche
+ * „Ergebnis in Anfrage übernehmen" erscheint nur, wenn die Seite ein
+ * Nachrichtenfeld (`<input>` oder `<textarea>` mit `name="message"`) hat,
+ * und schreibt dort nur auf Klick des Besuchers.
+ */
+function renderMiniAppScript(): string {
+  return [
+    '<script>',
+    '(function(){',
+    MINI_APP_EVAL_JS,
+    'Array.prototype.forEach.call(document.querySelectorAll("[data-mini-app]"),function(box){',
+    'var t;try{t=JSON.parse(box.getAttribute("data-mini-app"));}catch(e){return;}',
+    'var form=box.querySelector("[data-mini-app-form]"),out=box.querySelector("[data-mini-app-output]"),dl=box.querySelector("[data-mini-app-lines]"),er=box.querySelector("[data-mini-app-errors]"),btn=box.querySelector("[data-mini-app-transfer]");',
+    'if(!form||!out||!dl||!er)return;var last=null;',
+    // Das Kontaktformular liefert `message` als <input> (renderForm), andere Formulare ggf. als <textarea>.
+    'var msg=document.querySelector("textarea[name=message],input[name=message]");',
+    'function upd(){var raw={};t.fields.forEach(function(f){var el=form.elements[f.id];if(el)raw[f.id]=el.value;});',
+    'var r=rsdMiniEval(t,raw);while(dl.firstChild)dl.removeChild(dl.firstChild);',
+    'if(!r.ok){last=null;out.textContent="\u2013";er.textContent=r.errors.map(function(x){return x.message;}).join(" \u00b7 ");if(btn)btn.hidden=true;return;}',
+    'er.textContent="";out.textContent=r.primary.formatted;r.lines.forEach(function(l){var dt=document.createElement("dt");dt.textContent=l.label;var dd=document.createElement("dd");dd.textContent=l.formatted;dl.appendChild(dt);dl.appendChild(dd);});',
+    'last=r;if(btn)btn.hidden=!msg;}',
+    'form.addEventListener("input",upd);form.addEventListener("change",upd);form.addEventListener("submit",function(e){e.preventDefault();});',
+    'if(btn&&msg){btn.addEventListener("click",function(){if(!last)return;var lines=[t.name+" (eigene Angaben, unverbindlich):"];',
+    'last.lines.concat([last.primary]).forEach(function(l){lines.push("- "+l.label+": "+l.formatted);});',
+    'var sep=msg.tagName==="TEXTAREA"?"\\n":"; ";msg.value=(msg.value?msg.value+(msg.tagName==="TEXTAREA"?"\\n\\n":"; "):"")+lines.join(sep);msg.focus();});}',
+    'upd();});',
+    '})();',
+    '</script>',
+  ].join('\n');
+}
+
+/**
+ * Rechenskript für Preisrechner: ES5, keine Bibliothek, keine Cookies, kein
+ * Netz. Rechnet mit den Cent-Werten aus `data-min`/`data-max` und derselben
+ * Formatierung wie der Kern (`PRICE_FORMAT_JS`).
+ */
+function renderPriceCalculatorScript(): string {
+  const maxHundredths = PRICE_CALCULATOR_LIMITS.quantityMax * 100;
+  return [
+    '<script>',
+    '(function(){',
+    PRICE_FORMAT_JS,
+    `function rsdQty(v){v=String(v||"").trim().replace(",",".");if(!/^\\d{1,6}(\\.\\d{1,2})?$/.test(v))return null;var h=Math.round(Number(v)*100);return h>0&&h<=${maxHundredths}?h:null;}`,
+    'Array.prototype.forEach.call(document.querySelectorAll("[data-price-calculator]"),function(box){',
+    'var s=box.querySelector("[data-price-service]"),m=box.querySelector("[data-price-quantity]"),o=box.querySelector("[data-price-output]"),u=box.querySelector("[data-price-unit]");',
+    'if(!s||!m||!o)return;',
+    'function upd(){var opt=s.options[s.selectedIndex];if(!opt)return;if(u)u.textContent=opt.getAttribute("data-unit")||"";var h=rsdQty(m.value);',
+    'if(h===null){o.textContent="Bitte eine g\\u00fcltige Menge angeben.";return;}',
+    'o.textContent=rsdRange(Math.round(Number(opt.getAttribute("data-min"))*h/100),Math.round(Number(opt.getAttribute("data-max"))*h/100));}',
+    's.addEventListener("change",upd);m.addEventListener("input",upd);',
+    'var f=s.form;if(f){f.addEventListener("reset",function(){setTimeout(upd,0);});}',
+    'upd();});',
+    '})();',
+    '</script>',
+  ].join('\n');
+}
+
+/**
+ * Skripte für angebundene Formulare: Turnstile (nur mit Site-Key) wird NICHT
+ * beim Seitenaufruf geladen, sondern erst nach Klick auf die Schranke im
+ * Formular (render=explicit). Dazu ein kleines Inline-Skript ohne Bibliothek und ohne
+ * Cookies. Es sendet die Eingaben als JSON an `action`, setzt je Versuch
+ * eine neue `nonce` (serverseitige Idempotenz) und zeigt die Rückmeldung an.
+ * Ohne Skript sendet das Formular gewöhnlich (form-urlencoded) an `action`;
+ * der Endpoint leitet dann auf die Seite zurück.
+ */
+function renderInboxScripts(inbox: InboxFormOptions): string {
+  return [
+    '<style>.inbox-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}.inbox-status:empty{display:none}</style>',
+    '<script>',
+    '(function(){',
+    'function nonce(){var a=new Uint8Array(18);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");}',
+    // Turnstile erst nach Klick laden (Einwilligungsschranke, siehe renderForm).
+    ...(inbox.turnstileSiteKey
+      ? [
+          `var TS_SRC=${JSON.stringify(TURNSTILE_SCRIPT_SRC_EXPLICIT)};`,
+          'function loadTs(cb,fail){if(window.turnstile&&typeof window.turnstile.render==="function"){cb();return;}var s=document.querySelector("script[data-ts-loader]");if(!s){s=document.createElement("script");s.src=TS_SRC;s.async=true;s.setAttribute("data-ts-loader","");document.head.appendChild(s);}s.addEventListener("load",function(){cb();});s.addEventListener("error",function(){fail();});}',
+          'Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-turnstile]"),function(box){',
+          'var b=box.querySelector("[data-turnstile-consent]");if(!b)return;',
+          'b.addEventListener("click",function(){b.disabled=true;loadTs(function(){',
+          'try{window.turnstile.render(box.querySelector(".inbox-ts-widget"),{sitekey:box.getAttribute("data-sitekey"),action:box.getAttribute("data-action")});b.hidden=true;}catch(e){b.disabled=false;}',
+          '},function(){b.disabled=false;});});});',
+        ]
+      : []),
+    'Array.prototype.forEach.call(document.querySelectorAll("form[data-site-inbox]"),function(f){',
+    'f.addEventListener("submit",function(ev){',
+    'ev.preventDefault();',
+    'var st=f.querySelector("[data-inbox-status]");var btn=f.querySelector("button[type=submit]");',
+    ...(inbox.turnstileSiteKey
+      ? [
+          'var ts=f.querySelector("[data-inbox-turnstile]");var tok=f.elements.namedItem("cf-turnstile-response");',
+          'if(ts&&!(tok&&tok.value)){if(st){st.textContent="Bitte zuerst die Sicherheitsprüfung laden und abschließen.";}return;}',
+        ]
+      : []),
+    'var n=f.elements.namedItem("nonce");if(n&&!n.value){n.value=nonce();}',
+    'var body={};Array.prototype.forEach.call(f.elements,function(el){',
+    'if(!el.name)return;if(el.type==="checkbox"){body[el.name]=!!el.checked;return;}',
+    'if(typeof el.value==="string")body[el.name]=el.value;});',
+    'if(btn){btn.disabled=true;}if(st){st.textContent="Wird gesendet …";}',
+    'fetch(f.getAttribute("action"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})',
+    '.then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,json:j};});})',
+    '.then(function(res){',
+    'if(res.ok){f.reset();if(n){n.value="";}if(st){st.textContent="Vielen Dank – Ihre Anfrage ist eingegangen.";}if(btn){btn.disabled=false;}if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}return;}',
+    'var code=res.json&&res.json.error&&res.json.error.code;',
+    'var msg=code==="RATE_LIMITED"?"Zu viele Anfragen – bitte später erneut versuchen.":code==="VALIDATION"?"Bitte alle Felder ausfüllen und – falls verlangt – der Verarbeitung zustimmen.":code==="TURNSTILE_REQUIRED"||code==="TURNSTILE_FAILED"?"Die Sicherheitsprüfung ist fehlgeschlagen – bitte erneut versuchen.":"Senden derzeit nicht möglich.";',
+    'if(n){n.value="";}if(st){st.textContent=msg;}if(btn){btn.disabled=false;}',
+    'if(window.turnstile&&typeof window.turnstile.reset==="function"){try{window.turnstile.reset();}catch(e){}}',
+    '}).catch(function(){if(st){st.textContent="Senden derzeit nicht möglich.";}if(btn){btn.disabled=false;}});',
+    '});});',
+    '})();',
+    '</script>',
   ].filter((l) => l !== '').join('\n');
 }
 

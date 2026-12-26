@@ -12,6 +12,9 @@ import {
   getRoutine,
   isAllowedKnowledgePath,
   KNOWLEDGE_ROOT,
+  parseVoiceBudgetReport,
+  voiceBudgetConfig,
+  voiceBudgetError,
   type AgentId,
   type GithubClient,
   type GhWorkflowRun,
@@ -336,6 +339,56 @@ async function auditLog(ctx: OpContext): Promise<OpResult> {
 
 // ── Register ─────────────────────────────────────────────────────────────
 
+// ── Akquisitionskosten Sprach-Onboarding (Worker vva-onboarding-import) ────
+// Der Admin-Token ist ein Function-Secret und verlässt die Function nie.
+
+const VOICE_TIMEOUT_MS = 8_000;
+
+async function voiceFetch(path: string, init: RequestInit = {}): Promise<{ res: Response } | { result: OpResult }> {
+  const cfg = voiceBudgetConfig((n) => Deno.env.get(n));
+  if (!cfg.ok) return { result: { body: { configured: false, message: cfg.message } } };
+  try {
+    const res = await fetch(`${cfg.config.baseUrl}${path}`, {
+      ...init,
+      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${cfg.config.token}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(VOICE_TIMEOUT_MS),
+    });
+    return { res };
+  } catch {
+    return { result: { status: 502, body: { error: 'voice_worker_unreachable', message: 'Der Worker vva-onboarding-import ist nicht erreichbar.' } } };
+  }
+}
+
+async function voiceBudget(_ctx: OpContext): Promise<OpResult> {
+  const r = await voiceFetch('/voice/budget');
+  if ('result' in r) return r.result;
+  if (!r.res.ok) return { status: 502, body: { error: 'voice_worker_error', message: voiceBudgetError(r.res.status) } };
+  const view = parseVoiceBudgetReport(await r.res.json().catch(() => null));
+  if (!view) return { status: 502, body: { error: 'voice_worker_invalid', message: 'Antwort des Workers hat nicht die erwartete Form.' } };
+  return { body: { configured: true, report: view } };
+}
+
+async function voiceBudgetKill(ctx: OpContext): Promise<OpResult> {
+  if (typeof ctx.params.active !== 'boolean') {
+    return { status: 400, body: { error: 'active_required', message: 'Parameter active (true/false) fehlt.' } };
+  }
+  const active = ctx.params.active;
+  const r = await voiceFetch('/voice/budget/kill', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active }),
+  });
+  if ('result' in r) {
+    // Nicht verbunden ist für eine Schreibaktion ein Fehlschlag (Protokoll: failed), kein Erfolg.
+    const status = r.result.status ?? 503;
+    const body = r.result.status ? r.result.body : { error: 'voice_not_configured', message: String(r.result.body.message ?? '') };
+    return { status, body, target: 'vva-onboarding-import:kill-switch' };
+  }
+  if (!r.res.ok) return { status: 502, body: { error: 'voice_worker_error', message: voiceBudgetError(r.res.status) }, target: 'vva-onboarding-import:kill-switch' };
+  return { body: { killSwitch: active }, target: 'vva-onboarding-import:kill-switch', auditDetail: { active } };
+}
+
 export const OPERATIONS: Record<string, OperationSpec> = {
   devops: {
     actionId: 'github.pulls.read',
@@ -396,6 +449,8 @@ export const OPERATIONS: Record<string, OperationSpec> = {
   },
   costs: { actionId: 'supabase.costs.read', maxGithubCalls: 0, run: costs },
   audit: { actionId: 'supabase.audit.read', maxGithubCalls: 0, run: auditLog },
+  voice_budget: { actionId: 'cloudflare.voice_budget.read', maxGithubCalls: 0, run: voiceBudget },
+  voice_budget_kill: { actionId: 'cloudflare.voice_budget.kill', maxGithubCalls: 0, run: voiceBudgetKill },
 };
 
 export function makeGithubFactory(maxCalls: number): () => GithubClient | null {

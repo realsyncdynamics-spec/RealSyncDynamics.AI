@@ -205,10 +205,12 @@ const StripeOAuthCallback = lazy(() => import('./pages/integrations/StripeOAuthC
 const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess').then((m) => ({ default: m.CheckoutSuccess })));
 const Limits = lazy(() => import('./pages/Limits').then((m) => ({ default: m.Limits })));
 const AiGovernancePage = lazy(() => import('./pages/AiGovernancePage').then((m) => ({ default: m.AiGovernancePage })));
+const DigitalTwin2027Page = lazy(() => import('./pages/DigitalTwin2027Page').then((m) => ({ default: m.DigitalTwin2027Page })));
 
 const SetupAssistant = lazy(() => import('./features/onboarding/SetupAssistant').then((m) => ({ default: m.SetupAssistant })));
 const WorkspaceGuide = lazy(() => import('./features/onboarding/WorkspaceGuide').then((m) => ({ default: m.WorkspaceGuide })));
 // ── Phase 2: Dashboard Router (Adaptive based on tier)
+const ProgramPage = lazy(() => import('./features/workspace/ProgramPage').then((m) => ({ default: m.ProgramPage })));
 const DashboardRouter = lazy(() => import('./features/governance/dashboard/DashboardRouter').then((m) => ({ default: m.DashboardRouter })));
 const SampleWorkspacePage = lazy(() => import('./features/governance/dashboard/SampleWorkspacePage').then((m) => ({ default: m.SampleWorkspacePage })));
 // Voice dashboard (PR 5/6) — read-only sessions behind AppGate + shell.
@@ -349,6 +351,10 @@ const GovernanceConnectorsView = lazy(() => import('./features/governance/Connec
 const GovernanceVendorInventoryView = lazy(() => import('./features/governance/VendorInventoryView').then((m) => ({ default: m.VendorInventoryView })));
 const VendorExposureView = lazy(() => import('./features/governance/VendorExposureView').then((m) => ({ default: m.VendorExposureView })));
 const GovernanceCostTrackingView = lazy(() => import('./features/governance/CostTrackingView').then((m) => ({ default: m.CostTrackingView })));
+// App Studio (ADR 0012): Assistent links, Vorschau rechts, bis zu drei Apps nebeneinander.
+const AppStudioPage = lazy(() => import('./features/app-studio/AppStudioPage'));
+// Sync.AI Workspace — Startfläche nach Design (Folge zu ADR 0012).
+const WorkspaceHome = lazy(() => import('./features/app-studio/workspace/WorkspaceHome'));
 const GovernanceAuditorConsoleView = lazy(() => import('./features/governance/AuditorConsoleView').then((m) => ({ default: m.AuditorConsoleView })));
 const DashboardAnalyticsView = lazy(() => import('./features/governance/analytics/DashboardAnalyticsView').then((m) => ({ default: m.DashboardAnalyticsView })));
 const EvidenceVaultView = lazy(() => import('./features/governance/evidence/EvidenceVaultView').then((m) => ({ default: m.EvidenceVaultView })));
@@ -366,6 +372,8 @@ const OperationsItemsView       = lazy(() => import('./features/operations/Inven
 const BotsView                  = lazy(() => import('./features/bots/BotsView').then((m) => ({ default: m.BotsView })));
 const BotBuilderView            = lazy(() => import('./features/bots/BotBuilderView').then((m) => ({ default: m.BotBuilderView })));
 const BotInboxView              = lazy(() => import('./features/bots/BotInboxView').then((m) => ({ default: m.BotInboxView })));
+const SiteInboxView             = lazy(() => import('./features/site-inbox/SiteInboxView').then((m) => ({ default: m.SiteInboxView })));
+const LocalGrowthPage = lazy(() => import('./features/local-growth/LocalGrowthPage').then((m) => ({ default: m.LocalGrowthPage })));
 const MeinBetriebView           = lazy(() => import('./features/betrieb/MeinBetriebView').then((m) => ({ default: m.MeinBetriebView })));
 const WhatsAppChannelsView      = lazy(() => import('./features/bots/WhatsAppChannelsView').then((m) => ({ default: m.WhatsAppChannelsView })));
 const OperationsStockMovements  = lazy(() => import('./features/operations/StockMovementsView').then((m) => ({ default: m.StockMovementsView })));
@@ -456,6 +464,7 @@ const OptimizerReport = lazy(() => import('./pages/claude-code-optimizer').then(
 import { CookieConsent } from './components/CookieConsent';
 import { ScrollToTop } from './components/ScrollToTop';
 import { GovernanceBrowserShell } from './components/governance-os/GovernanceBrowserShell';
+import { ShellIfSignedIn } from './features/auth/ShellIfSignedIn';
 const AssistentChip = lazy(() => import('./components/AssistentChip').then((m) => ({ default: m.AssistentChip })));
 import { TenantProvider } from './core/access/TenantProvider';
 import { DemoModeProvider } from './core/demo/DemoModeProvider';
@@ -714,11 +723,11 @@ function RoutesWithTracking() {
       <Route path="/tools" element={<ToolsHub />} />
       {/* Claude Code Optimizer — geführter, seitenweiser Flow.
           Jeder Schritt ist eine eigene Route; /cloud-code-optimizer ist ein Alias. */}
-      <Route path="/claude-code-optimizer" element={<OptimizerOverview />} />
-      <Route path="/claude-code-optimizer/scan" element={<OptimizerScan />} />
-      <Route path="/claude-code-optimizer/ergebnis" element={<OptimizerResult />} />
-      <Route path="/claude-code-optimizer/anmelden" element={<OptimizerSignup />} />
-      <Route path="/claude-code-optimizer/bericht" element={<OptimizerReport />} />
+      <Route path="/claude-code-optimizer" element={<ShellIfSignedIn><OptimizerOverview /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/scan" element={<ShellIfSignedIn><OptimizerScan /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/ergebnis" element={<ShellIfSignedIn><OptimizerResult /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/anmelden" element={<ShellIfSignedIn><OptimizerSignup /></ShellIfSignedIn>} />
+      <Route path="/claude-code-optimizer/bericht" element={<ShellIfSignedIn><OptimizerReport /></ShellIfSignedIn>} />
       <Route path="/cloud-code-optimizer" element={<Navigate to="/claude-code-optimizer" replace />} />
       {/* Industry-Doorways */}
       <Route path="/branchen" element={<Branchen />} />
@@ -772,6 +781,9 @@ function RoutesWithTracking() {
       <Route path="/haeufige-fragen" element={<Faq />} />
       <Route path="/changelog" element={<Changelog />} />
       <Route path="/release-notes" element={<Changelog />} />
+      <Route path="/digitaler-zwilling" element={<DigitalTwin2027Page />} />
+      <Route path="/digitaler-zwilling-2027" element={<DigitalTwin2027Page />} />
+      <Route path="/avatar-studio" element={<DigitalTwin2027Page />} />
       <Route path="/saas-anbieter" element={<SaasAnbieterLanding />} />
       <Route path="/saas-providers" element={<SaasAnbieterLanding />} />
       <Route path="/marktanalyse" element={<Marktanalyse />} />
@@ -864,6 +876,8 @@ function RoutesWithTracking() {
       <Route path="/app/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       {/* WP-4: Dashboard mit erfundenen Beispieldaten — liest und schreibt nichts. */}
       <Route path="/app/beispiel" element={<AppGate><GovernanceBrowserShell><SampleWorkspacePage /></GovernanceBrowserShell></AppGate>} />
+      {/* Arbeitsbereich: Programmseiten der neun Programme (Festlegung 06.12.2026). */}
+      <Route path="/app/programme/:program" element={<AppGate><GovernanceBrowserShell><ProgramPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/voice/:sessionId" element={<AppGate><GovernanceBrowserShell><VoiceRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/assistant" element={<AppGate><GovernanceBrowserShell><GovernanceAiRoute /></GovernanceBrowserShell></AppGate>} />
@@ -956,6 +970,10 @@ function RoutesWithTracking() {
       <Route path="/app/betrieb" element={<AppGate><GovernanceBrowserShell><MeinBetriebView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots" element={<AppGate><GovernanceBrowserShell><BotsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/inbox" element={<AppGate><GovernanceBrowserShell><BotInboxView /></GovernanceBrowserShell></AppGate>} />
+      {/* P1-01: Anfragen-Inbox für SYNC Pages (preview). */}
+      <Route path="/app/anfragen" element={<AppGate><GovernanceBrowserShell><SiteInboxView /></GovernanceBrowserShell></AppGate>} />
+      {/* SYNC Local Growth Engine (Vorschau): Katalog, Scoring, Rechner — keine DB, keine Marktdaten ohne Freigabe. */}
+      <Route path="/app/local-growth" element={<AppGate><GovernanceBrowserShell><LocalGrowthPage /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/whatsapp" element={<AppGate><GovernanceBrowserShell><WhatsAppChannelsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/bots/:botId" element={<AppGate><GovernanceBrowserShell><BotBuilderView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/monitoring/legacy" element={<AppGate><GovernanceBrowserShell><MonitoringSurface embedded /></GovernanceBrowserShell></AppGate>} />
@@ -998,6 +1016,9 @@ function RoutesWithTracking() {
       <Route path="/app/policies/templates" element={<AppGate><GovernanceBrowserShell><GovernancePolicyTemplatesView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/connectors" element={<AppGate><GovernanceBrowserShell><GovernanceConnectorsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/costs" element={<AppGate><GovernanceBrowserShell><GovernanceCostTrackingView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/app/studio/:appId" element={<AppGate><GovernanceBrowserShell><AppStudioPage /></GovernanceBrowserShell></AppGate>} />
+      {/* Sync.AI Workspace: eigene Fläche ohne Shell (keine zweite Seitenleiste, kein zweiter Chat). */}
+      <Route path="/app/workspace" element={<AppGate><WorkspaceHome /></AppGate>} />
       <Route path="/app/scans" element={<AppGate><GovernanceBrowserShell><GovernanceScansListView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/scans/:scanId" element={<AppGate><GovernanceBrowserShell><GovernanceScanDetailView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/risk-inventory" element={<AppGate><GovernanceBrowserShell><AiActRiskInventoryView /></GovernanceBrowserShell></AppGate>} />
@@ -1051,8 +1072,8 @@ function RoutesWithTracking() {
           ohne Gate könnte jeder Besucher Modellaufrufe auslösen.
           `/kodee/connections` ist nicht betroffen — `ConnectionsView`
           bringt einen eigenen `AuthGate` mit. */}
-      <Route path="/kodee" element={<AppGate><KodeeView /></AppGate>} />
-      <Route path="/kodee/connections" element={<ConnectionsView />} />
+      <Route path="/kodee" element={<AppGate><GovernanceBrowserShell><KodeeView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/kodee/connections" element={<AppGate><GovernanceBrowserShell><ConnectionsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/billing/usage" element={<RequireAal2 action="Billing-Verwaltung"><UsageView /></RequireAal2>} />
       <Route path="/pricing" element={PUBLIC_PRICING_VISIBLE ? <PricingPage /> : <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 text-center"><h1 className="text-3xl font-semibold">Neue Preisstruktur in Vorbereitung</h1><p>Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.</p><a href="/contact-sales">Kontakt aufnehmen</a><a href="/">Zur Startseite</a></main>} />
       <Route path="/pricing/whatsapp" element={PUBLIC_PRICING_VISIBLE ? <WhatsAppPricingPage /> : <Navigate to="/pricing" replace />} />
@@ -1106,24 +1127,24 @@ function RoutesWithTracking() {
       {/* Operations Runtime — auth-gated inventory / warenwirtschaft module.
           NOT linked from the public navbar; tenants reach it from the
           authenticated dashboard or directly via URL. */}
-      <Route path="/operations" element={<OperationsDashboardView />} />
-      <Route path="/operations/inventory" element={<OperationsItemsView />} />
-      <Route path="/operations/items" element={<OperationsItemsView />} />
-      <Route path="/operations/stock-movements" element={<OperationsStockMovements />} />
-      <Route path="/operations/suppliers" element={<OperationsSuppliersView />} />
-      <Route path="/operations/locations" element={<OperationsLocationsView />} />
-      <Route path="/operations/barcodes" element={<OperationsBarcodesView />} />
-      <Route path="/operations/reports" element={<OperationsReportsView />} />
+      <Route path="/operations" element={<AppGate><GovernanceBrowserShell><OperationsDashboardView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/inventory" element={<AppGate><GovernanceBrowserShell><OperationsItemsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/items" element={<AppGate><GovernanceBrowserShell><OperationsItemsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/stock-movements" element={<AppGate><GovernanceBrowserShell><OperationsStockMovements /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/suppliers" element={<AppGate><GovernanceBrowserShell><OperationsSuppliersView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/locations" element={<AppGate><GovernanceBrowserShell><OperationsLocationsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/barcodes" element={<AppGate><GovernanceBrowserShell><OperationsBarcodesView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/operations/reports" element={<AppGate><GovernanceBrowserShell><OperationsReportsView /></GovernanceBrowserShell></AppGate>} />
       {/* Tax Evidence Runtime — auth-gated documentation prep.
           NOT public, no Steuerberatung. Disclaimer is rendered inside
           every /finance/* view. */}
-      <Route path="/finance" element={<FinanceDashboard />} />
-      <Route path="/finance/tax-evidence" element={<TaxEvidenceView />} />
-      <Route path="/finance/documents" element={<TaxDocumentsView />} />
-      <Route path="/finance/year/:year" element={<TaxYearView />} />
-      <Route path="/finance/exports" element={<TaxExportsView />} />
-      <Route path="/finance/reminders" element={<TaxRemindersView />} />
-      <Route path="/finance/reviews" element={<TaxReviewsView />} />
+      <Route path="/finance" element={<AppGate><GovernanceBrowserShell><FinanceDashboard /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/tax-evidence" element={<AppGate><GovernanceBrowserShell><TaxEvidenceView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/documents" element={<AppGate><GovernanceBrowserShell><TaxDocumentsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/year/:year" element={<AppGate><GovernanceBrowserShell><TaxYearView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/exports" element={<AppGate><GovernanceBrowserShell><TaxExportsView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/reminders" element={<AppGate><GovernanceBrowserShell><TaxRemindersView /></GovernanceBrowserShell></AppGate>} />
+      <Route path="/finance/reviews" element={<AppGate><GovernanceBrowserShell><TaxReviewsView /></GovernanceBrowserShell></AppGate>} />
       {/* Settings Routes — Auth-gated with consistent shell UI */}
       <Route path="/settings" element={<AppGate><GovernanceBrowserShell><SettingsView /></GovernanceBrowserShell></AppGate>} />
       <Route path="/settings/ai-residency" element={<AppGate><GovernanceBrowserShell><AiResidencySettings /></GovernanceBrowserShell></AppGate>} />
@@ -1140,9 +1161,9 @@ function RoutesWithTracking() {
       <Route path="/app/api/webhook-retry" element={<AppGate><GovernanceBrowserShell><WebhookRetryManagement /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/api/webhook-tester" element={<AppGate><GovernanceBrowserShell><WebhookTester /></GovernanceBrowserShell></AppGate>} />
       <Route path="/app/api/rate-limiting" element={<AppGate><GovernanceBrowserShell><RateLimitingAnalytics /></GovernanceBrowserShell></AppGate>} />
-      <Route path="/workflows" element={<WorkflowsView />} />
-      <Route path="/market-gaps" element={<MarketGapsView />} />
-      <Route path="/outreach" element={<OutreachView />} />
+      <Route path="/workflows" element={<Navigate to={withSearch('/app/workflows')} replace />} />
+      <Route path="/market-gaps" element={<AppGate><MarketGapsView /></AppGate>} />
+      <Route path="/outreach" element={<AppGate><OutreachView /></AppGate>} />
       {/* Admin */}
       <Route path="/admin" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
       <Route path="/admin/analytics" element={<SuperAdminRoute><AnalyticsView /></SuperAdminRoute>} />
@@ -1199,7 +1220,7 @@ function RoutesWithTracking() {
       <Route path="/signout" element={<LogoutPage />} />
       {/* Canonical app dashboard aliases */}
       <Route path="/app/home" element={<Navigate to="/app/dashboard" replace />} />
-      <Route path="/governance/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/governance/dashboard" element={<AppGate><GovernanceBrowserShell><DashboardRouter /></GovernanceBrowserShell></AppGate>} />
       <Route path="/domain-check" element={<Navigate to="/audit" replace />} />
       <Route path="/domain-checker" element={<Navigate to="/audit" replace />} />
       <Route path="/websites" element={<Navigate to="/welcome?next=/app/websites" replace />} />
@@ -1244,7 +1265,7 @@ function RoutesWithTracking() {
       <Route path="/app/bauen" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry" element={<Navigate to="/build" replace />} />
       <Route path="/unified-entry/build" element={<Navigate to="/build" replace />} />
-      <Route path="/build" element={<BuildStudioPage />} />
+      <Route path="/build" element={<ShellIfSignedIn><BuildStudioPage /></ShellIfSignedIn>} />
       {/* WP10: Überzählige Onboarding-Einstiege leiten unter Erhalt der Query-Parameter
           auf den kanonischen Zielpfad (/audit → /welcome → /app/activation → /app/dashboard). */}
       <Route path="/unified-entry/scan" element={<Navigate to={withSearch('/audit')} replace />} />

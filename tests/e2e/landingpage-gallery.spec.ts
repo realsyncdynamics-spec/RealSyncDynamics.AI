@@ -9,8 +9,8 @@ for (const width of [390, 768, 1143]) {
     await page.getByRole('button', { name: 'Beauty', exact: true }).click();
     await expect(page.locator('.rg-card:visible')).toHaveCount(1);
     await page.getByRole('button', { name: 'Alle', exact: true }).click();
-    await expect(page.locator('.rg-card:visible')).toHaveCount(9);
-    for (const id of ['aurum', 'ignite']) {
+    await expect(page.locator('.rg-card:visible')).toHaveCount(10);
+    for (const id of ['rennwerk', 'aurum', 'ignite']) {
       await page.locator(`[data-detail="${id}"]`).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByRole('link')).toHaveAttribute('href', `/build?kind=landing&vorlage=${id}`);

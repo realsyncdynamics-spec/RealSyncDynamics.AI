@@ -7,7 +7,7 @@
 // Der Endpunkt `siteos/builder` ruft ausschließlich diese Funktion auf
 // und persistiert deren Ergebnis.
 
-import { readGalleryBrief } from './render/gallery.ts';
+import { applyGalleryPreset, readGalleryBrief } from './render/gallery.ts';
 import { canonicalHash, sha256Hex } from './canonical.ts';
 import { mergeBrief, parseBrief, type BriefEnrichment, type SiteBrief } from './blueprint/brief.ts';
 import { synthesizeBlueprint } from './blueprint/synthesize.ts';
@@ -65,13 +65,7 @@ export async function buildSiteFromPrompt(prompt: string, options: BuildOptions 
     blueprint = refineBlueprint(blueprint, request).blueprint;
   }
 
-  if (preset) {
-    blueprint.theme = { ...blueprint.theme, mode: 'dark', surface: preset.surface,
-      accent: preset.accent, foreground: '#faf8f4',
-      fontDisplay: preset.serif ? 'Georgia, serif' : 'system-ui, sans-serif' };
-    const hero = blueprint.pages.find(page => page.path === '/')?.blocks.find(block => block.kind === 'hero');
-    if (hero) hero.content = { ...hero.content, headline: preset.headline, galleryArtwork: preset.id };
-  }
+  if (preset) blueprint = applyGalleryPreset(blueprint, preset);
 
   const blueprintSha256 = await canonicalHash(blueprint);
   const findings = analyzeBlueprint(blueprint);

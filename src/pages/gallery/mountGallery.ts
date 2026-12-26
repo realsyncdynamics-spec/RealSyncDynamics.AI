@@ -26,7 +26,7 @@ export function mountGallery(root: HTMLElement) {
       <nav class="rg-band" aria-label="Vorlagen">${galleryPresets.map(p => `<button data-pick="${p.id}">${p.name}</button>`).join('')}</nav>
       <div class="rg-wrap">
         <div class="rg-choice"><span aria-live="polite" data-title></span><a data-start>Mit dieser Vorlage starten →</a></div>
-        <section id="vorlagen" aria-labelledby="rg-showroom"><h2 id="rg-showroom">Neun Welten. Eine davon wird Ihre.</h2>
+        <section id="vorlagen" aria-labelledby="rg-showroom"><h2 id="rg-showroom">${galleryPresets.length} Welten. Eine davon wird Ihre.</h2>
           <div class="rg-filter" role="group" aria-label="Nach Branche filtern"><button data-filter="alle" aria-pressed="true">Alle</button>
           ${galleryPresets.map(p => `<button data-filter="${p.id}" aria-pressed="false">${p.industry}</button>`).join('')}</div>
         </section>
@@ -46,11 +46,12 @@ export function mountGallery(root: HTMLElement) {
   const href = (p: GalleryPreset) => '/build?kind=landing&vorlage=' + p.id;
   const stage = root.querySelector<HTMLElement>('.rg-stage')!;
   const slides = Array.from(stage.querySelectorAll<HTMLButtonElement>('.rg-slide'));
-  const order = ['praxis-lumen','aurum','ignite','kinetik','paragraf','torque','salon-nuance','atelier','terroir'];
+  const order = ['praxis-lumen','aurum','ignite','kinetik','paragraf','torque','salon-nuance','atelier','terroir','rennwerk'];
   function draw() {
     const center = order.indexOf(selected.id);
     for (const slide of slides) {
-      const offset = (order.indexOf(slide.dataset.pick!) - center + 13) % 9 - 4;
+      const half = Math.floor(order.length / 2);
+      const offset = (order.indexOf(slide.dataset.pick!) - center + order.length + half) % order.length - half;
       slide.hidden = Math.abs(offset) > 2;
       slide.style.setProperty('--pos', String(offset));
       slide.style.setProperty('--depth', String(Math.abs(offset)));

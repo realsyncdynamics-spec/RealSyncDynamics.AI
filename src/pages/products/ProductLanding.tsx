@@ -79,6 +79,7 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
                 testId="product-primary"
                 heroCta={c.key}
               />
+              {product === 'landingpage-builder' && <Link className="pl-btn pl-btn--lg" to="/landingpages">3D-Vorlagen ansehen</Link>}
               <ProductAction link={c.secondary} className="pl-btn pl-btn--lg" testId="product-secondary" />
             </div>
             {status.length > 0 ? (

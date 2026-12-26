@@ -13,6 +13,7 @@
 // soll `body>header` weiter tragen. Die Umschreibung gilt nur für die
 // Leinwand — die sandboxed Vorschau zeigt weiterhin das echte Dokument.
 
+import { renderGalleryWalkInCss } from '../../../../packages/siteos-core/src/render/galleryWalkIn';
 import { renderPresentationCss, renderThemeCss, type SiteTheme } from '../../../../packages/siteos-core/src/index';
 
 /** Attribut, das jeder Block-Wrapper in der Leinwand trägt. */
@@ -41,6 +42,7 @@ export function renderCanvasCss(theme: SiteTheme): string {
   return [
     renderThemeCss(theme),
     adaptPresentationCssForCanvas(renderPresentationCss(theme)),
+    renderGalleryWalkInCss(false),
     // Der Wrapper selbst bleibt unsichtbar; nur die Reveal-Animation der
     // Layoutschicht soll auch in der Leinwand nicht bei jedem Tastendruck
     // erneut anlaufen.

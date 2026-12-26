@@ -46,3 +46,6 @@ export * from './rebuild/index.ts';
 
 // Mini-App-Vorlagen (MA-02): Eingaben → Rechenschritte → Ergebnis, ohne Code.
 export * from './mini-apps/index.ts';
+
+// Cinematic Web Builder: local Walk-In blueprint proof of concept.
+export { buildCinematicWalkInPreview, type CinematicWalkInPreview } from './blueprint/cinematic-walkin.ts';

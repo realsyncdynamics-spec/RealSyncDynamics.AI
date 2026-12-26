@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { applyPageEdits, buildCinematicWalkInPreview, buildSiteFromPrompt, canonicalHash, renderBlockHtml, renderSite } from '../../packages/siteos-core/src/index.ts';
 
 const studioExport = {
@@ -132,4 +137,79 @@ test('synthetisch formgültiges bestehendes Hero-Medium bleibt vorrangig', async
   const html=renderBlockHtml(bp,{...hero,content:{...hero.content,media}},'h1');
   assert.match(html,/data:image\/jpeg;base64,\/9j\/2Q==/);
   assert.doesNotMatch(html,/data-cinematic-walk-in/);
+});
+
+
+// Exercise the real CLI and renderer. A deterministic preload makes a JSON
+// file grow after either form of the initial stat, not by timing a real race.
+const previewCli = fileURLToPath(new URL('./siteos-cinematic-preview.mjs', import.meta.url));
+const exportLimit = 64 * 1024;
+const exportJson = JSON.stringify(studioExport);
+const paddedExport = exportJson.padEnd(exportLimit, ' ');
+
+test('lokaler CLI-Import: 64 KiB erlaubt, größere JSON-Datei ohne Ausgabe abgelehnt', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'siteos-walkin-limit-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.json');
+  const output = join(dir, 'output');
+  await writeFile(input, paddedExport);
+  const accepted = spawnSync(process.execPath, ['--experimental-transform-types', previewCli, input, output], { encoding: 'utf8' });
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const json = JSON.parse(await readFile(join(output, 'blueprint.json'), 'utf8'));
+  assert.equal(json.previewOnly, true);
+  assert.equal(json.blueprintSha256, (await buildCinematicWalkInPreview(studioExport)).blueprintSha256);
+  const deniedOutput = join(dir, 'denied');
+  await writeFile(input, paddedExport + ' ');
+  const denied = spawnSync(process.execPath, ['--experimental-transform-types', previewCli, input, deniedOutput], { encoding: 'utf8' });
+  assert.notEqual(denied.status, 0);
+  assert.match(denied.stderr, /cinematic\.export-too-large/);
+  await assert.rejects(() => stat(deniedOutput), { code: 'ENOENT' });
+});
+
+test('lokaler CLI-Import: Wachstum nach Größenprüfung wird ohne Ausgabe abgelehnt', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'siteos-walkin-race-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.json');
+  const output = join(dir, 'output');
+  const hook = join(dir, 'grow.mjs');
+  await writeFile(input, exportJson);
+  await writeFile(hook, `
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const target = process.env.RACE_INPUT;
+    const originalStat = fs.promises.stat.bind(fs.promises);
+    const originalOpen = fs.promises.open.bind(fs.promises);
+    let injected = false;
+    async function grow(path) {
+      if (!injected && String(path) === target) {
+        injected = true;
+        await fs.promises.appendFile(target, ' '.repeat(64 * 1024));
+      }
+    }
+    fs.promises.stat = async (path, ...args) => {
+      const result = await originalStat(path, ...args);
+      await grow(path);
+      return result;
+    };
+    fs.promises.open = async (path, ...args) => {
+      const handle = await originalOpen(path, ...args);
+      if (String(path) === target) {
+        const originalHandleStat = handle.stat.bind(handle);
+        handle.stat = async (...statArgs) => {
+          const result = await originalHandleStat(...statArgs);
+          await grow(path);
+          return result;
+        };
+      }
+      return handle;
+    };
+    syncBuiltinESMExports();
+  `);
+  const result = spawnSync(process.execPath, ['--experimental-transform-types', '--import', hook, previewCli, input, output], {
+    encoding: 'utf8', env: { ...process.env, RACE_INPUT: input },
+  });
+  assert.ok((await stat(input)).size > exportLimit, 'fixture must really grow');
+  assert.notEqual(result.status, 0, 'must reject even when the file grows after stat');
+  assert.match(result.stderr, /cinematic\.export-too-large/);
+  await assert.rejects(() => stat(output), { code: 'ENOENT' });
 });

@@ -89,9 +89,18 @@ export function SalesDesk({ scope }: { scope: string }) {
   const rev = useRef<string | null>(null),
     session = useRef(0);
   const rows = vault?.rows ?? [];
+  const [botProject, setBotProject] = useState('');
+  const isLead = draft?.stage === 'Lead',
+    isAd = draft?.stage === 'Kampagne';
+  function startBot(j: Job, voice: boolean) {
+    setBotProject(j.project);
+    navigate(voice ? '#telefonbot' : '#chatbot');
+  }
+
   useEffect(() => {
     const next = anchors.indexOf(hash.slice(1));
     if (next >= 0) {
+      if (next !== 7 && next !== 8) setBotProject('');
       T(next);
       Q('');
       M('');
@@ -119,6 +128,7 @@ export function SalesDesk({ scope }: { scope: string }) {
   }, [scope]);
   function lock() {
     session.current++;
+    setBotProject('');
     setVault(null);
     D(null);
     P(null);
@@ -308,7 +318,13 @@ export function SalesDesk({ scope }: { scope: string }) {
             Projektname als Kampagnentitel, Briefing für Zielgruppe, Kanal und
             Veröffentlichungstermin. Beiträge separat freigeben.
           </p>
-          <Link to="/app/scheduler">Social-Planung</Link>
+          <a
+            href="https://app.metricool.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Social-Planung in Metricool ↗
+          </a>
           <Link to="/app/workflows">Workflows</Link>
           <ToolLinks />
         </>
@@ -317,6 +333,7 @@ export function SalesDesk({ scope }: { scope: string }) {
         <>
           <ToolLinks />
           <Link to="/app/automations">Automatisierungen</Link>
+          <Link to="/app/scheduler">Scan-Zeitpläne</Link>
           <Link to="/app/workflows">Workflows</Link>
           <Link to="/app/bots/inbox">Posteingang</Link>
           <Link to="/finance">Buchhaltung</Link>
@@ -325,6 +342,7 @@ export function SalesDesk({ scope }: { scope: string }) {
       ) : tab === 7 || tab === 8 ? (
         <BotSetup
           key={tab}
+          initialProject={botProject}
           scope={scope}
           voice={tab === 8}
           projects={Array.from(
@@ -444,18 +462,35 @@ export function SalesDesk({ scope }: { scope: string }) {
             void save([draft, ...rows.filter((j) => j.id !== draft.id)]);
           }}
         >
-          <h3>Auftragsakte</h3>
-          <p>
-            Ein Projekt pro Auftrag. Für Rechnungen Absender, Anschrift,
-            Steuerangaben, Leistung, Zeitraum, Betrag, Steuersatz, Nummer, Datum
-            und Zahlungsdaten ausfüllen.
-          </p>
+          <h3>{isLead ? 'Interessent' : isAd ? 'Kampagne' : 'Auftragsakte'}</h3>
+          {isAd ? (
+            <p>Beiträge werden separat in der Social-Planung freigegeben.</p>
+          ) : isLead ? (
+            <p>Für die Übernahme als Auftrag die Phase ändern.</p>
+          ) : (
+            <p>
+              Ein Projekt pro Auftrag. Für Rechnungen Absender, Anschrift,
+              Steuerangaben, Leistung, Zeitraum, Betrag, Steuersatz, Nummer,
+              Datum und Zahlungsdaten ausfüllen.
+            </p>
+          )}
           <div className="sa-grid">
             <label>
               Phase
               <select
                 value={draft.stage}
-                onChange={(e) => D({ ...draft, stage: e.target.value })}
+                onChange={(e) =>
+                  D({
+                    ...draft,
+                    stage: e.target.value,
+                    due:
+                      isLead ||
+                      isAd ||
+                      ['Lead', 'Kampagne'].includes(e.target.value)
+                        ? ''
+                        : draft.due,
+                  })
+                }
               >
                 {stages.map((s) => (
                   <option key={s}>{s}</option>
@@ -477,6 +512,18 @@ export function SalesDesk({ scope }: { scope: string }) {
               </select>
             </label>
             {(Object.keys(fields) as (keyof Job)[]).map((k) => {
+              if (
+                (isAd || isLead) &&
+                ![
+                  'customer',
+                  'contact',
+                  'project',
+                  'url',
+                  'notes',
+                  'due',
+                ].includes(k)
+              )
+                return null;
               const props = {
                 value: draft[k],
                 onChange: (e: { target: { value: string } }) =>
@@ -484,7 +531,15 @@ export function SalesDesk({ scope }: { scope: string }) {
               };
               return (
                 <label key={k}>
-                  {fields[k]}
+                  {k === 'due' && isAd
+                    ? 'Veröffentlichung am'
+                    : k === 'due' && isLead
+                      ? 'Nachfassen am'
+                      : k === 'project' && isAd
+                        ? 'Kampagnentitel'
+                        : k === 'notes' && isAd
+                          ? 'Zielgruppe, Kanal und Beitrag'
+                          : fields[k]}
                   {['address', 'seller', 'notes', 'service', 'terms'].includes(
                     k,
                   ) ? (
@@ -543,7 +598,12 @@ export function SalesDesk({ scope }: { scope: string }) {
                 </strong>
                 <p>
                   {j.stage} {j.number} · {money(amounts(j).total)}{' '}
-                  {j.due && ' · fällig ' + j.due}
+                  {j.due &&
+                    (j.stage === 'Lead'
+                      ? ' · nachfassen '
+                      : j.stage === 'Kampagne'
+                        ? ' · geplant '
+                        : ' · fällig ') + j.due}
                 </p>
               </div>
               {j.url && (
@@ -557,6 +617,12 @@ export function SalesDesk({ scope }: { scope: string }) {
                 </Link>
               )}
               <button onClick={() => edit(j)}>Öffnen</button>
+              <button onClick={() => startBot(j, false)}>
+                Chatbot einrichten
+              </button>
+              <button onClick={() => startBot(j, true)}>
+                Telefonbot einrichten
+              </button>
               <button
                 onClick={() =>
                   edit({

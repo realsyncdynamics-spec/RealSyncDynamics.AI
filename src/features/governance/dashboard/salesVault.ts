@@ -1,4 +1,6 @@
 export const stages = [
+  'Lead',
+  'Kampagne',
   'Anfrage',
   'Angebot',
   'Umsetzung',
@@ -15,7 +17,7 @@ export const blank = {
   site: '',
   url: '',
   notes: '',
-  stage: stages[0],
+  stage: 'Anfrage',
   service: 'Webdesign',
   net: '',
   vat: '',
@@ -68,7 +70,7 @@ export function validate(rows: Job[]) {
     if ((j.stage === 'Bezahlt') !== Boolean(j.paid))
       throw Error('Zahlungsdatum und Status abgleichen');
     if (
-      stages.indexOf(j.stage) >= 4 &&
+      ['Rechnung', 'Bezahlt'].includes(j.stage) &&
       (!j.address.trim() ||
         !j.seller.trim() ||
         !j.number.trim() ||

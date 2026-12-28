@@ -356,8 +356,17 @@ Deno.serve(async (req) => {
       }
 
       let planSeconds: number | null;
+      let voice100 = false;
       try {
         planSeconds = await voicePlanSeconds(admin as unknown as RpcAdmin, tenantId);
+        // Only a server-side standalone grant selects paid-period billing.
+        const { data: grants, error: grantError } = await admin.from('entitlement_grants')
+          .select('id').eq('tenant_id', tenantId).eq('source', 'voice_subscription')
+          .eq('plan_key', 'voice_agent_voice_100').eq('status', 'active').limit(1);
+        if (grantError || !grants) return rejectCall();
+        voice100 = grants.length > 0;
+        // Never silently combine the standalone offer with another allowance.
+        if (voice100 && planSeconds !== 6000) return rejectCall();
       } catch (e) {
         // Ohne Planlimit keine Reservierung → fail-closed, nicht annehmen.
         console.error(JSON.stringify({ level: 'error', scope: 'bot_voice_plan_lookup', error: (e as Error).message }));
@@ -369,7 +378,7 @@ Deno.serve(async (req) => {
       const accountSid = params.get('AccountSid');
       let clock: Awaited<ReturnType<typeof loadReservationClock>> = null;
       const reservation = await reserveVoiceCall(admin as unknown as RpcAdmin, {
-        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid,
+        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid, voice100,
       });
       if (!reservation.ok) {
         console.error(JSON.stringify({

@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { BotSetup } from './BotSetup';
+import { anchors, sections as tabs, ToolLinks } from './AgencyNav';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { listSites, type SiteOverviewRow } from '../../siteos/siteOsApi';
 import {
   unlock,
@@ -17,7 +19,7 @@ const money = (n: number) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(
     n / 100,
   );
-const tabs = ['Aufträge', 'Webseiten', 'Medien', 'Rechnungen', 'Steuer'];
+
 const fields: Partial<Record<keyof Job, string>> = {
   customer: 'Kunde / Firma',
   contact: 'E-Mail oder Telefon',
@@ -70,6 +72,9 @@ function Paper({ j, offer }: { j: Job; offer: boolean }) {
 }
 type Vault = Awaited<ReturnType<typeof unlock>>;
 export function SalesDesk({ scope }: { scope: string }) {
+  const { hash, key: routeKey } = useLocation();
+  const navigate = useNavigate();
+  const ref = useRef<HTMLElement>(null);
   const key = 'sync.agency.v1.' + scope;
   const [vault, setVault] = useState<Vault | null>(null),
     [tab, T] = useState(0),
@@ -84,6 +89,18 @@ export function SalesDesk({ scope }: { scope: string }) {
   const rev = useRef<string | null>(null),
     session = useRef(0);
   const rows = vault?.rows ?? [];
+  useEffect(() => {
+    const next = anchors.indexOf(hash.slice(1));
+    if (next >= 0) {
+      T(next);
+      Q('');
+      M('');
+      ref.current?.scrollIntoView?.({ block: 'start' });
+    }
+    if (hash === '#studio')
+      document.getElementById('agentur-studio')?.scrollIntoView?.();
+  }, [hash, routeKey]);
+
   useEffect(() => {
     let alive = true;
     listSites(scope)
@@ -196,7 +213,7 @@ export function SalesDesk({ scope }: { scope: string }) {
       B(false);
     }
   }
-  const bills = rows.filter((j) => stages.indexOf(j.stage) >= 4);
+  const bills = rows.filter((j) => ['Rechnung', 'Bezahlt'].includes(j.stage));
   const paid = bills.filter((j) => j.paid.startsWith(year + '-'));
   const expenses = rows
     .filter((j) => j.expenseDate.startsWith(year + '-'))
@@ -205,6 +222,7 @@ export function SalesDesk({ scope }: { scope: string }) {
   const edit = (j: Job) => {
     if (draft && !window.confirm('Offenen Entwurf verwerfen?')) return;
     D(j);
+    navigate('#kunden');
     T(0);
     M('');
   };
@@ -213,18 +231,27 @@ export function SalesDesk({ scope }: { scope: string }) {
       ...blank,
       id: crypto.randomUUID(),
       site,
+      stage: tab === 5 ? 'Lead' : tab === 6 ? 'Kampagne' : 'Anfrage',
       project: sites.find((s) => s.slug === site)?.name ?? '',
       seller: rows[0]?.seller ?? '',
       terms: rows[0]?.terms ?? '',
     });
-  const filtered = (tab === 3 ? bills : rows).filter((j) =>
+  const filtered = (
+    tab === 3
+      ? bills
+      : tab === 5
+        ? rows.filter((j) => j.stage === 'Lead')
+        : tab === 6
+          ? rows.filter((j) => j.stage === 'Kampagne')
+          : rows
+  ).filter((j) =>
     [j.customer, j.project, j.number, j.contact, j.stage, j.url]
       .join(' ')
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
   return (
-    <section className="sales-desk" aria-label="Agenturbüro">
+    <section ref={ref} className="sales-desk" aria-label="Agenturbüro">
       <header>
         <div>
           <small>SYNC & AI　 /　 WEBDESIGN</small>
@@ -252,16 +279,59 @@ export function SalesDesk({ scope }: { scope: string }) {
             key={name}
             aria-pressed={tab === i}
             onClick={() => {
+              navigate('#' + anchors[i]);
               T(i);
+              Q('');
               M('');
             }}
           >
             {name}
           </button>
         ))}
-        <a href="#agentur-studio">Studio ↓</a>
+        <Link to="#studio">Zur KI ↑</Link>
       </nav>
-      {tab === 1 ? (
+      {tab === 5 && (
+        <>
+          <h3>Leadsmaker · Interessenten</h3>
+          <p>
+            Firma, Webseite und nächsten Kontakt erfassen. Nach dem Erstgespräch
+            die Phase auf Anfrage oder Angebot setzen.
+          </p>
+          <Link to="/app/scans">Scans</Link>
+          <Link to="/app/seo-marketing-dashboard">SEO & Marketing</Link>
+        </>
+      )}
+      {tab === 6 && (
+        <>
+          <h3>Werbeaktionen</h3>
+          <p>
+            Projektname als Kampagnentitel, Briefing für Zielgruppe, Kanal und
+            Veröffentlichungstermin. Beiträge separat freigeben.
+          </p>
+          <Link to="/app/scheduler">Social-Planung</Link>
+          <Link to="/app/workflows">Workflows</Link>
+          <ToolLinks />
+        </>
+      )}
+      {tab === 9 ? (
+        <>
+          <ToolLinks />
+          <Link to="/app/automations">Automatisierungen</Link>
+          <Link to="/app/workflows">Workflows</Link>
+          <Link to="/app/bots/inbox">Posteingang</Link>
+          <Link to="/finance">Buchhaltung</Link>
+          <Link to="/app/evidence">Nachweise</Link>
+        </>
+      ) : tab === 7 || tab === 8 ? (
+        <BotSetup
+          key={tab}
+          scope={scope}
+          voice={tab === 8}
+          projects={Array.from(
+            new Set(rows.map((j) => j.project).filter(Boolean)),
+          )}
+        />
+      ) : tab === 1 ? (
         <>
           <h3>Kundenwebseiten · {sites.length}</h3>
           <p>{siteStatus}</p>
@@ -451,7 +521,11 @@ export function SalesDesk({ scope }: { scope: string }) {
               {money(sum(bills.filter((j) => !j.paid)))} offen
             </h3>
             <button className="primary" onClick={() => create()}>
-              + Neuer Auftrag
+              {tab === 5
+                ? '+ Neuer Lead'
+                : tab === 6
+                  ? '+ Neue Kampagne'
+                  : '+ Neuer Auftrag'}
             </button>
           </div>
           <input

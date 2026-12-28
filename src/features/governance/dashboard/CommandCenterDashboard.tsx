@@ -6,7 +6,8 @@
 // and /app/modules.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useAgencyScope, anchors, sections } from './AgencyNav';
 import { SalesDesk } from './SalesDesk';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
@@ -61,7 +62,7 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
-  const { pathname } = useLocation();
+  const agencyScope = useAgencyScope();
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -179,14 +180,9 @@ export function CommandCenterDashboard() {
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
-      {pathname === '/app/dashboard' && !tenantLoading && activeTenantId === 'be672b50-c4fa-430c-b3f4-a3600bdbd655' &&
-        tenants.some((t) => t.tenantId === activeTenantId && t.role === 'owner') && (
-          <>
-            <SalesDesk key={activeTenantId} scope={activeTenantId} />
-            <div id="agentur-studio" />
-          </>
-        )}
+      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{sections.map((name,i)=><Link key={name} to={'#'+anchors[i]}>{name}</Link>)}</nav></div>}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      {agencyScope && <SalesDesk key={agencyScope} scope={agencyScope} />}
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <VoiceAgentOnboarding />

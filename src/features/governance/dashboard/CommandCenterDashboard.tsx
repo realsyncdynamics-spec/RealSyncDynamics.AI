@@ -6,7 +6,8 @@
 // and /app/modules.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { SalesDesk } from './SalesDesk';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
 import { useEntitlements } from '../../../core/billing/useEntitlements';
@@ -60,6 +61,7 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
+  const { pathname } = useLocation();
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -177,6 +179,13 @@ export function CommandCenterDashboard() {
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
+      {pathname === '/app/dashboard' && !tenantLoading && activeTenantId === 'be672b50-c4fa-430c-b3f4-a3600bdbd655' &&
+        tenants.some((t) => t.tenantId === activeTenantId && t.role === 'owner') && (
+          <>
+            <SalesDesk key={activeTenantId} scope={activeTenantId} />
+            <div id="agentur-studio" />
+          </>
+        )}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
       <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>

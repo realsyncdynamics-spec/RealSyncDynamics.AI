@@ -1,0 +1,108 @@
+.sales-desk {
+  margin: 12px auto 24px;
+  padding: clamp(16px, 3vw, 40px);
+  max-width: 1180px;
+  color: #f6f1e8;
+  background:
+    radial-gradient(ellipse at 90% 0%, #3b3023, transparent 45%), #121314;
+  border: 1px solid #393632;
+  border-radius: 20px;
+  font: 15px/1.48 system-ui;
+  overflow-wrap: anywhere;
+}
+.sales-desk :is(header, nav, .sa-row) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 13px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+.sales-desk :is(header, .sa-row) > :first-child {
+  margin-right: auto;
+}
+.sales-desk h2 {
+  font-size: clamp(28px, 4vw, 48px);
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.sales-desk h3 {
+  margin: 18px 0 10px;
+  font-size: 19px;
+}
+.sales-desk p {
+  margin: 8px 0 14px;
+  color: #c6c3be;
+}
+.sales-desk :is(a, small) {
+  color: #efcc95;
+  margin-right: 10px;
+}
+.sales-desk button {
+  padding: 9px 14px;
+  border: 1px solid #ffffff29;
+  background: #222325;
+  color: inherit;
+  border-radius: 9px;
+  cursor: pointer;
+  margin: 3px 2px;
+}
+.sales-desk button:is(.primary, [aria-pressed='true'], :hover) {
+  background: #efcc95;
+  color: #181411;
+}
+.sales-desk .sa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.sales-desk :is(label, summary) {
+  display: block;
+  font-size: 14px;
+  color: #ded6c9;
+}
+.sales-desk summary {
+  cursor: pointer;
+  margin: 14px 0;
+}
+.sales-desk :is(input, textarea, select) {
+  width: 100%;
+  display: block;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #ffffff38;
+  background: #0d0e10;
+  color: white;
+  border-radius: 8px;
+  margin: 6px 0;
+  color-scheme: dark;
+  font: inherit;
+}
+.sales-desk fieldset {
+  min-width: 0;
+  border: none;
+}
+.sales-paper {
+  display: none;
+}
+@media print {
+  body:has(> .sales-paper) > :not(.sales-paper) {
+    display: none !important;
+  }
+  body:has(> .sales-paper),
+  html:has(.sales-paper) {
+    background: white !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .sales-paper {
+    display: block;
+    color: black;
+    background: white;
+    white-space: pre-line;
+    font: 12pt/1.55 sans-serif;
+    padding: 12mm;
+    overflow-wrap: anywhere;
+  }
+}

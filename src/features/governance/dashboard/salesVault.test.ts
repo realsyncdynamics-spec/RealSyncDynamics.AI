@@ -30,3 +30,17 @@ describe('Lokale Auftragsakte', () => {
     await expect(unlock('wrong password', 'a', backup)).rejects.toThrow();
   }, 15000);
 });
+it('liest ältere Einträge und schützt die Zuordnung zur Werbeaktion', () => {
+  const old = JSON.parse(JSON.stringify(job));
+  delete old.domain;
+  delete old.campaign;
+  expect(validate([old])[0].domain).toBe('');
+  const ad = { ...job, id: 'ad', stage: 'Kampagne' };
+  const lead = { ...job, campaign: ad.id, stage: 'Lead' };
+  expect(validate([ad, lead])[1].campaign).toBe('ad');
+  expect(() => validate([lead])).toThrow();
+  expect(() =>
+    validate([{ ...job, domain: 'https://example.org/path' }]),
+  ).toThrow();
+  expect(() => validate([{ ...job, renewal: '2027-01-02' }])).toThrow();
+});

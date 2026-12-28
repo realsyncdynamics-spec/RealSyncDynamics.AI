@@ -8,7 +8,18 @@ export const stages = [
   'Rechnung',
   'Bezahlt',
 ];
+const extensions = {
+  account: '',
+  campaign: '',
+  channel: '',
+  product: '',
+  domain: '',
+  registrar: '',
+  renewal: '',
+  followUp: '',
+};
 export const blank = {
+  ...extensions,
   id: '',
   customer: '',
   contact: '',
@@ -46,6 +57,8 @@ export function amounts(j: Job) {
 }
 export function validate(rows: Job[]) {
   if (!Array.isArray(rows) || rows.length > 5000) throw Error('Datenformat');
+  // Backfill only fields added after the original encrypted v1 format.
+  rows = rows.map((row) => ({ ...extensions, ...row }));
   const nums = new Set<string>(),
     ids = new Set<string>();
   for (const j of rows) {
@@ -59,6 +72,14 @@ export function validate(rows: Job[]) {
     )
       throw Error('Kundendaten prüfen');
     ids.add(j.id);
+    if (
+      j.domain &&
+      !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(
+        j.domain,
+      )
+    )
+      throw Error('Domain ohne https:// und Pfad eingeben');
+    if (j.renewal && !j.domain) throw Error('Domain zur Verlängerung fehlt');
     if (j.url && new URL(j.url).protocol !== 'https:')
       throw Error('HTTPS verwenden');
     if (j.number.trim() && nums.has(j.number.trim()))
@@ -83,6 +104,16 @@ export function validate(rows: Job[]) {
     )
       throw Error('Rechnungsfelder ausfüllen');
   }
+  const campaigns = new Set(
+    rows.filter((j) => j.stage === 'Kampagne').map((j) => j.id),
+  );
+  if (
+    rows.some(
+      (j) =>
+        j.campaign && (!campaigns.has(j.campaign) || j.stage === 'Kampagne'),
+    )
+  )
+    throw Error('Verknüpfte Kampagne prüfen');
   return rows;
 }
 const enc = new TextEncoder();

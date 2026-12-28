@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAgencyScope, anchors, sections } from './AgencyNav';
+import { useAgencyScope, groups, anchors } from './AgencyNav';
 import { SalesDesk } from './SalesDesk';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
@@ -180,10 +180,10 @@ export function CommandCenterDashboard() {
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
-      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{sections.map((name,i)=><Link key={name} to={'#'+anchors[i]}>{name}</Link>)}</nav></div>}
+      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{groups.map(([name,ids])=><Link key={name} to={"#"+anchors[ids[0]]}>{name}</Link>)}</nav></div>}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
       {agencyScope && <SalesDesk key={agencyScope} scope={agencyScope} />}
-      <details className="sync-detail-section" data-testid="dashboard-setup-details">
+      {!agencyScope && <><details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <VoiceAgentOnboarding />
       <AgentComposer />
@@ -283,7 +283,7 @@ export function CommandCenterDashboard() {
           packsLockTitle={packsLockTitle}
         />
         {activeTenantId && <DashboardExecuteStrip />}
-      </details>
+      </details></>}
     </>
   );
 }

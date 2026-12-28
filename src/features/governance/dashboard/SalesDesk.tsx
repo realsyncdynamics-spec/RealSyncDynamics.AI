@@ -1,7 +1,13 @@
 import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BotSetup } from './BotSetup';
-import { anchors, sections as tabs, ToolLinks } from './AgencyNav';
+import {
+  useAgencyAccess,
+  groups,
+  anchors,
+  sections as tabs,
+  ToolLinks,
+} from './AgencyNav';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { listSites, type SiteOverviewRow } from '../../siteos/siteOsApi';
 import {
@@ -26,6 +32,11 @@ const fields: Partial<Record<keyof Job, string>> = {
   address: 'Rechnungsanschrift',
   project: 'Projektname',
   url: 'Live-URL mit https://',
+  domain: 'Domain',
+  registrar: 'Registrar / Hosting',
+  renewal: 'Verlängerung am',
+  followUp: 'Wiedervorlage',
+  channel: 'Kanal',
   notes: 'Briefing und nächste Schritte',
   service: 'Leistung und Umfang',
   net: 'Netto in €',
@@ -40,7 +51,14 @@ const fields: Partial<Record<keyof Job, string>> = {
   cost: 'Projektausgaben in €',
   expenseDate: 'Ausgabedatum',
 };
-const dates = ['date', 'paid', 'due', 'expenseDate'];
+const fieldGroups: Partial<Record<keyof Job, string>> = {
+  customer: 'Kontakt und Projekt',
+  url: 'Webseite und Domain',
+  followUp: 'Vertrieb und Briefing',
+  service: 'Angebot und Rechnung',
+  cost: 'Ausgaben',
+};
+const dates = ['renewal', 'followUp', 'date', 'paid', 'due', 'expenseDate'];
 function Paper({ j, offer }: { j: Job; offer: boolean }) {
   const a = amounts(j);
   return createPortal(
@@ -74,6 +92,7 @@ type Vault = Awaited<ReturnType<typeof unlock>>;
 export function SalesDesk({ scope }: { scope: string }) {
   const { hash, key: routeKey } = useLocation();
   const navigate = useNavigate();
+  const access = useAgencyAccess();
   const ref = useRef<HTMLElement>(null);
   const key = 'sync.agency.v1.' + scope;
   const [vault, setVault] = useState<Vault | null>(null),
@@ -89,6 +108,8 @@ export function SalesDesk({ scope }: { scope: string }) {
   const rev = useRef<string | null>(null),
     session = useRef(0);
   const rows = vault?.rows ?? [];
+  const [phase, filterPhase] = useState('');
+  const [account, filterAccount] = useState('');
   const [botProject, setBotProject] = useState('');
   const isLead = draft?.stage === 'Lead',
     isAd = draft?.stage === 'Kampagne';
@@ -102,6 +123,8 @@ export function SalesDesk({ scope }: { scope: string }) {
     if (next >= 0) {
       if (next !== 7 && next !== 8) setBotProject('');
       T(next);
+      filterPhase('');
+      filterAccount('');
       Q('');
       M('');
       ref.current?.scrollIntoView?.({ block: 'start' });
@@ -136,7 +159,8 @@ export function SalesDesk({ scope }: { scope: string }) {
     M('');
     B(false);
     rev.current = null;
-    T(0);
+    filterPhase('');
+    filterAccount('');
   }
   useEffect(() => {
     if (!vault) return;
@@ -215,7 +239,15 @@ export function SalesDesk({ scope }: { scope: string }) {
       localStorage.setItem(key, data);
       rev.current = data;
       setVault({ ...vault, rows: next });
+      if (draft) {
+        filterPhase('');
+        filterAccount('');
+        Q('');
+      }
       D(null);
+      const target = next[0]?.stage;
+      if (draft && (target === 'Lead' || target === 'Kampagne'))
+        navigate(target === 'Lead' ? '#leads' : '#werbung');
       M('Verschlüsselt gespeichert.');
     } catch {
       M('Speichern fehlgeschlagen. Speicherplatz oder zweiten Tab prüfen.');
@@ -232,7 +264,8 @@ export function SalesDesk({ scope }: { scope: string }) {
   const edit = (j: Job) => {
     if (draft && !window.confirm('Offenen Entwurf verwerfen?')) return;
     D(j);
-    navigate('#kunden');
+    if (tab !== 0) navigate('#kunden');
+    else ref.current?.scrollIntoView?.({ block: 'start' });
     T(0);
     M('');
   };
@@ -246,26 +279,75 @@ export function SalesDesk({ scope }: { scope: string }) {
       seller: rows[0]?.seller ?? '',
       terms: rows[0]?.terms ?? '',
     });
+  const campaigns = rows.filter((j) => j.stage === 'Kampagne');
+  const orders = rows.filter((j) => !['Kampagne', 'Lead'].includes(j.stage));
+  const accounts = new Set(orders.map((j) => j.account || j.id));
+  const now = new Date();
+  const localDay = (d: Date) =>
+    new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10);
+  const today = localDay(now);
+  now.setDate(now.getDate() + 30);
+  const soon = localDay(now);
+  const sequence = [
+    'Lead',
+    'Anfrage',
+    'Angebot',
+    'Umsetzung',
+    'Abnahme',
+    'Rechnung',
+    'Bezahlt',
+  ];
+  const conversions = new Map<string, { count: number; paid: number }>();
+  for (const row of rows) {
+    if (!row.campaign) continue;
+    const stats = conversions.get(row.campaign) ?? { count: 0, paid: 0 };
+    stats.count++;
+    if (row.stage === 'Bezahlt') stats.paid++;
+    conversions.set(row.campaign, stats);
+  }
   const filtered = (
-    tab === 3
-      ? bills
-      : tab === 5
-        ? rows.filter((j) => j.stage === 'Lead')
-        : tab === 6
-          ? rows.filter((j) => j.stage === 'Kampagne')
-          : rows
-  ).filter((j) =>
-    [j.customer, j.project, j.number, j.contact, j.stage, j.url]
-      .join(' ')
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+    tab === 10
+      ? orders
+          .filter((j) => j.domain || j.url)
+          .sort((a, b) =>
+            (a.renewal || '9999').localeCompare(b.renewal || '9999'),
+          )
+      : tab === 3
+        ? bills
+        : tab === 5
+          ? rows.filter((j) => j.stage === 'Lead')
+          : tab === 6
+            ? rows.filter((j) => j.stage === 'Kampagne')
+            : orders
+  ).filter(
+    (j) =>
+      (!account || account === (j.account || j.id)) &&
+      (!phase || phase === j.stage) &&
+      [
+        j.domain,
+        j.registrar,
+        j.product,
+        j.channel,
+        campaigns.find((c) => c.id === j.campaign)?.project,
+        j.customer,
+        j.project,
+        j.number,
+        j.contact,
+        j.stage,
+        j.url,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   );
   return (
     <section ref={ref} className="sales-desk" aria-label="Agenturbüro">
       <header>
         <div>
-          <small>SYNC & AI　 /　 WEBDESIGN</small>
-          <h2>Agenturbüro</h2>
+          <small>Sync &amp; AI eine Marke von RealSync Dynamics AI</small>
+          <h2>{tabs[tab]}</h2>
         </div>
         {vault && (
           <>
@@ -283,23 +365,26 @@ export function SalesDesk({ scope }: { scope: string }) {
           </>
         )}
       </header>
-      <nav>
-        {tabs.map((name, i) => (
-          <button
-            key={name}
-            aria-pressed={tab === i}
-            onClick={() => {
-              navigate('#' + anchors[i]);
-              T(i);
-              Q('');
-              M('');
-            }}
-          >
-            {name}
-          </button>
-        ))}
+      <nav aria-label="Arbeitsbereiche">
+        {groups
+          .find(([, ids]) => ids.includes(tab))?.[1]
+          .filter(access.canOpen)
+          .map((i) => (
+            <button
+              key={i}
+              aria-pressed={tab === i}
+              onClick={() => navigate('#' + anchors[i])}
+            >
+              {tabs[i]}
+            </button>
+          ))}
         <Link to="#studio">Zur KI ↑</Link>
       </nav>
+      {draft && tab !== 0 && (
+        <button onClick={() => navigate('#kunden')}>
+          Zurück zum offenen Entwurf
+        </button>
+      )}
       {tab === 5 && (
         <>
           <h3>Leadsmaker · Interessenten</h3>
@@ -307,51 +392,42 @@ export function SalesDesk({ scope }: { scope: string }) {
             Firma, Webseite und nächsten Kontakt erfassen. Nach dem Erstgespräch
             die Phase auf Anfrage oder Angebot setzen.
           </p>
-          <Link to="/app/scans">Scans</Link>
-          <Link to="/app/seo-marketing-dashboard">SEO & Marketing</Link>
         </>
       )}
       {tab === 6 && (
         <>
-          <h3>Werbeaktionen</h3>
+          <h3>Social Media und Anzeigen</h3>
           <p>
-            Projektname als Kampagnentitel, Briefing für Zielgruppe, Kanal und
-            Veröffentlichungstermin. Beiträge separat freigeben.
+            Kampagne erfassen, Beitrag im Kalender planen und Rückmeldungen über
+            „Lead erfassen“ zuordnen.
           </p>
-          <a
-            href="https://app.metricool.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Social-Planung in Metricool ↗
-          </a>
-          <Link to="/app/workflows">Workflows</Link>
-          <ToolLinks />
+          <ToolLinks social />
         </>
       )}
-      {tab === 9 ? (
+      {!access.canOpen(tab) ? (
+        <Link to="#seiten">Zur Produktion</Link>
+      ) : tab === 9 ? (
         <>
           <ToolLinks />
-          <Link to="/app/automations">Automatisierungen</Link>
-          <Link to="/app/scheduler">Scan-Zeitpläne</Link>
-          <Link to="/app/workflows">Workflows</Link>
-          <Link to="/app/bots/inbox">Posteingang</Link>
-          <Link to="/finance">Buchhaltung</Link>
-          <Link to="/app/evidence">Nachweise</Link>
+          {access.automations && (
+            <Link to="/app/automations">Automatisierungen</Link>
+          )}
         </>
       ) : tab === 7 || tab === 8 ? (
         <BotSetup
-          key={tab}
+          key={tab + String(Boolean(vault))}
           initialProject={botProject}
           scope={scope}
           voice={tab === 8}
           projects={Array.from(
-            new Set(rows.map((j) => j.project).filter(Boolean)),
+            new Set(orders.map((j) => j.project).filter(Boolean)),
           )}
         />
       ) : tab === 1 ? (
         <>
           <h3>Kundenwebseiten · {sites.length}</h3>
+          <Link to="/build">Webseite erstellen</Link>
+
           <p>{siteStatus}</p>
           {sites.map((s) => (
             <div className="sa-row" key={s.slug}>
@@ -373,7 +449,6 @@ export function SalesDesk({ scope }: { scope: string }) {
               )}
             </div>
           ))}
-          <Link to="/app/websites">Webseiten prüfen ↗</Link>
         </>
       ) : tab === 2 ? (
         <SalesMedia />
@@ -446,12 +521,60 @@ export function SalesDesk({ scope }: { scope: string }) {
               {j.paid} · {j.customer} · {j.number} · {money(amounts(j).total)}
             </p>
           ))}
-          <Link to="/finance">Steuerordner ↗</Link>
-          <Link to="/finance/documents">Belege ↗</Link>
-          <Link to="/finance/exports">Steuerexporte ↗</Link>
+          <button
+            disabled={!paid.length && !expenses}
+            onClick={() => {
+              const csv = [
+                [
+                  'Datum',
+                  'Art',
+                  'Rechnung / Projekt',
+                  'Kunde',
+                  'Betrag EUR',
+                  'USt. enthalten EUR',
+                ],
+                ...paid.map((j) => [
+                  j.paid,
+                  'Eingang',
+                  j.number,
+                  j.customer,
+                  (amounts(j).total / 100).toFixed(2).replace('.', ','),
+                  (amounts(j).tax / 100).toFixed(2).replace('.', ','),
+                ]),
+                ...rows
+                  .filter((j) => j.cost && j.expenseDate.startsWith(year + '-'))
+                  .map((j) => [
+                    j.expenseDate,
+                    'Ausgabe',
+                    j.project,
+                    j.customer,
+                    j.cost.replace('.', ','),
+                    '',
+                  ]),
+              ]
+                .map((line) =>
+                  line
+                    .map(
+                      (v) =>
+                        '"' +
+                        (/^[\s]*[=+@-]/.test(v) ? "'" : '') +
+                        v.replaceAll('"', '""') +
+                        '"',
+                    )
+                    .join(';'),
+                )
+                .join('\r\n');
+              download(
+                new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }),
+                'Zahlungen-' + year + '.csv',
+              );
+            }}
+          >
+            Zahlungen als CSV (unverschlüsselt)
+          </button>
+
           <p>
-            Die lokalen Einträge werden nicht automatisch in die Steuerordner
-            übertragen.
+            Die CSV enthält lokale Zahlungen und Ausgaben für das gewählte Jahr.
           </p>
         </>
       ) : draft && tab === 0 ? (
@@ -475,47 +598,86 @@ export function SalesDesk({ scope }: { scope: string }) {
             </p>
           )}
           <div className="sa-grid">
-            <label>
-              Phase
-              <select
-                value={draft.stage}
-                onChange={(e) =>
-                  D({
-                    ...draft,
-                    stage: e.target.value,
-                    due:
-                      isLead ||
-                      isAd ||
-                      ['Lead', 'Kampagne'].includes(e.target.value)
-                        ? ''
-                        : draft.due,
-                  })
-                }
-              >
-                {stages.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Webseite
-              <select
-                value={draft.site}
-                onChange={(e) => D({ ...draft, site: e.target.value })}
-              >
-                <option value="">Keine Zuordnung</option>
-                {sites.map((s) => (
-                  <option key={s.slug} value={s.slug}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!isAd && (
+              <>
+                <label>
+                  Phase
+                  <select
+                    value={draft.stage}
+                    onChange={(e) =>
+                      D({
+                        ...draft,
+                        stage: e.target.value,
+                        due:
+                          isLead ||
+                          isAd ||
+                          ['Lead', 'Kampagne'].includes(e.target.value)
+                            ? ''
+                            : draft.due,
+                      })
+                    }
+                  >
+                    {stages
+                      .filter((s) => s !== 'Kampagne')
+                      .map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Leistungsbereich
+                  <select
+                    value={draft.product}
+                    onChange={(e) => D({ ...draft, product: e.target.value })}
+                  >
+                    <option value="">Auswählen</option>
+                    {[
+                      'Webseite',
+                      'Chatbot',
+                      'Telefonbot',
+                      'Kombipaket',
+                      'Betreuung',
+                    ].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Werbeaktion
+                  <select
+                    value={draft.campaign}
+                    onChange={(e) => D({ ...draft, campaign: e.target.value })}
+                  >
+                    <option value="">Direktanfrage</option>
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.project || c.customer} · {c.channel}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Webseite
+                  <select
+                    value={draft.site}
+                    onChange={(e) => D({ ...draft, site: e.target.value })}
+                  >
+                    <option value="">Keine Zuordnung</option>
+                    {sites.map((s) => (
+                      <option key={s.slug} value={s.slug}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
             {(Object.keys(fields) as (keyof Job)[]).map((k) => {
               if (
                 (isAd || isLead) &&
                 ![
                   'customer',
+                  'channel',
                   'contact',
                   'project',
                   'url',
@@ -530,34 +692,45 @@ export function SalesDesk({ scope }: { scope: string }) {
                   D({ ...draft, [k]: e.target.value }),
               };
               return (
-                <label key={k}>
-                  {k === 'due' && isAd
-                    ? 'Veröffentlichung am'
-                    : k === 'due' && isLead
-                      ? 'Nachfassen am'
-                      : k === 'project' && isAd
-                        ? 'Kampagnentitel'
-                        : k === 'notes' && isAd
-                          ? 'Zielgruppe, Kanal und Beitrag'
-                          : fields[k]}
-                  {['address', 'seller', 'notes', 'service', 'terms'].includes(
-                    k,
-                  ) ? (
-                    <textarea {...props} />
-                  ) : (
-                    <input
-                      {...props}
-                      required={k === 'customer'}
-                      type={
-                        dates.includes(k)
-                          ? 'date'
-                          : k === 'url'
-                            ? 'url'
-                            : 'text'
-                      }
-                    />
+                <div key={k} className="sa-field">
+                  {!isAd && !isLead && fieldGroups[k] && (
+                    <h4>{fieldGroups[k]}</h4>
                   )}
-                </label>
+                  <label>
+                    {k === 'customer' && isAd
+                      ? 'Auftraggeber / eigene Marke'
+                      : k === 'due' && isAd
+                        ? 'Veröffentlichung am'
+                        : k === 'due' && isLead
+                          ? 'Nachfassen am'
+                          : k === 'project' && isAd
+                            ? 'Kampagnentitel'
+                            : k === 'notes' && isAd
+                              ? 'Zielgruppe, Kanal und Beitrag'
+                              : fields[k]}
+                    {[
+                      'address',
+                      'seller',
+                      'notes',
+                      'service',
+                      'terms',
+                    ].includes(k) ? (
+                      <textarea {...props} />
+                    ) : (
+                      <input
+                        {...props}
+                        required={k === 'customer' || (isAd && k === 'project')}
+                        type={
+                          dates.includes(k)
+                            ? 'date'
+                            : k === 'url'
+                              ? 'url'
+                              : 'text'
+                        }
+                      />
+                    )}
+                  </label>
+                </div>
               );
             })}
           </div>
@@ -572,9 +745,17 @@ export function SalesDesk({ scope }: { scope: string }) {
         <>
           <div className="sa-row">
             <h3>
-              {rows.length} Aufträge ·{' '}
-              {money(sum(bills.filter((j) => !j.paid)))} offen
+              {tab === 0
+                ? accounts.size + ' Kunden · ' + orders.length + ' Aufträge'
+                : filtered.length + ' Treffer'}{' '}
+              · {money(sum(bills.filter((j) => !j.paid)))} offen
             </h3>
+            {tab === 10 && (
+              <p>
+                Verlängerungen in den nächsten 30 Tagen sind markiert. Fristen
+                manuell pflegen.
+              </p>
+            )}
             <button className="primary" onClick={() => create()}>
               {tab === 5
                 ? '+ Neuer Lead'
@@ -583,76 +764,214 @@ export function SalesDesk({ scope }: { scope: string }) {
                   : '+ Neuer Auftrag'}
             </button>
           </div>
+          {tab === 0 && (
+            <div>
+              <button
+                aria-pressed={!phase && !account}
+                onClick={() => {
+                  filterPhase('');
+                  filterAccount('');
+                  Q('');
+                }}
+              >
+                Alle Kunden
+              </button>
+              {sequence.slice(1).map((stage) => (
+                <button
+                  key={stage}
+                  aria-pressed={phase === stage}
+                  onClick={() => filterPhase(phase === stage ? '' : stage)}
+                >
+                  {stage} ·{' '}
+                  {
+                    orders.filter(
+                      (j) =>
+                        j.stage === stage &&
+                        (!account || (j.account || j.id) === account),
+                    ).length
+                  }
+                </button>
+              ))}
+            </div>
+          )}
           <input
             aria-label="Suche"
-            placeholder="Kunde, Status, Projekt oder Rechnungsnummer"
+            placeholder="Kunde, Domain, Kampagne, Projekt oder Rechnung"
             value={query}
             onChange={(e) => Q(e.target.value)}
           />
           {!filtered.length && <p>Keine passenden Einträge.</p>}
-          {filtered.map((j) => (
-            <div className="sa-row" key={j.id}>
-              <div>
-                <strong>
-                  {j.customer} · {j.project}
-                </strong>
-                <p>
-                  {j.stage} {j.number} · {money(amounts(j).total)}{' '}
-                  {j.due &&
-                    (j.stage === 'Lead'
-                      ? ' · nachfassen '
-                      : j.stage === 'Kampagne'
-                        ? ' · geplant '
-                        : ' · fällig ') + j.due}
-                </p>
-              </div>
-              {j.url && (
-                <a href={j.url} target="_blank" rel="noopener noreferrer">
-                  Live ↗
-                </a>
-              )}
-              {j.site && (
-                <Link to={'/builder/' + encodeURIComponent(j.site)}>
-                  Builder
-                </Link>
-              )}
-              <button onClick={() => edit(j)}>Öffnen</button>
-              <button onClick={() => startBot(j, false)}>
-                Chatbot einrichten
-              </button>
-              <button onClick={() => startBot(j, true)}>
-                Telefonbot einrichten
-              </button>
-              <button
-                onClick={() =>
-                  edit({
-                    ...blank,
-                    customer: j.customer,
-                    address: j.address,
-                    contact: j.contact,
-                    seller: j.seller,
-                    terms: j.terms,
-                    id: crypto.randomUUID(),
-                  })
-                }
-              >
-                Folgeauftrag
-              </button>
-              {(j.stage === 'Angebot' || bills.includes(j)) && (
-                <button onClick={() => P(j)}>
-                  {j.stage === 'Angebot' ? 'Angebot' : 'Rechnung'} drucken / PDF
-                </button>
-              )}
-              <button
-                onClick={() => {
-                  if (window.confirm('Diesen lokalen Auftrag löschen?'))
-                    void save(rows.filter((r) => r.id !== j.id));
-                }}
-              >
-                Löschen
-              </button>
-            </div>
-          ))}
+          {filtered.map((j) => {
+            const ad = j.stage === 'Kampagne',
+              lead = j.stage === 'Lead',
+              linked = conversions.get(j.id);
+            const source = campaigns.find((c) => c.id === j.campaign);
+            const next = sequence[sequence.indexOf(j.stage) + 1];
+            const due =
+              lead || ad ? j.due : j.stage === 'Rechnung' ? j.due : j.followUp;
+            const client = j.account || j.id;
+            return (
+              <article className="sa-row" key={j.id}>
+                <div>
+                  <small>
+                    {j.stage} {j.number} {j.product}
+                  </small>
+                  <strong style={{ display: 'block' }}>
+                    {j.customer} · {j.project}
+                  </strong>
+                  <p>
+                    {j.contact} {j.channel}{' '}
+                    {source && ' · ' + (source.project || source.customer)}
+                    {ad
+                      ? ' · ' +
+                        (linked?.count ?? 0) +
+                        ' Kontakte · ' +
+                        (linked?.paid ?? 0) +
+                        ' bezahlt'
+                      : !lead && ' · ' + money(amounts(j).total)}
+                  </p>
+                  {due && (
+                    <span className={due <= today ? 'sa-alert' : ''}>
+                      {lead
+                        ? 'Nachfassen'
+                        : ad
+                          ? 'Geplant'
+                          : j.stage === 'Rechnung'
+                            ? 'Fällig'
+                            : 'Wiedervorlage'}{' '}
+                      · {due}
+                    </span>
+                  )}
+                  {j.domain && (
+                    <p>
+                      {j.domain} · {j.registrar}{' '}
+                      {j.renewal && (
+                        <span className={j.renewal <= soon ? 'sa-alert' : ''}>
+                          Verlängerung · {j.renewal}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+                {j.url && (
+                  <a href={j.url} target="_blank" rel="noopener noreferrer">
+                    Live ↗
+                  </a>
+                )}
+                <button onClick={() => edit(j)}>Öffnen</button>
+                {ad ? (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      edit({
+                        ...blank,
+                        id: crypto.randomUUID(),
+                        stage: 'Lead',
+                        campaign: j.id,
+                        channel: j.channel,
+                      })
+                    }
+                  >
+                    Lead erfassen
+                  </button>
+                ) : (
+                  <>
+                    {next && (
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          edit({
+                            ...j,
+                            stage: next,
+                            due: lead ? '' : j.due,
+                            followUp: lead ? j.due : j.followUp,
+                            paid: next === 'Bezahlt' ? today : '',
+                            date:
+                              next === 'Rechnung' ? j.date || today : j.date,
+                          })
+                        }
+                      >
+                        {next === 'Bezahlt' ? 'Zahlung erfassen' : '→ ' + next}
+                      </button>
+                    )}
+                    {!lead && (
+                      <>
+                        {j.site ? (
+                          <Link to={'/builder/' + encodeURIComponent(j.site)}>
+                            Builder
+                          </Link>
+                        ) : (
+                          <Link to="/build">Webseite erstellen</Link>
+                        )}
+                        {access.chat && (
+                          <button onClick={() => startBot(j, false)}>
+                            Chatbot einrichten
+                          </button>
+                        )}
+                        {access.voice && (
+                          <button onClick={() => startBot(j, true)}>
+                            Telefonbot einrichten
+                          </button>
+                        )}
+                        {tab === 0 && (
+                          <button
+                            onClick={() => {
+                              filterAccount(client);
+                              filterPhase('');
+                              Q('');
+                            }}
+                          >
+                            Kundenakte (
+                            {
+                              orders.filter(
+                                (r) => (r.account || r.id) === client,
+                              ).length
+                            }
+                            )
+                          </button>
+                        )}
+                        <button
+                          onClick={() =>
+                            edit({
+                              ...blank,
+                              account: client,
+                              customer: j.customer,
+                              address: j.address,
+                              contact: j.contact,
+                              seller: j.seller,
+                              terms: j.terms,
+                              id: crypto.randomUUID(),
+                            })
+                          }
+                        >
+                          Folgeauftrag
+                        </button>
+                        {(j.stage === 'Angebot' || bills.includes(j)) && (
+                          <button onClick={() => P(j)}>
+                            {j.stage === 'Angebot' ? 'Angebot' : 'Rechnung'}{' '}
+                            drucken / PDF
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+                {!bills.includes(j) && !linked && (
+                  <details>
+                    <summary>Weitere Aktionen</summary>
+                    <button
+                      onClick={() => {
+                        if (window.confirm('Diesen Eintrag lokal löschen?'))
+                          void save(rows.filter((r) => r.id !== j.id));
+                      }}
+                    >
+                      Löschen
+                    </button>
+                  </details>
+                )}
+              </article>
+            );
+          })}
           <p>
             Dokumente vor dem Versand prüfen. Der Druck erzeugt keine
             strukturierte E-Rechnung. Ausgestellte Fassungen separat

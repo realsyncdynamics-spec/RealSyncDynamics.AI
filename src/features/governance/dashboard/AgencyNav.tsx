@@ -46,12 +46,13 @@ export const sections = [
   'Webseiten',
   'Medien',
   'Rechnungen',
-  'Steuer',
+  'Zahlungen',
   'Leadsmaker',
   'Werbeaktionen',
   'Chatbot',
   'Telefonbot',
   'Technik',
+  'Domains',
 ];
 export const anchors = [
   'kunden',
@@ -64,6 +65,7 @@ export const anchors = [
   'chatbot',
   'telefonbot',
   'technik',
+  'domains',
 ];
 const channel = 'UCK4ex1XKpUWRRY6aV80OOCQ';
 export const tools = [
@@ -75,10 +77,17 @@ export const tools = [
   ['Mein Kanal', 'https://www.youtube.com/channel/' + channel],
   ['Metricool', 'https://app.metricool.com/'],
 ];
-export function ToolLinks() {
+export const groups: [string, number[]][] = [
+  ['Marketing', [6, 2]],
+  ['Leads & Kunden', [0, 5]],
+  ['Produktion', [1, 10, 7, 8]],
+  ['Buchhaltung', [3, 4]],
+  ['Technik', [9]],
+];
+export function ToolLinks({ social = false }: { social?: boolean }) {
   return (
     <div className="agency-links">
-      {tools.map(([name, url]) => (
+      {(social ? tools.slice(4) : tools.slice(0, 4)).map(([name, url]) => (
         <a key={url} href={url} target="_blank" rel="noopener noreferrer">
           {name} ↗
         </a>
@@ -86,39 +95,45 @@ export function ToolLinks() {
     </div>
   );
 }
-export function AgencyNav() {
+export function AgencyNav({ mobile = false }: { mobile?: boolean }) {
   const { hash } = useLocation();
-  const group = (title: string, indices: number[]) => (
-    <>
-      <small>{title}</small>
-      {indices.map((i) => (
-        <Link
-          aria-current={hash === '#' + anchors[i] ? 'page' : undefined}
-          key={i}
-          to={'#' + anchors[i]}
-        >
-          {sections[i]}
-        </Link>
-      ))}
-    </>
-  );
+
   return (
-    <nav className="agency-rail" aria-label="Mein Unternehmen">
+    <nav
+      className={mobile ? 'agency-rail agency-menu' : 'agency-rail'}
+      aria-label="Mein Unternehmen"
+    >
       <Link
         to="#studio"
         aria-current={!hash || hash === '#studio' ? 'page' : undefined}
       >
         ✦　Sync.AI
       </Link>
-      {group('Vertrieb', [5, 0, 1])}
-      {group('Produktion', [2, 6, 7, 8])}
-      <Link to="/app/bots/inbox">Posteingang</Link>
-      <Link to="/app/automations">Automatisierungen</Link>
-      {group('Buchhaltung', [3, 4])}
-      <Link to="/finance/documents">Belege</Link>
-      <small>Technik</small>
-      <ToolLinks />
-      <Link to="/app/evidence">Nachweise</Link>
+      <small>Agenturbüro</small>
+      {groups.map(([name, ids]) => (
+        <Link
+          key={name}
+          to={'#' + anchors[ids[0]]}
+          aria-current={
+            ids.some((i) => hash === '#' + anchors[i]) ? 'page' : undefined
+          }
+        >
+          {name}
+        </Link>
+      ))}
     </nav>
   );
+}
+export function useAgencyAccess() {
+  const tenant = useOptionalTenant();
+  const ready = tenant && !tenant.loading && !tenant.error;
+  const bots = ready && tenant.hasFeature('bots.enabled');
+  const chat = Boolean(bots && tenant.hasFeature('bots.chat'));
+  const voice = Boolean(bots && tenant.hasFeature('bots.voice'));
+  return {
+    chat,
+    voice,
+    automations: Boolean(ready && tenant.hasFeature('ai.tool.automations')),
+    canOpen: (id: number) => (id === 7 ? chat : id === 8 ? voice : true),
+  };
 }

@@ -277,8 +277,8 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
               if ((event.target as HTMLElement).closest('a')) setMobileMenuOpen(false);
             }}
           >
-            <MobileShellMenu />
-            <GovernanceTabs />
+            {agencyScope ? <AgencyNav mobile /> : <> <MobileShellMenu />
+            <GovernanceTabs /></>}
             <button
               type="button"
               className="w-full px-4 py-3 text-left text-sm text-titanium-200 bg-obsidian-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-rs-cyan)]"
@@ -322,7 +322,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
                 />
               </div>
             )}
-            <SyncComposer />
+            {!agencyScope && <SyncComposer />}
           </div>
 
           <SiteOsTools open={toolsOpen} onClose={() => setToolsOpen(false)} onLoadUrl={handleLoadUrl}
@@ -339,10 +339,10 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           />
         </div>
 
-        <MobileBottomNavigation />
+        {!agencyScope && <MobileBottomNavigation />}
 
         <div className="hidden lg:block">
-          <GovernanceStatusBar />
+          {!agencyScope && <GovernanceStatusBar />}
         </div>
 
         <CommandCenter

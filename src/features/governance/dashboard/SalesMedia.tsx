@@ -154,9 +154,13 @@ export function SalesMedia() {
         >
           PNG speichern
         </button>
-        <button onClick={clip}>
-          {busy ? 'Aufnahme läuft …' : '6 Sekunden WebM'}
-        </button>
+        {typeof MediaRecorder !== 'undefined' &&
+          MediaRecorder.isTypeSupported?.('video/webm') &&
+          typeof HTMLCanvasElement.prototype.captureStream === 'function' && (
+            <button onClick={clip}>
+              {busy ? 'Aufnahme läuft …' : '6 Sekunden WebM'}
+            </button>
+          )}
         <p role="status">{error}</p>
       </fieldset>
     </div>

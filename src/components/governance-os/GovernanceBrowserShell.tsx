@@ -18,6 +18,7 @@ import { WorkspaceToolsContext } from './WorkspaceToolsContext';
 import { SiteOsTools } from './SiteOsTools';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
+import { AgencyNav, useAgencyScope } from '../../features/governance/dashboard/AgencyNav';
 import { GovernanceSidebar } from './GovernanceSidebar';
 import { SyncComposer } from './SyncComposer';
 import { GovernanceCanvas } from './GovernanceCanvas';
@@ -63,6 +64,7 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const agencyScope = useAgencyScope();
   // Ein SYNC-Panel rechts (AP-WS2): Assistent, Aktionen, Browser-Runtime.
   const [syncPanel, setSyncPanel] = useState<{ open: boolean; section: SyncPanelSection }>({
     open: false,
@@ -230,7 +232,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
         <PaymentGraceBanner />
         <BetaAppBanner />
 
-        <WorkspaceTabBar
+        {(!agencyScope || tabs.remoteTabs.length > 0) && <WorkspaceTabBar
           workspace={workspaceTabs.state}
           remote={tabs}
           onActivateProgram={handleActivateProgram}
@@ -238,8 +240,8 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           onActivateCurrentView={() => dispatchTabs({ type: 'activate_product' })}
           onActivateRemote={(id) => dispatchTabs({ type: 'activate_remote', id })}
           onCloseRemote={handleCloseRemote}
-        />
-        {workspaceTabs.state.evictedTitle && (
+        />}
+        {!agencyScope && workspaceTabs.state.evictedTitle && (
           <div
             role="status"
             className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 text-xs text-titanium-200 bg-obsidian-900 border-b border-titanium-800"
@@ -298,7 +300,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
           {/* Modulnavigation ab `lg` links statt oben — Entwurfs-Layout.
               Auf schmalen Geraeten bleibt es beim Burger-Menue oben und der
               Tab-Bar unten; die Sidebar blendet sich dort selbst aus. */}
-          <GovernanceSidebar />
+          {agencyScope ? <AgencyNav /> : <GovernanceSidebar />}
 
           {/* Mitte: Programm-Oberfläche bzw. externer Tab, darunter immer das
               SYNC-Eingabefeld. Der Produkt-Tab bleibt gemountet, während ein

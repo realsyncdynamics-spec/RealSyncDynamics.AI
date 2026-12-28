@@ -6,13 +6,15 @@ export function BotSetup({
   scope,
   voice,
   projects,
+  initialProject,
 }: {
   scope: string;
   voice: boolean;
   projects: string[];
+  initialProject: string;
 }) {
   const [step, S] = useState(0),
-    [name, N] = useState(''),
+    [name, N] = useState(initialProject),
     [goal, G] = useState(''),
     [handoff, H] = useState(''),
     [hello, A] = useState(

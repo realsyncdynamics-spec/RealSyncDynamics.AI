@@ -6,7 +6,7 @@
   background:
     radial-gradient(ellipse at 90% 0%, #3b3023, transparent 45%), #121314;
   border: 1px solid #393632;
-  border-radius: 20px;
+  border-radius: 0;
   font: 15px/1.48 system-ui;
   overflow-wrap: anywhere;
 }
@@ -20,6 +20,10 @@
 }
 .sales-desk :is(header, .sa-row) > :first-child {
   margin-right: auto;
+}
+.sales-desk small {
+  font: 12px ui-monospace, monospace;
+  letter-spacing: .08em;
 }
 .sales-desk h2 {
   font-size: clamp(28px, 4vw, 48px);
@@ -43,7 +47,7 @@
   border: 1px solid #ffffff29;
   background: #222325;
   color: inherit;
-  border-radius: 9px;
+  border-radius: 0;
   cursor: pointer;
   margin: 3px 2px;
 }
@@ -74,7 +78,7 @@
   border: 1px solid #ffffff38;
   background: #0d0e10;
   color: white;
-  border-radius: 8px;
+  border-radius: 0;
   margin: 6px 0;
   color-scheme: dark;
   font: inherit;
@@ -87,6 +91,7 @@
   display: none;
 }
 @media print {
+  .sales-desk { display: none !important; }
   body:has(> .sales-paper) > :not(.sales-paper) {
     display: none !important;
   }

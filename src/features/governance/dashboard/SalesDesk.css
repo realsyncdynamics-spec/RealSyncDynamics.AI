@@ -22,8 +22,10 @@
   margin-right: auto;
 }
 .sales-desk small {
-  font: 12px ui-monospace, monospace;
-  letter-spacing: .08em;
+  font:
+    12px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
 }
 .sales-desk h2 {
   font-size: clamp(28px, 4vw, 48px);
@@ -91,7 +93,9 @@
   display: none;
 }
 @media print {
-  .sales-desk { display: none !important; }
+  .sales-desk {
+    display: none !important;
+  }
   body:has(> .sales-paper) > :not(.sales-paper) {
     display: none !important;
   }
@@ -109,5 +113,65 @@
     font: 12pt/1.55 sans-serif;
     padding: 12mm;
     overflow-wrap: anywhere;
+  }
+}
+
+.agency-rail {
+  width: 232px;
+  flex-shrink: 0;
+  overflow: auto;
+  background: #0e0e0f;
+  border-right: 1px solid #ffffff1a;
+  padding: 20px 14px;
+  color: #dedbd5;
+}
+.agency-rail a,
+.agency-links a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  padding: 9px 13px;
+  font-size: 14px;
+}
+.agency-rail small {
+  display: block;
+  color: #baaa95;
+  font: 11px monospace;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin: 22px 13px 6px;
+}
+.agency-rail a[aria-current],
+.agency-rail a:hover,
+.agency-links a:hover {
+  background: #e8c48a;
+  color: #15110c;
+}
+.sales-desk .agency-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 4px;
+}
+.sales-desk .agency-links a {
+  border: 1px solid #ffffff29;
+}
+.sales-desk button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.agency-mobile {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .agency-rail {
+    display: none;
+  }
+  .agency-mobile {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 10px;
+    white-space: nowrap;
+    color: #efcc95;
   }
 }

@@ -18,7 +18,7 @@ import { WorkspaceToolsContext } from './WorkspaceToolsContext';
 import { SiteOsTools } from './SiteOsTools';
 import { BrowserTopBar } from './BrowserTopBar';
 import { GovernanceTabs } from './GovernanceTabs';
-import { AgencyNav, useAgencyScope } from '../../features/governance/dashboard/AgencyNav';
+import { AgencyNav, useAgencyIdentity } from '../../features/governance/dashboard/AgencyNav';
 import { GovernanceSidebar } from './GovernanceSidebar';
 import { SyncComposer } from './SyncComposer';
 import { GovernanceCanvas } from './GovernanceCanvas';
@@ -64,7 +64,7 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const agencyScope = useAgencyScope();
+  const {scope:agencyScope,pending:checkingOwner} = useAgencyIdentity();
   // Ein SYNC-Panel rechts (AP-WS2): Assistent, Aktionen, Browser-Runtime.
   const [syncPanel, setSyncPanel] = useState<{ open: boolean; section: SyncPanelSection }>({
     open: false,
@@ -207,6 +207,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  if (checkingOwner && location.pathname === '/app/dashboard') return <p role="status">Arbeitsbereich wird geladen …</p>;
   return (
     <AppGate>
       <WorkspaceToolsContext.Provider value={openTools}>

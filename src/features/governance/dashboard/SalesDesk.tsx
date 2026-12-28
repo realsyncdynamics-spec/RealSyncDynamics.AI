@@ -1,3 +1,5 @@
+import { readCloud, writeCloud } from './salesCloud';
+import { SalesReceipts } from './SalesReceipts';
 import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BotSetup } from './BotSetup';
@@ -105,11 +107,14 @@ export function SalesDesk({ scope }: { scope: string }) {
     [siteStatus, SS] = useState('Webseiten werden geladen …'),
     [year, Y] = useState(String(new Date().getFullYear())),
     [paper, P] = useState<Job | null>(null);
+  const [cloud, setCloud] = useState(false);
+  const version = useRef<string | null>(null);
   const rev = useRef<string | null>(null),
     session = useRef(0);
   const rows = vault?.rows ?? [];
   const [phase, filterPhase] = useState('');
   const [account, filterAccount] = useState('');
+  const editing = Boolean(draft);
   const [botProject, setBotProject] = useState('');
   const isLead = draft?.stage === 'Lead',
     isAd = draft?.stage === 'Kampagne';
@@ -135,6 +140,7 @@ export function SalesDesk({ scope }: { scope: string }) {
 
   useEffect(() => {
     let alive = true;
+    if (tab !== 1 && !(tab === 0 && editing)) return;
     listSites(scope)
       .then((s) => {
         if (alive) {
@@ -148,7 +154,7 @@ export function SalesDesk({ scope }: { scope: string }) {
     return () => {
       alive = false;
     };
-  }, [scope]);
+  }, [scope, tab, editing]);
   function lock() {
     session.current++;
     setBotProject('');
@@ -159,6 +165,7 @@ export function SalesDesk({ scope }: { scope: string }) {
     M('');
     B(false);
     rev.current = null;
+    version.current = null;
     filterPhase('');
     filterAccount('');
   }
@@ -170,7 +177,7 @@ export function SalesDesk({ scope }: { scope: string }) {
       timer = window.setTimeout(lock, 900000);
     }
     function changed(e: StorageEvent) {
-      if (e.key === key || !e.key) lock();
+      if (!cloud && (e.key === key || !e.key)) lock();
     }
     reset();
     window.addEventListener('storage', changed);
@@ -182,7 +189,7 @@ export function SalesDesk({ scope }: { scope: string }) {
       window.removeEventListener('pointerdown', reset);
       window.removeEventListener('keydown', reset);
     };
-  }, [vault, key]);
+  }, [vault, key, cloud]);
   useEffect(() => {
     if (paper) {
       const t = setTimeout(() => {
@@ -199,7 +206,11 @@ export function SalesDesk({ scope }: { scope: string }) {
     B(true);
     M('');
     try {
-      const prev = localStorage.getItem(key);
+      const remote = cloud ? await readCloud(scope) : null;
+      const prev = cloud
+        ? (remote?.ciphertext ?? null)
+        : localStorage.getItem(key);
+      if (cloud && file?.size) throw Error();
       if (file?.size && (prev || file.size > 5000000)) throw Error();
       if (!prev && !file?.size && pass !== f.get('confirm')) {
         M('Zum Anlegen Passwort wiederholen.');
@@ -208,14 +219,21 @@ export function SalesDesk({ scope }: { scope: string }) {
       const data = prev || (file?.size ? await file.text() : null);
       const v = await unlock(pass, scope, data);
       const saved = data || (await v.seal([]));
-      if (localStorage.getItem(key) !== prev) throw Error();
-      if (!prev) localStorage.setItem(key, saved);
+      if (cloud) {
+        version.current =
+          remote?.revision ?? (await writeCloud(scope, saved, null));
+      } else {
+        if (localStorage.getItem(key) !== prev) throw Error();
+        if (!prev) localStorage.setItem(key, saved);
+      }
       rev.current = saved;
       setVault(v);
       form.reset();
     } catch {
       M(
-        'Öffnen fehlgeschlagen. Passwort und Speicher prüfen. Import nur in ein leeres Profil.',
+        cloud
+          ? 'Supabase-Kartei nicht geöffnet. Passwort, Verbindung und Zugriffsrechte prüfen.'
+          : 'Öffnen fehlgeschlagen. Passwort und Speicher prüfen. Import nur in ein leeres Profil.',
       );
     } finally {
       B(false);
@@ -235,8 +253,15 @@ export function SalesDesk({ scope }: { scope: string }) {
       }
       const data = await vault.seal(next);
       if (token !== session.current) return;
-      if (localStorage.getItem(key) !== rev.current) throw Error();
-      localStorage.setItem(key, data);
+      if (cloud) {
+        if (!version.current) throw Error();
+        const updated = await writeCloud(scope, data, version.current);
+        if (token !== session.current) return;
+        version.current = updated;
+      } else {
+        if (localStorage.getItem(key) !== rev.current) throw Error();
+        localStorage.setItem(key, data);
+      }
       rev.current = data;
       setVault({ ...vault, rows: next });
       if (draft) {
@@ -250,7 +275,11 @@ export function SalesDesk({ scope }: { scope: string }) {
         navigate(target === 'Lead' ? '#leads' : '#werbung');
       M('Verschlüsselt gespeichert.');
     } catch {
-      M('Speichern fehlgeschlagen. Speicherplatz oder zweiten Tab prüfen.');
+      M(
+        cloud
+          ? 'Speichern fehlgeschlagen. Verbindung oder neuere Version prüfen. Vor erneutem Öffnen Änderungen separat sichern.'
+          : 'Speichern fehlgeschlagen. Speicherplatz oder zweiten Tab prüfen.',
+      );
     } finally {
       B(false);
     }
@@ -361,6 +390,7 @@ export function SalesDesk({ scope }: { scope: string }) {
             >
               Sicherung
             </button>
+            <small>{cloud ? 'Supabase' : 'Lokal'}</small>
             <button onClick={lock}>Sperren</button>
           </>
         )}
@@ -461,10 +491,28 @@ export function SalesDesk({ scope }: { scope: string }) {
           }}
         >
           <h3>Kundenkartei öffnen oder anlegen</h3>
+          <label>
+            Speicherort
+            <select
+              disabled={busy}
+              value={cloud ? 'cloud' : 'local'}
+              onChange={(e) => {
+                const selected = e.target.value;
+                e.currentTarget.form?.reset();
+                setCloud(selected === 'cloud');
+                M('');
+              }}
+            >
+              <option value="local">Dieser Browser</option>
+              <option value="cloud">Supabase · geräteübergreifend</option>
+            </select>
+          </label>
           <p>
-            Nur in diesem Browserprofil. Nach 15 Minuten Inaktivität wird
-            gesperrt. Sichere die Datei regelmäßig. Ohne Passwort ist keine
-            Wiederherstellung möglich.
+            {cloud
+              ? 'Eigene verschlüsselte Kartei in Supabase. Lokale Daten bleiben getrennt.'
+              : 'Nur in diesem Browserprofil.'}{' '}
+            Nach 15 Minuten Inaktivität wird gesperrt. Sichere die Datei
+            regelmäßig. Ohne Passwort ist keine Wiederherstellung möglich.
           </p>
           <div className="sa-grid">
             <label>
@@ -483,18 +531,22 @@ export function SalesDesk({ scope }: { scope: string }) {
               <input type="password" name="confirm" autoComplete="off" />
             </label>
           </div>
-          <details>
-            <summary>Verschlüsselte Sicherung wiederherstellen</summary>
-            <p>
-              Nur bei leerem Speicher. Vorhandene Daten werden nicht
-              überschrieben.
-            </p>
-            <input type="file" name="backup" accept=".enc" />
-          </details>
+          {!cloud && (
+            <details>
+              <summary>Verschlüsselte Sicherung wiederherstellen</summary>
+              <p>
+                Nur bei leerem Speicher. Vorhandene Daten werden nicht
+                überschrieben.
+              </p>
+              <input type="file" name="backup" accept=".enc" />
+            </details>
+          )}
           <button className="primary" disabled={busy}>
             Kartei öffnen
           </button>
         </form>
+      ) : tab === 11 ? (
+        <SalesReceipts scope={scope} />
       ) : tab === 4 ? (
         <>
           <h3>Zahlungsübersicht</h3>
@@ -513,8 +565,8 @@ export function SalesDesk({ scope }: { scope: string }) {
           </h3>
           <p>
             Davon ausgewiesene Umsatzsteuer{' '}
-            {money(paid.reduce((n, j) => n + amounts(j).tax, 0))}. Nur lokal
-            erfasste Zahlungen und Projektkosten. Keine Steuererklärung.
+            {money(paid.reduce((n, j) => n + amounts(j).tax, 0))}. Nur in dieser
+            Kartei erfasste Zahlungen und Projektkosten. Keine Steuererklärung.
           </p>
           {paid.map((j) => (
             <p key={j.id}>
@@ -961,7 +1013,11 @@ export function SalesDesk({ scope }: { scope: string }) {
                     <summary>Weitere Aktionen</summary>
                     <button
                       onClick={() => {
-                        if (window.confirm('Diesen Eintrag lokal löschen?'))
+                        if (
+                          window.confirm(
+                            'Diesen Eintrag aus der aktuellen Kartei löschen?',
+                          )
+                        )
                           void save(rows.filter((r) => r.id !== j.id));
                       }}
                     >

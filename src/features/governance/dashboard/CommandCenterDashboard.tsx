@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAgencyScope, groups, anchors } from './AgencyNav';
+import { useAgencyIdentity, groups, anchors } from './AgencyNav';
 import { SalesDesk } from './SalesDesk';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
@@ -62,7 +62,21 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
-  const agencyScope = useAgencyScope();
+  const {scope:agencyScope,pending}=useAgencyIdentity();
+  const {tenants}=useTenant();
+  const {lang}=useLang();
+  if(pending)return <p role="status">Arbeitsbereich wird geladen …</p>;
+  if(!agencyScope)return <StandardDashboard/>;
+  const name=tenants.find(t=>t.tenantId===agencyScope)?.name;
+  const tenantName=name?tenantDisplayName(name,lang):null;
+  return <>
+      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{groups.map(([name,ids])=><Link key={name} to={"#"+anchors[ids[0]]}>{name}</Link>)}</nav></div>}
+      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      {agencyScope && <SalesDesk key={agencyScope} scope={agencyScope} />}
+  </>;
+}
+
+function StandardDashboard() {
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe
@@ -180,10 +194,8 @@ export function CommandCenterDashboard() {
     <>
       {/* Agent zuerst: eine Frage, `@` wählt den Agenten; übergeben wird an
           den Assistenten der Shell (rechts oben ausklappbar). */}
-      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{groups.map(([name,ids])=><Link key={name} to={"#"+anchors[ids[0]]}>{name}</Link>)}</nav></div>}
       <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
-      {agencyScope && <SalesDesk key={agencyScope} scope={agencyScope} />}
-      {!agencyScope && <><details className="sync-detail-section" data-testid="dashboard-setup-details">
+      <details className="sync-detail-section" data-testid="dashboard-setup-details">
         <summary>Einrichtung & weitere Aufgaben</summary>
       <VoiceAgentOnboarding />
       <AgentComposer />
@@ -283,7 +295,7 @@ export function CommandCenterDashboard() {
           packsLockTitle={packsLockTitle}
         />
         {activeTenantId && <DashboardExecuteStrip />}
-      </details></>}
+      </details>
     </>
   );
 }

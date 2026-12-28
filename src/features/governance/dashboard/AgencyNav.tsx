@@ -7,7 +7,7 @@ import './SalesDesk.css';
 // Personalization only. AppGate, route entitlements and server RLS remain authoritative.
 const owner =
   'f8abde6060e9d91e5535ac26defe8924c0fdfffe93487a460076d4801c4f6e03';
-export function useAgencyScope() {
+export function useAgencyIdentity() {
   const { user } = useAuth(),
     tenant = useOptionalTenant(),
     { pathname } = useLocation();
@@ -22,9 +22,11 @@ export function useAgencyScope() {
       ? user.id + ':' + id
       : '';
   const [match, set] = useState('');
+  const [checked, done] = useState('');
   useEffect(() => {
     let alive = true;
     set('');
+    done('');
     if (pair && globalThis.crypto?.subtle)
       void crypto.subtle
         .digest('SHA-256', new TextEncoder().encode(pair))
@@ -34,13 +36,23 @@ export function useAgencyScope() {
           ).join('');
           if (alive && hex === owner) set(pair);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (alive) done(pair);
+        });
     return () => {
       alive = false;
     };
   }, [pair]);
-  return pair && pair === match ? id : null;
+  return {
+    scope: pair && pair === match ? id : null,
+    pending: Boolean(
+      tenant?.loading ||
+      (pair && globalThis.crypto?.subtle && checked !== pair),
+    ),
+  };
 }
+
 export const sections = [
   'Kunden & Aufträge',
   'Webseiten',
@@ -53,6 +65,7 @@ export const sections = [
   'Telefonbot',
   'Technik',
   'Domains',
+  'Belege',
 ];
 export const anchors = [
   'kunden',
@@ -66,6 +79,7 @@ export const anchors = [
   'telefonbot',
   'technik',
   'domains',
+  'belege',
 ];
 const channel = 'UCK4ex1XKpUWRRY6aV80OOCQ';
 export const tools = [
@@ -81,7 +95,7 @@ export const groups: [string, number[]][] = [
   ['Marketing', [6, 2]],
   ['Leads & Kunden', [0, 5]],
   ['Produktion', [1, 10, 7, 8]],
-  ['Buchhaltung', [3, 4]],
+  ['Buchhaltung', [3, 4, 11]],
   ['Technik', [9]],
 ];
 export function ToolLinks({ social = false }: { social?: boolean }) {

@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 import assert from 'node:assert/strict';
-import { reserveVoiceCall, settleVoiceCall } from '../../supabase/functions/_shared/bot-budget';
+import { createBotAiBudgetGuard, reserveVoiceCall, settleVoiceCall } from '../../supabase/functions/_shared/bot-budget';
 import { applyProviderTimeLimit } from '../../supabase/functions/_shared/bot-voice-enforcement';
 import { voiceTurnDecision } from '../../supabase/functions/_shared/voice-call-closing';
 
@@ -13,9 +13,9 @@ it('Voice 100 uses the paid-period RPC and never retries a denial on the calenda
     return { data: [{ decision: 'deny', reason: 'monthly_budget' }], error: null };
   } };
   assert.equal((await reserveVoiceCall(admin, { ...args, voice100: true })).ok, false);
-  assert.deepEqual(calls, ['voice100_call_reserve']);
+  assert.deepEqual(calls, ['voice100_reserve_paid']);
   await reserveVoiceCall(admin, args);
-  assert.deepEqual(calls, ['voice100_call_reserve', 'bot_voice_call_reserve']);
+  assert.deepEqual(calls, ['voice100_reserve_paid', 'bot_voice_call_reserve']);
 });
 
 it('duplicate terminal callbacks use one stable event key and measured seconds', async () => {
@@ -44,4 +44,17 @@ it('provider receives only the remaining duration and the bot hangs up at the bo
   assert.equal(forms.length, 1);
   assert.equal(new URLSearchParams(forms[0]).get('TimeLimit'), '75');
   assert.equal(voiceTurnDecision(clock, new Date(100000)), 'hangup');
+});
+
+it('only Voice 100 telephone AI uses the separate euro budget', async () => {
+  const calls: string[] = [];
+  const admin = { rpc: async (fn: string) => {
+    calls.push(fn);
+    return { data: [{ decision: 'allow', reservation_id: 'r' }], error: null };
+  } };
+  for (const channel of ['voice', 'chat']) {
+    await createBotAiBudgetGuard(admin, { tenantId: 't', botId: 'b', channel,
+      voice100: true, requestRef: 'ref', metadata: { call_ref: 'call' } }).reserve(0.1);
+  }
+  assert.deepEqual(calls, ['voice100_reserve_ai', 'bot_ai_budget_reserve']);
 });

@@ -206,11 +206,14 @@ export async function loadBotKnowledge(
     .limit(Math.max(1, Math.min(limit, 12)));
   if (error) throw new BotError((error as { message: string }).message, 'KNOWLEDGE_UNAVAILABLE', 503);
   const rows = Array.isArray(data) ? data as Array<{title?:unknown;content?:unknown;tags?:unknown}> : [];
-  return rows.map((row) => {
+  return rows.filter(({ tags }) =>
+    Array.isArray(tags) && tags.includes('public') && tags.includes('owner-confirmed') &&
+    !tags.some(tag => typeof tag !== 'string' || /^(internal|internal-only|private|review-required|draft)$/i.test(tag.trim()))
+  ).map((row) => {
     const title = typeof row.title === 'string' ? row.title.trim().slice(0, 180) : 'Unternehmenswissen';
     const content = typeof row.content === 'string' ? row.content.trim().slice(0, 5000) : '';
-    return content ? `### ${title}\\n${content}` : '';
-  }).filter(Boolean).join('\\n\\n').slice(0, 18000);
+    return content ? `### ${title}\n${content}` : '';
+  }).filter(Boolean).join('\n\n').slice(0, 18000);
 }
 
 export interface BuildBotPromptInput {
@@ -288,7 +291,7 @@ export function buildBotPrompt(input: BuildBotPromptInput): string {
   }
 
   const knowledgeContext = (input.knowledgeContext ?? '').trim();
-  if (knowledgeContext) parts.push(`[Freigegebenes Unternehmenswissen – maßgebliche Fakten; bei Lücken offen bleiben]\\n${knowledgeContext}`);
+  if (knowledgeContext) parts.push(`[Freigegebenes Unternehmenswissen – maßgebliche Fakten; bei Lücken offen bleiben]\n${knowledgeContext}`);
 
   const verticalContext = buildVerticalContext(input.config);
   if (verticalContext) {

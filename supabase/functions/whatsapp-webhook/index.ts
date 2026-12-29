@@ -41,7 +41,7 @@ import { enforceBotMessage } from '../_shared/pdp/botmessage.ts';
 import { runRestaurantConversationTurn } from '../_shared/restaurant-conversation.ts';
 import {
   resolveBot, upsertConversation, insertMessage, loadRecentHistory,
-  buildBotPrompt, type BotRow,
+  buildBotPrompt, loadBotKnowledge, type BotRow,
 } from '../_shared/bots.ts';
 import { extractInboundTextMessages, buildGraphTextMessage } from '../_shared/whatsapp.ts';
 import { verifyMetaSignature } from '../_shared/meta-signature.ts';

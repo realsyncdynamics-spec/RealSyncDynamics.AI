@@ -18,6 +18,7 @@ import { getRestaurantMenu } from './restaurant.ts';
 
 interface QueryBuilder extends PromiseLike<{ data: unknown; error: unknown }> {
   eq(col: string, val: unknown): QueryBuilder;
+  is(col: string, val: null | boolean): QueryBuilder;
   order(col: string, opts?: Record<string, unknown>): QueryBuilder;
   limit(n: number): QueryBuilder;
   maybeSingle(): Promise<{ data: unknown; error: unknown }>;
@@ -188,11 +189,36 @@ export async function loadRecentHistory(
   return ((data as unknown as Array<{ role: string; content: string }> ?? [])).reverse();
 }
 
+/** Lädt ausschließlich vom Betreiber freigegebenes, mandanteneigenes Wissen.
+ * Keine fremden Agenten, Kundengespräche oder ungeprüften Web-Captures.
+ */
+export async function loadBotKnowledge(
+  admin: SupabaseAdmin,
+  bot: BotRow,
+  limit = 8,
+): Promise<string> {
+  const { data, error } = await admin.from('agent_knowledge_base')
+    .select('title, content, tags')
+    .eq('tenant_id', bot.tenant_id)
+    .eq('source_type', 'owner_confirmed')
+    .is('agent_id', null)
+    .order('created_at', { ascending: false })
+    .limit(Math.max(1, Math.min(limit, 12)));
+  if (error) throw new BotError((error as { message: string }).message, 'KNOWLEDGE_UNAVAILABLE', 503);
+  const rows = Array.isArray(data) ? data as Array<{title?:unknown;content?:unknown;tags?:unknown}> : [];
+  return rows.map((row) => {
+    const title = typeof row.title === 'string' ? row.title.trim().slice(0, 180) : 'Unternehmenswissen';
+    const content = typeof row.content === 'string' ? row.content.trim().slice(0, 5000) : '';
+    return content ? `### ${title}\\n${content}` : '';
+  }).filter(Boolean).join('\\n\\n').slice(0, 18000);
+}
+
 export interface BuildBotPromptInput {
   persona?: string | null;
   config?: Record<string, unknown> | null;
   history?: Array<{ role: string; content: string }>;
   userMessage: string;
+  knowledgeContext?: string | null;
 }
 
 function recordValue(value: unknown): Record<string, unknown> | null {
@@ -260,6 +286,9 @@ export function buildBotPrompt(input: BuildBotPromptInput): string {
   if (persona) {
     parts.push(`[Unternehmens-Kontext und Persona]\n${persona}`);
   }
+
+  const knowledgeContext = (input.knowledgeContext ?? '').trim();
+  if (knowledgeContext) parts.push(`[Freigegebenes Unternehmenswissen – maßgebliche Fakten; bei Lücken offen bleiben]\\n${knowledgeContext}`);
 
   const verticalContext = buildVerticalContext(input.config);
   if (verticalContext) {

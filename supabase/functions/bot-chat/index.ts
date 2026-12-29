@@ -31,7 +31,7 @@ import { consumeUsage, UsageError } from '../_shared/usage.ts';
 import { runAiTool, AiInvokeError } from '../_shared/ai.ts';
 import {
   resolveBot, findExistingConversationId, upsertConversation, insertMessage, loadRecentHistory,
-  buildBotPrompt, BotError,
+  buildBotPrompt, loadBotKnowledge, BotError,
 } from '../_shared/bots.ts';
 import { enforceBotMessage } from '../_shared/pdp/botmessage.ts';
 import { runRestaurantConversationTurn } from '../_shared/restaurant-conversation.ts';
@@ -178,7 +178,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: priorHistory, userMessage: message });
+    const knowledgeContext = await loadBotKnowledge(admin, bot);
+    const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: priorHistory, userMessage: message, knowledgeContext });
 
     const ai = await runAiTool(admin, tenantId, null, 'bot_reply', prompt, {
       metadata: { bot_id: bot.id, conversation_id: conversationId, channel: 'chat' },

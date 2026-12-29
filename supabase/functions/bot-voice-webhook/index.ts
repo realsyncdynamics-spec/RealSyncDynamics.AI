@@ -75,7 +75,7 @@ import {
 } from '../_shared/voice-call-closing.ts';
 import {
   resolveBot, upsertConversation, insertMessage, loadRecentHistory,
-  buildBotPrompt, BotError, type BotRow,
+  buildBotPrompt, loadBotKnowledge, BotError, type BotRow,
 } from '../_shared/bots.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -257,7 +257,8 @@ async function replyForVoice(
     return restaurantTurn.reply;
   }
 
-  const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: prior, userMessage: userText });
+  const knowledgeContext = await loadBotKnowledge(admin, bot);
+  const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: prior, userMessage: userText, knowledgeContext });
   const ai = await runAiTool(admin, bot.tenant_id, null, 'bot_reply', prompt, {
     metadata: { bot_id: bot.id, conversation_id: conversationId, channel: 'voice' },
     budget: aiBudget,

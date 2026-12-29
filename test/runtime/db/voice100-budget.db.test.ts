@@ -8,7 +8,14 @@ it.skipIf(!getDbUrl())('Voice 100: one paid period, shared euro limit, no change
   try {
     const { tenantId: t } = await createTenantWithMember(ctx);
     const q = (sql: string, values: unknown[] = []) => ctx.client.query(sql, values);
-    const bot = (await q("insert into public.bots(tenant_id,name) values ($1,'Test') returning id",[t])).rows[0].id;
+    // Existing voice bot, as in voice-closing-callback.db.test.ts. This
+    // exercises the paid-period RPC, not new-customer provisioning.
+    const bot = await ctx.withClaims({ role: 'service_role' }, async () => {
+      await q(`INSERT INTO public.subscriptions (tenant_id, plan_key, status)
+        VALUES ($1,'growth','active') ON CONFLICT (tenant_id) DO UPDATE
+        SET plan_key='growth',status='active',stripe_price_id=NULL,past_due_since=NULL`, [t]);
+      return (await q("INSERT INTO public.bots(tenant_id,name,channel) VALUES ($1,'Test','voice') RETURNING id",[t])).rows[0].id;
+    });
     const sub = 'sub_' + randomUUID();
     const ref = 'CA' + randomUUID().replaceAll('-', '');
     await q(`insert into public.bot_usage_limits(tenant_id,config_source,voice_seconds_monthly,

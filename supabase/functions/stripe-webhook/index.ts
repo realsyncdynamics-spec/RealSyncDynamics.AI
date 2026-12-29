@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
         // Eigenständiges Voice-Agent-Abo: NICHT durch den Plan-Sync. Der
         // ersetzt die subscriptions-Zeile des Mandanten (Konflikt-Ziel
         // tenant_id) und würde dessen Add-ons widerrufen.
-        if (isVoiceAgentSubscription(sub.metadata) || containsVoice100(sub)) {
+        if (isVoiceAgentSubscription(sub.metadata) || subscriptionPack(sub)) {
           await syncVoiceAgentSubscription(admin as unknown as SupabaseClient, sub);
           await enqueueVoiceAgent(admin, sub, event.id);
           break;
@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
       }
       case 'customer.subscription.trial_will_end': {
         const sub = event.data.object as Stripe.Subscription;
-        if (isVoiceAgentSubscription(sub.metadata) || containsVoice100(sub)) break;
+        if (isVoiceAgentSubscription(sub.metadata) || subscriptionPack(sub)) break;
         const applied = await syncSubscription(admin, sub);
         if (applied) await syncAddonItems(admin, sub);
         await recordTrialEventIfApplicable(admin, event, 'trial_will_end');
@@ -448,10 +448,47 @@ async function enqueueVoiceAgent(admin: SupabaseClient, sub: Stripe.Subscription
  *
  * Idempotent über (source, purchase_reference = Subscription-ID).
  */
-const VOICE100_PRICE_ID = 'price_1UrmugREjTWueUcGVnxPFIEj';
+const VOICE_PACKS: Readonly<Record<string, string>> = Object.freeze({
+  "price_1UrmugREjTWueUcGVnxPFIEj": "voice_100",
+  "price_1UrvwZREjTWueUcGZfwZJqIP": "voice_250",
+  "price_1UrvwaREjTWueUcGZ23aFIOu": "voice_500",
+  "price_1UrvwbREjTWueUcGsiOmSkEy": "voice_1000",
+  "price_1UrvwcREjTWueUcGcYtCibVk": "voice_2500",
+  "price_1UrvwdREjTWueUcGrz4Qur47": "voice_5000",
+  "price_1UrvweREjTWueUcGkvIMZFqs": "voice_avatar"
+});
+const TOPUP_PRICE = 'price_1UrvwdREjTWueUcGNlusArex';
 
-function containsVoice100(sub: Stripe.Subscription): boolean {
-  return sub.items.data.some(item => item.price?.id === VOICE100_PRICE_ID);
+function subscriptionPack(sub: Stripe.Subscription): string | undefined {
+  return sub.items.data.map(item => VOICE_PACKS[item.price?.id ?? '']).find(Boolean);
+}
+
+async function grantVoiceTopup(admin: SupabaseClient, session: Stripe.Checkout.Session, line: Stripe.LineItem): Promise<void> {
+  const tenant = session.metadata?.tenant_id;
+  const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+  const intent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  if (!session.livemode || session.mode !== 'payment' || session.payment_status !== 'paid' ||
+      !customer || !tenant || !intent || session.metadata?.voice_offer_id !== 'voice_topup_250' ||
+      line.price?.id !== TOPUP_PRICE || line.quantity !== 1 || session.amount_total !== 11900 ||
+      session.currency !== 'eur') throw new Error('Invalid Voice top-up');
+  const {data: periods,error} = await admin.rpc('voice_pack_periods',{p_tenant_id:tenant});
+  if (error) throw error;
+  const active = (periods ?? []).filter((p: {kind:string}) => p.kind === 'base');
+  if (active.length !== 1 || active[0].customer !== customer ||
+      active[0].subscription !== session.metadata?.voice_subscription_id ||
+      session.created * 1000 < Date.parse(active[0].starts) ||
+      session.created * 1000 >= Date.parse(active[0].ends)) throw new Error('No matching paid period');
+  const product = await admin.from('products').select('id')
+    .eq('stripe_price_id','internal_voice_agent_voice_topup_250').single();
+  if (product.error || !product.data) throw new Error('Missing Voice top-up product');
+  const saved = await admin.from('entitlement_grants').upsert({
+    tenant_id:tenant, product_id:product.data.id, plan_key:'voice_topup_250',
+    source:'one_time_purchase', purchase_reference:session.id, stripe_checkout_session_id:session.id,
+    stripe_payment_intent_id:intent, stripe_subscription_id:active[0].subscription, stripe_customer_id:customer,
+    quantity:1, amount_total_cents:11900, currency:'eur', status:'active',
+    granted_at:new Date(session.created*1000).toISOString(), expires_at:active[0].ends,
+  },{onConflict:'source,purchase_reference',ignoreDuplicates:true});
+  if (saved.error) throw saved.error;
 }
 
 async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Subscription): Promise<void> {
@@ -461,11 +498,11 @@ async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Sub
     return;
   }
   // Private catalog entry only. No public checkout or main-plan sync.
-  const is100 = containsVoice100(sub);
-  const decision = is100
+  const packKey = subscriptionPack(sub);
+  const decision = packKey
     ? (isVoiceAgentSubscription(sub.metadata) && sub.status === 'active' && sub.livemode && sub.items.data.length === 1 &&
        !sub.items.has_more && sub.items.data[0]?.quantity === 1 &&
-       sub.metadata?.voice_offer_id === 'voice_100' ? 'active' : 'revoked')
+       sub.metadata?.voice_offer_id === packKey ? 'active' : 'revoked')
     : voiceGrantDecision(sub.status);
   if (decision === 'skip') return;
 
@@ -485,7 +522,7 @@ async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Sub
   }
 
   let productId: string | null = null;
-  const sentinel = is100 ? 'internal_voice_agent_voice_100' : offerId ? voiceProductSentinel(offerId) : null;
+  const sentinel = packKey ? 'internal_voice_agent_' + packKey : offerId ? voiceProductSentinel(offerId) : null;
   if (sentinel) {
     const { data: product, error: productErr } = await admin
       .from('products')
@@ -496,11 +533,11 @@ async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Sub
     productId = (product as { id?: string } | null)?.id ?? null;
   }
 
-  if (decision === 'active' && (is100 || offerId) && productId) {
+  if (decision === 'active' && (packKey || offerId) && productId) {
     const { error } = await admin.from('entitlement_grants').upsert({
       tenant_id: tenantId,
       product_id: productId,
-      plan_key: is100 ? 'voice_agent_voice_100' : voicePlanKey(offerId!),
+      plan_key: packKey ? 'voice_agent_' + packKey : voicePlanKey(offerId!),
       source: VOICE_GRANT_SOURCE,
       purchase_reference: sub.id,
       stripe_subscription_id: sub.id,
@@ -572,7 +609,7 @@ async function applyBotUsagePlan(admin: SupabaseClient, tenantId: string | null,
 
 // deno-lint-ignore no-explicit-any
 async function syncSubscription(admin: SupabaseAdminClient, sub: Stripe.Subscription): Promise<boolean> {
-  if (containsVoice100(sub)) return false;
+  if (subscriptionPack(sub)) return false;
   // Add-on-Prices sind keine Plan-Prices: Der Plan ist die Position, die
   // keinem Add-on gehört (pickPlanItem). Ein Add-on-Price als Plan gelesen
   // ergäbe `free_audit` und nähme dem Kunden sein Abo.
@@ -621,12 +658,19 @@ async function recordOneTimePurchase(
   // auf session.line_items wäre hier immer `undefined`.
   let lineItem: Stripe.LineItem | undefined;
   try {
-    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 1 });
+    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 2 });
+    if (lineItems.data.some(item => item.price?.id === TOPUP_PRICE) &&
+        (lineItems.data.length !== 1 || lineItems.has_more)) throw new Error('Mixed top-up checkout');
     lineItem = lineItems.data[0];
   } catch (e) {
+    if (session.metadata?.voice_offer_id === 'voice_topup_250' || (e as Error).message === 'Mixed top-up checkout') throw e;
     console.warn(`[stripe-webhook] one-time ${session.id}: listLineItems failed: ${(e as Error).message}`);
   }
 
+  if (session.metadata?.voice_offer_id === 'voice_topup_250' || lineItem?.price?.id === TOPUP_PRICE) {
+    if (!lineItem) throw new Error('Missing Voice top-up line');
+    return grantVoiceTopup(admin as unknown as SupabaseClient, session, lineItem);
+  }
   const price = lineItem?.price ?? null;
   const planKey = await resolveOneTimePlanKey(admin, session, price);
   if (!planKey) {
@@ -1037,7 +1081,10 @@ async function sendOnboardingWelcome(admin: SupabaseAdminClient, session: Stripe
   const voiceOffer = isVoiceAgentSubscription(session.metadata)
     ? standaloneVoiceOfferById(session.metadata?.voice_offer_id)
     : undefined;
-  const productLabel = (voiceOffer ? `RealSync Voice Agent ${voiceOffer.name}` : undefined)
+  const packLabel = session.metadata?.voice_offer_id;
+  const selected = {"voice_100":"Sync & AI Voice 100","voice_250":"Sync & AI Voice 250","voice_500":"Sync & AI Voice 500","voice_1000":"Sync & AI Voice 1000","voice_2500":"Sync & AI Voice 2500","voice_5000":"Sync & AI Voice 5000","voice_topup_250":"Sync & AI Voice – 250 Zusatzminuten","voice_avatar":"Sync & AI Voice – Avatar-Erweiterung"} as Record<string,string>;
+  const productLabel = (packLabel && Object.hasOwn(selected,packLabel) ? selected[packLabel] : undefined)
+    ?? (voiceOffer ? `RealSync Voice Agent ${voiceOffer.name}` : undefined)
     ?? purchasedPlan?.name
     ?? (isSubscription
       ? "RealSync Cookie-SDK Pro"

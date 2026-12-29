@@ -191,13 +191,13 @@ async function replyForVoice(
   userText: string,
   contact: string | null = null,
   callRef: string | null = null,
-  voice100 = false,
+  paidVoicePack = false,
 ): Promise<string> {
   // Der lokale Client-Typ (ReturnType<typeof createClient>) ist generisch
   // verengt; strukturell ist er ein RpcAdmin. call_ref ordnet die KI-Kosten
   // dem Gespräch zu (bot_voice_call_costs, Migration 20261028100000).
   const aiBudget = createBotAiBudgetGuard(admin as unknown as RpcAdmin, {
-    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice', voice100,
+    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice', paidVoicePack,
     metadata: callRef ? { call_ref: callRef } : undefined,
   });
   await insertMessage(admin, bot, conversationId, 'user', userText, { metadata: { channel: 'voice' } });
@@ -357,17 +357,18 @@ Deno.serve(async (req) => {
       }
 
       let planSeconds: number | null;
-      let voice100 = false;
+      let paidVoicePack = false;
       try {
         planSeconds = await voicePlanSeconds(admin as unknown as RpcAdmin, tenantId);
         // Only a server-side standalone grant selects paid-period billing.
         const { data: grants, error: grantError } = await admin.from('entitlement_grants')
-          .select('id').eq('tenant_id', tenantId).eq('source', 'voice_subscription')
-          .eq('plan_key', 'voice_agent_voice_100').eq('status', 'active').limit(1);
+          .select('plan_key').eq('tenant_id', tenantId).eq('source', 'voice_subscription')
+          .in('plan_key', ["voice_agent_voice_100","voice_agent_voice_250","voice_agent_voice_500","voice_agent_voice_1000","voice_agent_voice_2500","voice_agent_voice_5000"]).eq('status', 'active').limit(2);
         if (grantError || !grants) return rejectCall();
-        voice100 = grants.length > 0;
+        paidVoicePack = grants.length > 0;
         // Never silently combine the standalone offer with another allowance.
-        if (voice100 && planSeconds !== 6000) return rejectCall();
+        const seconds: Record<string,number> = {"voice_agent_voice_100":6000,"voice_agent_voice_250":15000,"voice_agent_voice_500":30000,"voice_agent_voice_1000":60000,"voice_agent_voice_2500":150000,"voice_agent_voice_5000":300000};
+        if (paidVoicePack && (grants.length !== 1 || planSeconds !== seconds[grants[0]!.plan_key])) return rejectCall();
       } catch (e) {
         // Ohne Planlimit keine Reservierung → fail-closed, nicht annehmen.
         console.error(JSON.stringify({ level: 'error', scope: 'bot_voice_plan_lookup', error: (e as Error).message }));
@@ -379,7 +380,7 @@ Deno.serve(async (req) => {
       const accountSid = params.get('AccountSid');
       let clock: Awaited<ReturnType<typeof loadReservationClock>> = null;
       const reservation = await reserveVoiceCall(admin as unknown as RpcAdmin, {
-        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid, voice100,
+        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid, paidVoicePack,
       });
       if (!reservation.ok) {
         console.error(JSON.stringify({
@@ -436,7 +437,7 @@ Deno.serve(async (req) => {
       // SpeechResult vorhanden → Antwort generieren + erneut sammeln.
       let reply: string;
       try {
-        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid, voice100);
+        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid, paidVoicePack);
       } catch (e) {
         // KI-Budget erschöpft → Abschlussansage statt stummen Auflegens,
         // sofern die Restzeit für die Ansage reicht.

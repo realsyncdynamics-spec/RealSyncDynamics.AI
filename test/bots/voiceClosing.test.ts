@@ -334,6 +334,7 @@ async function runWebhook(sc: Scenario) {
         // Standardtarif ohne separates Voice-100-Abo.
         return { select: () => ({
           eq() { return this; },
+          in() { return this; },
           limit: async () => ({ data: [], error: null }),
         }) };
       }

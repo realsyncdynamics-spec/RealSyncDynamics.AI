@@ -12,10 +12,10 @@ it('Voice 100 uses the paid-period RPC and never retries a denial on the calenda
     calls.push(fn);
     return { data: [{ decision: 'deny', reason: 'monthly_budget' }], error: null };
   } };
-  assert.equal((await reserveVoiceCall(admin, { ...args, voice100: true })).ok, false);
-  assert.deepEqual(calls, ['voice100_reserve_paid']);
+  assert.equal((await reserveVoiceCall(admin, { ...args, paidVoicePack: true })).ok, false);
+  assert.deepEqual(calls, ['voice_pack_reserve_paid']);
   await reserveVoiceCall(admin, args);
-  assert.deepEqual(calls, ['voice100_reserve_paid', 'bot_voice_call_reserve']);
+  assert.deepEqual(calls, ['voice_pack_reserve_paid', 'bot_voice_call_reserve']);
 });
 
 it('duplicate terminal callbacks use one stable event key and measured seconds', async () => {
@@ -54,7 +54,7 @@ it('only Voice 100 telephone AI uses the separate euro budget', async () => {
   } };
   for (const channel of ['voice', 'chat']) {
     await createBotAiBudgetGuard(admin, { tenantId: 't', botId: 'b', channel,
-      voice100: true, requestRef: 'ref', metadata: { call_ref: 'call' } }).reserve(0.1);
+      paidVoicePack: true, requestRef: 'ref', metadata: { call_ref: 'call' } }).reserve(0.1);
   }
-  assert.deepEqual(calls, ['voice100_reserve_ai', 'bot_ai_budget_reserve']);
+  assert.deepEqual(calls, ['voice_pack_reserve_ai', 'bot_ai_budget_reserve']);
 });

@@ -329,9 +329,18 @@ async function runWebhook(sc: Scenario) {
       }
       throw new Error(`unerwarteter RPC ${fn}`);
     }),
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({
-      data: { created_at: createdAt, reserved_amount: reservedSeconds, status: 'open' }, error: null,
-    }) }) }) }),
+    from: (table: string) => {
+      if (table === 'entitlement_grants') {
+        // Standardtarif ohne separates Voice-100-Abo.
+        return { select: () => ({
+          eq() { return this; },
+          limit: async () => ({ data: [], error: null }),
+        }) };
+      }
+      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({
+        data: { created_at: createdAt, reserved_amount: reservedSeconds, status: 'open' }, error: null,
+      }) }) }) };
+    },
   };
   let handler!: (req: Request) => Promise<Response>;
   const source = readFileSync('supabase/functions/bot-voice-webhook/index.ts', 'utf8')

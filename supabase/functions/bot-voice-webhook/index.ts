@@ -191,12 +191,13 @@ async function replyForVoice(
   userText: string,
   contact: string | null = null,
   callRef: string | null = null,
+  voice100 = false,
 ): Promise<string> {
   // Der lokale Client-Typ (ReturnType<typeof createClient>) ist generisch
   // verengt; strukturell ist er ein RpcAdmin. call_ref ordnet die KI-Kosten
   // dem Gespräch zu (bot_voice_call_costs, Migration 20261028100000).
   const aiBudget = createBotAiBudgetGuard(admin as unknown as RpcAdmin, {
-    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice',
+    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice', voice100,
     metadata: callRef ? { call_ref: callRef } : undefined,
   });
   await insertMessage(admin, bot, conversationId, 'user', userText, { metadata: { channel: 'voice' } });
@@ -435,7 +436,7 @@ Deno.serve(async (req) => {
       // SpeechResult vorhanden → Antwort generieren + erneut sammeln.
       let reply: string;
       try {
-        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid);
+        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid, voice100);
       } catch (e) {
         // KI-Budget erschöpft → Abschlussansage statt stummen Auflegens,
         // sofern die Restzeit für die Ansage reicht.

@@ -277,7 +277,8 @@ async function handleInbound(
     return;
   }
 
-  const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: prior, userMessage: msg.text });
+  const knowledgeContext = await loadBotKnowledge(admin, bot);
+  const prompt = buildBotPrompt({ persona: bot.persona, config: bot.config, history: prior, userMessage: msg.text, knowledgeContext });
 
   let ai;
   try {

@@ -241,11 +241,14 @@ test.describe('Pricing Flow', () => {
   });
 
   test.describe('Navigation Consistency', () => {
-    test('should navigate to plan detail page', async ({ page }) => {
+    test('plan detail follows the approved public-pricing switch', async ({ page }) => {
       await page.goto(`${BASE_URL}/pricing/growth`);
-      await page.waitForLoadState('domcontentloaded');
-
-      expect(page.url()).toContain('/pricing/growth');
+      if (PUBLIC_PRICING_VISIBLE) {
+        await expect(page).toHaveURL(/\/pricing\/growth\/?$/);
+      } else {
+        await expect(page).toHaveURL(/\/pricing\/?$/);
+        await expect(page.getByRole('heading', { name: 'Neue Preisstruktur in Vorbereitung' })).toBeVisible();
+      }
     });
 
     test('pricing page should be accessible', async ({ page }) => {

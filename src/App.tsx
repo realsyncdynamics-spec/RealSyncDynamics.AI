@@ -36,6 +36,7 @@ const LandingV7 = lazy(() => import('./pages/LandingV7').then((m) => ({ default:
 const TelefonassistentLanding = lazy(() => import('./pages/products/KiBotsLanding'));
 const ProductLanding = lazy(() => import('./pages/products/ProductLanding'));
 const LandingV3 = lazy(() => import('./pages/LandingV3').then((m) => ({ default: m.LandingV3 })));
+const LandingV37 = lazy(() => import('./pages/LandingV37').then((m) => ({ default: m.LandingV37 })));
 // 13.11.2026: Interaktive 3D-Landingpage (Template-Vorschau, fiktives Unternehmen). Three.js lädt nur auf dieser Route.
 const Demo3DLandingPage = lazy(() => import('./pages/Demo3DLandingPage'));
 const ScanStartPage = lazy(() => import('./pages/product-entry-points/ScanStartPage').then((m) => ({ default: m.ScanStartPage })));
@@ -559,15 +560,15 @@ function RoutesWithTracking() {
           /design/landing-v7; /design/landing-v6 bleibt für bereits geteilte Links. */}
       {/* 17.11.2026 (Owner): Startseite v3 (Claude Design „Ihre Ideen. In Bewegung.") ist
           Startseite. Landing v6 bleibt unverändert als Rückfall unter /design/landing-v6;
-          die frühere Vorschau /design/startseite-v3 leitet auf `/`. */}
-      <Route path="/" element={<LandingV3 />} />
+          die frühere Startseite bleibt erreichbar unter /design/startseite-v3. V37 ist der neue Einstieg. */}
+      <Route path="/" element={<LandingV37 />} />
       <Route path="/telefonassistent" element={<TelefonassistentLanding />} />
       <Route path="/ki-bots" element={<TelefonassistentLanding />} />
       <Route path="/landingpage-builder" element={<ProductLanding key="landingpage-builder" product="landingpage-builder" />} />
       <Route path="/app-builder" element={<ProductLanding key="app-builder" product="app-builder" />} />
       <Route path="/governance-os" element={<ProductLanding key="governance-os" product="governance-os" />} />
       <Route path="/design/landing-v7" element={<LandingV7 />} />
-      <Route path="/design/startseite-v3" element={<Navigate to="/" replace />} />
+      <Route path="/design/startseite-v3" element={<LandingV3 />} />
       <Route path="/demo/3d-landingpage" element={<Demo3DLandingPage builderHref="/build" backHref="/#websites" />} />
       <Route path="/design/landing-v6" element={<LandingV6 />} />
       <Route path="/design/landing-v5" element={<LandingV5 />} />

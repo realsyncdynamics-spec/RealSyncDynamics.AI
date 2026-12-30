@@ -23,10 +23,10 @@ const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 describe('Startseite v3 — `/`', () => {
-  it('ist Startseite: `/` rendert v3, alte Vorschau leitet um, v6 bleibt als Rückfall', () => {
+  it('V37 ist Startseite; V3 und V6 bleiben als Rückfall erreichbar', () => {
     const app = read('src/App.tsx');
-    expect(app).toContain('<Route path="/" element={<LandingV3 />} />');
-    expect(app).toContain('<Route path="/design/startseite-v3" element={<Navigate to="/" replace />} />');
+    expect(app).toContain('<Route path="/" element={<LandingV37 />} />');
+    expect(app).toContain('<Route path="/design/startseite-v3" element={<LandingV3 />} />');
     expect(app).toContain('<Route path="/design/landing-v6" element={<LandingV6 />} />');
     const seo = read('src/config/seo.ts');
     expect(seo).toMatch(/'\/design\/startseite-v3': \{[\s\S]*?noIndex: true/);
@@ -208,7 +208,7 @@ describe('AP-02 Dachmarke Sync & AI', () => {
   it('Startseiten-Titel trägt die Dachmarke ohne zweiten Marken-Suffix', async () => {
     const { SEO_CONFIG } = await import('../../src/config/seo');
     expect(SEO_CONFIG['/'].title).toMatch(/\| Sync & AI$/);
-    expect(SEO_CONFIG['/'].ogTitle).toBe('Ihre Website. Ihr KI-Empfang. – Sync & AI');
+    expect(SEO_CONFIG['/'].ogTitle).toBe('Individuelles Webdesign und KI-Assistenten – Sync & AI');
   });
 
   it('rechtliche Unternehmensbezeichnung bleibt unverändert', async () => {

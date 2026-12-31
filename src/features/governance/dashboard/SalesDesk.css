@@ -1,0 +1,222 @@
+.sales-desk {
+  margin: 12px auto 24px;
+  padding: clamp(16px, 3vw, 40px);
+  max-width: 1180px;
+  color: #f6f1e8;
+  background:
+    radial-gradient(ellipse at 90% 0%, #3b3023, transparent 45%), #121314;
+  border: 1px solid #393632;
+  border-radius: 0;
+  font: 15px/1.48 system-ui;
+  overflow-wrap: anywhere;
+}
+.sales-desk :is(header, nav, .sa-row) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 13px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+.sales-desk :is(header, .sa-row) > :first-child {
+  margin-right: auto;
+}
+.sales-desk small {
+  font:
+    12px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.sales-desk h2 {
+  font-size: clamp(28px, 4vw, 48px);
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.sales-desk h3 {
+  margin: 18px 0 10px;
+  font-size: 19px;
+}
+.sales-desk p {
+  margin: 8px 0 14px;
+  color: #c6c3be;
+}
+.sales-desk :is(a, small) {
+  color: #efcc95;
+  margin-right: 10px;
+}
+.sales-desk button {
+  padding: 9px 14px;
+  border: 1px solid #ffffff29;
+  background: #222325;
+  color: inherit;
+  border-radius: 0;
+  cursor: pointer;
+  margin: 3px 2px;
+}
+.sales-desk button:is(.primary, [aria-pressed='true'], :hover) {
+  background: #efcc95;
+  color: #181411;
+}
+.sales-desk .sa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.sales-desk :is(label, summary) {
+  display: block;
+  font-size: 14px;
+  color: #ded6c9;
+}
+.sales-desk summary {
+  cursor: pointer;
+  margin: 14px 0;
+}
+.sales-desk :is(input, textarea, select) {
+  width: 100%;
+  display: block;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #ffffff38;
+  background: #0d0e10;
+  color: white;
+  border-radius: 0;
+  margin: 6px 0;
+  color-scheme: dark;
+  font: inherit;
+}
+.sales-desk fieldset {
+  min-width: 0;
+  border: none;
+}
+.sales-paper {
+  display: none;
+}
+@media print {
+  .sales-desk {
+    display: none !important;
+  }
+  body:has(> .sales-paper) > :not(.sales-paper) {
+    display: none !important;
+  }
+  body:has(> .sales-paper),
+  html:has(.sales-paper) {
+    background: white !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .sales-paper {
+    display: block;
+    color: black;
+    background: white;
+    white-space: pre-line;
+    font: 12pt/1.55 sans-serif;
+    padding: 12mm;
+    overflow-wrap: anywhere;
+  }
+}
+
+.agency-rail {
+  width: 232px;
+  flex-shrink: 0;
+  overflow: auto;
+  background: #0e0e0f;
+  border-right: 1px solid #ffffff1a;
+  padding: 20px 14px;
+  color: #dedbd5;
+}
+.agency-rail a,
+.agency-links a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  padding: 9px 13px;
+  font-size: 14px;
+}
+.agency-rail small {
+  display: block;
+  color: #baaa95;
+  font: 11px monospace;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin: 22px 13px 6px;
+}
+.agency-rail a[aria-current],
+.agency-rail a:hover,
+.agency-links a:hover {
+  background: #e8c48a;
+  color: #15110c;
+}
+.sales-desk .agency-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 4px;
+}
+.sales-desk .agency-links a {
+  border: 1px solid #ffffff29;
+}
+.sales-desk button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (max-width: 1023px) {
+  .agency-rail {
+    display: none;
+  }
+}
+.agency-rail {
+  width: 208px;
+}
+.agency-rail > a {
+  margin: 4px 0;
+  padding: 13px;
+  font-weight: 500;
+}
+.agency-rail > a:first-child {
+  font-size: 18px;
+}
+.sales-desk nav a {
+  margin-left: auto;
+}
+.sales-desk .sa-alert {
+  color: #ffd69b;
+  border-left: 2px solid;
+  padding-left: 8px;
+}
+.sales-desk article > div {
+  flex: 1 1 270px;
+  min-width: 0;
+}
+.agency-rail.agency-menu {
+  display: block;
+  width: 100%;
+}
+.sales-desk .sa-field {
+  display: contents;
+}
+.sales-desk .sa-field h4 {
+  grid-column: 1/-1;
+  color: #efcc95;
+  border-top: 1px solid #ffffff20;
+  padding-top: 16px;
+  margin: 6px 0 0;
+}
+.sales-desk nav > div {
+  display: flex;
+  flex-direction: column;
+}
+.sales-desk nav > div button {
+  flex: 0 0 auto;
+}
+.agency-mobile {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .agency-mobile {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+    color: #efcc95;
+  }
+}

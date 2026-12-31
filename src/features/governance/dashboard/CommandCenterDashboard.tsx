@@ -7,6 +7,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAgencyIdentity, groups, anchors } from './AgencyNav';
+import { SalesDesk } from './SalesDesk';
 import { useTenant } from '../../../core/access/TenantProvider';
 import { useTenantDataVersion } from '../tenantDataEvents';
 import { useEntitlements } from '../../../core/billing/useEntitlements';
@@ -60,6 +62,21 @@ const UNKNOWN_FACTS: WorkspaceFacts = {
 };
 
 export function CommandCenterDashboard() {
+  const {scope:agencyScope,pending}=useAgencyIdentity();
+  const {tenants}=useTenant();
+  const {lang}=useLang();
+  if(pending)return <p role="status">Arbeitsbereich wird geladen …</p>;
+  if(!agencyScope)return <StandardDashboard/>;
+  const name=tenants.find(t=>t.tenantId===agencyScope)?.name;
+  const tenantName=name?tenantDisplayName(name,lang):null;
+  return <>
+      {agencyScope && <div id="agentur-studio"><nav className="agency-mobile" aria-label="Agenturbüro">{groups.map(([name,ids])=><Link key={name} to={"#"+anchors[ids[0]]}>{name}</Link>)}</nav></div>}
+      <UnifiedEinklangWorkspace embedded tenantLabel={tenantName} />
+      {agencyScope && <SalesDesk key={agencyScope} scope={agencyScope} />}
+  </>;
+}
+
+function StandardDashboard() {
   const { activeTenantId, tenants, loading: tenantLoading, entitlements, hasFeature } = useTenant();
   const dataVersion = useTenantDataVersion(activeTenantId);
   // Schloss für „Packs →“ aus tenant_entitlements (policy.packs) — dieselbe

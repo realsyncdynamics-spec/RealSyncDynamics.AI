@@ -223,7 +223,7 @@ describe('AP-02 Seitentitel im Browser', () => {
     const { MemoryRouter } = await import('react-router-dom');
     const { render } = await import('@testing-library/react');
     render(<MemoryRouter initialEntries={['/']}><SEOHead /></MemoryRouter>);
-    expect(document.title).toBe('Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI');
+    expect(document.title).toBe('Webdesign, KI-Agenten und Automatisierung | Sync & AI');
     expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Sync & AI');
   });
 });

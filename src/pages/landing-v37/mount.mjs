@@ -19,28 +19,43 @@ export function mountV37(surface) {
  function ResizeObserver(...args){const observer=new window.ResizeObserver(...args);observers.push(observer);return observer}
 "use strict";
 // Die Aktion endet in der Zeitzone Europe/Berlin zum 01.02.2027.
-(() => {
-  const end = Date.parse("2027-02-01T00:00:00+01:00");
-  function syncPromotion() {
-    const active = Date.now() < end;
-    const select = document.querySelector("#package");
-    const wasPromo = select?.value === "Thüringen-Neukundenaktion";
-    if (!active && wasPromo) select.value = "Essential";
-    document.querySelectorAll("[data-promo]").forEach(node => {
-      node.hidden = !active;
-      if (node.tagName === "OPTION" && node.disabled === active) node.disabled = !active;
-    });
-    document.querySelectorAll("[data-standard]").forEach(node => { node.hidden = active; });
-    document.documentElement.classList.toggle("campaign-active", active);
-    if (!active && wasPromo) select.dispatchEvent(new Event("change", { bubbles:true }));
-    return active;
+const promotionEnd = Date.parse("2027-02-01T00:00:00+01:00");
+const promotionPackage = "Thüringen-Neukundenaktion";
+const promotionExpired = "Die Neukundenaktion ist abgelaufen. Bitte prüfe die aktuelle Leistung und bestätige deine Anfrage erneut.";
+function syncPromotion() {
+  const active = Date.now() < promotionEnd;
+  const select = document.querySelector("#package");
+  const wasPromo = select?.value === promotionPackage;
+  const dialog = document.querySelector("#waReview");
+  const staleReview = !active && dialog?.open && dialog.dataset.promotion === "true";
+  if (!active && wasPromo) select.value = "Essential";
+  document.querySelectorAll("[data-promo]").forEach(node => {
+    node.hidden = !active;
+    if (node.tagName === "OPTION" && node.disabled === active) node.disabled = !active;
+  });
+  document.querySelectorAll("[data-standard]").forEach(node => { node.hidden = active; });
+  document.documentElement.classList.toggle("campaign-active", active);
+  if (!active && wasPromo) select.dispatchEvent(new Event("change", { bubbles:true }));
+  if (staleReview) {
+    document.querySelector("#reviewText").textContent = "";
+    delete dialog.dataset.promotion;
+    dialog.close();
   }
-  if (syncPromotion()) {
-    // Auch nach Mitternacht in einem offen gebliebenen Tab aktualisieren.
-    setInterval(syncPromotion, 30000);
-    document.addEventListener("visibilitychange", syncPromotion);
-  }
-})();
+  if (!active && (wasPromo || staleReview)) document.querySelector("#formStatus").textContent = promotionExpired;
+  return active;
+}
+if (syncPromotion()) {
+  // Auch nach Mitternacht in einem offen gebliebenen Tab aktualisieren.
+  setInterval(syncPromotion, 30000);
+  document.addEventListener("visibilitychange", syncPromotion);
+}
+// Die Auswahl kann zwischen zwei Timer-Aufrufen ablaufen. Vor jedem Handoff
+// erneut prüfen und nie unbemerkt eine andere Leistung übergeben.
+function allowSelectedOffer() {
+  const selectedPromo = document.querySelector("#package").value === promotionPackage;
+  const active = syncPromotion();
+  return active || !selectedPromo;
+}
 
 const stories={"doener": ["Gastronomie", "Musterkarte", "GASTRONOMIE", "Frisch vom\nSpieß.", "Speisekarte ansehen", "Döner", "Dürüm", "Designstudie mit beispielhaften Angaben. Eine kurze Karte zeigt auf dem Handy, was im Fladenbrot steckt.", [["Döner", "Knuspriges Brot, Salat, Rotkraut und Knoblauchsoße."], ["Dürüm", "Im dünnen Fladen gerollt, mit gegrilltem Gemüse."], ["Pizza", "Mit Tomaten, Mozzarella und gerösteten Paprika."]]], "barber": ["NEUHAUS BARBER", "Behandlungen     Kontakt", "BEAUTY & WELLNESS", "Dein Bart.\nDein Schnitt.", "Behandlungen ansehen", "Haarschnitt", "Bartpflege", "Designstudie mit beispielhaften Angaben. Warme Ledertöne und eine klare Auswahl für den nächsten Besuch.", [["Haarschnitt", "Wir besprechen Länge und Übergang direkt am Spiegel."], ["Bartpflege", "Konturen, warme Kompresse und etwas Bartöl."], ["Kombi", "Haarschnitt und Bartpflege in einem Termin."]]], "wicklein": ["WICKLEIN", "Werkstattservice     Kontakt", "HANDWERK & KFZ", "Was braucht\ndein Auto?", "Service auswählen", "Inspektion", "Räderwechsel", "Was du zur Inspektion, zum Räderwechsel oder zur Fehlersuche mitbringen solltest.", [["Inspektion", "Bitte bring Fahrzeugschein und Serviceheft mit."], ["Räderwechsel", "Teile uns vorab mit, ob die Räder eingelagert sind."], ["Fehlersuche", "Welche Leuchte blinkt und wann tritt das Problem auf?"]]], "hotel": ["Am Rennsteig", "Zimmer     Kontakt", "HOTELLERIE", "Aufwachen\nam Waldrand.", "Zimmer ansehen", "Waldzimmer", "Familienzimmer", "Designstudie mit beispielhaften Angaben. Ein Blick auf die Unterkunft, die Zimmer und den ersten Wandertag.", [["Waldzimmer", "Ein Doppelbett am Fenster mit Aussicht auf die Fichten."], ["Familienzimmer", "Zwei verbundene Räume mit Platz für Wanderschuhe und Gepäck."], ["Frühstück", "Für Frühstarter packen wir auf Wunsch ein Frühstück für unterwegs."]]], "kinetikvet": ["KinetikVet", "Praxisbesuch     Kontakt", "TIERARZT & GESUNDHEIT", "Vier Pfoten.\nViel Zeit.", "Praxisbesuch ansehen", "Erstbesuch", "Ankunft", "Designstudie mit beispielhaften Angaben. Eine Tierarztseite mit Tipps für den ersten Besuch mit Hund oder Katze.", [["Erstbesuch", "Bitte bring den Impfpass und vorhandene Befunde mit."], ["Ankunft", "Für Katzen ist ein ruhiger Wartebereich vorgesehen."], ["Terminwunsch", "Nenne uns Tierart und Anlass bei der Anmeldung."]]], "praxislab": ["Praxislab", "Sprechzeiten     Kontakt", "TIERARZT & GESUNDHEIT", "Willkommen\nin der Praxis.", "Sprechzeiten ansehen", "Vormittags", "Nachmittags", "Designstudie mit beispielhaften Angaben. Anmeldung, Sprechzeiten und Zugang auf einen Blick.", [["Vormittags", "Montag bis Freitag von 8 bis 12 Uhr."], ["Nachmittags", "Dienstag und Donnerstag von 15 bis 17 Uhr nach Vereinbarung."], ["Zugang", "Der stufenlose Eingang liegt auf der Hofseite."]]], "kanzlei": ["VINTAGE LEGAL", "Erstgespräch     Kontakt", "BERATUNG & KANZLEI", "Ihr Anliegen.\nUnser Gespräch.", "Erstgespräch ansehen", "Anliegen", "Unterlagen", "Designstudie mit beispielhaften Angaben. Klassische Typografie führt Schritt für Schritt zum ersten Kanzleigespräch.", [["Anliegen", "Beschreiben Sie kurz, worum es geht."], ["Unterlagen", "Eine chronologische Übersicht hilft beim ersten Gespräch."], ["Ablauf", "Umfang und Kosten klären wir vor der Mandatserteilung."]]], "daretech": ["DareTech", "Entwicklung     Kontakt", "TECHNOLOGIE", "Ideen im\nPraxistest.", "Entwicklung ansehen", "Entwurf", "Prototyp", "Designstudie mit beispielhaften Angaben. Eine Produktseite zeigt den Weg vom ersten Entwurf zum Prototyp.", [["Entwurf", "Wir zeichnen den wichtigsten Arbeitsschritt gemeinsam auf."], ["Prototyp", "Eine klickbare Oberfläche macht die Idee testbar."], ["Praxistest", "Das Team erprobt typische Aufgaben und meldet Hürden zurück."]]], "pawstudio": ["PawStudio", "Kollektion     Kontakt", "EINZELHANDEL", "Gut am\nHals.", "Kollektion ansehen", "Leder", "Farben", "Designstudie mit beispielhaften Angaben. Eine Produktstudie für Hundezubehör mit Materialauswahl und Größenhilfe.", [["Leder", "Naturbraunes Glattleder mit matter Messingschließe."], ["Farben", "Die Kollektion kombiniert Cognac, Sand und Graphit."], ["Größenhilfe", "Vergleiche die Maße mit einem gut passenden Halsband."]]], "anthony": ["DJ ANTHONY", "Events     Kontakt", "MUSIK & EVENTS", "Bis zum\nMorgen.", "Events ansehen", "Clubnacht", "Hochzeit", "Designstudie mit beispielhaften Angaben. Licht, Clubatmosphäre und passende Musik für drei Arten von Veranstaltungen.", [["Clubnacht", "Ein Set zwischen House und treibendem Techno."], ["Hochzeit", "Vom ersten Tanz bis zur letzten Zugabe mit euren Lieblingssongs."], ["Firmenfeier", "Dezenter Empfang und ein tanzbarer Ausklang."]]], "craftseller": ["CraftSeller", "Keramik     Kontakt", "EINZELHANDEL", "Von Hand\ngeformt.", "Keramik ansehen", "Tassen", "Schalen", "Designstudie mit beispielhaften Angaben. Eine kleine Keramikkollektion zeigt Glasuren und handgefertigte Einzelstücke.", [["Tassen", "Breite Henkel und eine honigfarbene Glasur."], ["Schalen", "Steinzeug mit gesprenkeltem Rand in drei Größen."], ["Unikate", "Beim Brennen entstehen feine Unterschiede in Farbe und Oberfläche."]]],
 
@@ -230,16 +245,28 @@ function message(){const get=id=>document.getElementById(id).value;return ["Hall
 const review=document.querySelector("#waReview"),go=document.querySelector("#reviewGo");
 form.addEventListener("submit",e=>{
   e.preventDefault();
-  if(!form.reportValidity())return;
+  if(!allowSelectedOffer() || !form.reportValidity())return;
   const msg=message();
   document.querySelector("#reviewText").textContent=msg;
-  go.href="https://wa.me/4917640132161?text="+encodeURIComponent(msg);
+  review.dataset.promotion=String(document.querySelector("#package").value===promotionPackage);
   review.showModal();
 });
 for(const id of ["reviewBack","reviewEdit"])document.getElementById(id).onclick=()=>review.close();
-go.addEventListener("click",()=>setTimeout(()=>review.close(),0));
-review.addEventListener("close",()=>{go.removeAttribute("href");document.querySelector("#reviewText").textContent=""});
-document.querySelector("#emailButton").addEventListener("click",()=>{if(!form.reportValidity())return;location.href="mailto:support@realsyncdynamicsai.de?subject="+encodeURIComponent("Anfrage für eine Webseite – Sync & AI")+"&body="+encodeURIComponent(message());document.querySelector("#formStatus").textContent="Dein E-Mail-Programm kann die Nachricht jetzt zum Versand öffnen."});
+go.addEventListener("click",()=>{
+  const reviewedPromo=review.dataset.promotion==="true";
+  const active=syncPromotion();
+  if(!review.open || (reviewedPromo && !active))return;
+  const msg=document.querySelector("#reviewText").textContent;
+  if(!msg)return;
+  window.open("https://wa.me/4917640132161?text="+encodeURIComponent(msg),"_blank","noopener,noreferrer");
+  review.close();
+});
+review.addEventListener("close",()=>{
+  if(review.open)return;
+  delete review.dataset.promotion;
+  document.querySelector("#reviewText").textContent="";
+});
+document.querySelector("#emailButton").addEventListener("click",()=>{if(!allowSelectedOffer() || !form.reportValidity())return;location.href="mailto:support@realsyncdynamicsai.de?subject="+encodeURIComponent("Anfrage für eine Webseite – Sync & AI")+"&body="+encodeURIComponent(message());document.querySelector("#formStatus").textContent="Dein E-Mail-Programm kann die Nachricht jetzt zum Versand öffnen."});
 document.querySelector("#whatsappButton").disabled=false;
 document.querySelector("#emailButton").disabled=false;
 const nav=document.querySelector("#nav"),menuToggle=document.querySelector("#menuToggle");menuToggle.addEventListener("click",()=>{const open=nav.classList.toggle("open");menuToggle.setAttribute("aria-expanded",String(open));menuToggle.setAttribute("aria-label",open?"Menü schließen":"Menü öffnen")});for(const a of nav.querySelectorAll("a"))a.addEventListener("click",()=>{nav.classList.remove("open");menuToggle.setAttribute("aria-expanded","false");menuToggle.setAttribute("aria-label","Menü öffnen")});

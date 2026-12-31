@@ -103,6 +103,7 @@ export function LandingV3() {
         <nav className="lv3-nav" aria-label="Hauptnavigation">
           <Link to="/" className="lv3-brand">Sync &amp; AI</Link>
           <a href="#katalog">Produkte</a>
+          <a href="#shops">Shops</a>
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
           <Link to="/contact-sales">Kontakt</Link>
@@ -180,6 +181,32 @@ export function LandingV3() {
             </a>
             <span aria-hidden="true"> →</span>
           </p>
+        </section>
+
+        <section id="shops" className="lv3-section" aria-labelledby="lv3-shops-h" data-testid="v3-shops">
+          <span className="lv3-eyebrow">Ausgewählte Marken</span>
+          <h2 id="lv3-shops-h" className="lv3-h2">Unsere Shops.</h2>
+          <p className="lv3-text">
+            Eigenständige Marken und Sortimente unter dem Dach von Sync &amp; AI – jeweils mit eigener Identität und eigenem Shop.
+          </p>
+          <div className="lv3-cards">
+            <article className="lv3-card" data-testid="v3-shop-gentleman-hound">
+              <span className="lv3-meta">HERITAGE · HERRENMODE &amp; HUNDEACCESSOIRES</span>
+              <strong className="lv3-card-name">Gentleman &amp; Hound</strong>
+              <span>
+                Zeitlose Herrenausstattung, Tweed, Seide und ausgewählte Lederaccessoires für Mensch und Hund.
+              </span>
+              <a
+                className="lv3-card-cta"
+                href="https://gentleman-hound.ai.studio/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Shop besuchen <span aria-hidden="true">↗</span>
+              </a>
+            </article>
+          </div>
+          <p className="lv3-fine">Weitere Shops und Marken werden hier ergänzt.</p>
         </section>
 
         <section id="einstieg" className="lv3-section" aria-labelledby="lv3-entry-h">

@@ -256,13 +256,13 @@ if(heroFilm&&filmToggle){const update=()=>filmToggle.textContent=heroFilm.paused
 
 // A short, transparent route from a customer's goal to the existing inquiry form.
 const goalContent={
-  website:{kicker:"WEB-DESIGN · AB 998 € EINMALIG",title:"Eine Webseite, die zu dir passt.",description:"Mit individuellen Leistungen, Design und direktem Kontakt. Starte mit einer einfachen Landingpage und erweitere sie später nach Bedarf.",package:"Essential",demo:"#portfolio",demoLabel:"Designbeispiele ansehen",note:"Optional: Betreuung inklusive Standard-Hosting ab 49 € monatlich. Domain nach Absprache."},
+  website:{kicker:"WEB-DESIGN · AB 998 € netto (1.187,62 € brutto) EINMALIG",title:"Eine Webseite, die zu dir passt.",description:"Mit individuellen Leistungen, Design und direktem Kontakt. Starte mit einer einfachen Landingpage und erweitere sie später nach Bedarf.",package:"Essential",demo:"#portfolio",demoLabel:"Designbeispiele ansehen",note:"Optional: Betreuung inklusive Standard-Hosting ab 49 € netto (58,31 € brutto) monatlich. Domain nach Absprache."},
   voice:{kicker:"KI-TELEFONASSISTENT · PILOT AUF ANFRAGE",title:"Nimm Rückrufwünsche auf, auch wenn du arbeitest.",description:"Ein Telefonassistent kann definierte Anliegen aufnehmen. Höre zuerst die Branchen-Sprachdemos und besprich danach deinen Einsatzfall mit uns.",package:"KI-Telefonassistent",demo:"https://voice.realsyncdynamicsai.de/#demos",demoLabel:"Sprachdemos anhören",note:"Preis auf Anfrage. Live-Telefonie und Integrationen werden im Pilot abgestimmt."},
   motion:{kicker:"MOTION · FILM · 3D",title:"Zeige dein Angebot, statt es nur zu beschreiben.",description:"Ein individueller Werbefilm kann deine Produkte anschaulich vorstellen. Wir stimmen Format und Einsatz mit dir ab.",package:"Werbevideo",demo:"#filme",demoLabel:"Filmbeispiele ansehen",note:"Video, Motion und 3D werden separat kalkuliert."},
 };
 const packageSelect=document.querySelector("#package"),goalAsk=document.querySelector("#goalAsk"),goalDemo=document.querySelector("#goalDemo"),goalButtons=document.querySelectorAll(".goal-option");
-const packagePrices={"Digitaler 3D-Zwilling":"Digitaler 3D-Zwilling · ab 1.690 €","Webseitencheck":"Persönlicher Webseitencheck · 0 €","Essential":"Essential · 998 € einmalig","Business":"Business · 1.998 € einmalig","Thüringen-Neukundenaktion":"Thüringen-Neukundenaktion · 499 € einmalig"};
-const careNotes={"Webseitencheck":"Unverbindliche Anfrage. Die Prüfung beginnt nach Eingang deiner Nachricht.","Essential":"Optionale Betreuung ab 49 € / Monat.","Business":"Optionale Betreuung ab 79 € / Monat.","Thüringen-Neukundenaktion":"Für kleine Betriebe in Thüringen, Neukunden bis 31.01.2027. Optionale Betreuung ab 49 € / Monat."};
+const packagePrices={"Digitaler 3D-Zwilling":"Digitaler 3D-Zwilling · ab 1.690 € netto (2.011,10 € brutto)","Webseitencheck":"Persönlicher Webseitencheck · 0 €","Essential":"Essential · 998 € netto (1.187,62 € brutto) einmalig","Business":"Business · 1.998 € netto (2.377,62 € brutto) einmalig","Thüringen-Neukundenaktion":"Thüringen-Neukundenaktion · 499 € netto (593,81 € brutto) einmalig"};
+const careNotes={"Webseitencheck":"Unverbindliche Anfrage. Die Prüfung beginnt nach Eingang deiner Nachricht.","Essential":"Optionale Betreuung ab 49 € netto (58,31 € brutto) / Monat.","Business":"Optionale Betreuung ab 79 € netto (94,01 € brutto) / Monat.","Thüringen-Neukundenaktion":"Für kleine Betriebe in Thüringen, Neukunden bis 31.01.2027. Optionale Betreuung ab 49 € netto (58,31 € brutto) / Monat."};
 function updateSummary(){
   const p=packageSelect.value;
   const check=p==="Webseitencheck", address=document.querySelector("#siteAddress");
@@ -277,7 +277,7 @@ function updateSummary(){
 }
 if(goalAsk && packageSelect){
   const showGoal=key=>{
-    const goal=key==="website" && !packageSelect.querySelector("[data-promo]").disabled ? {...goalContent.website,kicker:"NEUKUNDEN IN THÜRINGEN · 499 € EINMALIG",package:"Thüringen-Neukundenaktion"} : goalContent[key]; if(!goal)return;
+    const goal=key==="website" && !packageSelect.querySelector("[data-promo]").disabled ? {...goalContent.website,kicker:"NEUKUNDEN IN THÜRINGEN · 499 € netto (593,81 € brutto) EINMALIG",package:"Thüringen-Neukundenaktion"} : goalContent[key]; if(!goal)return;
     for(const button of goalButtons)button.setAttribute("aria-pressed",String(button.dataset.goal===key));
     document.querySelector("#goalKicker").textContent=goal.kicker;
     document.querySelector("#goalRecommendation").textContent=goal.title;

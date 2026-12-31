@@ -32,6 +32,7 @@
 // im Prüfpfad (bot_messages + ai_tool_runs). DSGVO: Es wird nur gespeichert,
 // was für den Gesprächsverlauf nötig ist (WA-ID, Anzeigename, Text).
 
+import { contactIntent, personalReply, syncAnswer } from './contact.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { gateFeature, EntitlementError } from '../_shared/entitlements.ts';
 import { consumeUsage, recordUsage, UsageError } from '../_shared/usage.ts';
@@ -133,31 +134,37 @@ async function handleInbound(
 ): Promise<void> {
   // Dedupe: Meta stellt bei langsamen Antworten erneut zu. Eine bereits
   // persistierte wa_message_id wird nicht noch einmal beantwortet.
-  const { data: dupe } = await admin
+  const { data: dupe, error: dedupeError } = await admin
     .from('bot_messages')
     .select('id')
     .eq('tenant_id', bot.tenant_id)
     .contains('metadata', { wa_message_id: msg.waMessageId })
     .limit(1)
     .maybeSingle();
+  if (dedupeError) throw dedupeError;
   if (dupe) return;
 
-  // Monats-Quota (gemeinsames Kontingent mit dem Website-Chat) — vor dem AI-Aufruf.
-  try {
-    await consumeUsage(admin, bot.tenant_id, 'limit.bot_messages_monthly', 1, {
-      bot_id: bot.id, channel: 'whatsapp',
-    });
-  } catch (e) {
-    if (e instanceof UsageError && e.code === 'QUOTA_EXCEEDED') {
-      await sendWhatsAppText(
-        channel.phone_number_id,
-        msg.from,
-        'Dieser Assistent hat sein monatliches Kontingent erreicht. Bitte versuchen Sie es später erneut.',
-      );
-      return;
+  const syncChannel = channel.id === Deno.env.get('SYNC_SHARED_INBOX_CHANNEL_ID');
+  const hasQuota = async () => {
+    // Monats-Quota (gemeinsames Kontingent mit dem Website-Chat) — vor dem AI-Aufruf.
+    try {
+      await consumeUsage(admin, bot.tenant_id, 'limit.bot_messages_monthly', 1, {
+        bot_id: bot.id, channel: 'whatsapp',
+      });
+    } catch (e) {
+      if (e instanceof UsageError && e.code === 'QUOTA_EXCEEDED') {
+        await sendWhatsAppText(
+          channel.phone_number_id,
+          msg.from,
+          syncChannel ? syncAnswer('Mein Nachrichtenlimit ist erreicht.') : 'Dieser Assistent hat sein monatliches Kontingent erreicht. Bitte versuchen Sie es später erneut.',
+        );
+        return false;
+      }
+      throw e;
     }
-    throw e;
-  }
+    return true;
+  };
+  if (!syncChannel && !(await hasQuota())) return;
 
   // Konversation je Absender; neue Konversation zählt auf das
   // WhatsApp-Konversationskontingent (Metas Abrechnungseinheit).
@@ -165,6 +172,7 @@ async function handleInbound(
     .from('bot_conversations')
     .select('id')
     .eq('bot_id', bot.id)
+    .eq('tenant_id', bot.tenant_id)
     .eq('external_ref', msg.from)
     .maybeSingle();
 
@@ -177,6 +185,35 @@ async function handleInbound(
       bot_id: bot.id, conversation_id: conversationId,
     });
   }
+
+  const readState = async (id: string) => {
+    const { data, error } = await admin.from('bot_conversations').select('metadata')
+      .eq('tenant_id', bot.tenant_id).eq('bot_id', bot.id).eq('channel', 'whatsapp')
+      .eq('id', id).single();
+    if (error || !data) throw new Error('Missing WhatsApp conversation');
+    return data.metadata ?? {};
+  };
+  if (syncChannel) {
+    const id = conversationId;
+    const state = await readState(id);
+    const intent = contactIntent(msg.text);
+    // Private follow-ups stay in the shared WhatsApp inbox, outside AI history.
+    if (state.sync_paused && intent === 'info') return;
+    if (intent !== 'info') {
+      const { error } = await admin.from('bot_conversations')
+        .update({ metadata: { ...state, sync_paused: intent !== 'resume', sync_contact: intent } })
+        .eq('tenant_id', bot.tenant_id).eq('bot_id', bot.id).eq('channel', 'whatsapp')
+        .eq('id', id).select('id').single();
+      if (error) throw error;
+      await insertMessage(admin, bot, id, 'system', 'WhatsApp: ' + intent, {
+        metadata: { channel: 'whatsapp', wa_message_id: msg.waMessageId },
+      });
+      await sendWhatsAppText(channel.phone_number_id, msg.from, personalReply[intent]);
+      return;
+    }
+  }
+
+  if (syncChannel && !(await hasQuota())) return;
 
   await insertMessage(admin, bot, conversationId, 'user', msg.text, {
     metadata: { channel: 'whatsapp', wa_message_id: msg.waMessageId },
@@ -243,7 +280,7 @@ async function handleInbound(
     );
   } catch (e) {
     if (e instanceof AiInvokeError && e.code === 'BOT_BUDGET_EXCEEDED') {
-      await sendWhatsAppText(channel.phone_number_id, msg.from, BUDGET_REPLY);
+      await sendWhatsAppText(channel.phone_number_id, msg.from, syncChannel ? syncAnswer(BUDGET_REPLY) : BUDGET_REPLY);
       return;
     }
     throw e;
@@ -287,18 +324,20 @@ async function handleInbound(
     });
   } catch (e) {
     if (e instanceof AiInvokeError && e.code === 'BOT_BUDGET_EXCEEDED') {
-      await sendWhatsAppText(channel.phone_number_id, msg.from, BUDGET_REPLY);
+      await sendWhatsAppText(channel.phone_number_id, msg.from, syncChannel ? syncAnswer(BUDGET_REPLY) : BUDGET_REPLY);
       return;
     }
     throw e;
   }
 
-  await insertMessage(admin, bot, conversationId, 'assistant', ai.output, {
+  if (syncChannel && (await readState(conversationId)).sync_paused) return;
+  const answer = syncChannel ? syncAnswer(ai.output) : ai.output;
+  await insertMessage(admin, bot, conversationId, 'assistant', answer, {
     runId: ai.runId, inputTokens: ai.inputTokens, outputTokens: ai.outputTokens, costUsd: ai.costUsd,
     metadata: { channel: 'whatsapp', duration_ms: ai.durationMs },
   });
 
-  await sendWhatsAppText(channel.phone_number_id, msg.from, ai.output);
+  await sendWhatsAppText(channel.phone_number_id, msg.from, answer);
 
   await audit(admin, {
     tenant_id: bot.tenant_id,

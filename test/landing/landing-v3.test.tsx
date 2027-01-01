@@ -252,6 +252,12 @@ describe('AP-03 FEATURED_PRODUCTS und Planungsstand', () => {
     expect(within(row).getByRole('link', { name: '3D-Landingpage-Vorlagen ansehen' }))
       .toHaveAttribute('href', 'https://landingpages.realsyncdynamicsai.de');
   });
+
+  it('verlinkt RealSync TV auf die öffentliche TV-Webseite', () => {
+    render(<MemoryRouter><LandingV3 /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'RealSync TV – Webdesign, Markenfilme & KI' }))
+      .toHaveAttribute('href', 'https://tv.realsyncdynamicsai.de/');
+  });
 });
 
 describe('Datenschutz Anfrageformular 3D-Vorlagen', () => {

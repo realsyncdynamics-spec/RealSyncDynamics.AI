@@ -181,6 +181,13 @@ export function LandingV3() {
             </a>
             <span aria-hidden="true"> →</span>
           </p>
+          <p className="lv3-text" data-testid="v3-realsync-tv">
+            Einblicke für Ihren digitalen Auftritt:{' '}
+            <a href="https://tv.realsyncdynamicsai.de/" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+              RealSync TV – Webdesign, Markenfilme &amp; KI
+            </a>
+            <span aria-hidden="true"> →</span>
+          </p>
         </section>
 
         <section id="shops" className="lv3-section" aria-labelledby="lv3-shops-h" data-testid="v3-shops">

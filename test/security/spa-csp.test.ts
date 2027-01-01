@@ -55,11 +55,11 @@ describe('SPA CSP (Pages + meta)', () => {
     expect(connect).not.toMatch(/\*\.supabase\.in/);
   });
 
-  it('allows the local Ollama runtime (Local AI) only on loopback port 11434', () => {
+  it('does not allow local Ollama origins in either CSP policy', () => {
     for (const policy of [header, meta]) {
       const connect = directive(policy, 'connect-src');
-      expect(connect).toContain('http://127.0.0.1:11434');
-      expect(connect).toContain('http://localhost:11434');
+      expect(connect).not.toContain('http://127.0.0.1:11434');
+      expect(connect).not.toContain('http://localhost:11434');
       // kein pauschales http: oder http://* im connect-src
       expect(connect).not.toMatch(/(^|\s)http:(\s|$)/);
       expect(connect).not.toMatch(/http:\/\/\*/);

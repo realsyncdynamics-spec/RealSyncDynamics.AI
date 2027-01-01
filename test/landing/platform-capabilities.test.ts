@@ -27,17 +27,11 @@ import {
   BUILDING_CAPABILITIES,
   CAPABILITIES_MEASURED_AT,
 } from '@/src/config/platform-capabilities';
-import {
-  RUNTIME_PREVIEW_LABEL,
-  RUNTIME_PREVIEW_NOTE,
-  RUNTIME_PREVIEW_CARDS,
-} from '@/src/config/landing-runtime-preview';
 
 const FUNCTIONS_DIR = resolve(__dirname, '../../supabase/functions');
 
-/** Startseite + PublicDarkHeader + public-nav SSOT — Nav-Links leben in public-nav. */
+/** PublicDarkHeader + public-nav SSOT — Nav-Links leben in public-nav. */
 const landingShell = () =>
-  readFileSync(resolve(__dirname, '../../src/pages/MainLanding.tsx'), 'utf8') +
   readFileSync(resolve(__dirname, '../../src/components/landing/PublicDarkHeader.tsx'), 'utf8') +
   readFileSync(resolve(__dirname, '../../src/config/public-nav.ts'), 'utf8');
 
@@ -86,11 +80,14 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
   });
 
   it('die Startseite rendert aus dieser Quelle, nicht aus einer eigenen Liste', () => {
-    const landing = resolve(__dirname, '../../src/pages/MainLanding.tsx');
-    const source = readFileSync(landing, 'utf8');
+    // Startseite v3: Produktstatus kommt aus der Registry (landingV3Data.ts).
+    const source = readFileSync(
+      resolve(__dirname, '../../src/components/landing/v3/landingV3Data.ts'),
+      'utf8',
+    );
     expect(
       source,
-      'MainLanding.tsx muss die Product-Registry nutzen — sonst laufen Claims wieder auseinander.',
+      'Die Startseite muss die Product-Registry nutzen — sonst laufen Claims wieder auseinander.',
     ).toMatch(/PLATFORM_LIVE_ITEMS|implementation-status/);
   });
 
@@ -100,7 +97,8 @@ describe('Plattform-Fähigkeiten — Behauptung deckt sich mit dem Backend', () 
 
   it('kein Modul in Arbeit steht als Fließtext im öffentlichen Bereich', () => {
     const files = [
-      'src/pages/MainLanding.tsx',
+      'src/pages/LandingV3.tsx',
+      'src/components/landing/v3/landingV3Data.ts',
       'src/components/landing/LandingChannelTools.tsx',
     ];
     const hits: string[] = [];
@@ -158,14 +156,13 @@ describe('Fachseiten sind von der Startseite aus erreichbar', () => {
     },
   );
 
-  it('die Startseite rendert die Verweise, statt sie nur zu speichern', () => {
-    const landing = readFileSync(resolve(__dirname, '../../src/pages/MainLanding.tsx'), 'utf8');
+  it('die OS-Spine rendert die Verweise, statt sie nur zu speichern', () => {
     const spine = readFileSync(
       resolve(__dirname, '../../src/components/landing/LandingOsSpine.tsx'),
       'utf8',
     );
     expect(
-      landing + spine,
+      spine,
       'Landing muss Registry-Routen rendern (PLATFORM_LIVE_ITEMS.route).',
     ).toContain('PLATFORM_LIVE_ITEMS');
     expect(spine).toContain('cap.route');
@@ -212,16 +209,7 @@ describe('Kaufwege für Module ohne Laufzeit tragen einen Hinweis', () => {
   });
 });
 
-describe('Hero-Panel — Beispiel ist als Beispiel gekennzeichnet', () => {
-  const landing = readFileSync(
-    resolve(__dirname, '../../src/pages/MainLanding.tsx'),
-    'utf8',
-  );
-  // Der Hero sitzt seit der Titan-Umsetzung in HeroTitanium.
-  const titanHero = readFileSync(
-    resolve(__dirname, '../../src/components/landing/HeroTitanium.tsx'),
-    'utf8',
-  );
+describe('Beispielflaechen sind als Beispiel gekennzeichnet', () => {
   const sphereNodes = readFileSync(
     resolve(__dirname, '../../src/components/governance-frontend/governance-sphere-nodes.ts'),
     'utf8',
@@ -230,72 +218,10 @@ describe('Hero-Panel — Beispiel ist als Beispiel gekennzeichnet', () => {
     resolve(__dirname, '../../src/components/landing/WorkspacePreviewSection.tsx'),
     'utf8',
   );
-  // Die Beispielansicht sitzt seit der Entwurfsumsetzung in einer eigenen
-  // Komponente, nicht mehr als KPI-Streifen inline in MainLanding.
-  const runtimePanel = readFileSync(
-    resolve(__dirname, '../../src/components/landing/RuntimePreviewPanel.tsx'),
-    'utf8',
-  );
 
-  it('das Panel nennt sich nicht mehr „LIVE“', () => {
-    expect(landing).not.toContain('GOVERNANCE RUNTIME · LIVE');
-    expect(titanHero).toContain('EuropeNetworkHero');
-    expect(landing).not.toContain('GovernanceSphereHost');
-    expect(runtimePanel).toContain('data-demo-kpis');
-    expect(runtimePanel).toMatch(/DEMO\s*\/\s*SIMULATED/);
+  it('Beispielansichten tragen ihren Demo-Marker', () => {
     expect(workspacePreview).toContain('DEMO · BEISPIELDATEN');
     expect(workspacePreview).toContain('BEISPIELANSICHT');
-    expect(titanHero).toContain('id="audit-cta"');
-    expect(titanHero).toContain('data-hero-cta="audit"');
-    expect(landing).not.toContain('HeroEuropeSunrise');
     expect(sphereNodes).toMatch(/DEMO\s*\/\s*SIMULATED/);
-  });
-
-  it('die Beispielwerte stehen in der Config, nicht in der Seite', () => {
-    expect(RUNTIME_PREVIEW_LABEL.toUpperCase()).toContain('BEISPIEL');
-    expect(RUNTIME_PREVIEW_NOTE.length).toBeGreaterThan(20);
-    const distinctive = RUNTIME_PREVIEW_CARDS.filter((c) => /[/.,%]/.test(c.value));
-    expect(distinctive.length, 'Kein Beispielwert ist eindeutig genug zum Prüfen').toBeGreaterThan(0);
-    for (const card of distinctive) {
-      expect(
-        landing,
-        `Der Beispielwert „${card.value}“ ist in MainLanding.tsx hartkodiert. ` +
-          'Dann kann er ohne den Beispiel-Marker gerendert werden.',
-      ).not.toContain(card.value);
-    }
-  });
-
-  it('die Beispielkarten zeigen nur Module mit deploytem Backend', () => {
-    const buildingWords = BUILDING_CAPABILITIES.flatMap((c) =>
-      c.name
-        .toUpperCase()
-        .split(/[^A-ZÄÖÜ0-9]+/)
-        .filter((w) => w.length > 3),
-    );
-    if (BUILDING_CAPABILITIES.length === 0) {
-      expect(buildingWords).toEqual([]);
-      return;
-    }
-    expect(buildingWords.length, 'Keine Wörter zum Prüfen extrahiert').toBeGreaterThan(0);
-    for (const card of RUNTIME_PREVIEW_CARDS) {
-      const text = `${card.label} ${card.detail ?? ''}`.toUpperCase();
-      for (const word of buildingWords) {
-        expect(
-          text,
-          `Die Beispielkarte „${card.label}“ zeigt „${word}“ — ein Modul ohne Backend in Produktion.`,
-        ).not.toContain(word);
-      }
-    }
-  });
-
-  it('keine kumulative Unternehmenskennzahl in den Beispielkarten', () => {
-    const corporate = /\b(mio|mrd|millionen|milliarden|insgesamt|bisher|weltweit)\b/i;
-    for (const card of RUNTIME_PREVIEW_CARDS) {
-      const text = `${card.label} ${card.value} ${card.detail ?? ''}`;
-      expect(
-        corporate.test(text),
-        `Die Beispielkarte „${card.label}“ liest sich wie eine Unternehmenskennzahl: „${text.trim()}“.`,
-      ).toBe(false);
-    }
   });
 });

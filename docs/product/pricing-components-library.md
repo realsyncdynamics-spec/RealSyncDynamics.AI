@@ -369,7 +369,7 @@ Bestehende Komponenten, die konsolidiert werden:
 - [ ] `src/features/billing/PlanUpgradeModal.tsx` → nutzt `UnifiedPricingGrid`
 - [ ] `src/components/pricing/CheckoutPlanPage.tsx` → nutzt `UnifiedPlanCard`
 - [ ] `src/features/governance/GovernanceTierGate.tsx` → nutzt `UnifiedPricingGrid`
-- [ ] Landing-Page Teasers (MainLanding, Niche-Pages) → nutzen `PricingTeaserSection`
+- [ ] Landing-Page Teasers (Startseite, Niche-Pages) → nutzen `PricingTeaserSection`
 
 **Nach Migration**: Alle Pricing-Darstellungen nutzen den gleichen Code.
 

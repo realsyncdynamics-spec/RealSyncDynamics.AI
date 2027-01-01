@@ -108,7 +108,7 @@ export function UnifiedEinklangWorkspace({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    launchOnPlane(selectedId, promptText);
+    if (promptText.trim()) launchOnPlane(selectedId, promptText);
   }
 
   function resetToCleanHome() {
@@ -142,7 +142,7 @@ export function UnifiedEinklangWorkspace({
             onClick={() => setMode('grok')}
           >
             <RealSyncOrbitalMark size={14} />
-            <span>Grok</span>
+            <span>Erstellen</span>
           </button>
           <button
             type="button"
@@ -271,12 +271,13 @@ export function UnifiedEinklangWorkspace({
                   type="text"
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  placeholder="Fragen, bauen oder automatisieren …"
+                  placeholder="Beschreibe dein Projekt …"
                   aria-label="Was möchten Sie mit RealSync bauen oder automatisieren?"
                 />
 
                 <button
                   type="submit"
+                  disabled={!promptText.trim()}
                   className="rsu-grok-go"
                   aria-label="Auftrag starten"
                   title="Starten"

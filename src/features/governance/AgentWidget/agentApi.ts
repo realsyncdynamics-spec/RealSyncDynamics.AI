@@ -7,6 +7,8 @@
 
 import { getSupabase } from '../../../lib/supabase';
 
+export type ChatProvider = 'anthropic' | 'openai' | 'mistral';
+
 export interface AgentToolCall {
   tool: string;
   input: Record<string, unknown>;
@@ -39,6 +41,7 @@ export type ChatResult =
   | { kind: 'error'; error: AgentError };
 
 export async function sendChat(args: {
+  provider?: ChatProvider;
   tenant_id: string;
   message: string;
   session_id?: string;
@@ -48,18 +51,25 @@ export async function sendChat(args: {
 }): Promise<ChatResult> {
   const sb = getSupabase();
   const { data, error } = await sb.functions.invoke('governance-agent', {
-    body: { op: 'chat', ...args },
+    body: args.provider && args.provider !== 'anthropic'
+      ? { ...args, op: 'chat_external', confirm_provider: args.acknowledge_us_routing ? args.provider : undefined, acknowledge_us_routing: undefined }
+      : { ...args, op: 'chat' },
   });
 
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
-    const msg = error.message ?? 'network error';
+    let code = status === 401 ? 'LOGIN' : status === 429 ? 'RATE_LIMIT' : 'NETWORK';
+    try {
+      const detail = await error.context?.json?.();
+      if (typeof detail?.error?.code === 'string') code = detail.error.code;
+    } catch { /* No readable JSON. Never show raw gateway text. */ }
     if (status === 412) return { kind: 'us_routing_required' };
-    if (status === 503) return { kind: 'llm_not_configured', message: msg };
-    if (status === 403) return { kind: 'forbidden' };
-    return { kind: 'error', error: { code: 'NETWORK', message: msg } };
+    if (code === 'LLM_NOT_CONFIGURED') return { kind: 'llm_not_configured', message: 'Für diesen Anbieter fehlt der serverseitige API-Schlüssel.' };
+    if (status === 403 && code === 'FORBIDDEN') return { kind: 'forbidden' };
+    return { kind: 'error', error: { code, message: '' } };
   }
 
+  if (!data || typeof data !== 'object') return { kind: 'error', error: { code: 'INVALID_RESPONSE', message: '' } };
   const body = data as ChatResponse | { ok: false; error: AgentError };
   if (body.ok === false && 'error' in body && body.error && typeof body.error === 'object') {
     return { kind: 'error', error: body.error };

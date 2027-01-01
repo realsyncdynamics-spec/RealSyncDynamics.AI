@@ -53,6 +53,27 @@ beforeEach(() => {
 });
 
 describe('useAgentChat (tenant)', () => {
+  it('zeigt fehlendes Guthaben trotz HTTP 200, ohne Anbieter-Rohtext', async () => {
+    responses = [{ data: { ok: false, outcome: 'llm_error', response: '', error: '400 credit balance is too low (private)' }, error: null }];
+    const { result } = renderHook(() => useAgentChat('tenant-1'));
+    await act(async () => { await result.current.send('Test'); });
+    expect(result.current.messages.at(-1)?.content).toContain('API-Guthaben');
+    expect(result.current.messages.at(-1)?.content).not.toContain('private');
+  });
+
+  it('trennt Anbieter, Verlauf und Freigabe', async () => {
+    responses = [OK('eins'), HTTP(412), OK('zwei')];
+    const { result, rerender } = renderHook((provider: 'anthropic' | 'openai') => useAgentChat('tenant-1', { provider }),
+      { initialProps: 'anthropic' as 'anthropic' | 'openai' });
+    await act(async () => { await result.current.send('eins'); });
+    rerender('openai');
+    await act(async () => { await result.current.send('zwei'); });
+    expect(calls[1].body.op).toBe('chat_external');
+    expect(calls[1].body.session_id).toBeUndefined();
+    expect(calls[1].body.confirm_provider).toBeUndefined();
+    await act(async () => { await result.current.acknowledgeUsRouting(); });
+    expect(calls[2].body.confirm_provider).toBe('openai');
+  });
   it('Serverfehler → ehrliche Meldung ohne Rohtext, retry sendet erneut', async () => {
     responses = [HTTP(500), OK('Antwort vom Server')];
     const { result } = renderHook(() => useAgentChat('tenant-1'));

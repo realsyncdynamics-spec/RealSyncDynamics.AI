@@ -361,7 +361,7 @@ export function buildSnapshot(
 
 // ─── Matching: exakte Portierung policy-engine.ts ────────────────────────────
 
-const EXTERNAL_VENDORS = new Set(['openai', 'anthropic', 'google', 'perplexity']);
+const EXTERNAL_VENDORS = new Set(['openai', 'anthropic', 'google', 'perplexity', 'mistral']);
 
 function isExternalVendor(vendor?: string): boolean {
   if (!vendor) return false;

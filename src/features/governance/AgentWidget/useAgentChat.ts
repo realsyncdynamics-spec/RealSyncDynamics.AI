@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { sendChat, resetSession, sendChatAnon, type SimpleMsg } from './agentApi';
+import { sendChat, resetSession, sendChatAnon, type ChatProvider, type SimpleMsg } from './agentApi';
 
 export type Role = 'user' | 'assistant';
 
@@ -17,7 +17,7 @@ const WELCOME: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Hallo. Ich bin ein KI-System – ein automatisierter Compliance-Assistent für eure Governance-Runtime. Ich kann eure Assets, Risk-Scores, DPIAs, Incidents und Vendoren abfragen sowie technische Zusammenfassungen zu DSGVO, TDDDG und EU AI Act geben (keine Rechtsberatung, keine garantierte Genauigkeit). Womit fange ich an?',
+    'Ich bin SYNC, dein KI-Assistent. Wähle einen Anbieter und ein Fachgebiet. Probiere „Welche drei Risiken sollte ich zuerst prüfen?“ Prüfe meine Antworten anhand der Nachweise. Ich gebe keine Rechtsberatung.',
   ts: Date.now(),
 };
 
@@ -27,7 +27,7 @@ const WELCOME: ChatMessage = {
  * kann es erneut versuchen (`retry`).
  */
 export const ASSISTANT_UNAVAILABLE =
-  'Der Assistent antwortet gerade nicht. Ihre Daten und alle übrigen Funktionen sind davon nicht betroffen – bitte gleich erneut versuchen.';
+  'Der Assistent antwortet gerade nicht. Prüfe die Verbindung und versuche es erneut.';
 
 /** Letzte fehlgeschlagene Nachricht — Grundlage für „Erneut versuchen". */
 interface FailedSend {
@@ -36,11 +36,26 @@ interface FailedSend {
   errorMsgId: string;
 }
 
-function unavailableMessage(): ChatMessage {
+function unavailableMessage(code?: string): ChatMessage {
+  const hints = new Map([
+    ['PROVIDER_BALANCE', 'Das API-Guthaben oder Kontingent beim KI-Anbieter reicht nicht aus. Prüfe die Abrechnung oder wähle einen anderen Anbieter.'],
+    ['PROVIDER_AUTH', 'Der Anbieter lehnt den Zugriff ab. Prüfe API-Schlüssel und Modellzugriff.'],
+    ['PROVIDER_DISABLED', 'Dieser Anbieter ist für deinen Arbeitsbereich noch nicht freigeschaltet. Öffne die Einrichtung.'],
+    ['LLM_NOT_CONFIGURED', 'Für diesen Anbieter fehlt der serverseitige API-Schlüssel. Öffne die Einrichtung.'],
+    ['SESSION_MISMATCH', 'Der Verlauf passt nicht zum Anbieter. Starte eine neue Konversation.'],
+    ['RATE_LIMIT', 'Zu viele Anfragen. Warte kurz und versuche es erneut.'],
+    ['QUOTA_EXCEEDED', 'Das Monatskontingent deines Arbeitsbereichs ist erschöpft.'],
+    ['LOGIN', 'Bitte melde dich erneut an.'],
+    ['UNAUTHORIZED', 'Bitte melde dich erneut an.'],
+    ['EVIDENCE_WRITE_FAILED', 'Der Nachweis konnte nicht gespeichert werden. Prüfe bereits ausgeführte Aktionen vor einem neuen Versuch.'],
+    ['POLICY_BLOCKED', 'Eine Regel des Arbeitsbereichs blockiert diese Anfrage.'],
+    ['APPROVAL_REQUIRED', 'Für diese Anfrage ist eine Freigabe erforderlich.'],
+    ['MODEL_ERROR', 'Das KI-Modell konnte keine Antwort liefern. Prüfe den Modellzugriff oder wechsle den Anbieter.'],
+  ]);
   return {
     id: crypto.randomUUID(),
     role: 'assistant',
-    content: ASSISTANT_UNAVAILABLE,
+    content: hints.get(code ?? '') ?? ASSISTANT_UNAVAILABLE,
     ts: Date.now(),
     isError: true,
   };
@@ -51,10 +66,13 @@ const STORAGE_KEY = (tenantId: string) => `rsd_agent_session_${tenantId}`;
 export interface UseAgentChatOptions {
   /** Gewählter Fachagent (GovernanceChatSidebar); ohne Angabe Standard-Assistent. */
   agent?: string;
+  provider?: ChatProvider;
 }
 
 export function useAgentChat(tenantId: string | null, options: UseAgentChatOptions = {}) {
-  const { agent } = options;
+  const { agent, provider = 'anthropic' } = options;
+  const storageKey = STORAGE_KEY(tenantId ?? '') + ':' + provider;
+  const generation = useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -65,14 +83,15 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!tenantId) return;
-    const stored = sessionStorage.getItem(STORAGE_KEY(tenantId));
-    setSessionId(stored);
+    generation.current++;
+    setIsLoading(false);
+    setUsRoutingRequired(false);
+    try { setSessionId(tenantId ? sessionStorage.getItem(storageKey) : null); } catch { setSessionId(null); }
     setMessages([WELCOME]);
     setUsRoutingAck(false);
     setLlmNotConfigured(null);
     setFailed(null);
-  }, [tenantId]);
+  }, [storageKey, tenantId]);
 
   const scrollToBottom = useCallback(() => {
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 30);
@@ -82,6 +101,8 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
     async (text: string, ackUsRouting: boolean) => {
       const message = text.trim();
       if (!message || !tenantId || isLoading) return;
+      const current = generation.current;
+      setLlmNotConfigured(null);
       setFailed(null);
 
       const userMsg: ChatMessage = {
@@ -111,7 +132,7 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
           message,
           session_id: sessionId ?? undefined,
           acknowledge_us_routing: ackUsRouting || undefined,
-          agent,
+          agent, provider,
         });
       } catch (err) {
         result = {
@@ -120,9 +141,9 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
         };
       }
 
-      const fail = (extra?: () => void) => {
-        const errorMsg = unavailableMessage();
-        extra?.();
+      if (current !== generation.current) return;
+      const fail = (code?: string) => {
+        const errorMsg = unavailableMessage(code);
         setMessages((prev) => prev.filter((m) => m.id !== 'loading').concat(errorMsg));
         setFailed({ text: message, userMsgId: userMsg.id, errorMsgId: errorMsg.id });
         setIsLoading(false);
@@ -140,7 +161,8 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
       }
       if (result.kind === 'llm_not_configured') {
         const detail = result.message;
-        fail(() => setLlmNotConfigured(detail));
+        setLlmNotConfigured(detail);
+        fail('LLM_NOT_CONFIGURED');
         return;
       }
       if (result.kind === 'forbidden') {
@@ -150,7 +172,7 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
             .concat({
               id: crypto.randomUUID(),
               role: 'assistant',
-              content: 'Kein Zugriff auf diesen Tenant.',
+              content: 'Kein Zugriff auf diesen Arbeitsbereich.',
               ts: Date.now(),
               isError: true,
             }),
@@ -159,17 +181,18 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
         return;
       }
       if (result.kind === 'error') {
-        fail();
+        fail(result.error.code);
         return;
       }
 
       // ok — aber ohne Antworttext und ohne Erfolg: ehrlich als Ausfall melden.
-      if (result.data.outcome !== 'success' && !result.data.response) {
-        fail();
+      if (!result.data.ok || result.data.outcome !== 'success' || typeof result.data.response !== 'string' || !result.data.response.trim()) {
+        const reason = result.data.error ?? '';
+        fail(/credit balance is too low/i.test(reason) ? 'PROVIDER_BALANCE' : reason);
         return;
       }
       const newSession = result.data.session_id;
-      sessionStorage.setItem(STORAGE_KEY(tenantId), newSession);
+      try { sessionStorage.setItem(storageKey, newSession); } catch { /* in-memory only */ }
       setSessionId(newSession);
       setMessages((prev) =>
         prev
@@ -186,7 +209,7 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
       setIsLoading(false);
       scrollToBottom();
     },
-    [agent, isLoading, scrollToBottom, sessionId, tenantId],
+    [agent, provider, storageKey, isLoading, scrollToBottom, sessionId, tenantId],
   );
 
   const send = useCallback((text: string) => sendWith(text, usRoutingAck), [sendWith, usRoutingAck]);
@@ -213,14 +236,19 @@ export function useAgentChat(tenantId: string | null, options: UseAgentChatOptio
   }, [failed, sendWith]);
 
   const reset = useCallback(async () => {
-    if (tenantId && sessionId) {
-      try { await resetSession(tenantId, sessionId); } catch { /* lokal trotzdem zurücksetzen */ }
-    }
-    if (tenantId) sessionStorage.removeItem(STORAGE_KEY(tenantId));
+    generation.current++;
+    setIsLoading(false);
+    try { sessionStorage.removeItem(storageKey); } catch { /* in-memory only */ }
+    setUsRoutingRequired(false);
+    setUsRoutingAck(false);
+    setLlmNotConfigured(null);
     setSessionId(null);
     setFailed(null);
     setMessages([WELCOME]);
-  }, [sessionId, tenantId]);
+    if (tenantId && sessionId) {
+      try { await resetSession(tenantId, sessionId); } catch { /* lokal trotzdem zurücksetzen */ }
+    }
+  }, [sessionId, storageKey, tenantId]);
 
   const showQuickActions = useMemo(() => messages.length <= 1 && !isLoading, [messages.length, isLoading]);
 

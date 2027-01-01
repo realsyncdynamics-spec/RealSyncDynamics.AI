@@ -9,12 +9,12 @@ import { Link } from 'react-router-dom';
  * die Nachricht still verschwinden.
  */
 
-export function UsRoutingBanner({ onAck }: { onAck: () => void }) {
+export function UsRoutingBanner({ onAck, provider = 'anthropic' }: { onAck: () => void; provider?: string }) {
   return (
     <div className="border-b border-amber-400/30 bg-amber-400/10 p-3 text-[12px] text-amber-200" data-testid="us-routing-banner">
-      <p className="font-semibold">Hinweis zur LLM-Routing-Geografie</p>
+      <p className="font-semibold">Externe KI verwenden?</p>
       <p className="mt-1 text-amber-100/80">
-        Anthropic-direkt routet aktuell durch die USA. Bestätige einmalig, um fortzufahren.
+        Nachrichten und benötigte Werkzeugergebnisse gehen an {provider === 'anthropic' ? 'Anthropic (USA)' : provider === 'openai' ? 'OpenAI (Verarbeitung außerhalb der EU möglich)' : 'Mistral'}. Bestätige nur, wenn du diese Daten weitergeben darfst.
       </p>
       <div className="mt-2 flex justify-end">
         <button
@@ -58,7 +58,7 @@ export function AssistantFallbackLinks() {
   ];
   return (
     <div className="pl-8 text-[12px] text-titanium-400" data-testid="assistant-fallback">
-      <p>Alles andere funktioniert weiter. Direkt weiter mit:</p>
+      <p>Ohne Chat weiterarbeiten</p>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
         {links.map((l) => (
           <Link key={l.to} to={l.to} className="text-[#00B8D4] hover:underline">

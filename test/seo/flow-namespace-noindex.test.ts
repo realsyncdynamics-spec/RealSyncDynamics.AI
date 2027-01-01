@@ -70,13 +70,13 @@ describe('SEO: /flow-Namespace ist noindex', () => {
     expect(shadowed).toEqual([]);
   });
 
-  it('hält die Homepage-SEO auf der Positionierung der Startseite v3', () => {
+  it('hält die Homepage-SEO auf der Positionierung der V37-Verkaufsseite', () => {
     expect(SEO_CONFIG['/'].title).toBe(
-      'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
+      'Webdesign, KI-Agenten und Automatisierung | Sync & AI',
     );
-    expect(SEO_CONFIG['/'].description).toContain('Unternehmenswebsite entwerfen');
-    expect(SEO_CONFIG['/'].description).toContain('Chat-Assistenten vorbereiten');
-    expect(SEO_CONFIG['/'].description).toContain('Website kostenlos prüfen');
+    expect(SEO_CONFIG['/'].description).toContain('20 Designbeispiele');
+    expect(SEO_CONFIG['/'].description).toContain('KI-Telefonassistenten');
+    expect(SEO_CONFIG['/'].description).toContain('Dashboard');
     expect(SEO_CONFIG['/'].noIndex).not.toBe(true);
   });
 

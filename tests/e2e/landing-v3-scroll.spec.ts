@@ -13,7 +13,7 @@ test.use({
 test('Startseite: Mausrad über SYNC scrollt zur Produktübersicht', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await page.goto('/design/startseite-v3');
   await expect(page.getByTestId('v3-hero-heading')).toBeVisible();
   await expect(page.getByTestId('v3-hero-pages')).toBeVisible();
   await expect(page.getByTestId('v3-hero-voice')).toContainText('Telefonie: In Vorbereitung');
@@ -33,7 +33,7 @@ test('Startseite: Mausrad über SYNC scrollt zur Produktübersicht', async ({ pa
 test('Startseite: mobil kein horizontaler Überlauf, FAQ und Footer erreichbar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/design/startseite-v3');
   await expect(page.getByTestId('v3-hero-heading')).toBeVisible();
   const width = await page.evaluate(() => ({
     page: document.documentElement.scrollWidth,

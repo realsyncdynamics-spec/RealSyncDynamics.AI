@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(__dirname, '../..');
 
 describe('design landing previews', () => {
-  it('serves Startseite v3 on /, keeps v7/v5/v4/v2 as references and redirects older design references to /', () => {
+  it('serves Startseite V37 on /, keeps v7/v5/v4/v2 as references and redirects older design references to /', () => {
     const app = readFileSync(resolve(root, 'src/App.tsx'), 'utf8');
-    expect(app).toMatch(/path="\/"\s+element=\{<LandingV3/);
+    expect(app).toMatch(/path="\/"\s+element=\{<LandingV37/);
     expect(app).toContain('path="/design/landing-v6"');
     expect(app).toContain('path="/design/landing-v7"');
     expect(app).toContain('path="/design/landing-v5"');

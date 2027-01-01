@@ -295,13 +295,13 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
   // Titel und Beschreibung folgen der Startseite v3 (H1 „Ihre Ideen. In Bewegung.“,
   // Websites, KI-Agenten und Automatisierungen mit mitlaufender Kontrollschicht).
   '/': {
-    title: 'Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync & AI',
+    title: 'Webdesign, KI-Agenten und Automatisierung | Sync & AI',
     description:
-      'Unternehmenswebsite entwerfen, Chat-Assistenten vorbereiten oder die bestehende Website kostenlos prüfen. Entdecken Sie die Werkzeuge von Sync & AI und ihren aktuellen Produktstatus.',
+      'Individuelle Websites, 20 Designbeispiele und KI-Telefonassistenten für Unternehmen. Persönliches Webdesign aus Thüringen und ein Dashboard für Ihre Projekte.',
     canonical: `${SITE_URL}/`,
-    ogTitle: 'Ihre Website. Ihr KI-Empfang. – Sync & AI',
+    ogTitle: 'Individuelles Webdesign und KI-Assistenten – Sync & AI',
     ogDescription:
-      'Website-Entwurf, Chat-Assistent und kostenloser Website-Check: Finden Sie das passende Werkzeug für Ihren Betrieb. Verfügbarkeit und Produktstatus direkt im Überblick.',
+      'Entdecken Sie 20 Designbeispiele, Werbefilme und persönliche Betreuung. Bestehende KI-Produkte und Dashboard bleiben erreichbar.',
     jsonLd: HOME_JSONLD,
   },
   '/design/landing-v2': {
@@ -312,9 +312,9 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     noIndex: true,
   },
   '/design/startseite-v3': {
-    title: 'RealSync Dynamics AI – Startseite v3 (Link auf die Startseite)',
+    title: 'RealSync Dynamics AI – Plattform-Katalog (Startseite v3)',
     description:
-      'Frühere Vorschau-Adresse der Startseite v3; leitet auf /. Kanonisch ist /.',
+      'Plattform-Katalog mit neun SYNC-Produkten und Dashboard-Einstieg. Kanonischer öffentlicher Einstieg ist /.',
     canonical: `${SITE_URL}/`,
     noIndex: true,
   },

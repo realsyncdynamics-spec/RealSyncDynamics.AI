@@ -49,9 +49,10 @@ export const IMPLEMENTATION_ITEMS: readonly ImplementationItem[] = [
     status: 'live',
     group: 'surface',
     description:
-      'Startseite v3 auf `/`: H1 „Ihre Website. Ihr KI-Empfang.“, Lead zu Website-Entwurf, Chat-Assistent und bestehender Website. Primär-CTA „Website-Builder ansehen“ (/landingpage-builder?source=landing-v3), Sekundär-CTA „Website kostenlos prüfen“ (#start → /audit?domain=…&source=landing-v3). Drei sichtbare Einstiegskarten für SYNC Pages, SYNC Voice und den kostenlosen Website-Check; Produktstatus und Telefonie-Hinweis aus dieser Registry. Darunter der Katalog mit neun SYNC-Produkten, zwei Dashboard-Einstiege, Kundenweg, Kontrollschicht, Website-Check und FAQ. Preise folgen PUBLIC_PRICING_VISIBLE und shared/pricing.ts, Beta config/beta.ts. 3D-Bühne (three.js) nur lazy auf geeigneten Geräten, sonst Standbild; auf der Startseite scrollt das Mausrad über der Figur die Seite. Landing v6 bleibt als Rückfall unter /design/landing-v6; /design/startseite-v3 leitet auf `/`.',
+      'V37-Verkaufsseite als neuer öffentlicher Einstieg auf `/` (nach Freigabe): 20 Designbeispiele mit Desktop-/Handy-Ansicht und Anfragevorschau, native Links zu Website-Check, Produktkatalog und Dashboard. Bestehende Startseite v3 unter `/design/startseite-v3`: H1 „Ihre Website. Ihr KI-Empfang.“, Lead zu Website-Entwurf, Chat-Assistent und bestehender Website. Primär-CTA „Website-Builder ansehen“ (/landingpage-builder?source=landing-v3), Sekundär-CTA „Website kostenlos prüfen“ (#start → /audit?domain=…&source=landing-v3). Drei sichtbare Einstiegskarten für SYNC Pages, SYNC Voice und den kostenlosen Website-Check; Produktstatus und Telefonie-Hinweis aus dieser Registry. Darunter der Katalog mit neun SYNC-Produkten, zwei Dashboard-Einstiege, Kundenweg, Kontrollschicht, Website-Check und FAQ. Preise folgen PUBLIC_PRICING_VISIBLE und shared/pricing.ts, Beta config/beta.ts. 3D-Bühne (three.js) nur lazy auf geeigneten Geräten, sonst Standbild; auf der Startseite scrollt das Mausrad über der Figur die Seite. Landing v6 bleibt als Rückfall unter /design/landing-v6; /design/startseite-v3 bleibt als Plattform-Katalog erreichbar.',
     route: '/',
     evidence: [
+      'src/pages/LandingV37.tsx',
       'src/pages/LandingV3.tsx',
       'src/components/landing/v3/landingV3Data.ts',
       'src/components/landing/v3/HeroStage.tsx',

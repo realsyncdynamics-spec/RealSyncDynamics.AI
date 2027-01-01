@@ -103,6 +103,7 @@ export function LandingV3() {
         <nav className="lv3-nav" aria-label="Hauptnavigation">
           <Link to="/" className="lv3-brand">Sync &amp; AI</Link>
           <a href="#katalog">Produkte</a>
+          <Link to="/kanzleien">Kanzlei-KI</Link>
           <a href="#shops">Shops</a>
           {PUBLIC_PRICING_VISIBLE ? <a href="#preise">Preise</a> : null}
           <a href="#fragen">Fragen</a>
@@ -170,6 +171,14 @@ export function LandingV3() {
           <p className="lv3-text">
             Drehen Sie das Rad oder nutzen Sie die Pfeiltasten. Jedes Produkt ist einzeln nutzbar. Alle laufen über ein Konto und ein Dashboard.
           </p>
+          <div className="lv3-cards" style={{ marginBlock: '24px' }}>
+            <article className="lv3-card" data-testid="v3-governance-berufsgeheimnis" style={{ background: '#181915', color: '#f6f4ee', borderColor: '#383a32' }}>
+              <span className="lv3-meta" style={{ color: '#e5b572' }}>Governance OS · Berufsgeheimnisträger</span>
+              <strong className="lv3-card-name" style={{ color: '#f6f4ee' }}>KI für Kanzleien, Praxen und Notariate</strong>
+              <span>Richtlinien, Freigaben und Nachweise organisieren. Branchenausbau in Vorbereitung.</span>
+              <Link to="/kanzleien" className="lv3-btn lv3-btn--lg" style={{ background: '#e5b572', color: '#181915', borderColor: '#e5b572' }}>Produkt öffnen · § 203-Check</Link>
+            </article>
+          </div>
           <ProductWheel
             active={active}
             onSelect={(i) => { setActive(i); setPaused(true); setWaveSignal((n) => n + 1); }}

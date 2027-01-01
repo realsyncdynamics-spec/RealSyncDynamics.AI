@@ -192,12 +192,13 @@ export async function reserveVoiceCall(
   admin: RpcAdmin,
   args: {
     tenantId: string; botId: string; provider: 'twilio' | 'test'; callRef: string; planSeconds: number | null;
+    voice100?: boolean;
     /** Twilio-AccountSid aus dem signaturgeprüften Webhook; nötig, um den Anruf beim Anbieter zu beenden. */
     accountSid?: string | null;
   },
 ): Promise<VoiceReservation> {
   if (args.planSeconds === 0) return { ok: false, reason: 'no_plan_minutes' };
-  const { data, error } = await admin.rpc('bot_voice_call_reserve', {
+  const { data, error } = await admin.rpc(args.voice100 ? 'voice100_call_reserve' : 'bot_voice_call_reserve', {
     p_tenant_id: args.tenantId,
     p_bot_id: args.botId,
     p_provider: args.provider,

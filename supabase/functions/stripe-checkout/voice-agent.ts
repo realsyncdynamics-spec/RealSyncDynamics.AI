@@ -4,8 +4,8 @@
 // anlegbar (402 function.max_count, Entscheidung Dominik 14.12.2026: in
 // bestehende Function einbauen, Muster wie gdpr-audit/share, #2663).
 //
-// Eigenständiges Voice-Agent-Abo (Starter / Professional / Kanzlei-Praxis aus
-// VOICE_STANDALONE_OFFERS in shared/pricing.ts).
+// Eigenständiges Voice-Agent-Abo: versionierte Neukundenangebote aus
+// VOICE_STANDALONE_OFFERS in shared/pricing.ts. Alte IDs sind kein Neukauf.
 //
 // Der Browser schickt nur tenant_id und offer_id. Price-ID, Betrag,
 // Freigabe und Berechtigung bestimmt ausschließlich der Server:

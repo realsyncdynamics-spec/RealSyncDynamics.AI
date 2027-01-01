@@ -1,7 +1,7 @@
 // Frontend wrapper around the Enterprise AI OS agent Edge Functions.
 //
 // - Run:   POST enterprise-ai-os-agents-run         (public, via functions.invoke)
-// - Runs:  GET  enterprise-ai-os-agent-runs-list    (public, via fetch + query)
+// - Runs:  PostgREST enterprise_agent_runs           (Sitzung, RLS is_tenant_member)
 //
 // Die Agenten-Definitionen kommen aus der lokalen Registry
 // (src/lib/enterprise-ai-os/agents/registry.ts) — kein Netzwerk nötig.
@@ -13,7 +13,6 @@ import type {
   AgentAutonomyLevel,
   AgentStatus,
 } from '../../../lib/enterprise-ai-os/agents/types';
-import { getSupabaseUrl, getSupabaseAnonKey } from '../../../lib/supabaseUrl';
 
 export { enterpriseAgents };
 export type { AgentId };
@@ -120,21 +119,24 @@ export async function runAgent(input: {
 }
 
 /**
- * Calls `enterprise-ai-os-agent-runs-list` (GET). Optional tenant filter and
- * limit. Returns the most recent runs ordered newest first.
+ * Letzte Läufe, neueste zuerst — direkt aus `enterprise_agent_runs` mit der
+ * Sitzung des Nutzers.
+ *
+ * Warum nicht mehr über `enterprise-ai-os-agent-runs-list`: Der Aufruf ging
+ * mit dem Anon-Key, und die Function liest mit dem Anon-Client. Die
+ * RLS-Policy erlaubt SELECT aber nur `TO authenticated` mit
+ * `is_tenant_member(tenant_id)` (Migration 20260723000001) — der Verlauf im
+ * Agent Center blieb dadurch immer leer. Mit der Sitzung greift dieselbe
+ * Policy und liefert genau die Läufe der eigenen Mandanten.
  */
 export async function fetchAgentRuns(tenantId?: string, limit = 25): Promise<AgentRunRow[]> {
-  const base = getSupabaseUrl();
-  const anon = getSupabaseAnonKey();
-  if (!base || !anon) throw new Error('Supabase nicht konfiguriert');
-  const url = new URL(`${base}/functions/v1/enterprise-ai-os-agent-runs-list`);
-  if (tenantId) url.searchParams.set('tenantId', tenantId);
-  url.searchParams.set('limit', String(limit));
-  const res = await fetch(url.toString(), {
-    method: 'GET',
-    headers: { apikey: anon, Authorization: `Bearer ${anon}` },
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-  return (body.runs ?? []) as AgentRunRow[];
+  let query = getSupabase()
+    .from('enterprise_agent_runs')
+    .select('id, tenant_id, agent_id, actor, status, summary, created_at, findings, recommendations, metadata');
+  if (tenantId) query = query.eq('tenant_id', tenantId);
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 100));
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AgentRunRow[];
 }

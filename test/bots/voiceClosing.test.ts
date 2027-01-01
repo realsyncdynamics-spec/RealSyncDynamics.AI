@@ -367,7 +367,11 @@ async function runWebhook(sc: Scenario) {
     upsertConversation: async () => 'conv-1',
     insertMessage: async () => {},
     loadRecentHistory: async () => [{ role: 'user', content: 'x' }],
-    buildBotPrompt: () => 'prompt',
+    loadBotKnowledge: async () => 'Testwissen',
+    buildBotPrompt: ({ knowledgeContext }: { knowledgeContext?: string }) => {
+      events.push('knowledge:' + knowledgeContext);
+      return 'prompt';
+    },
     BotError,
   });
   const form = new URLSearchParams({
@@ -395,6 +399,7 @@ describe('Webhook — V1: neue Anrufe bei erschöpftem Budget bleiben Besetzt', 
 describe('Webhook — V2/V3: laufender Anruf wird nicht stumm aufgelegt', () => {
   it('normaler Schritt bleibt unverändert (KI-Antwort + Gather)', async () => {
     const r = await runWebhook({ reservation: existing, clockAgeSeconds: 60, speech: 'Hallo' });
+    expect(r.events).toContain('knowledge:Testwissen');
     expect(r.body).toContain('KI-Antwort');
     expect(r.body).toContain('<Gather');
     expect(r.events).not.toContain('rpc:bot_voice_mark_callback');

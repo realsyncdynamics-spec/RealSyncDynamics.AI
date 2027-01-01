@@ -54,7 +54,7 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroupDef[] = [
     shell: ['evidence', 'reports', 'voice'],
     modules: ['evidence-vault', 'evidence-integrity', 'provenance', 'audit', 'documents'],
   },
-  { id: 'agents', labelKey: 'shellGroupAgents', shell: [], modules: ['agents', 'bots', 'kodee', 'marketplace'] },
+  { id: 'agents', labelKey: 'shellGroupAgents', shell: [], modules: ['agents', 'bots', 'digital-employees', 'kodee', 'marketplace'] },
   { id: 'admin', labelKey: 'shellGroupAdmin', shell: ['billing'], modules: ['team', 'keys', 'costs', 'settings'] },
 ];
 

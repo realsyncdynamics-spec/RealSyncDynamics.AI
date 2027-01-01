@@ -62,6 +62,7 @@ export interface FeatureRequirement {
 export const APP_FEATURE_ACCESS: readonly FeatureRequirement[] = [
   // ── Engage ──────────────────────────────────────────────────────────────
   { route: '/app/bots', label: 'Governance-Bots', allOf: ['bots.enabled'] },
+  { route: '/app/mitarbeiter', label: 'Digitale Mitarbeiter', allOf: ['bots.enabled'] },
   { route: '/app/bots/whatsapp', label: 'WhatsApp-Kanal', allOf: ['bots.whatsapp'] },
   { route: '/app/agents/susi', label: 'Telefon-Agent', allOf: ['bots.voice'] },
   { route: '/app/webhooks', label: 'Webhooks', allOf: ['webhooks.enabled'] },

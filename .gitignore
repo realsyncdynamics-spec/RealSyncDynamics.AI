@@ -26,6 +26,8 @@ playwright/.cache/
 !.claude/skills/aios-*/
 # Local Growth Engine (PR #2683): versionierte Projekt-Skills; alle übrigen Skill-Ordner bleiben lokal/ignoriert.
 !.claude/skills/lg-*/
+# Tagesbericht (Lernmission 3): versionierter, rein lesender Projekt-Skill.
+!.claude/skills/tagesbericht/
 .claude/worktrees/
 skills-lock.json
 

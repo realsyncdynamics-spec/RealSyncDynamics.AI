@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "realsync-avatar-studio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "vars": {
+    "SUPABASE_URL": "https://ebljyceifhnlzhjfyxup.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_BqKKWFM8zcb8R5NXifVgjA_pIYunrhB"
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/live-avatar.js",
+      "/sdk/live-avatar.js"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "avatar.realsyncdynamicsai.de",
+      "custom_domain": true
+    }
+  ]
+}

@@ -759,10 +759,11 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
     ]),
   },
   '/kanzleien': {
-    title: 'DSGVO-Compliance für Kanzleien & Legal Tech | RealSync Dynamics AI',
+    title: 'Governance OS für Berufsgeheimnisträger | § 203-Check | RealSync Dynamics AI',
     description:
-      'Automatisierter DSGVO-Check für Anwaltskanzleien. Mandantendaten-Schutz, sichere Kontaktformulare, Impressum und Datenschutzerklärung prüfen.',
-    canonical: `${SITE_URL}/legal-tech`,
+      'KI-Governance für Kanzleien, Praxen und Notariate: Richtlinien, Freigaben und Nachweise organisieren. Kostenloser § 203-Orientierungscheck.',
+    canonical: `${SITE_URL}/kanzleien`,
+    noIndex: true,
   },
   '/oeffentliche-verwaltung': {
     title: 'Behörden-KI — IT-Grundschutz, DSGVO + AI-Act | RealSync Dynamics AI',

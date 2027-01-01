@@ -14,6 +14,11 @@ import { withPerformanceMonitoring } from './withPerformanceMonitoring';
 
 const TYPES: ConnectorType[] = ['jira','github','linear','servicenow','slack','teams'];
 
+const serviceNames: Partial<Record<ConnectorType, string>> = {
+  github: 'GitHub', slack: 'Slack', teams: 'Microsoft Teams',
+  jira: 'Jira', linear: 'Linear', servicenow: 'ServiceNow',
+};
+
 function _ConnectorsView() { return <AuthGate>{() => <Inner />}</AuthGate>; }
 
 export const ConnectorsView = withPerformanceMonitoring(
@@ -23,13 +28,18 @@ export const ConnectorsView = withPerformanceMonitoring(
 );
 
 function Inner() {
+  const { activeTenantId } = useTenant();
+  return <TenantIntegrations key={activeTenantId ?? 'no-workspace'} />;
+}
+
+function TenantIntegrations() {
   const { tenants, activeTenantId, setActiveTenant } = useTenant();
   const [tab, setTab] = useState<'connectors' | 'remediations'>('connectors');
   const [connectors, setConnectors] = useState<DbConnector[] | null>(null);
   const [remediations, setRemediations] = useState<DbRemediationAction[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<DbConnector | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<ConnectorType | null>(null);
 
   const reload = async () => {
     if (!activeTenantId) { setConnectors([]); setRemediations([]); return; }
@@ -52,7 +62,7 @@ function Inner() {
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-none bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center"><Plug className="h-4 w-4 text-white" /></div>
             <div className="leading-tight">
-              <div className="font-display font-bold text-sm tracking-tight text-titanium-50">Integration Connectors</div>
+              <div className="font-display font-bold text-sm tracking-tight text-titanium-50">Integrationen</div>
               <div className="text-[11px] text-titanium-400">Jira · GitHub · Linear · ServiceNow · Slack · Teams</div>
             </div>
           </div>
@@ -65,7 +75,7 @@ function Inner() {
             </select>
           )}
           {tab === 'connectors' && (
-            <button onClick={() => setCreating(true)} disabled={!activeTenantId}
+            <button onClick={() => setCreating('jira')} disabled={!activeTenantId}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-obsidian-950 text-sm font-semibold rounded-none hover:bg-amber-400 disabled:opacity-50">
               <Plus className="h-4 w-4" /> Neuer Connector
             </button>
@@ -87,9 +97,38 @@ function Inner() {
 
         {tab === 'connectors' && (
           !activeTenantId ? <div className="text-titanium-500 text-sm">Tenant wählen.</div>
+          : error ? <button type="button" onClick={() => void reload()}>Erneut laden</button>
           : connectors === null ? <Loading />
-          : connectors.length === 0 ? <Empty icon={<Plug className="h-8 w-8 mx-auto text-titanium-600 mb-3" />} text="Keine Connectors konfiguriert." />
-          : <ul className="space-y-2">{connectors.map((c) => <ConnectorRow key={c.id} c={c} onClick={() => setEditing(c)} onReload={reload} />)}</ul>
+          : <>
+              <div className="mb-6 grid gap-3 md:grid-cols-2" aria-label="Dienste im Arbeitsbereich">
+                {TYPES.map((type) => {
+                  const entries = connectors.filter((item) => item.connector_type === type);
+                  const name = serviceNames[type] ?? type;
+                  return (
+                    <section key={type} className="border border-titanium-800 bg-obsidian-900 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h2 className="font-semibold">{name}</h2>
+                          <p className="text-xs text-titanium-400">
+                            {entries.length ? `Gespeicherte Konfigurationen · ${entries.length}` : 'Noch nicht eingerichtet'}
+                          </p>
+                        </div>
+                        <button type="button" className="border border-titanium-700 px-3 py-2 text-sm hover:bg-obsidian-800"
+                          aria-label={`${name} einrichten`} onClick={() => setCreating(type)}>
+                          {entries.length ? 'Hinzufügen' : 'Einrichten'}
+                        </button>
+                      </div>
+                      {entries.length > 0 && (
+                        <ul className="mt-3 space-y-2">
+                          {entries.map((c) => <ConnectorRow key={c.id} c={c} onClick={() => setEditing(c)} onReload={reload} />)}
+                        </ul>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-titanium-400">Eine gespeicherte Konfiguration bestätigt noch keine aktive Verbindung.</p>
+            </>
         )}
 
         {tab === 'remediations' && (
@@ -100,7 +139,7 @@ function Inner() {
       </main>
 
       {(creating || editing) && activeTenantId && (
-        <Modal tenantId={activeTenantId} connector={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); void reload(); }} />
+        <Modal initialType={creating ?? 'jira'} tenantId={activeTenantId} connector={editing} onClose={() => { setCreating(null); setEditing(null); }} onSaved={() => { setCreating(null); setEditing(null); void reload(); }} />
       )}
     </div>
   );
@@ -152,9 +191,9 @@ function RemediationRow({ r }: { r: DbRemediationAction }) {
   </li>;
 }
 
-function Modal({ tenantId, connector, onClose, onSaved }: { tenantId: string; connector: DbConnector | null; onClose: () => void; onSaved: () => void; }) {
+function Modal({ initialType, tenantId, connector, onClose, onSaved }: { initialType: ConnectorType; tenantId: string; connector: DbConnector | null; onClose: () => void; onSaved: () => void; }) {
   const isNew = !connector;
-  const [type, setType] = useState<ConnectorType>(connector?.connector_type ?? 'jira');
+  const [type, setType] = useState<ConnectorType>(connector?.connector_type ?? initialType);
   const [name, setName] = useState(connector?.name ?? '');
   const [configStr, setConfigStr] = useState(JSON.stringify(connector?.config ?? {}, null, 2));
   const [busy, setBusy] = useState(false);

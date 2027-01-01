@@ -95,7 +95,8 @@ describe('Das Shadow-Protokoll wird überall als Objekt aufgerufen', () => {
       if (!s.includes('logShadowComparison(')) continue;
       // Die Definition in decide.ts ist selbst ein Treffer auf
       // `logShadowComparison(` — sie ist die Signatur, nicht ihr Missbrauch.
-      if (file.endsWith('_shared/pdp/decide.ts')) continue;
+      // `join` liefert unter Windows Backslashes — vor dem Vergleich normalisieren.
+      if (file.replaceAll('\\', '/').endsWith('_shared/pdp/decide.ts')) continue;
       for (const m of s.matchAll(/logShadowComparison\(\s*([^)]*?)(?:\{|\))/gs)) {
         const head = m[1];
         // Korrekt ist `logShadowComparison(admin, {` — nach dem ersten Komma

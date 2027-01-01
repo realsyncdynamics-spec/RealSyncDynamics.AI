@@ -3,7 +3,7 @@ import { getSupabase } from '../../lib/supabase';
 import {
   claimState, COLUMN_LABEL, COLUMNS, EMPTY_TASK_FILTER, filterTasks, groupByColumn, openDependencies, PRIORITY_LABEL, shortId,
   type AgentTaskRow, type BoardColumn, type TaskFilter,
-} from './taskBoard';
+} from './taskBoardModel';
 import { useAgentTasks } from './useAgentTasks';
 
 function TaskCard({ t, byId, onMove, busy }: {

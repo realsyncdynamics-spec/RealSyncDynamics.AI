@@ -31,6 +31,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ChatMessageView } from '../../features/governance/AgentWidget/ChatMessageView';
+import { getSupabase } from '../../lib/supabase';
+import type { ChatProvider } from '../../features/governance/AgentWidget/agentApi';
 import { useAgentChat } from '../../features/governance/AgentWidget/useAgentChat';
 import { AssistantFallbackLinks, AssistantRetry, UsRoutingBanner } from '../../features/governance/AgentWidget/AssistantNotices';
 import { useTenant } from '../../core/access/TenantProvider';
@@ -58,6 +60,7 @@ interface ContextEntry {
 }
 
 const CONTEXT_MAP: Record<string, ContextEntry> = {
+  '/app/studio': { label: 'Studio', quickActions: ['Risiken öffnen', 'Nachweise öffnen', 'Websites öffnen'] },
   '/app/websites': { label: 'Websites', quickActions: ['Website analysieren', 'Neue Website erstellen', 'Cookies prüfen', 'Tracker anzeigen'] },
   '/app/ai-systems': { label: 'KI-Systeme', quickActions: ['Risikoklasse prüfen', 'Pflichten anzeigen', 'Dokumentieren'] },
   '/app/datasets': { label: 'Daten-Governance', quickActions: ['Art-10-Lücken prüfen', 'Bias dokumentieren', 'Datensatz anlegen'] },
@@ -89,6 +92,26 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
   const location = useLocation();
   const navigate = useNavigate();
   const { activeTenantId } = useTenant();
+  const [provider, setProvider] = useState<ChatProvider>('anthropic');
+  const setupVersion = useRef(0);
+  const [setup, setSetup] = useState('');
+  const [checking, setChecking] = useState(false);
+  useEffect(() => { setupVersion.current++; setSetup(''); setChecking(false); }, [provider, activeTenantId]);
+  async function checkSetup() {
+    const version = setupVersion.current;
+    setChecking(true);
+    try {
+      const { data, error } = await getSupabase().functions.invoke('governance-agent', {
+        body: { op: 'chat_setup', tenant_id: activeTenantId, provider },
+      });
+      if (version !== setupVersion.current) return;
+      if (error || !data?.state) throw new Error();
+      setSetup(data.state === 'configured' ? 'Schlüssel hinterlegt. Teste jetzt eine kurze Frage. Guthaben und Modellzugriff wurden noch nicht geprüft.'
+        : data.state === 'disabled' ? 'Für diesen Arbeitsbereich noch nicht freigeschaltet.' : 'API-Schlüssel fehlt.');
+    } catch {
+      if (version === setupVersion.current) setSetup('Prüfung nicht möglich. Prüfe Anmeldung und Serverversion.');
+    } finally { if (version === setupVersion.current) setChecking(false); }
+  }
   const [selectedAgent, setSelectedAgent] = useState<GovernanceAgentId>('dsgvo');
   const [agentDropdownOpen, setAgentDropdownOpen] = useState(false);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
@@ -96,7 +119,7 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const {
     messages, isLoading, send, retry, canRetry, reset, bottomRef, usRoutingRequired, acknowledgeUsRouting,
-  } = useAgentChat(activeTenantId ?? null, { agent: selectedAgent });
+  } = useAgentChat(activeTenantId ?? null, { agent: selectedAgent, provider });
   const hasTenant = Boolean(activeTenantId);
   const context = getContext(location.pathname);
   const currentAgent = GOVERNANCE_AGENTS.find((a) => a.id === selectedAgent) ?? GOVERNANCE_AGENTS[0];
@@ -117,11 +140,11 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
 
   const handleSend = useCallback(() => {
     const text = inputValue.trim();
-    if (!text || isLoading || !hasTenant) return;
+    if (!text || isLoading || usRoutingRequired || !hasTenant) return;
     void send(text);
     setInputValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-  }, [hasTenant, inputValue, isLoading, send]);
+  }, [hasTenant, inputValue, isLoading, usRoutingRequired, send]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -131,6 +154,9 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
   };
 
   const handleQuickAction = (action: string) => {
+    if (action === 'Risiken öffnen') return navigate('/app/risks');
+    if (action === 'Nachweise öffnen') return navigate('/app/evidence');
+    if (action === 'Websites öffnen') return navigate('/app/websites');
     if (action === 'Neue Website erstellen') {
       navigate('/build');
       return;
@@ -177,7 +203,7 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
           <button onClick={() => setCommandMenuOpen((v) => !v)} className="p-1.5 text-titanium-500 hover:text-[var(--color-rs-cyan)] hover:bg-obsidian-800 transition-colors" aria-label="Werkzeuge öffnen" title="Werkzeuge">
             <Plus className="h-4 w-4" />
           </button>
-          <button onClick={() => void reset()} className="p-1.5 text-titanium-500 hover:text-titanium-200 hover:bg-obsidian-800 transition-colors" aria-label="Neue Konversation" title="Neue Konversation">
+          <button disabled={isLoading} onClick={() => void reset()} className="p-1.5 text-titanium-500 hover:text-titanium-200 hover:bg-obsidian-800 transition-colors" aria-label="Neue Konversation" title="Neue Konversation">
             <Bot className="h-4 w-4" />
           </button>
           {!embedded && (
@@ -186,6 +212,26 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
             </button>
           )}
         </div>
+      </div>
+
+      <div className="shrink-0 border-b border-white/10 px-4 py-2 text-xs text-titanium-200">
+        <label className="flex items-center justify-between gap-2">KI-Anbieter
+          <select className="bg-obsidian-900 px-2 py-1 border border-white/20" value={provider}
+            disabled={isLoading || checking} onChange={e => setProvider(e.target.value as ChatProvider)}>
+            <option value="anthropic">Anthropic · Claude</option>
+            <option value="openai">OpenAI · GPT</option>
+            <option value="mistral">Mistral AI</option>
+          </select>
+        </label>
+        <details className="mt-2 max-h-[24vh] overflow-auto leading-relaxed">
+          <summary className="cursor-pointer text-amber-200">Einrichtung und Verbindung prüfen</summary>
+          <p>Wähle den Anbieter und prüfe den Zugang. Jeder Anbieter hat seinen eigenen Verlauf. Beim Wechsel wird keine Nachricht weitergeleitet.</p>
+          <button type="button" className="my-2 border border-white/30 px-3 py-1" disabled={!hasTenant || checking}
+            onClick={() => void checkSetup()}>{checking ? 'Prüfe …' : 'Zugang prüfen'}</button>
+          <p role="status">{setup}</p>
+          <p>Für die Administration in Supabase unter Edge Functions → Secrets den Schlüssel <code>{provider.toUpperCase()}_API_KEY</code> hinterlegen. {provider !== 'anthropic' && <>Die ID des Arbeitsbereichs in <code>AGENT_{provider.toUpperCase()}_TENANTS</code> eintragen (mehrere IDs mit Komma trennen). </>}Keine Schlüssel in den Chat eingeben.</p>
+          <p>Wähle den DSGVO-Agenten und frage „Welche Risiken sind offen?“ Vergleiche die Antwort mit der Risikoübersicht.</p>
+        </details>
       </div>
 
       {commandMenuOpen && (
@@ -221,11 +267,11 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
         )}
       </div>
 
-      {usRoutingRequired && <UsRoutingBanner onAck={() => void acknowledgeUsRouting()} />}
+      {usRoutingRequired && <UsRoutingBanner provider={provider} onAck={() => void acknowledgeUsRouting()} />}
 
       {!hasTenant && (
         <div className="shrink-0 border-b border-titanium-900 px-4 py-2.5 text-[11px] text-titanium-400" data-testid="assistant-no-tenant">
-          Kein aktiver Workspace — der Assistent braucht einen Mandanten, um zu antworten.
+          Wähle zuerst deinen Arbeitsbereich aus.
         </div>
       )}
 
@@ -256,10 +302,10 @@ export function GovernanceChatSidebar({ open, onClose, prefill = null, embedded 
 
       <div className="shrink-0 border-t border-titanium-900 px-4 pt-3 pb-3 bg-obsidian-950">
         <div className="rounded-2xl border border-titanium-800 bg-obsidian-900 focus-within:border-[var(--color-rs-cyan)]/60 focus-within:ring-1 focus-within:ring-[var(--color-rs-cyan)]/20 transition-colors overflow-hidden">
-          <textarea ref={textareaRef} value={inputValue} onChange={handleInputChange} onKeyDown={handleKeyDown} placeholder="Was möchtest du erstellen, prüfen oder automatisieren?" rows={2} className="w-full min-h-[54px] max-h-[120px] resize-none bg-transparent px-3.5 pt-3 text-sm text-titanium-100 placeholder-titanium-600 outline-none font-mono" />
+          <textarea ref={textareaRef} value={inputValue} onChange={handleInputChange} onKeyDown={handleKeyDown} placeholder="Was möchtest du zu Datenschutz oder Risiken wissen?" rows={2} className="w-full min-h-[54px] max-h-[120px] resize-none bg-transparent px-3.5 pt-3 text-sm text-titanium-100 placeholder-titanium-600 outline-none font-mono" />
           <div className="flex items-center justify-between px-2 pb-2">
             <button onClick={() => setCommandMenuOpen((v) => !v)} className="grid h-8 w-8 place-items-center rounded-full text-titanium-500 hover:text-[var(--color-rs-cyan)] hover:bg-obsidian-800 transition-colors" aria-label="Tools hinzufügen" title="Tools"><Plus className="h-4 w-4" /></button>
-            <div className="flex items-center gap-1.5"><button onClick={handleSend} disabled={!inputValue.trim() || isLoading || !hasTenant} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--color-rs-primary)] text-obsidian-950 hover:bg-[var(--color-rs-primary-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors" aria-label="Senden"><Send className="h-3.5 w-3.5" /></button></div>
+            <div className="flex items-center gap-1.5"><button onClick={handleSend} disabled={!inputValue.trim() || isLoading || usRoutingRequired || !hasTenant} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--color-rs-primary)] text-obsidian-950 hover:bg-[var(--color-rs-primary-hover)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors" aria-label="Senden"><Send className="h-3.5 w-3.5" /></button></div>
           </div>
         </div>
         <p className="mt-1.5 text-center font-mono text-[9px] text-titanium-600">↵ senden · keine Rechtsberatung</p>

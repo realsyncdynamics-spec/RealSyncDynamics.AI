@@ -63,6 +63,7 @@ interface GovernanceBrowserShellProps {
 export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const studio = location.pathname.replace(/\/$/, '') === '/app/studio';
   // Ein SYNC-Panel rechts (AP-WS2): Assistent, Aktionen, Browser-Runtime.
   const [syncPanel, setSyncPanel] = useState<{ open: boolean; section: SyncPanelSection }>({
     open: false,
@@ -228,7 +229,14 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
             einem eingeschränkten Konto. Rendert sich selbst weg, wenn kein
             Zahlungsverzug vorliegt. */}
         <PaymentGraceBanner />
-        <BetaAppBanner />
+        {studio ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2 text-xs">
+            <span>Studio · Projekte in der Mitte erstellen</span>
+            <button type="button" className="text-amber-200 underline underline-offset-4" onClick={() => openSyncSection('assistant')}>
+              KI einrichten und Fragen stellen
+            </button>
+          </div>
+        ) : <BetaAppBanner />}
 
         <WorkspaceTabBar
           workspace={workspaceTabs.state}
@@ -320,7 +328,7 @@ export function GovernanceBrowserShell({ children }: GovernanceBrowserShellProps
                 />
               </div>
             )}
-            <SyncComposer />
+            {(!studio || activeRemote) && <SyncComposer />}
           </div>
 
           <SiteOsTools open={toolsOpen} onClose={() => setToolsOpen(false)} onLoadUrl={handleLoadUrl}

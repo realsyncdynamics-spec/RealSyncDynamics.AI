@@ -147,7 +147,7 @@ export interface PolicyVerdict {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const EXTERNAL_VENDORS = new Set(['openai', 'anthropic', 'google', 'perplexity']);
+const EXTERNAL_VENDORS = new Set(['openai', 'anthropic', 'google', 'perplexity', 'mistral']);
 
 function isExternalVendor(vendor?: string): boolean {
   if (!vendor) return false;

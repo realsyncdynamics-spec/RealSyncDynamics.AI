@@ -28,6 +28,7 @@
 //     a run without an explicit `acknowledge_us_routing: true` per call
 //     unless `AGENT_ALLOW_US_ROUTING=true` is set.
 
+import { allowedProvider, chatCompletion, failureCode } from './chatProviders.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.32.1';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { audit } from '../_shared/auditLog.ts';
@@ -58,6 +59,7 @@ import {
   NO_USAGE,
   addUsage,
   fromAnthropicUsage,
+  fromInclusiveCacheUsage,
   providerCostUsd,
   type AnthropicUsage,
   type TokenUsage,
@@ -124,9 +126,7 @@ function anonModelLabel(): string {
 }
 
 // When LLM_PROVIDER=ai_gateway, anon-mode inference routes through the
-// ai-gateway Edge Function. Tenant-mode tool-use still uses Anthropic
-// SDK directly (gateway does not expose tool-use yet — covered by a
-// follow-up PR).
+// ai-gateway Edge Function. Authenticated chat selects its own direct provider.
 const AGENT_LLM_MODEL_PROFILE = (Deno.env.get('AGENT_LLM_MODEL_PROFILE') ?? 'fast-local') as ModelProfile;
 const ALLOW_US_ROUTING = Deno.env.get('AGENT_ALLOW_US_ROUTING') === 'true';
 
@@ -410,6 +410,19 @@ Deno.serve(async (req) => {
 
   try {
     switch (body.op) {
+      case 'chat_setup': {
+        const tenant = body.tenant_id;
+        if (!tenant || typeof tenant !== 'string') return jsonError(400, 'BAD_REQUEST', 'Missing workspace');
+        const { data } = await admin.from('memberships').select('role').eq('tenant_id', tenant).eq('user_id', userId).maybeSingle();
+        if (!data) return jsonError(403, 'FORBIDDEN', 'No membership');
+        const provider = allowedProvider(body.provider, tenant, n => Deno.env.get(n));
+        if (!provider || (provider === 'anthropic' && !['anthropic', 'ai_gateway'].includes(LLM_PROVIDER))) {
+          return jsonResponse({ state: 'disabled' });
+        }
+        const configured = Boolean(await getLlmApiKey(admin, provider));
+        return jsonResponse({ state: configured ? 'configured' : 'missing' });
+      }
+      case 'chat_external':
       case 'chat':         return await handleChat(admin, userId, userEmail, auth, body);
       case 'reset':        return await handleReset(admin, userId, body);
       case 'history':      return await handleHistory(admin, userId, body);
@@ -443,21 +456,23 @@ async function handleChat(
   const quotaResp = await enforceTenantQuota(admin, tenant_id);
   if (quotaResp) return quotaResp;
 
-  // EU-routing guard. Tenant chat always uses Anthropic (the
-  // ai_gateway switch only flips anon-mode), so the guard must also
-  // trigger when LLM_PROVIDER is set to ai_gateway.
-  const tenantEffectiveProvider = LLM_PROVIDER === 'ai_gateway' ? 'anthropic' : LLM_PROVIDER;
-  if (tenantEffectiveProvider === 'anthropic' && !ALLOW_US_ROUTING && body.acknowledge_us_routing !== true) {
-    return jsonError(412, 'US_ROUTING_NOT_ACKNOWLEDGED',
-      'Tenant chat uses Anthropic, which routes through US. Set AGENT_ALLOW_US_ROUTING=true or pass acknowledge_us_routing=true per call. ' +
-      'For EU residency switch to mistral or anthropic-via-bedrock-eu (not yet wired).');
+  if (body.op === 'chat' && !['anthropic', 'ai_gateway'].includes(LLM_PROVIDER)) {
+    return jsonError(403, 'PROVIDER_DISABLED', 'Direct Claude access disabled');
   }
-
-  const apiKey = await getLlmApiKey(admin);
-  if (!apiKey) {
-    return jsonError(503, 'LLM_NOT_CONFIGURED',
-      `${LLM_PROVIDER}_api_key missing from env and vault. Provision via supabase secrets set or the Vault dashboard.`);
+  // The new operation prevents older deployments from silently routing to Claude.
+  const provider = allowedProvider(body.op === 'chat' ? 'anthropic' : body.provider, tenant_id, n => Deno.env.get(n));
+  if (!provider || (body.op === 'chat_external' && provider === 'anthropic')
+    || (body.op === 'chat' && body.provider !== undefined && body.provider !== 'anthropic')) {
+    return jsonError(403, 'PROVIDER_DISABLED', 'Provider not enabled');
   }
+  if (provider === 'anthropic' && !ALLOW_US_ROUTING && body.acknowledge_us_routing !== true) {
+    return jsonError(412, 'US_ROUTING_NOT_ACKNOWLEDGED', 'Anthropic US routing confirmation required');
+  }
+  if (provider !== 'anthropic' && body.confirm_provider !== provider) {
+    return jsonError(412, 'PROVIDER_CONFIRMATION', 'Confirm external processing');
+  }
+  const apiKey = await getLlmApiKey(admin, provider);
+  if (!apiKey) return jsonError(503, 'LLM_NOT_CONFIGURED', 'Missing provider configuration');
 
   // Load or create session.
   const sessionId = (body.session_id as string) || crypto.randomUUID();
@@ -465,13 +480,25 @@ async function handleChat(
   if (body.session_id) {
     const { data: existing } = await admin.from('agent_sessions')
       .select('history').eq('id', sessionId).eq('user_id', userId).eq('tenant_id', tenant_id).maybeSingle();
-    if (existing?.history) history = existing.history as Anthropic.MessageParam[];
+    // Bind persisted history to its recorded provider. Never relay another provider's turns.
+    const { data: run, error } = await (admin as unknown as ReturnType<typeof createClient>)
+      .from('agent_runs').select('llm_provider').eq('session_id', sessionId)
+      .eq('tenant_id', tenant_id).eq('actor_user_id', userId)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const previous = run?.llm_provider === 'ai_gateway' ? 'anthropic' : run?.llm_provider;
+    const saved = existing as { history?: Anthropic.MessageParam[] } | null;
+    if (error || !Array.isArray(saved?.history) || previous !== provider) {
+      return jsonError(409, 'SESSION_MISMATCH', 'Start a new chat');
+    }
+    history = saved.history;
   }
 
   // Token-guard: trim history to last N turns.
   if (history.length > MAX_HISTORY_TURNS * 2) {
     history = history.slice(-(MAX_HISTORY_TURNS * 2));
   }
+  while (history[0] && (history[0].role !== 'user' ||
+    (Array.isArray(history[0].content) && history[0].content[0]?.type === 'tool_result'))) history.shift();
   // Verlauf vor diesem Zug — bei fehlgeschlagener Abschluss-Evidence wird
   // nur dieser Stand gespeichert (MP-A).
   const priorHistory = [...history];
@@ -481,7 +508,9 @@ async function handleChat(
   // Complex governance tasks use Sonnet for nuanced analysis.
   const isFollowUp = body.session_id !== undefined;
   const selectedTier = selectModel(message, history.length, isFollowUp);
-  const effectiveModel = getModelId(selectedTier);
+  const effectiveModel = provider === 'openai' ? (Deno.env.get('AGENT_OPENAI_MODEL') || 'gpt-4.1-mini')
+    : provider === 'mistral' ? (Deno.env.get('AGENT_MISTRAL_MODEL') || 'mistral-small-latest')
+    : getModelId(selectedTier);
   const maxTokens = selectedTier === 'haiku' ? MAX_TOKENS_HAIKU : MAX_TOKENS_SONNET;
 
   // Agent-Auswahl im Assistenten: Fokus-Block nach dem gecachten
@@ -493,7 +522,7 @@ async function handleChat(
     ...(focusPrompt ? [{ type: 'text' as const, text: focusPrompt }] : []),
   ];
 
-  const client = new Anthropic({ apiKey });
+  const client = provider === 'anthropic' ? new Anthropic({ apiKey }) : null;
   // MP-A: Policy vor, Evidence-Kette um die Tool-Schleife (fail-closed).
   // Eigener Schalter AGENT_ENFORCEMENT, sonst derselbe wie der Gateway.
   const enforcementMode = parseEnforcementMode(
@@ -521,7 +550,7 @@ async function handleChat(
           tenant_id,
           principal: { type: 'user', id: userId },
           action: { verb: 'invoke', channel: 'ai_gateway', event_type: 'prompt_sent' },
-          target: { model: effectiveModel, vendor: 'anthropic' },
+          target: { model: effectiveModel, vendor: provider },
           payload: { provider_region: 'cloud', residency: 'cloud', path: 'user' },
           context: { feature: 'governance_agent_chat' },
         };
@@ -529,11 +558,13 @@ async function handleChat(
       },
       recordEvidence: (row) => recordAiCallEvidence(admin as never, row),
     },
-    { tenantId: tenant_id, userId, message, provider: 'anthropic', model: effectiveModel },
+    { tenantId: tenant_id, userId, message, provider, model: effectiveModel },
     async () => {
       try {
         for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
-          const resp = await client.messages.create({
+          const resp = provider !== 'anthropic'
+            ? await chatCompletion(provider, apiKey, effectiveModel, systemBlocks.map(b => b.text).join('\n'), history, AGENT_TOOLS, maxTokens)
+            : await client!.messages.create({
             model: effectiveModel,
             max_tokens: maxTokens,
             // Anthropic prompt caching (cache_control: ephemeral) — the
@@ -559,12 +590,13 @@ async function handleChat(
           // System-Prompt und Tool-Katalog sind gecacht (siehe oben). Die
           // Cache-Tokens stehen bei Anthropic NEBEN input_tokens — ohne sie
           // fehlen Cache-Writes (×1,25) und Cache-Reads (×0,10) in den Kosten.
-          usage = addUsage(usage, fromAnthropicUsage(resp.usage as AnthropicUsage));
+          usage = addUsage(usage, 'cached' in resp.usage
+            ? fromInclusiveCacheUsage({ promptTokens: resp.usage.input_tokens, outputTokens: resp.usage.output_tokens, cachedTokens: resp.usage.cached })
+            : fromAnthropicUsage(resp.usage as AnthropicUsage));
 
           if (resp.stop_reason === 'end_turn') {
             finalText = resp.content
-              .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-              .map((b) => b.text)
+              .map(b => b.type === 'text' ? b.text : '').filter(Boolean)
               .join('\n');
             history.push({ role: 'assistant', content: resp.content });
             break;
@@ -647,6 +679,7 @@ async function handleChat(
   // VOR diesem Zug: die zurückgehaltene Antwort darf nicht über den Verlauf
   // wieder auftauchen. Die Sitzung wird trotzdem angelegt, sonst scheitert der
   // agent_runs-Insert am Fremdschlüssel auf agent_sessions(id).
+  if (outcome !== 'success') history = priorHistory;
   await admin.from('agent_sessions').upsert({
     id: sessionId,
     tenant_id,
@@ -665,11 +698,11 @@ async function handleChat(
     final_response: finalText.slice(0, 8000),
     tool_calls: toolCallsLog,
     iterations: toolCallsLog.length > 0 ? Math.max(...toolCallsLog.map((t) => t.iter)) + 1 : 1,
-    llm_provider: LLM_PROVIDER,
+    llm_provider: provider,
     llm_model: effectiveModel,
     input_tokens: totalIn,
     output_tokens: totalOut,
-    cost_usd: agentRunCostUsd(effectiveModel, usage),
+    cost_usd: agentRunCostUsd(provider, effectiveModel, usage),
     duration_ms: durationMs,
     outcome,
     error_message: errorMessage,
@@ -704,7 +737,7 @@ async function handleChat(
       user_id: userId,
       session_id: sessionId,
       op: 'chat',
-      provider: LLM_PROVIDER,
+      provider,
       model: effectiveModel,  // Log actual model used (may differ from default)
       query_text: message.slice(0, 4000),
       response_summary: finalText,
@@ -725,7 +758,7 @@ async function handleChat(
     tool_calls: toolCallsLog.length,
     actions_taken: toolCallsLog.map((t) => t.tool),
     outcome,
-    error: errorMessage,
+    error: outcome === 'llm_error' ? failureCode(errorMessage) : outcome === 'success' ? null : outcome,
     tokens: { input: totalIn, output: totalOut },
     duration_ms: durationMs,
   });
@@ -893,7 +926,7 @@ async function handleChatAnon(req: Request, body: Record<string, unknown>): Prom
       inputTokens  = result.inputTokens;
       outputTokens = result.outputTokens;
     } else {
-      const apiKey = await getLlmApiKey(admin);
+      const apiKey = LLM_PROVIDER === 'anthropic' ? await getLlmApiKey(admin) : null;
       if (!apiKey) {
         await finishAnon(admin, requestId, startedAt, {
           outcome: 'error', error_code: 'LLM_NOT_CONFIGURED', model: LLM_MODEL,
@@ -1026,14 +1059,8 @@ async function runAnonViaAiGateway(
   }
 }
 
-// Tenant chat path needs Anthropic tool-use. The ai_gateway provider
-// switch (PR #240) only flips the anon-mode path; for tenant chat we
-// always fall through to Anthropic regardless of the env value. Without
-// this fix, setting AGENT_LLM_PROVIDER=ai_gateway would brick tenant
-// chat with 503 LLM_NOT_CONFIGURED.
-// deno-lint-ignore no-explicit-any
-async function getLlmApiKey(admin: SupabaseAdminClient): Promise<string | null> {
-  const effectiveProvider = LLM_PROVIDER === 'ai_gateway' ? 'anthropic' : LLM_PROVIDER;
+// Only use a credential for its own provider. Anonymous direct chat uses the Anthropic SDK.
+async function getLlmApiKey(admin: SupabaseAdminClient, effectiveProvider = 'anthropic'): Promise<string | null> {
   const envVar = effectiveProvider === 'anthropic' ? 'ANTHROPIC_API_KEY'
                : effectiveProvider === 'openai'    ? 'OPENAI_API_KEY'
                : effectiveProvider === 'mistral'   ? 'MISTRAL_API_KEY'
@@ -1053,8 +1080,8 @@ async function getLlmApiKey(admin: SupabaseAdminClient): Promise<string | null> 
  * fehlende Zahl lässt sich nachtragen, eine erfundene nicht. Genau dieses
  * stille Raten war der Defekt der beiden Schätzfunktionen, die hier standen.
  */
-function agentRunCostUsd(modelId: string, usage: TokenUsage): number | null {
-  const usd = providerCostUsd('anthropic', modelId, usage);
+function agentRunCostUsd(provider: string, modelId: string, usage: TokenUsage): number | null {
+  const usd = providerCostUsd(provider, modelId, usage);
   if (usd === null) {
     console.warn(JSON.stringify({
       level: 'warn', scope: 'model_price_missing', caller: 'governance-agent',

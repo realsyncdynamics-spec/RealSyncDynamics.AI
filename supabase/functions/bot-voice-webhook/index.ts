@@ -191,12 +191,13 @@ async function replyForVoice(
   userText: string,
   contact: string | null = null,
   callRef: string | null = null,
+  voice100 = false,
 ): Promise<string> {
   // Der lokale Client-Typ (ReturnType<typeof createClient>) ist generisch
   // verengt; strukturell ist er ein RpcAdmin. call_ref ordnet die KI-Kosten
   // dem Gespräch zu (bot_voice_call_costs, Migration 20261028100000).
   const aiBudget = createBotAiBudgetGuard(admin as unknown as RpcAdmin, {
-    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice',
+    tenantId: bot.tenant_id, botId: bot.id, channel: 'voice', voice100,
     metadata: callRef ? { call_ref: callRef } : undefined,
   });
   await insertMessage(admin, bot, conversationId, 'user', userText, { metadata: { channel: 'voice' } });
@@ -356,8 +357,17 @@ Deno.serve(async (req) => {
       }
 
       let planSeconds: number | null;
+      let voice100 = false;
       try {
         planSeconds = await voicePlanSeconds(admin as unknown as RpcAdmin, tenantId);
+        // Only a server-side standalone grant selects paid-period billing.
+        const { data: grants, error: grantError } = await admin.from('entitlement_grants')
+          .select('id').eq('tenant_id', tenantId).eq('source', 'voice_subscription')
+          .eq('plan_key', 'voice_agent_voice_100').eq('status', 'active').limit(1);
+        if (grantError || !grants) return rejectCall();
+        voice100 = grants.length > 0;
+        // Never silently combine the standalone offer with another allowance.
+        if (voice100 && planSeconds !== 6000) return rejectCall();
       } catch (e) {
         // Ohne Planlimit keine Reservierung → fail-closed, nicht annehmen.
         console.error(JSON.stringify({ level: 'error', scope: 'bot_voice_plan_lookup', error: (e as Error).message }));
@@ -369,7 +379,7 @@ Deno.serve(async (req) => {
       const accountSid = params.get('AccountSid');
       let clock: Awaited<ReturnType<typeof loadReservationClock>> = null;
       const reservation = await reserveVoiceCall(admin as unknown as RpcAdmin, {
-        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid,
+        tenantId, botId: bot.id, provider: 'twilio', callRef: callSid, planSeconds, accountSid, voice100,
       });
       if (!reservation.ok) {
         console.error(JSON.stringify({
@@ -426,7 +436,7 @@ Deno.serve(async (req) => {
       // SpeechResult vorhanden → Antwort generieren + erneut sammeln.
       let reply: string;
       try {
-        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid);
+        reply = await replyForVoice(admin, bot, conversationId, speech, from || null, callSid, voice100);
       } catch (e) {
         // KI-Budget erschöpft → Abschlussansage statt stummen Auflegens,
         // sofern die Restzeit für die Ansage reicht.

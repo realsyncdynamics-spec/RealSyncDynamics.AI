@@ -252,7 +252,8 @@ describe('createBotAiBudgetGuard (K6)', () => {
   it('Telefon-Webhook gibt die CallSid als call_ref an die KI-Reservierung', () => {
     const src = readFileSync('supabase/functions/bot-voice-webhook/index.ts', 'utf8');
     expect(src).toContain('metadata: callRef ? { call_ref: callRef } : undefined');
-    expect(src).toContain('replyForVoice(admin, bot, conversationId, speech, from || null, callSid)');
+    expect(src).toContain('replyForVoice(admin, bot, conversationId, speech, from || null, callSid, voice100)');
+    expect(src).toContain("botId: bot.id, channel: 'voice', voice100,");
   });
 });
 

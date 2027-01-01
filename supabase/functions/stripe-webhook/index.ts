@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
         // Eigenständiges Voice-Agent-Abo: NICHT durch den Plan-Sync. Der
         // ersetzt die subscriptions-Zeile des Mandanten (Konflikt-Ziel
         // tenant_id) und würde dessen Add-ons widerrufen.
-        if (isVoiceAgentSubscription(sub.metadata)) {
+        if (isVoiceAgentSubscription(sub.metadata) || containsVoice100(sub)) {
           await syncVoiceAgentSubscription(admin as unknown as SupabaseClient, sub);
           await enqueueVoiceAgent(admin, sub, event.id);
           break;
@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
       }
       case 'customer.subscription.trial_will_end': {
         const sub = event.data.object as Stripe.Subscription;
-        if (isVoiceAgentSubscription(sub.metadata)) break;
+        if (isVoiceAgentSubscription(sub.metadata) || containsVoice100(sub)) break;
         const applied = await syncSubscription(admin, sub);
         if (applied) await syncAddonItems(admin, sub);
         await recordTrialEventIfApplicable(admin, event, 'trial_will_end');
@@ -448,13 +448,25 @@ async function enqueueVoiceAgent(admin: SupabaseClient, sub: Stripe.Subscription
  *
  * Idempotent über (source, purchase_reference = Subscription-ID).
  */
+const VOICE100_PRICE_ID = 'price_1UrmugREjTWueUcGVnxPFIEj';
+
+function containsVoice100(sub: Stripe.Subscription): boolean {
+  return sub.items.data.some(item => item.price?.id === VOICE100_PRICE_ID);
+}
+
 async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Subscription): Promise<void> {
   const tenantId = subscriptionTenantId(sub);
   if (!tenantId) {
     console.error(`[stripe-webhook] voice subscription ${sub.id} ohne tenant_id — nichts freigeschaltet`);
     return;
   }
-  const decision = voiceGrantDecision(sub.status);
+  // Private catalog entry only. No public checkout or main-plan sync.
+  const is100 = containsVoice100(sub);
+  const decision = is100
+    ? (isVoiceAgentSubscription(sub.metadata) && sub.status === 'active' && sub.livemode && sub.items.data.length === 1 &&
+       !sub.items.has_more && sub.items.data[0]?.quantity === 1 &&
+       sub.metadata?.voice_offer_id === 'voice_100' ? 'active' : 'revoked')
+    : voiceGrantDecision(sub.status);
   if (decision === 'skip') return;
 
   const jetzt = new Date().toISOString();
@@ -473,21 +485,22 @@ async function syncVoiceAgentSubscription(admin: SupabaseClient, sub: Stripe.Sub
   }
 
   let productId: string | null = null;
-  if (offerId) {
+  const sentinel = is100 ? 'internal_voice_agent_voice_100' : offerId ? voiceProductSentinel(offerId) : null;
+  if (sentinel) {
     const { data: product, error: productErr } = await admin
       .from('products')
       .select('id')
-      .eq('stripe_price_id', voiceProductSentinel(offerId))
+      .eq('stripe_price_id', sentinel)
       .maybeSingle();
     if (productErr) throw new Error(`products: ${productErr.message}`);
     productId = (product as { id?: string } | null)?.id ?? null;
   }
 
-  if (decision === 'active' && offerId && productId) {
+  if (decision === 'active' && (is100 || offerId) && productId) {
     const { error } = await admin.from('entitlement_grants').upsert({
       tenant_id: tenantId,
       product_id: productId,
-      plan_key: voicePlanKey(offerId),
+      plan_key: is100 ? 'voice_agent_voice_100' : voicePlanKey(offerId!),
       source: VOICE_GRANT_SOURCE,
       purchase_reference: sub.id,
       stripe_subscription_id: sub.id,
@@ -559,6 +572,7 @@ async function applyBotUsagePlan(admin: SupabaseClient, tenantId: string | null,
 
 // deno-lint-ignore no-explicit-any
 async function syncSubscription(admin: SupabaseAdminClient, sub: Stripe.Subscription): Promise<boolean> {
+  if (containsVoice100(sub)) return false;
   // Add-on-Prices sind keine Plan-Prices: Der Plan ist die Position, die
   // keinem Add-on gehört (pickPlanItem). Ein Add-on-Price als Plan gelesen
   // ergäbe `free_audit` und nähme dem Kunden sein Abo.

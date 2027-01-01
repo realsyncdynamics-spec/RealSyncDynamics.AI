@@ -102,7 +102,7 @@ export function aiFailureWasNotSent(code: string | null | undefined): boolean {
 export function createBotAiBudgetGuard(
   admin: RpcAdmin,
   ctx: {
-    tenantId: string; botId: string | null; channel: string; requestRef?: string;
+    tenantId: string; botId: string | null; channel: string; requestRef?: string; voice100?: boolean;
     /**
      * Zusatzangaben an der Reservierung, z. B. { call_ref } im Telefon:
      * Grundlage der Kostensicht je Gespräch (bot_voice_call_costs).
@@ -115,7 +115,7 @@ export function createBotAiBudgetGuard(
     async reserve(maxUsd: number): Promise<string | null> {
       if (!(maxUsd > 0)) return null; // lokale Inferenz o. ä.: keine USD-Kosten
       const ref = ctx.requestRef ?? crypto.randomUUID();
-      const { data, error } = await admin.rpc('bot_ai_budget_reserve', {
+      const { data, error } = await admin.rpc(ctx.voice100 && ctx.channel === 'voice' ? 'voice100_reserve_ai' : 'bot_ai_budget_reserve', {
         p_tenant_id: ctx.tenantId,
         p_bot_id: ctx.botId,
         p_request_ref: `${ctx.channel}:${ref}`,
@@ -192,12 +192,13 @@ export async function reserveVoiceCall(
   admin: RpcAdmin,
   args: {
     tenantId: string; botId: string; provider: 'twilio' | 'test'; callRef: string; planSeconds: number | null;
+    voice100?: boolean;
     /** Twilio-AccountSid aus dem signaturgeprüften Webhook; nötig, um den Anruf beim Anbieter zu beenden. */
     accountSid?: string | null;
   },
 ): Promise<VoiceReservation> {
   if (args.planSeconds === 0) return { ok: false, reason: 'no_plan_minutes' };
-  const { data, error } = await admin.rpc('bot_voice_call_reserve', {
+  const { data, error } = await admin.rpc(args.voice100 ? 'voice100_reserve_paid' : 'bot_voice_call_reserve', {
     p_tenant_id: args.tenantId,
     p_bot_id: args.botId,
     p_provider: args.provider,

@@ -3151,63 +3151,38 @@ export function formatNetVatGrossEur(
 }
 
 /**
- * Eigenständige Vertical-Voice-Agent-Angebote (nicht das Governance-Add-on
- * "Voice" und nicht `voice_bot` aus dem modularen Checkout).
- *
- * Beträge am 16.11.2026 gegen die aktiven monatlichen Preise im verbundenen
- * Stripe-Livekonto geprüft: Starter 89 EUR, Professional 199 EUR, Kanzlei /
- * Praxis 349 EUR. Produkt- und Price-IDs bleiben absichtlich serverseitig;
- * es gibt noch keinen geprüften Checkout-/Entitlement-/Provisioning-Pfad
- * für diese drei separat abonnierten Produkte.
- *
- * Checkout: `supabase/functions/stripe-checkout/voice-agent.ts` (eigenes Abo,
- * Price-ID aus Edge-Secret `STRIPE_PRICE_VOICE_<ID>`, Betrag gegen
- * `monthlyEur` geprüft). Freischaltung per `entitlement_grants`
- * (source `voice_subscription`) → `bots.voice` → vorhandene Bereitstellung
- * über `tenant_voice_agents`. Zwei Schalter, beide standardmäßig aus:
- * `VOICE_CHECKOUT_ENABLED` (Server) und `VITE_VOICE_CHECKOUT_ENABLED` (Anzeige).
- * Ein aktiver Stripe-Preis ist keine Produktfreigabe.
+ * SYNC Voice — Owner-Entscheidung 21.12.2026 (Bestätigung REA-22 + Korrektur).
+ * Neukundenkatalog: Self-Service-Einstieg 49 € / 100 Min. Weitere Minutenstufen
+ * (250–5.000) und das Zusatzpaket 250 Min. sind strukturell vorgesehen; ihre
+ * Preise sind noch nicht freigegeben (`null` — nicht erfinden). Altverträge
+ * (89/199/349) bleiben nur intern für Webhook/Historie. Keine Umdeutung alter
+ * Stripe-Price-IDs. Checkout bleibt Vorschau bis Migration, Stripe-Test, E2E.
  */
-export type StandaloneVoiceOfferId = 'starter' | 'professional' | 'kanzlei_praxis';
+export type LegacyStandaloneVoiceOfferId = 'starter' | 'professional' | 'kanzlei_praxis';
+export type NewStandaloneVoiceOfferId =
+  | 'minutes_100_v20261219' | 'minutes_250_v20261219' | 'minutes_500_v20261219'
+  | 'minutes_1000_v20261219' | 'minutes_2500_v20261219' | 'minutes_5000_v20261219';
+export type StandaloneVoiceOfferId = LegacyStandaloneVoiceOfferId | NewStandaloneVoiceOfferId;
 
 export interface StandaloneVoiceOffer {
   id: StandaloneVoiceOfferId;
   name: string;
-  monthlyEur: number;
+  /**
+   * Monatlicher Listenpreis in Euro.
+   * `null` = Minutenstufe bestätigt, Preis noch nicht freigegeben — UI zeigt
+   * „Preis folgt“, Checkout bleibt gesperrt.
+   */
+  monthlyEur: number | null;
   availability: 'preview';
-  /**
-   * Monatliches Minutenkontingent laut Stripe-Produktbeschreibung.
-   * `null` = noch nicht bestätigt. Solange `null`, verweigert
-   * `stripe-checkout/voice-agent` den Kauf (OFFER_NOT_RELEASED): ohne Kontingent
-   * setzte die Bereitstellung beim Provider kein Tageslimit.
-   */
   monthlyMinutes: number | null;
-  /**
-   * Preis je Minute über dem Inklusivkontingent (Endpreis, € je Minute).
-   * `null` = noch nicht bestätigt. Rein informativ: Checkout und Freigabe
-   * hängen nicht daran.
-   */
   extraMinuteEur: number | null;
-  /** Leistungsumfang laut Stripe-Produktbeschreibung. Leer = noch nicht bestätigt. */
   bullets: readonly string[];
+  /** false sperrt den Kauf unabhängig von Frontend- und Server-Schaltern. */
+  checkoutReady?: boolean;
 }
 
-// Founder-Entscheidung 2026-12-13 (ersetzt die K5-Zielwerte vom 2026-11-25
-// mit 500/1.200/2.500 Min. und Zusatzminuten 0,19/0,17/0,16 €):
-// Starter 89 €/300 Min., Professional 199 €/1.000 Min., Kanzlei/Praxis
-// 349 €/1.200 Min., Fixpreis ohne Zusatzminuten (extraMinuteEur = null).
-// Gleiche Werte wie `tarife.json` im Repo vertical-voice-agent.
-// 59 €/150 Min. ist nur ein Kalkulationsentwurf und steht hier bewusst nicht.
-// Leistungsumfang (bullets): ENTWURF zur Claims-Freigabe durch den Owner
-// (AGENTS.md → Preise/Recht/Claims). Nur belegte Funktionen: Kontingent,
-// Kanäle laut `tarife.json`, Anliegen/Terminwunsch aufnehmen (keine
-// verbindliche Buchung, Kalender nicht angebunden), Übergabe an Mitarbeitende.
-// Mit bullets gilt ein Paket als freigegeben; der Kauf bleibt trotzdem hinter
-// VITE_VOICE_CHECKOUT_ENABLED, dem Deploy von stripe-checkout (Unterpfad voice-agent) und den
-// Stripe-Price-Secrets. Vorher muss die Minuten-Migration
-// 20261213160000_voice_standalone_minutes.sql angewendet sein, sonst lehnt der
-// Gateway Anrufe ab (UNLIMITED_MINUTES_NOT_ENFORCEABLE).
-export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
+/** Nur für bestehende Abos, Webhook und Rechnungshistorie; niemals im Neukundenkatalog. */
+export const LEGACY_VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
   {
     id: 'starter', name: 'Starter', monthlyEur: 89, availability: 'preview', monthlyMinutes: 300, extraMinuteEur: null,
     bullets: [
@@ -3239,11 +3214,113 @@ export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = [
   },
 ];
 
+const selfServiceVoiceBullets = [
+  'KI-Sprachassistent auf Ihrer Website, Telefonie-Option erst nach Freigabe',
+  'Vorhandene Rufnummer nach technischer Prüfung; Anschlussentgelte des Anbieters separat',
+  'Nimmt Anliegen und Terminwünsche auf, keine verbindliche Terminbuchung',
+  'Übergabe an Ihre Mitarbeitenden nach Freigabe',
+  'Keine automatische Zusatzabrechnung; Kontingent im Dashboard geplant',
+] as const;
+
+const newVoicePackages = [
+  { id: 'minutes_100_v20261219', name: 'Einstieg · 100 Minuten', monthlyEur: 49 as number | null, monthlyMinutes: 100 },
+  { id: 'minutes_250_v20261219', name: '250 Minuten', monthlyEur: null, monthlyMinutes: 250 },
+  { id: 'minutes_500_v20261219', name: '500 Minuten', monthlyEur: null, monthlyMinutes: 500 },
+  { id: 'minutes_1000_v20261219', name: '1.000 Minuten', monthlyEur: null, monthlyMinutes: 1000 },
+  { id: 'minutes_2500_v20261219', name: '2.500 Minuten', monthlyEur: null, monthlyMinutes: 2500 },
+  { id: 'minutes_5000_v20261219', name: '5.000 Minuten', monthlyEur: null, monthlyMinutes: 5000 },
+] as const;
+
+/** Öffentlicher Katalog; kein Checkout bis zur gesonderten Freigabe. */
+export const VOICE_STANDALONE_OFFERS: readonly StandaloneVoiceOffer[] = newVoicePackages.map((offer) => ({
+  ...offer,
+  availability: 'preview',
+  extraMinuteEur: null,
+  checkoutReady: false,
+  bullets: selfServiceVoiceBullets,
+}));
+
+/**
+ * Zusatzguthaben, einmalig. Minuten bestätigt; Preis noch nicht freigegeben
+ * (Owner 21.12.2026 — keine erfundenen Paketpreise).
+ */
+export const VOICE_STANDALONE_TOPUP = {
+  id: 'topup_250_v20261219',
+  minutes: 250,
+  priceEur: null as number | null,
+  billing: 'one_time' as const,
+  availability: 'preview' as const,
+  checkoutReady: false,
+};
+
+/** Optionale Erweiterung desselben Bots. Preis/Abrechnung noch nicht entschieden. */
+export const VOICE_STANDALONE_AVATAR = {
+  id: 'avatar_v20261220',
+  name: 'Avatar-Erweiterung',
+  optional: true,
+  priceEur: null,
+  billing: null,
+  availability: 'preview',
+  checkoutReady: false,
+} as const;
+
+/** Öffentlicher Lookup: Alt-Tarif-IDs können keinen neuen Kauf starten. */
 export function standaloneVoiceOfferById(id: string | null | undefined): StandaloneVoiceOffer | undefined {
   return VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);
 }
 
-/** Kaufbar erst, wenn Kontingent und Leistungsumfang bestätigt sind. */
-export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
-  return offer.monthlyMinutes !== null && offer.monthlyMinutes > 0 && offer.bullets.length > 0;
+/** Interner Lookup für bestehende Stripe-Abos und Belege. */
+export function standaloneVoiceOfferForSubscriptionById(id: string | null | undefined): StandaloneVoiceOffer | undefined {
+  return standaloneVoiceOfferById(id) ?? LEGACY_VOICE_STANDALONE_OFFERS.find((offer) => offer.id === id);
 }
+
+/**
+ * Neue Angebote explizit gesperrt (`checkoutReady: false`); bestehende Abos
+ * behalten ihre bisherige Auswertung. Ohne Listenpreis kein Kauf.
+ */
+export function isStandaloneVoiceOfferReleased(offer: StandaloneVoiceOffer): boolean {
+  return (
+    offer.checkoutReady !== false &&
+    offer.monthlyEur !== null &&
+    offer.monthlyEur > 0 &&
+    offer.monthlyMinutes !== null &&
+    offer.monthlyMinutes > 0 &&
+    offer.bullets.length > 0
+  );
+}
+
+/**
+ * Sync.AI Webseitenangebot — unabhängig vom Voice-Abo.
+ * Owner-Freigabe 21.12.2026. Stripe-Live-Produkte / Checkout-Pfad gesondert.
+ */
+export const WEBSITE_PRODUCT_OFFERS = {
+  build: {
+    id: 'website_build_once_v20261221',
+    name: 'Individuelle Webseite',
+    oneTimeEur: 499,
+    billing: 'one_time' as const,
+    availability: 'preview' as const,
+    checkoutReady: false,
+    bullets: [
+      'Individuelle Gestaltung für kleine Unternehmen',
+      'Responsive Darstellung',
+      'Leistungen, Kontakt, Öffnungszeiten, Standort',
+      'Veröffentlichung auf der eigenen Domain',
+    ] as const,
+  },
+  maintenance: {
+    id: 'website_maintenance_monthly_v20261221',
+    name: 'Webseitenbetreuung',
+    monthlyEur: 49,
+    billing: 'month' as const,
+    availability: 'preview' as const,
+    checkoutReady: false,
+    optional: true,
+    bullets: [
+      'Technische Pflege nach dem Launch',
+      'Änderungen an Texten, Preisen und Bildern nach Rücksprache',
+      'Erweiterungen nach Vereinbarung',
+    ] as const,
+  },
+} as const;
+

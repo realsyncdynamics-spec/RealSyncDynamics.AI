@@ -22,6 +22,7 @@ import {
   isStandaloneVoiceOfferReleased,
   standaloneVoiceOfferById,
   VOICE_STANDALONE_OFFERS,
+  LEGACY_VOICE_STANDALONE_OFFERS,
   type StandaloneVoiceOffer,
   type StandaloneVoiceOfferId,
 } from './pricing.generated.ts';
@@ -85,6 +86,7 @@ export function checkVoiceStripePrice(price: VoiceStripePriceFacts, offer: Stand
   if (!recurring || recurring.interval !== 'month' || recurring.interval_count !== 1) {
     return { ok: false, reason: 'not_monthly' };
   }
+  if (offer.monthlyEur === null || offer.monthlyEur <= 0) return { ok: false, reason: 'amount' };
   if (price.unit_amount !== Math.round(offer.monthlyEur * 100)) return { ok: false, reason: 'amount' };
   return { ok: true };
 }
@@ -102,7 +104,7 @@ export function voiceOfferIdForPrice(
   env: (name: string) => string | undefined,
 ): StandaloneVoiceOfferId | null {
   if (!priceId) return null;
-  for (const offer of VOICE_STANDALONE_OFFERS) {
+  for (const offer of [...VOICE_STANDALONE_OFFERS, ...LEGACY_VOICE_STANDALONE_OFFERS]) {
     const configured = env(voicePriceEnvName(offer.id))?.trim();
     if (configured && configured === priceId) return offer.id;
   }

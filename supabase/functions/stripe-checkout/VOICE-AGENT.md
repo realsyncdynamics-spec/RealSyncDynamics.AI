@@ -1,7 +1,6 @@
 # stripe-checkout/voice-agent
 
-Checkout für das eigenständige Voice-Agent-Abo (Starter / Professional /
-Kanzlei-Praxis, `VOICE_STANDALONE_OFFERS` in `shared/pricing.ts`).
+Checkout für das eigenständige Voice-Agent-Abo. Aktueller Neukundenkatalog: `VOICE_STANDALONE_OFFERS` in `shared/pricing.ts`. Alte Angebote bleiben ausschließlich für Altverträge im internen Lookup.
 
 Läuft als Unterpfad der bestehenden Function `stripe-checkout`
 (`POST /functions/v1/stripe-checkout/voice-agent`), weil auf dem
@@ -24,11 +23,18 @@ Regeln: `../_shared/voice-agent-checkout.ts` · Freischaltung: `stripe-webhook`
 
 ## Stand und Aktivierung (jede Stufe braucht eine Freigabe des Eigentümers)
 
-1. Leistungsumfang und Minuten: erledigt (#2677, in Prod seit 14.12.2026).
-2. Stripe-Produktbeschreibungen auf 300 / 1.000 / 1.200 Min. angleichen.
-3. Edge-Secrets setzen: `STRIPE_PRICE_VOICE_STARTER`,
-   `STRIPE_PRICE_VOICE_PROFESSIONAL`, `STRIPE_PRICE_VOICE_KANZLEI_PRAXIS`
-   (monatliche EUR-Prices, Betrag = `monthlyEur`).
-4. `stripe-checkout` deployen (Update eines bestehenden Slots, kein neuer).
-5. Testkauf im Stripe-Testmodus, dann `VOICE_CHECKOUT_ENABLED=true` (Server)
-   und `VITE_VOICE_CHECKOUT_ENABLED=true` (Pages-Build).
+1. Versionierte Neukundenangebote stehen als Vorschau im Katalog (`checkoutReady: false`).
+   Bestehende Stripe-Price-Secrets und historischen Produkte nicht umwidmen oder löschen.
+2. Neue additive Migration mit sechs Sentinel-Produkten und Minuten-Entitlements
+   vorbereiten und einzeln freigeben. Alte Migrationen und Altverträge unverändert.
+3. Neue monatliche EUR-Prices im Testmodus, Betragsabgleich und versionierte
+   Edge-Secrets (`voicePriceEnvName(offer.id)`). Keine Live-Prices in diesem PR.
+4. Neukauf, Verlängerung, Erschöpfung, Fallback, Altvertrags-Webhook inklusive Kündigung,
+   Wiederholung und verspätete Events in Staging testen.
+5. Das Zusatzpaket ist separat: einmaliger Kauf, verifizierter Zahlungs-Webhook,
+   idempotentes Zusatzguthaben, Erstattungen/Storno, Verbrauch über Monatsgrenzen,
+   Bedingungen und Ablauf festlegen. Es ist derzeit ausschließlich eine Vorschau;
+   kein Verkauf über den Abo-Checkout.
+6. VVA, öffentliche Anzeigen und aktive Vertriebsunterlagen synchronisieren.
+7. Erst nach Abnahme und separater Freigabe `checkoutReady` der sechs Angebote
+   aktivieren; bestehende Schalter und Deploy-Regeln gelten weiterhin.

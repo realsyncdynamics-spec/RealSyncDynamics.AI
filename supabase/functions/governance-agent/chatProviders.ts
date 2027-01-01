@@ -1,4 +1,19 @@
-import type Anthropic from 'npm:@anthropic-ai/sdk@0.32.1';
+// Narrow transport contract shared by Deno and the Node test suite.
+type Turn = {
+  role: 'user' | 'assistant';
+  content: string | ReadonlyArray<{
+    type: string;
+    id?: string;
+    text?: string;
+    name?: string;
+    input?: unknown;
+    tool_use_id?: string;
+    content?: unknown;
+  }>;
+};
+type OutputBlock =
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> };
 
 export type Alternative = 'openai' | 'mistral';
 const targets = {
@@ -16,7 +31,7 @@ export function allowedProvider(requested: unknown, tenant: string, env: (key: s
 type Tool = { name: string; description: string; input_schema: object };
 type Call = { id: string; type: string; function: { name: string; arguments: string } };
 
-function messagesFor(history: Anthropic.MessageParam[]) {
+function messagesFor(history: Turn[]) {
   const messages: object[] = [];
   for (const { role, content } of history) {
     if (typeof content === 'string') {
@@ -26,7 +41,7 @@ function messagesFor(history: Anthropic.MessageParam[]) {
     const calls: object[] = [];
     const texts: string[] = [];
     for (const part of content) {
-      if (part.type === 'text') texts.push(part.text);
+      if (part.type === 'text' && typeof part.text === 'string') texts.push(part.text);
       else if (part.type === 'tool_use') {
         calls.push({ type: 'function', id: part.id, function: {
           name: part.name, arguments: JSON.stringify(part.input),
@@ -43,7 +58,7 @@ function messagesFor(history: Anthropic.MessageParam[]) {
 }
 
 export async function chatCompletion(provider: Alternative, key: string, model: string,
-  system: string, history: Anthropic.MessageParam[], tools: Tool[], maxTokens: number) {
+  system: string, history: Turn[], tools: Tool[], maxTokens: number) {
   const response = await fetch(targets[provider], {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
@@ -67,7 +82,7 @@ export async function chatCompletion(provider: Alternative, key: string, model: 
   const calls: Call[] = msg?.tool_calls ?? [];
   if (!Array.isArray(calls) || !['stop', 'tool_calls'].includes(choice?.finish_reason)
     || (choice.finish_reason === 'tool_calls' && !calls.length)) throw new Error('INVALID_COMPLETION');
-  const content: Array<Anthropic.TextBlockParam | Anthropic.ToolUseBlockParam> = [];
+  const content: OutputBlock[] = [];
   if (typeof msg?.content === 'string' && msg.content.trim()) content.push({ type: 'text', text: msg.content });
   for (const call of calls) {
     if (call.type !== 'function' || !call.id || !tools.some(t => t.name === call.function.name)) {

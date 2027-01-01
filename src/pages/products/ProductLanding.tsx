@@ -10,6 +10,7 @@ import { statusLabel } from '../../components/landing/products/productLandingSha
 import { TAX_NOTE, planCards, pricingIntro } from '../../components/landing/v3/landingV3Data';
 import { checkoutHrefForPlan, formatPriceEur, planById } from '@/shared/pricing';
 import '../../styles/product-landing.css';
+import '../../styles/kanzlei-governance.css';
 
 /**
  * Produkt-Landingpage nach der Vorlage von `/ki-bots` (Entwurf, 19.11.2026) für
@@ -99,6 +100,13 @@ export default function ProductLanding({ product }: { product: ProductLandingKey
       </header>
 
       <main>
+        {c.key === 'governance-os' ? (
+          <section className="pl-section" aria-labelledby="governance-berufsgeheimnis" data-testid="governance-berufsgeheimnis">
+            <h2 className="pl-h2" id="governance-berufsgeheimnis">Governance für Berufsgeheimnisträger.</h2>
+            <p className="pl-text">Kanzleien, Praxen und Notariate: organisieren Sie Richtlinien, Freigaben und Nachweise. Beginnen Sie mit dem § 203-Orientierungscheck; der spezialisierte Laufzeitschutz ist in Vorbereitung.</p>
+            <Link className="pl-btn pl-btn--solid pl-btn--lg" to="/kanzleien">Kanzlei-Produkt öffnen</Link>
+          </section>
+        ) : null}
         <section className="pl-section" aria-labelledby="pl-promise-h">
           <span className="pl-eyebrow">Was Sie bekommen</span>
           <h2 id="pl-promise-h" className="pl-h2">{c.promiseTitle}</h2>

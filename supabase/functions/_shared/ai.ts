@@ -13,7 +13,7 @@ import { gateFeature, EntitlementError } from './entitlements.ts';
 import { recordUsage, getCurrentTotal, UsageError } from './usage.ts';
 import { callProvider, ProviderError } from './providers.ts';
 import { requireVerifiedAiResidency } from './residencyGuard.ts';
-import { reserveLlmBudget, settleLlmBudget, CostCapError } from './cost-cap.ts';
+import { reserveLlmBudget, finalizeLlmReservation, CostCapError } from './cost-cap.ts';
 import { NO_USAGE, providerCostUsd, type TokenUsage } from './providerCost.ts';
 import {
   BotBudgetError, aiFailureWasNotSent, inputTokenUpperBound, type AiBudgetGuard,
@@ -397,6 +397,9 @@ export async function runAiTool(
   // Gesetzt, sobald der Anbieter geantwortet hat: Ab dann ist der Verbrauch
   // gemessen bekannt, auch wenn danach noch etwas scheitert.
   let measuredUsd: number | null = null;
+  let measuredUnits = 0;
+  // S1: Ledger-Reservierung genau einmal abschließen (Erfolg oder Fehler).
+  let ledgerFinalized = false;
   try {
     const result = await callProvider({
       provider: effectiveProvider,
@@ -412,6 +415,7 @@ export async function runAiTool(
     // ist also vorhanden. Abgerechnet wird der tatsächliche Verbrauch.
     const costUsd = toolCostUsd(effectiveProvider, effectiveModelId, result.pricedUsage);
     measuredUsd = costUsd;
+    measuredUnits = result.inputTokens + result.outputTokens;
 
     const shadowRating = buildShadowRatingTelemetry({
       runtimeClass,
@@ -463,19 +467,12 @@ export async function runAiTool(
     // cost_check_and_reserve treats llm_input + llm_output as one
     // bucket, so granularity-by-direction is preserved at the cap
     // level via raw_metadata downstream, not via separate rows.
-    if (reservationId && totalTokens > 0) {
-      try {
-        await settleLlmBudget(admin, {
-          reservationId,
-          costKind: 'llm_input',
-          unitsActual: totalTokens,
-          unitPriceUsd: costUsd / totalTokens,
-        });
-      } catch (e) {
-        // Settlement failure leaves the reservation to expire after
-        // 5min via cost_sweep_expired_reservations. Log and proceed.
-        console.error('cost-cap settle failed', (e as Error).message);
-      }
+    // Auch bei 0 Tokens abschließen, sonst bliebe die Reservierung offen.
+    if (reservationId) {
+      ledgerFinalized = true;
+      await finalizeLlmReservation(admin, reservationId,
+        { kind: 'measured', usd: costUsd, units: totalTokens },
+        { toolKey: tool.key });
     }
 
     if (opts.budget && botBudgetReservation) {
@@ -505,6 +502,20 @@ export async function runAiTool(
                 : e instanceof AiInvokeError ? e.code
                 : 'INTERNAL';
     const message = (e as Error).message ?? String(e);
+
+    // S1: Ledger-Reservierung nach derselben Regel wie das Bot-Budget
+    // abschließen: gemessen, freigegeben (nachweislich nicht gesendet) oder
+    // offen für den Sweep (Verbrauch unbekannt, keine pauschale Storno).
+    if (reservationId && !ledgerFinalized) {
+      ledgerFinalized = true;
+      await finalizeLlmReservation(admin, reservationId,
+        measuredUsd !== null
+          ? { kind: 'measured', usd: measuredUsd, units: measuredUnits }
+          : aiFailureWasNotSent(code)
+            ? { kind: 'not_sent', reason: code }
+            : { kind: 'unknown', reason: code },
+        { toolKey: tool.key });
+    }
 
     // Bot-Budget abschließen: gemessen, freigegeben (nachweislich nicht
     // gesendet) oder zum Höchstbetrag geschätzt (alles Unklare).

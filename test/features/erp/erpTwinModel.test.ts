@@ -1,0 +1,10 @@
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { twinSnapshot, twinScenario } from '../../../src/features/erp/erpTwinModel.ts';
+import type { Workspace } from '../../../src/features/erp/erpWorkspaceModel.ts';
+const scope={tenantId:'tenant',userId:'owner',role:'owner'} as const;
+const w:Workspace={scope,limited:false,customers:[],projects:[{id:'p',tenant_id:'tenant',customer_id:'c',name:'Project',status:'active',budget_cents:50000,hourly_rate_cents:10000}],team:[{id:'t',tenant_id:'tenant',name:'Team',weekly_minutes:2400,active:true}],times:[{id:'time',tenant_id:'tenant',project_id:'p',team_member_id:'t',work_date:'2026-12-01',minutes:60,description:'Work',reserved_draft_id:null}],drafts:[],costs:[{tenant_id:'tenant',team_member_id:'t',cost_per_hour_cents:3000}]};
+test('twin uses tenant-scoped actual time and team capacity; cents consistent',()=>{const s=twinSnapshot(w,'2026-12')!;assert.equal(s.capacityMinutes,10400);assert.equal(s.workedMinutes,60);assert.equal(s.plannedValueCents,10000);assert.equal(s.monthlyCapacityCostCents,520000);assert.equal(s.budgets[0].plannedConsumedCents,10000);});
+test('twin does not extrapolate truncated data or invent missing cost',()=>{assert.equal(twinSnapshot({...w,limited:true},'2026-12'),null);assert.equal(twinSnapshot({...w,costs:[]},'2026-12')!.monthlyCapacityCostCents,null);});
+test('scenario hires increase capacity, not revenue; efficiency lowers time demand',()=>{const s=twinSnapshot(w,'2026-12')!;const out=twinScenario(s,{months:12,newWeeklyMinutes:2400,pricePercent:0,efficiencyPercent:50,newHourlyCostCents:3000,fixedMonthlyCents:0});assert.equal(out.capacityMinutes,20800);assert.equal(out.demandMinutes,30);assert.equal(out.baselineValue,out.scenarioValue);assert.equal(out.scenarioCost,out.baseCost!*2);});
+test('reject invalid scenario horizons and percentages',()=>{const s=twinSnapshot(w,'2026-12')!;assert.throws(()=>twinScenario(s,{months:37,newWeeklyMinutes:0,pricePercent:0,efficiencyPercent:0,newHourlyCostCents:0,fixedMonthlyCents:0}));});

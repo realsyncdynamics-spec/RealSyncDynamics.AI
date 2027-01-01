@@ -62,6 +62,15 @@ export const GOVERNANCE_MODULES: GovernanceModule[] = [
     description: 'Website, Landingpage oder App aus einer Beschreibung entwerfen (Vorschau)',
   },
   {
+    id: 'erp',
+    label: 'Agentur-ERP',
+    icon: 'Briefcase',
+    route: '/app/erp',
+    status: 'beta',
+    gate: { kind: 'all' },
+    description: 'Kunden, Projekte, Zeiterfassung und Rechnungsentwürfe',
+  },
+  {
     id: 'modules',
     label: 'Module',
     icon: 'Layers',

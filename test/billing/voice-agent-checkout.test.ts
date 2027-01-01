@@ -136,7 +136,8 @@ describe('stripe-webhook — Voice-Abo neben dem Haupt-Abo', () => {
 
   it('Voice-Abos laufen NICHT durch syncSubscription/syncAddonItems', () => {
     const block = src.slice(src.indexOf("case 'customer.subscription.deleted': {"), src.indexOf("case 'customer.subscription.trial_will_end'"));
-    const guard = block.indexOf('if (isVoiceAgentSubscription(sub.metadata))');
+    const guard = block.indexOf('if (isVoiceAgentSubscription(sub.metadata) || subscriptionPack(sub))');
+    expect(src).toContain('if (subscriptionPack(sub)) return false;');
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(block.indexOf('syncSubscription(admin, sub)'));
     const voiceBranch = block.slice(guard, block.indexOf('break;', guard));

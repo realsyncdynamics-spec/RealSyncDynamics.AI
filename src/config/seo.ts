@@ -20,7 +20,7 @@
  * JSON-LD-Konvention (siehe SEOHead.tsx fuer Render-Logik):
  *   FAQPage   nur auf Seiten mit echten FAQ-Akkordeons
  *   WebApplication fuer Tool-Seiten (Cookie-Scanner, Generators)
- *   Product   nur auf /pricing
+ *   Product/Offer nur für tatsächlich öffentlich kaufbare Produkte
  *   BreadcrumbList automatisch fuer alle Subroutes (>= 2 Segmente)
  *   Organization bleibt auf der Homepage in index.html (statisch)
  */
@@ -50,7 +50,7 @@ export interface SEOConfig {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
-import { BETA, BETA_PUBLIC_OFFER } from './beta';
+import { PUBLIC_PRICING_VISIBLE } from './public-pricing';
 import { BETREIBER_FAQ } from '../content/aiActBetreiberpflichten';
 
 const SITE_URL = 'https://realsyncdynamicsai.de';
@@ -62,83 +62,6 @@ export const DEFAULT_SEO: SEOConfig = {
 };
 
 // ─── JSON-LD Templates (re-used) ─────────────────────────────────────────────
-
-/**
- * Monats-Abo als schema.org-Offer. Während der offenen Beta
- * (`BETA_PUBLIC_OFFER`) ist der sichtbare Preis 0 € bis Beta-Ende; der
- * Listenpreis steht nur als spätere `ListPrice`-Spezifikation ab dem Folgetag
- * — so wie die Karten auf /pricing („danach“, durchgestrichen). Preise ohne Umsatzsteuerausweis
- * (`PRICING_TAX_MODE = EXEMPT`, § 19 UStG, nur B2B).
- */
-function subscriptionOffer(name: string, listEur: number, url: string): Record<string, unknown> {
-  const list = {
-    '@type': 'UnitPriceSpecification',
-    price: String(listEur),
-    priceCurrency: 'EUR',
-    billingDuration: 'P1M',
-    valueAddedTaxIncluded: true,
-  };
-  if (!BETA_PUBLIC_OFFER) return { '@type': 'Offer', name, price: String(listEur), priceCurrency: 'EUR', url, priceSpecification: list };
-  const afterBeta = new Date(`${BETA.endsIso}T00:00:00Z`);
-  afterBeta.setUTCDate(afterBeta.getUTCDate() + 1);
-  return {
-    '@type': 'Offer',
-    name,
-    price: '0',
-    priceCurrency: 'EUR',
-    priceValidUntil: BETA.endsIso,
-    url,
-    description: `Offene Beta: kostenlos bis ${BETA.endsLabel}, Anmeldung genügt, keine Kreditkarte. Danach ${listEur} € pro Monat, monatlich kündbar. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.`,
-    priceSpecification: [
-      { '@type': 'UnitPriceSpecification', price: '0', priceCurrency: 'EUR', validThrough: BETA.endsIso },
-      { ...list, priceType: 'https://schema.org/ListPrice', validFrom: afterBeta.toISOString().slice(0, 10) },
-    ],
-  };
-}
-
-const PRICING_PRODUCT_JSONLD = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: 'RealSync Dynamics AI Compliance Platform',
-  description:
-    'EU-native DSGVO- und EU-AI-Act-Compliance-Infrastruktur mit Website-Audit, Consent-Timing-Analyse, Fix-Empfehlungen und Evidence-Export. Dauerhafte Domain-Überwachung: Coming Soon.',
-  brand: { '@type': 'Brand', name: 'RealSync Dynamics AI' },
-  offers: [
-    {
-      '@type': 'Offer',
-      name: 'Free Audit',
-      price: '0',
-      priceCurrency: 'EUR',
-      url: `${SITE_URL}/audit`,
-      priceSpecification: {
-        '@type': 'UnitPriceSpecification',
-        price: '0',
-        priceCurrency: 'EUR',
-        priceType: 'https://schema.org/InvoicePrice',
-      },
-    },
-    subscriptionOffer('Starter', 79, `${SITE_URL}/pricing`),
-    subscriptionOffer('Growth', 249, `${SITE_URL}/pricing`),
-    subscriptionOffer('Agency', 699, `${SITE_URL}/checkout/agency`),
-    {
-      '@type': 'Offer',
-      name: 'Enterprise',
-      price: '1498',
-      priceCurrency: 'EUR',
-      url: `${SITE_URL}/contact-sales`,
-      // 1.498 € seit 2026-10-24 (Dominik), ohne Testphase. Seit 2026-11-21
-      // vorläufig nur auf Anfrage. Betrag muss shared/pricing.ts entsprechen.
-      priceSpecification: {
-        '@type': 'UnitPriceSpecification',
-        price: '1498',
-        priceCurrency: 'EUR',
-        billingDuration: 'P1M',
-        valueAddedTaxIncluded: true,
-      },
-      description: '1.498 €/Monat, ohne Testphase — SLA nach Vereinbarung, AI-Act-Modul, DSB-Integration, Evidence Vault',
-    },
-  ],
-};
 
 const COOKIE_SCANNER_WEBAPP_JSONLD = {
   '@context': 'https://schema.org',
@@ -269,26 +192,19 @@ const AI_ACT_BETREIBER_FAQ_JSONLD = {
 
 // ─── Route → SEO-Config Map ──────────────────────────────────────────────────
 
-// Startseite v3: Organisation und Preise. Kein FAQ-Schema aus Landing v2 mehr —
-// deren Fragen stehen nicht auf `/`, Schema und sichtbarer Text müssen deckungsgleich bleiben.
-const HOME_JSONLD: Record<string, unknown>[] = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    '@id': `${SITE_URL}/#org`,
-    name: 'RealSync Dynamics AI',
-    url: SITE_URL,
-    logo: `${SITE_URL}/og-image.png`,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: 'Schwarzburger Str. 31',
-      postalCode: '98724',
-      addressLocality: 'Neuhaus am Rennweg',
-      addressCountry: 'DE',
-    },
-  },
-  PRICING_PRODUCT_JSONLD,
-];
+// Die Startseite ist ein Plattform-Katalog, kein direkt kaufbares Einzelprodukt.
+// Organization und WebSite stehen bereits im statischen index.html.
+// Governance-Paketpreise sind nicht öffentlich und dürfen nicht als Offers erscheinen.
+const HOME_JSONLD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  '@id': `${SITE_URL}/#webpage`,
+  url: `${SITE_URL}/`,
+  name: 'Sync & AI – Websites, KI-Agenten und Automatisierungen',
+  description: 'Unternehmenswebsite entwerfen, Chat-Assistenten vorbereiten oder die bestehende Website kostenlos prüfen.',
+  isPartOf: { '@id': `${SITE_URL}/#website` },
+  publisher: { '@id': `${SITE_URL}/#org` },
+};
 
 export const SEO_CONFIG: Record<string, SEOConfig> = {
   // ─── Tier 1 — Hero / Top-Conversion ──────────────────────────────────────
@@ -355,12 +271,14 @@ export const SEO_CONFIG: Record<string, SEOConfig> = {
       'Fallbackroute: Any model. Any agent. One control plane.',
   },
   '/pricing': {
-    title: 'Preise – Runtime-native AI-Governance-Plattform | RealSync Dynamics AI',
-    description:
-      'Offene Beta: Starter, Growth und Agency kostenlos bis 31.01.2027, danach 79 €, 249 € bzw. 699 € pro Monat. Enterprise 1.498 €/Monat, ohne Testphase. Free Audit 0 €. AVV inklusive.',
+    title: PUBLIC_PRICING_VISIBLE
+      ? 'Preise und Angebote | RealSync Dynamics AI'
+      : 'Neue Preisstruktur in Vorbereitung | RealSync Dynamics AI',
+    description: PUBLIC_PRICING_VISIBLE
+      ? 'Informationen zu den aktuell angebotenen Paketen und Vertragsbedingungen.'
+      : 'Unsere öffentlichen Preispakete werden derzeit überarbeitet. Bestehende Verträge bleiben unverändert.',
     canonical: `${SITE_URL}/pricing`,
     jsonLd: [
-      PRICING_PRODUCT_JSONLD,
       breadcrumbs([
         { name: 'Home', url: '/' },
         { name: 'Preise', url: '/pricing' },

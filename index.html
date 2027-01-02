@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Static fallback metadata mirrors the canonical / landing. React SEOHead owns route-specific metadata after hydration. -->
-    <title>KI-Governance & Kontrollschicht | RealSync Dynamics AI</title>
-    <meta name="description" content="Kontroll- und Nachweisschicht für Enterprise-KI: Systeme erfassen, Risiken bewerten, Policies steuern und Evidence für DSGVO und EU AI Act erzeugen." />
-    <meta name="keywords" content="AI Governance, Enterprise AI Governance, EU AI Act, DSGVO, AI Control Plane, Evidence Infrastructure, KI Governance, Policy Enforcement" />
+    <title>Websites, KI-Agenten und Automatisierungen für Ihren Betrieb | Sync &amp; AI</title>
+    <meta name="description" content="Unternehmenswebsite entwerfen, Chat-Assistenten vorbereiten oder die bestehende Website kostenlos prüfen. Entdecken Sie die Werkzeuge von Sync &amp; AI und ihren aktuellen Produktstatus." />
+    <meta name="keywords" content="Websites, Landingpages, KI-Agenten, Chat-Assistenten, Website-Check, Automatisierung, Sync &amp; AI" />
     <meta name="theme-color" content="#02040a" />
-    <meta property="og:title" content="Die Kontrollschicht für KI im Unternehmen | RealSync Dynamics AI" />
-    <meta property="og:description" content="Enterprise-KI sichtbar machen, Regeln durchsetzen und Entscheidungen mit Evidence belegen — provider-neutral und EU-fokussiert." />
+    <meta property="og:title" content="Ihre Website. Ihr KI-Empfang. – Sync &amp; AI" />
+    <meta property="og:description" content="Website-Entwurf, Chat-Assistent und kostenloser Website-Check: Finden Sie das passende Werkzeug für Ihren Betrieb. Verfügbarkeit und Produktstatus direkt im Überblick." />
     <meta property="og:site_name" content="Sync &amp; AI" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="de_DE" />
@@ -17,10 +17,10 @@
     <meta property="og:image" content="https://realsyncdynamicsai.de/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="RealSync Dynamics AI — Kontroll- und Nachweisschicht für Enterprise-KI" />
+    <meta property="og:image:alt" content="RealSync Dynamics AI — Sync &amp; AI" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Die Kontrollschicht für KI im Unternehmen | RealSync Dynamics AI" />
-    <meta name="twitter:description" content="Enterprise-KI sichtbar machen, Regeln durchsetzen und Entscheidungen mit Evidence belegen." />
+    <meta name="twitter:title" content="Ihre Website. Ihr KI-Empfang. – Sync &amp; AI" />
+    <meta name="twitter:description" content="Website-Entwurf, Chat-Assistent und kostenloser Website-Check: Finden Sie das passende Werkzeug für Ihren Betrieb. Verfügbarkeit und Produktstatus direkt im Überblick." />
     <meta name="twitter:image" content="https://realsyncdynamicsai.de/og-image.png" />
     <!--
       Security headers via meta-equivalents.
@@ -57,9 +57,8 @@
          daher nur noch Supabase als externer Origin relevant. -->
     <link rel="dns-prefetch" href="https://ebljyceifhnlzhjfyxup.supabase.co" />
     <!--
-      JSON-LD structured data: SoftwareApplication + Organization + FAQ.
-      Enables rich snippets in Google for queries like "DSGVO KI Plattform",
-      "AI Act Compliance Tool". Hard-coded; React doesn't need to manage it.
+      Statische Unternehmens- und Website-Identität.
+      Route-spezifisches JSON-LD kommt aus src/config/seo.ts.
     -->
     <!-- Öffentliche Paketpreise werden derzeit nicht veröffentlicht. -->
     <script type="application/ld+json">
@@ -70,10 +69,13 @@
           "@type": "Organization",
           "@id": "https://realsyncdynamicsai.de/#org",
           "name": "RealSync Dynamics AI",
-          "alternateName": ["RealSyncDynamics.AI", "RealSync"],
+          "alternateName": [
+            "RealSyncDynamics.AI",
+            "RealSync"
+          ],
           "url": "https://realsyncdynamicsai.de/",
           "logo": "https://realsyncdynamicsai.de/og-image.png",
-          "description": "Europäische Runtime-native AI-Governance-Plattform — Website-Scans und KI-Inventar für Web-, Daten- und KI-Systeme, regulatorische Risiko-Erkennung und kryptografisch nachvollziehbare Evidenz. Dauerhafte Domain-Überwachung: Coming Soon. EU-Hosting, DSGVO / TTDSG / EU AI Act.",
+          "description": "Website-Entwürfe, KI-Assistenten und Website-Checks für Unternehmen unter der Marke Sync & AI.",
           "areaServed": "DE",
           "address": {
             "@type": "PostalAddress",
@@ -91,24 +93,21 @@
             "contactType": "customer service",
             "email": "info@realsyncdynamicsai.de",
             "telephone": "+49-176-4013-2161",
-            "availableLanguage": ["de", "en"]
+            "availableLanguage": [
+              "de",
+              "en"
+            ]
           }
         },
         {
           "@type": "WebSite",
           "@id": "https://realsyncdynamicsai.de/#website",
           "url": "https://realsyncdynamicsai.de/",
-          "name": "RealSync Dynamics AI",
-          "publisher": {"@id": "https://realsyncdynamicsai.de/#org"},
+          "name": "Sync & AI",
+          "publisher": {
+            "@id": "https://realsyncdynamicsai.de/#org"
+          },
           "inLanguage": "de-DE"
-        },
-        {
-          "@type": "SoftwareApplication",
-          "name": "RealSync Dynamics AI",
-          "applicationCategory": "BusinessApplication",
-          "operatingSystem": "Web",
-          "description": "Runtime-native AI-Governance- und Compliance-Plattform: Website-Scans und KI-Inventar für Web-, Daten- und KI-Systeme, regulatorische Risiko-Erkennung, kryptografisch nachvollziehbare Evidenz, Audit-Trail, automatisierte DSGVO-Selfservice (Art. 15 + 17). Dauerhafte Domain-Überwachung: Coming Soon. EU-Hosting. Unterstützt Anforderungen aus DSGVO Art. 32, EU AI Act, BAIT und MaRisk.",
-          "publisher": {"@id": "https://realsyncdynamicsai.de/#org"}
         }
       ]
     }
